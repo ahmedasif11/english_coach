@@ -1,7 +1,10 @@
 from pathlib import Path
 
+from spikes.s4_rate_me_parser import parse_rate_me_md
 from spikes.score_s4 import (
     load_ratings_csv,
+    rate_me_table_to_rating_rows,
+    resolve_rating_rows,
     score_ratings,
     unblind_ratings,
     validate_ratings,
@@ -66,6 +69,42 @@ def test_verdict_acceptable() -> None:
     v = verdict_from_summaries(human, auto)
     assert "qwen3:4b-instruct" in v["acceptable_models"]
     assert v["clear_winner_model"] == "qwen3:4b-instruct"
+
+
+def test_score_ratings_from_rate_me_md(tmp_path: Path) -> None:
+    md_path = tmp_path / "RATE_ME.md"
+    csv_path = tmp_path / "ratings.csv"
+    csv_path.write_text(
+        "dialogue,label,natural,keeps_talking,length,level,no_lecture,rank,comment\n"
+        "d01_work_intro,A,,,,,,,\n",
+        encoding="utf-8",
+    )
+    md_path.write_text(
+        "## Dialogue: d01_work_intro — Topic\n\n"
+        "| Label | Natural | Keeps talking | Length | Level | "
+        "No lecture | Rank (1=best) | Comment |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        "| A | 5 | 4 | 4 | 4 | 5 | 1 | |\n"
+        "| B | 4 | 3 | 3 | 3 | 4 | 2 | |\n"
+        "| C | 3 | 2 | 2 | 2 | 3 | 3 | |\n",
+        encoding="utf-8",
+    )
+    key_path = tmp_path / "key.json"
+    key_path.write_text(
+        '{"d01_work_intro": {"A": "qwen3:4b-instruct", "B": "gemma3:4b", "C": "qwen3:1.7b"}}\n',
+        encoding="utf-8",
+    )
+    table = parse_rate_me_md(md_path.read_text(encoding="utf-8"))
+    rows = rate_me_table_to_rating_rows(table)
+    assert len(rows) == 3
+    _rows, chosen, _ = resolve_rating_rows(
+        csv_path=csv_path, rate_me_path=md_path, source="auto"
+    )
+    assert chosen == "md"
+    payload = score_ratings(csv_path, key_path, rate_me_path=md_path, source="auto")
+    assert payload["validation_errors"] == []
+    assert payload["ratings_source"] == "md"
+    assert payload["human_summary_by_model"]["gemma3:4b"]["mean_rank"] == 2.0
 
 
 def test_score_ratings_pipeline(tmp_path: Path) -> None:

@@ -10,12 +10,22 @@ import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, field_validator
 
 from spikes.report import SpikeReport, host_info, write_report
 from spikes.s4_common import LABELS, MODELS, aggregate_automatic_metrics
+from spikes.s4_rate_me_parser import (
+    RateMeTableRow,
+    load_rate_me_md,
+    rate_me_rows_have_any_score,
+)
+
+DEFAULT_RATINGS_CSV = Path("spikes/out/s4/ratings.csv")
+DEFAULT_RATE_ME = Path("spikes/out/s4/RATE_ME.md")
+DEFAULT_KEY = Path("spikes/out/s4/key.json")
+RatingSource = Literal["auto", "csv", "md"]
 
 CRITERIA = ("natural", "keeps_talking", "length", "level", "no_lecture")
 SCORE_MIN = 1
@@ -43,32 +53,189 @@ class RatingRow(BaseModel):
         return u
 
 
-def _parse_int(cell: str) -> int | None:
+def _cell_to_int(
+    cell: str,
+    *,
+    dialogue: str,
+    label: str,
+    field: str,
+    errors: list[str],
+    score_fields: bool = True,
+) -> int | None:
     cell = cell.strip()
     if not cell:
         return None
-    return int(cell)
+    try:
+        val = int(cell)
+    except ValueError:
+        errors.append(f"{dialogue} {label}: invalid {field}={cell!r}")
+        return None
+    if score_fields and not SCORE_MIN <= val <= SCORE_MAX:
+        errors.append(f"{dialogue} {label}: {field}={val} out of range")
+        return None
+    return val
 
 
-def load_ratings_csv(path: Path) -> list[RatingRow]:
+def load_ratings_csv(path: Path, errors: list[str] | None = None) -> list[RatingRow]:
+    errs = errors if errors is not None else []
     rows: list[RatingRow] = []
     with path.open(encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         for raw in reader:
+            dialogue = raw.get("dialogue", "").strip()
+            label = str(raw.get("label", "")).strip().upper()
             rows.append(
                 RatingRow(
-                    dialogue=raw.get("dialogue", "").strip(),
-                    label=str(raw.get("label", "")).strip(),
-                    natural=_parse_int(str(raw.get("natural", "") or "")),
-                    keeps_talking=_parse_int(str(raw.get("keeps_talking", "") or "")),
-                    length=_parse_int(str(raw.get("length", "") or "")),
-                    level=_parse_int(str(raw.get("level", "") or "")),
-                    no_lecture=_parse_int(str(raw.get("no_lecture", "") or "")),
-                    rank=_parse_int(str(raw.get("rank", "") or "")),
+                    dialogue=dialogue,
+                    label=label,
+                    natural=_cell_to_int(
+                        str(raw.get("natural", "") or ""),
+                        dialogue=dialogue,
+                        label=label,
+                        field="natural",
+                        errors=errs,
+                    ),
+                    keeps_talking=_cell_to_int(
+                        str(raw.get("keeps_talking", "") or ""),
+                        dialogue=dialogue,
+                        label=label,
+                        field="keeps_talking",
+                        errors=errs,
+                    ),
+                    length=_cell_to_int(
+                        str(raw.get("length", "") or ""),
+                        dialogue=dialogue,
+                        label=label,
+                        field="length",
+                        errors=errs,
+                    ),
+                    level=_cell_to_int(
+                        str(raw.get("level", "") or ""),
+                        dialogue=dialogue,
+                        label=label,
+                        field="level",
+                        errors=errs,
+                    ),
+                    no_lecture=_cell_to_int(
+                        str(raw.get("no_lecture", "") or ""),
+                        dialogue=dialogue,
+                        label=label,
+                        field="no_lecture",
+                        errors=errs,
+                    ),
+                    rank=_cell_to_int(
+                        str(raw.get("rank", "") or ""),
+                        dialogue=dialogue,
+                        label=label,
+                        field="rank",
+                        errors=errs,
+                        score_fields=False,
+                    ),
                     comment=(raw.get("comment") or "").strip(),
                 )
             )
     return rows
+
+
+def rate_me_table_to_rating_rows(
+    table_rows: list[RateMeTableRow],
+    errors: list[str] | None = None,
+) -> list[RatingRow]:
+    errs = errors if errors is not None else []
+    out: list[RatingRow] = []
+    for row in table_rows:
+        out.append(
+            RatingRow(
+                dialogue=row.dialogue,
+                label=row.label,
+                natural=_cell_to_int(
+                    row.natural,
+                    dialogue=row.dialogue,
+                    label=row.label,
+                    field="natural",
+                    errors=errs,
+                ),
+                keeps_talking=_cell_to_int(
+                    row.keeps_talking,
+                    dialogue=row.dialogue,
+                    label=row.label,
+                    field="keeps_talking",
+                    errors=errs,
+                ),
+                length=_cell_to_int(
+                    row.length,
+                    dialogue=row.dialogue,
+                    label=row.label,
+                    field="length",
+                    errors=errs,
+                ),
+                level=_cell_to_int(
+                    row.level,
+                    dialogue=row.dialogue,
+                    label=row.label,
+                    field="level",
+                    errors=errs,
+                ),
+                no_lecture=_cell_to_int(
+                    row.no_lecture,
+                    dialogue=row.dialogue,
+                    label=row.label,
+                    field="no_lecture",
+                    errors=errs,
+                ),
+                rank=_cell_to_int(
+                    row.rank,
+                    dialogue=row.dialogue,
+                    label=row.label,
+                    field="rank",
+                    errors=errs,
+                    score_fields=False,
+                ),
+                comment=row.comment,
+            )
+        )
+    return out
+
+
+def rating_rows_have_any_score(rows: list[RatingRow]) -> bool:
+    for row in rows:
+        if row.rank is not None:
+            return True
+        if any(getattr(row, c) is not None for c in CRITERIA):
+            return True
+    return False
+
+
+def resolve_rating_rows(
+    *,
+    csv_path: Path,
+    rate_me_path: Path,
+    source: RatingSource,
+) -> tuple[list[RatingRow], str, list[str]]:
+    load_errors: list[str] = []
+    csv_rows = load_ratings_csv(csv_path, load_errors) if csv_path.is_file() else []
+    md_table = load_rate_me_md(rate_me_path) if rate_me_path.is_file() else []
+    md_rows = rate_me_table_to_rating_rows(md_table, load_errors)
+
+    csv_has = rating_rows_have_any_score(csv_rows)
+    md_has = rate_me_rows_have_any_score(md_table)
+
+    if source == "csv":
+        return csv_rows, "csv", load_errors
+    if source == "md":
+        return md_rows, "md", load_errors
+
+    if csv_has and md_has:
+        load_errors.append(
+            "both ratings.csv and RATE_ME.md contain scores; pass --source csv or --source md"
+        )
+        return [], "conflict", load_errors
+    if csv_has:
+        return csv_rows, "csv", load_errors
+    if md_has:
+        return md_rows, "md", load_errors
+    template = csv_rows if csv_rows else md_rows
+    return template, "none", load_errors
 
 
 def load_blind_key(path: Path) -> dict[str, dict[str, str]]:
@@ -217,11 +384,45 @@ def verdict_from_summaries(
 def score_ratings(
     ratings_path: Path,
     key_path: Path,
+    *,
+    rate_me_path: Path | None = None,
+    source: RatingSource = "auto",
     gen_report_path: Path | None = None,
 ) -> dict[str, Any]:
-    rows = load_ratings_csv(ratings_path)
+    rate_me = rate_me_path or ratings_path.parent / "RATE_ME.md"
+    rows, chosen, load_errors = resolve_rating_rows(
+        csv_path=ratings_path,
+        rate_me_path=rate_me,
+        source=source,
+    )
+
+    empty_payload: dict[str, Any] = {
+        "human_summary_by_model": {m: {"rated_rows": 0} for m in MODELS},
+        "automatic_metrics_by_model": {},
+        "verdict": verdict_from_summaries(
+            {m: {"rated_rows": 0} for m in MODELS},
+            {},
+        ),
+        "unblinded_rows": [],
+        "ratings_source": None,
+    }
+
+    if chosen == "conflict":
+        return {
+            **empty_payload,
+            "validation_errors": load_errors,
+            "rating_status": "source_conflict",
+        }
+
+    if chosen == "none":
+        return {
+            **empty_payload,
+            "validation_errors": load_errors,
+            "rating_status": "no_scores_yet",
+        }
+
     key = load_blind_key(key_path)
-    errors = validate_ratings(rows, dialogue_ids=list(key.keys()))
+    errors = load_errors + validate_ratings(rows, dialogue_ids=list(key.keys()))
     unblinded = unblind_ratings(rows, key) if not errors else []
     human = summarize_by_model(unblinded) if unblinded else {m: {"rated_rows": 0} for m in MODELS}
 
@@ -241,14 +442,23 @@ def score_ratings(
         "automatic_metrics_by_model": automatic,
         "verdict": verdict,
         "unblinded_rows": unblinded,
+        "ratings_source": chosen,
+        "rating_status": "scored",
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score S4 blind conversation ratings")
-    parser.add_argument("--ratings", type=Path, default=Path("spikes/out/s4/ratings.csv"))
-    parser.add_argument("--key", type=Path, default=Path("spikes/out/s4/key.json"))
+    parser.add_argument("--ratings", type=Path, default=DEFAULT_RATINGS_CSV)
+    parser.add_argument("--rate-me", type=Path, default=DEFAULT_RATE_ME)
+    parser.add_argument("--key", type=Path, default=DEFAULT_KEY)
     parser.add_argument("--gen-report", type=Path, default=None)
+    parser.add_argument(
+        "--source",
+        choices=("auto", "csv", "md"),
+        default="auto",
+        help="Ratings input: auto prefers CSV if it has scores else RATE_ME.md",
+    )
     parser.add_argument(
         "--report-dir",
         type=Path,
@@ -257,14 +467,35 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if not args.ratings.is_file():
-        print(f"error: missing {args.ratings}", file=sys.stderr)
+    if not args.ratings.is_file() and not args.rate_me.is_file():
+        print(f"error: missing {args.ratings} and {args.rate_me}", file=sys.stderr)
         return 1
     if not args.key.is_file():
         print(f"error: missing {args.key}", file=sys.stderr)
         return 1
 
-    payload = score_ratings(args.ratings, args.key, gen_report_path=args.gen_report)
+    payload = score_ratings(
+        args.ratings,
+        args.key,
+        rate_me_path=args.rate_me,
+        source=args.source,  # type: ignore[arg-type]
+        gen_report_path=args.gen_report,
+    )
+
+    status = payload.get("rating_status")
+    if status == "no_scores_yet":
+        print("no scores yet")
+        if payload.get("validation_errors"):
+            print("validation errors:", file=sys.stderr)
+            for e in payload["validation_errors"]:
+                print(f"  - {e}", file=sys.stderr)
+        return 0
+    if status == "source_conflict":
+        print("error: ratings source conflict", file=sys.stderr)
+        for e in payload.get("validation_errors") or []:
+            print(f"  - {e}", file=sys.stderr)
+        return 2
+
     if payload["validation_errors"]:
         print("validation errors:", file=sys.stderr)
         for e in payload["validation_errors"]:
