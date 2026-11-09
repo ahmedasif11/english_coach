@@ -920,6 +920,7 @@ def run_recompute_t007e(
     checkpoint_base: Path,
     models: list[str] | None = None,
     report_note: str = "T-007f offline recompute; zero-width overlap + encoding reclass; no LLM",
+    report_dir: Path | None = None,
 ) -> Path:
     """Rebuild metrics from T-007d checkpoints (T-007f metrics; read-only)."""
     rows = load_rows(DEFAULT_JSONL)
@@ -971,7 +972,7 @@ def run_recompute_t007e(
             "swap_used_mb_start": mem.swap_used_mb,
         },
     )
-    return write_report(spike)
+    return write_report(spike, dir=report_dir)
 
 
 def pass1_predictions(sentences: dict[str, SentenceResult]) -> dict[str, list[PredictedEdit]]:
@@ -1306,6 +1307,7 @@ def run_eval(
     classifier_mode: ClassifierMode = "type_only",
     reuse_corrector_checkpoint: Path | None = None,
     use_veto: bool = False,
+    report_dir: Path | None = None,
 ) -> Path:
     taxonomy = load_taxonomy(DEFAULT_TAXONOMY)
     categories = set(taxonomy.categories)
@@ -1506,7 +1508,7 @@ def run_eval(
             "swap_used_mb_start": mem.swap_used_mb,
         },
     )
-    return write_report(spike)
+    return write_report(spike, dir=report_dir)
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:

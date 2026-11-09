@@ -13,6 +13,8 @@ from typing import Any
 import psutil
 from pydantic import BaseModel, Field
 
+DEFAULT_REPORT_DIR = Path("spikes/reports")
+
 
 class HostInfo(BaseModel):
     hostname: str
@@ -58,9 +60,9 @@ def host_info() -> HostInfo:
     )
 
 
-def write_report(report: SpikeReport, dir: Path | str = Path("spikes/reports")) -> Path:
-    """Write report as JSON atomically: spikes/reports/<spike_id>-<UTC timestamp>.json."""
-    out_dir = Path(dir)
+def write_report(report: SpikeReport, dir: Path | str | None = None) -> Path:
+    """Write report as JSON atomically: <dir>/<spike_id>-<UTC timestamp>.json."""
+    out_dir = Path(dir) if dir is not None else DEFAULT_REPORT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     ts = report.created_at.replace(":", "-").replace("+00:00", "Z")
     safe_id = report.spike_id.replace("/", "-")

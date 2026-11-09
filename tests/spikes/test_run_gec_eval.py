@@ -177,6 +177,7 @@ def test_run_eval_fake_corrector_end_to_end(tmp_path: Path) -> None:
         llm_fn=None,
         fake_responses=fake,
         pipeline="corrector",
+        report_dir=tmp_path / "reports",
     )
     assert path.is_file()
     data = json.loads(path.read_text(encoding="utf-8"))

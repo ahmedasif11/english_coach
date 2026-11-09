@@ -421,6 +421,12 @@ def run(argv: list[str] | None = None) -> int:
     parser.add_argument("--fake", action="store_true", help="Use fake LLM (tests)")
     parser.add_argument("--resume", action="store_true", help="Resume from checkpoint")
     parser.add_argument("--log-file", type=Path, default=OUT_DIR / "run_s4.log")
+    parser.add_argument(
+        "--report-dir",
+        type=Path,
+        default=None,
+        help="Spike JSON report directory (default: spikes/reports)",
+    )
     args = parser.parse_args(argv)
 
     errors = validate_dialogues()
@@ -489,7 +495,7 @@ def run(argv: list[str] | None = None) -> int:
             results=[payload],
             notes=f"smoke={args.smoke}; latency metrics informational only",
         )
-        path = write_report(report)
+        path = write_report(report, dir=args.report_dir)
         print(path)
 
         if client is not None:

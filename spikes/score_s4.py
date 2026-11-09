@@ -249,6 +249,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ratings", type=Path, default=Path("spikes/out/s4/ratings.csv"))
     parser.add_argument("--key", type=Path, default=Path("spikes/out/s4/key.json"))
     parser.add_argument("--gen-report", type=Path, default=None)
+    parser.add_argument(
+        "--report-dir",
+        type=Path,
+        default=None,
+        help="Spike JSON report directory (default: spikes/reports)",
+    )
     args = parser.parse_args(argv)
 
     if not args.ratings.is_file():
@@ -271,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
         results=[payload],
         notes="Owner blind ratings merged with optional generation report metrics",
     )
-    path = write_report(report)
+    path = write_report(report, dir=args.report_dir)
     print(path)
     return 0 if not payload["validation_errors"] else 2
 
