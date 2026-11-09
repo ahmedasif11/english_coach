@@ -1,0 +1,196 @@
+# TASKS
+
+> **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
+> **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
+> **Updated:** 2026-11-08
+
+## Task brief (required before any significant implementation task)
+```
+T-xxx <title>
+What:        <outcome in 1–2 lines>
+Requirements: <FR/NFR/AC ids>          Decisions/ADRs: <ids>
+Docs to read: <doc § list — targeted sections only>
+Workflow:    <skill(s) + mode: Plan / Agent / subagent>
+Files/components touched: <paths/modules>    Out of scope: <explicit>
+Verify:      <tests/evals/commands + expected result>
+Depends on:  <T-ids>        Risks: <short>
+```
+
+## Phase 0 — Feasibility & Foundation
+| ID | Task | Req/Decision | Owner | Depends | Status |
+|---|---|---|---|---|---|
+| T-001 | Owner reviews planning package; answers D-01…D-08 (+D-09 optional) and supplies D-02 profile inputs | D-01…D-09 | owner | — | **partly done** — D-01, D-03…D-09 accepted 2026-11-08; D-02 profile inputs still owed (needed by T-006/T-010) |
+| T-002 | Install & verify Ollama, `uv`, Python 3.12; pull candidate LLMs (qwen3:4b-instruct, gemma3:4b, qwen3:1.7b) | D-05, ADR-011 | agent | T-001 | **done** 2026-11-08 — uv 0.13.7 + Python 3.12.16; Ollama 0.40.15 (user-run `ollama serve`); `qwen3:1.7b`, `qwen3:4b-instruct`, `gemma3:4b` installed; `scripts/bootstrap` run for real (idempotent, exit 0) |
+| T-003 | Create stack rules (`backend-python.mdc`, `frontend-react.mdc`) and `scripts/bootstrap` skeleton | D-01, D-08 | agent | T-001 | **done** (bootstrap now run for real: passes, idempotent) |
+| T-004 | Spike harness in `spikes/` (timers, RSS sampler, audio fixtures, JSON report writer) | NFR-004/005, D-10 | agent (implementer: `composer-2.5`) | T-002 (only the two installed LLMs needed to start) | **done** 2026-11-08 — implemented by `composer-2.5` (D-10); reviewer re-ran: 12 tests pass, ruff clean, live smoke report written. Deviations: no `tests/spikes/__init__.py` (shadowed package); `UV_PYTHON=~/.local/bin/python3.12` helps avoid a managed-Python fetch |
+| T-005 | **S1** latency bench: ASR×LLM×TTS combos, iGPU/Vulkan prefill test | NFR-004 | agent (implementer: Cursor model, D-10) | T-004 | **done** 2026-11-08 — LLM, ASR, TTS legs + Vulkan A/B measured `[M]` (reports `spikes/reports/S1-*.json`; sine-based ASR run was invalid and moved to `invalid-sine/`). Implemented by `composer-2.5` (D-10); reviewer re-ran 37 tests + ruff. iGPU: Ollama drops Iris Xe unless `OLLAMA_IGPU_ENABLE=1` — untested, optional. Full end-to-end turn latency is measured in T-009/T-011 |
+| T-006 | Owner records planted-error read-aloud set (≈40 sentences, local only); **S2** ASR fidelity incl. dual-pass divergence | FR-012, ADR-003 | owner+agent | T-004 | blocked |
+| T-007a | Gold GEC set v0 (150 sentences, JSONL + schema validator, **no Ollama/CPU load**) | FR-030, NFR-007 | agent (implementer: `composer-2.5-fast`, D-10) | T-004 | **done** 2026-11-08 — 150 rows (100 incorrect/30 correct/20 acceptable, 100 edits, 14 categories); 6 tests + ruff green. Reviewer spot-checked 24 rows, fixed 2 bad labels (gec_035, gec_100). Labels are agent-written v0: owner review of ~30 rows still advised before S3 numbers count |
+| T-009b | Corrected full-loop latency + soak re-run (unload other models, stable prefix, swap counters, distinct utterances) | D-04, NFR-004/005, ADR-013 | agent (`composer-2.5-fast`) | T-009 | **done** 2026-11-08 — validity fixed (one model resident, 7 clips, prompt_eval_count, vmstat/PSI) but review found the turn is still sequential and resets too frequent ⇒ T-009c |
+| T-009c | Pipelined first-sentence TTS + pre-warm of next prefix; re-measure p50 (D-04 verdict) | D-04, ADR-013 | agent (`composer-2.5-fast`) | T-009b | **done** 2026-11-08 — `[M]` 4b p50 4.34 s pipelined / 7.36 s sequential, 1.7b 3.07 s; 15-min soak p50 4.74 / p95 9.54, peak RSS 5.5 GB, swap-out 0; 54 tests + ruff. Caveat: 1–2 word first sentences flatter it |
+| T-007b | **S3** detector+classifier eval runner on the gold set (LLM-only baseline) | FR-030, NFR-007, ADR-004 | agent (`composer-2.5-fast`) | T-007a ✓, T-009c ✓ | **partly done** 2026-11-08/09 — `[M]` 4b sentence-level P 0.94 / R 0.90, confirmed-tier P 0.937 (≥85% ✓), FPR 0/30 on correct but **6/20 on acceptable** (British/informal usage flagged). **Edit-level and category results INVALID**: model returned the whole sentence as the 'edit' (strict edit P/R 0.10/0.12, category acc 0/12; lenient 0.99 is trivial). 1.7b returned `[]` for all 150 (unusable with this prompt). 65 tests + ruff. ⇒ T-007c |
+| T-007c | S3 redo: corrector-style detector (LLM rewrites; **code** diffs into minimal edits), per-edit classifier with `no_error` | FR-030, NFR-007, ADR-004 | agent (`composer-2.5-fast`) | T-007b | **done, classifier failed** 2026-11-09 — 4b confirmed edit P 1.00 / R 0.17, FPR 0/50 on guards. Review of checkpoint: **corrector alone** flags 85/100 incorrect (≥2/3 samples) and only 2/50 guard rows ⇒ good; **classifier** marked 73/91 edits `no_error` (hallucinated reasons) and only emitted M:VERB/M:PREP ⇒ kills recall and category accuracy. 1.7b classifier: 56/56 `no_error`. 72 tests + ruff |
+| T-007d | Replace classifier: op (M/R/U) by code from diff, LLM picks TYPE only, no veto, reuse cached corrector | FR-030, NFR-007, ADR-004 | agent (`composer-2.5-fast`) | T-007c | **done, bar FAIL but cause found** 2026-11-09 — `[M]` 4b confirmed sentence P .96 / R .51, edit strict P .80 / R .41, **category acc .78 ✓**, FPR 0/30 correct, 2/20 acceptable; corrector-only ceiling R .85; 1.7b cat .46, ceiling .56 (weaker). Review: **dialect guard bug** (`edit.original in phrase` demotes any edit whose text is a substring of an allow-list phrase: "in", "to", "the"…; 34 demotions) and **51/150 gold-vs-diff span mismatches** make strict edit metrics noisy ⇒ T-007e |
+| T-007e | Fix dialect-guard bug + corrected-sentence-exact metric; recompute from cache | FR-030, NFR-007 | agent (`composer-2.5-fast`) | T-007d | **done** 2026-11-09 — guard fixed (0 demotions). `[M]` 4b confirmed: sentence P .98 / R .85, edit strict P .835 / R .71, cat .85, FPR 0/30 & 2/20, sentence-exact .54; 1.7b: sent 1.0/.56, edit .82/.46, cat .63. Bar (edit P ≥85, R ≥60) missed by 1.5 pts on 4b. Review: the 53 'genuine gold problems' are mostly **encoding**: gold writes M:/U: edits as multi-word context spans ("bought new"→"bought a new") while the diff yields the single inserted word; classification in the report is wrong ⇒ metric understated ⇒ T-007f |
+| T-007f | Normalise zero-width/insert-delete matching; re-classify encoding vs genuine; recompute offline | FR-030, NFR-007 | agent (`composer-2.5-fast`) | T-007e | **done** 2026-11-09 — strict unchanged (.835/.71; strict already used canonical diffs, my 'understated' guess was wrong for strict), lenient fixed (~1%→70% recall), 54/54 mismatches = encoding, 0 genuine gold errors. 91 tests + ruff, 0 LLM calls |
+| T-007 | **S3 verdict (series a–f closed)** | FR-030, NFR-007 | agent | T-007a–f | **CONDITIONAL PASS** 2026-11-09 — design validated; model = qwen3:4b-instruct (see DECISIONS). Re-measure in P1 on owner-reviewed gold |
+| T-008 | **S4** conversation-quality blind test (3 LLMs × 10 dialogues) | FR-020 | owner+agent | T-005 | blocked |
+| T-009 | **S6** TTS bench and **S7** 30-min live-stack memory soak + **full-loop p50 turn latency** (D-04 gate) | NFR-004, NFR-005, D-04 | agent (implementer: `composer-2.5-fast`, D-10) | T-005 | **done** 2026-11-08 — see T-009c (final); gate D-04 not triggered |
+| T-010 | **S5** pronunciation spike (wav2vec2 phone recogniser on owner minimal pairs) — informs P3 | FR-033, D-03 | owner+agent | T-004, D-02 | blocked |
+| T-011 | Write `docs/research/p0-spike-report.md`; update docs 03/08, `config/models.yaml`, DECISIONS; go/no-go | all P0 | agent | T-005…T-010 | blocked |
+| T-012 | Detail P1 LLD (migration 001, WS protocol, module stubs list) via `coach-architecture`; break P1 into tasks via `coach-plan-tasks` | doc 10 | agent | T-011 | blocked |
+
+### Brief — T-004 Spike harness
+```
+T-004 Spike harness
+What:        Reusable measurement library + a first runnable LLM latency probe in spikes/ so S1 can start on the installed Ollama models.
+Requirements: NFR-004, NFR-005            Decisions/ADRs: D-07, D-10, ADR-005, ADR-011
+Docs to read: doc 03 §7 (spikes S1/S7), doc 04 NFR-004/005, doc 12 (latency harness), backend-python.mdc
+Workflow:    coach-implement; implementer MUST be a Cursor model (composer-2.5) per D-10; then coach-verify, coach-docs-handoff (non-Cursor session reviews only)
+Files/components touched: pyproject.toml, uv.lock, spikes/{__init__,timing,memory,report,ollama_client,fixtures}.py, spikes/run_llm_latency.py, tests/spikes/test_*.py, .gitignore (spikes/reports/ allowed, spikes/out/ ignored)
+Out of scope: ASR/TTS engines (T-005), any backend/ app code, real recordings (owner data stays out of repo), network beyond 127.0.0.1:11434
+Verify:      `uv run pytest tests/spikes -q` green (no real models in unit tests); `uv run ruff check spikes tests`; `uv run python -m spikes.run_llm_latency --model qwen3:1.7b --runs 3` writes a valid JSON report (TTFT, tokens/s, total, peak RSS of ollama process) to spikes/reports/
+Depends on:  T-002 (qwen3:1.7b, qwen3:4b-instruct installed)        Risks: RSS of the Ollama runner must be sampled by process-tree lookup; ollama must be running
+```
+
+### Brief — T-005 (remainder) S1 ASR + TTS legs
+```
+T-005b S1 ASR/TTS latency legs
+What:        Extend spikes/ with ASR and TTS timing probes, then (after code+tests are green) download the engines and measure RTF/RSS on the reference CPU. Output: JSON reports in spikes/reports/ + a short S1 summary for T-011.
+Requirements: NFR-004, NFR-005            Decisions/ADRs: D-04, D-07, D-10, ADR-003, ADR-005, ADR-013
+Docs to read: doc 03 §3-4,§7; doc 08 (ASR/TTS interfaces); spikes/*.py (reuse timing/memory/report/fixtures); backend-python.mdc
+Workflow:    coach-implement; implementer = composer-2.5 (D-10); then coach-verify + coach-docs-handoff by reviewing session
+Files:       pyproject.toml (optional dependency group `speech`), uv.lock, spikes/{asr_engines,tts_engines,run_asr_latency,run_tts_latency}.py, tests/spikes/test_asr_tts_*.py, scripts/fetch_speech_models (the ONLY place that downloads; resumable; idempotent; prints sizes), spikes/reports/
+Steps (in order, stop and report on failure):
+  1. Code + unit tests FIRST using fake engines (no network, no models). `uv run pytest tests/spikes -q` and `uv run ruff check spikes tests` green.
+  2. Engine adapters behind a tiny interface (name, load(), transcribe(wav)->text / synth(text)->wav, close()). ASR: faster-whisper base.en int8 (required); Moonshine base via sherpa-onnx or onnx (optional); Parakeet TDT 0.6B v2 (optional, ~660 MB, do LAST). TTS: Kokoro-82M ONNX (required, US+UK voice); Piper (optional, run as separate subprocess, GPL).
+  3. Download SMALLEST FIRST: faster-whisper base.en -> Kokoro ONNX -> Piper voice -> Moonshine -> Parakeet. Connection is SLOW: run each download in the background with a log file, poll it, NEVER kill/restart a download that is still making progress (use resumable downloads/HF cache). One engine at a time. Skip Parakeet if >30 min stalled and report it.
+  4. Measure with the existing synthetic/fixture audio only (NO owner recordings): ASR on 3 / 8 / 15 s clips x 5 runs, record load time, RTF, per-call latency, peak RSS; TTS on 1-, 2-, 3-sentence texts x 5 runs, record time-to-first-audio, RTF, RSS. Use --cold style isolation (one engine resident at a time) as in run_llm_latency.
+  5. iGPU/Vulkan prefill test: ONLY check whether Ollama exposes Vulkan/iGPU (OLLAMA_VULKAN=1 on a separate temporary server on another port; do not touch the owner's running server). If unsupported/unstable, record "no gain / unsupported" and move on. Time-box 20 min.
+  6. Write spikes/reports/S1-asr-*.json, S1-tts-*.json; do not edit docs — print a ≤10-line summary in your final message.
+Out of scope: backend/ app code, owner recordings, network access other than the fetch script and 127.0.0.1, editing docs/DECISIONS/TASKS (reviewer does that), model-quality judgements (S4/S6 preference)
+Verify:      tests green, ruff clean, fetch script idempotent (2nd run downloads nothing), reports valid JSON with RTF + RSS fields, no leftover background processes (`pgrep -af 'uv|ollama serve --port'`), no files >5 MB committed under spikes/ (models live in ~/.cache or spikes/out/ which is gitignored)
+Depends on:  T-004          Risks: slow download; sherpa-onnx/Kokoro wheels on py3.12; Piper GPL (subprocess only); RAM (do not load ASR+TTS+LLM together here)
+```
+
+### Brief — T-009 S6/S7 full-loop latency + soak
+```
+T-009 Full voice-loop bench and 30-min memory soak
+What:        One probe that runs the REAL live stack end to end (WAV in -> ASR-A -> Ollama LLM -> TTS -> first audio) and reports per-stage and total turn latency p50/p95, then repeats turns for 30 min while sampling peak RSS per process + system swap. This answers the D-04 gate (p50 <= 8 s, target <= 6 s) and S7 (peak <= 6.5 GB, no swap thrash).
+Requirements: NFR-004, NFR-005            Decisions/ADRs: D-04, D-07, D-10, ADR-005, ADR-013
+Docs to read: doc 03 §7 (S6/S7); doc 08 §2-3 (live path), ADR-013 in DECISIONS.md; existing spikes/{timing,memory,report,ollama_client,asr_engines,tts_engines,speech_fixtures,fixtures}.py (REUSE, do not duplicate)
+Workflow:    coach-implement; implementer = composer-2.5-fast (D-10); reviewer re-runs tests + inspects reports
+Files:       spikes/run_loop_soak.py (+ small helpers in spikes/loop.py if needed), tests/spikes/test_run_loop_soak.py, spikes/reports/S7-*.json, S6-*.json. Do NOT edit docs/DECISIONS/TASKS.
+Steps (stop and report on failure):
+  1. Code + unit tests FIRST with fake ASR/LLM/TTS engines (no models, no network). `uv run --group speech pytest tests/spikes -q` and `uv run ruff check spikes tests` green.
+  2. Live stack under test: ASR = faster-whisper base.en; LLM = qwen3:4b-instruct (primary) and qwen3:1.7b (secondary) via the already running Ollama (127.0.0.1:11434; do NOT start/stop/restart it); TTS = Kokoro. Prompt per ADR-013: system prompt + memory <= ~300 tokens, stable prefix, pre-warm the prefix once, rolling history of the last <= 4 turns, `think:false`, num_predict capped (<= 80 tokens, 1-2 spoken sentences). Models loaded sequentially is NOT required here: the live profile keeps ASR+LLM+TTS resident (that is exactly what S7 measures).
+  3. Turn latency definition: user-speech-end (WAV end) -> first TTS audio chunk ready. Record per stage: asr_s, llm_ttft_s, llm_first_sentence_s (time until first sentence boundary; start TTS on first sentence = streaming pipeline), tts_ttfa_s, total_first_audio_s; plus total_full_reply_s. Use Kokoro-synthesised input clips of 3/8/15 s from spikes/speech_fixtures (NO owner data). 10 turns per LLM for the latency report -> report p50/p95 (nearest-rank, spikes.timing).
+  4. Soak: 30 min wall clock with the 4b model, one turn every ~20 s (simulated user), sample RSS of: this process, ollama runner (process-tree lookup, as in run_llm_latency), plus system MemAvailable and swap used every 5 s. Report peak/mean per process, peak total, swap delta, turns completed, any turn > 2x p50. Add `--minutes` flag (default 30) so a 2-min smoke run works. Run the 2-min smoke run first; only then the full 30 min (in the BACKGROUND with a log file; poll it; do not block the shell).
+  5. S6 part: from existing S1 TTS reports + a short Kokoro US-voice vs UK-voice vs Piper table (RTF, TTFA, RSS) written to S6-tts-*.json (owner preference judgement is T-008 time; just emit 3 US + 3 UK sample WAVs per engine into spikes/out/s6-samples/ for the owner to listen to).
+  6. Leave no stray processes (`pgrep -af 'run_loop_soak|piper|kokoro'`), do not touch ollama serve. Final message: <= 12-line summary with the numbers.
+Out of scope: backend/ code, owner recordings, VAD, mic capture, model-quality judgement, running T-007b at the same time (CPU contention invalidates both)
+Verify:      tests green, ruff clean, reports valid JSON with p50/p95 + RSS + swap fields; 2-min smoke before 30-min run
+Depends on:  T-005          Risks: CPU contention (close nothing yourself; note `uptime` load at start); owner IDE uses ~5 GB so MemAvailable is low: report it, do not fix it
+```
+
+### Brief — T-009b Corrected full-loop run (follow-up to T-009, review findings)
+```
+T-009b Fix measurement validity of the T-009 loop probe, then re-measure
+Why:         T-009 reviewer found three validity bugs: (1) qwen3:1.7b stayed resident during the 4b soak (inflated runner RSS + swap); (2) loop.py MAX_HISTORY_TURNS=4 slides the window, so the prompt prefix changes every turn from turn 5 on => full re-prefill (4b TTFT jumps 0.8-3 s -> ~7 s) which violates ADR-013 stable-prefix; (3) the soak repeats identical clips/prompts so Ollama's prompt cache flatters TTFT (p50 0.16 s), and its "turns > 2x p50" check used a bad baseline.
+Files:       spikes/loop.py, spikes/run_loop_soak.py, tests/spikes/test_run_loop_soak.py, new reports only. No docs edits.
+Do:
+  1. Before each leg (and between 4b and 1.7b legs) unload every other model (keep_alive=0 on /api/generate, poll /api/ps until empty; reuse the unload helper from ollama_client / run_llm_latency --cold). Record `ollama ps` model list at start of each leg in the report.
+  2. History: append-only until a budget (e.g. history tokens <= ~400), then SUMMARISE-BY-TRUNCATION in blocks (drop the oldest N turns at once, rebuild prefix, and mark that turn `prefix_reset=true`) so the prefix is stable between resets. Record per turn prompt_eval_count, prompt_eval_duration, and whether prefix_reset. Report p50/p95 both over all turns and over non-reset turns.
+  3. Soak/latency inputs must NOT repeat an identical (clip, history) pair back to back: use >= 6 distinct synthesized utterances (Kokoro, spikes.speech_fixtures, 3-15 s) with varied content; the simulated user turn text must be a plausible conversation (not "Hi Sam" loops: give the system prompt a coach persona and use an utterance list of ~20 learner sentences).
+  4. Sample `/proc/vmstat` pswpin/pswpout deltas (swap thrash) and `/proc/pressure/memory` (some/full avg10 max) during the soak, plus MemAvailable and swap used at start/end. Report `swap_in_pages` and `swap_out_pages`, not just swap-used delta.
+  5. Soak criteria: compute baseline from the first 10 *non-reset* turns of the same run; flag turns > 2x that baseline; also report p50/p95 total_first_audio_s for the whole soak.
+  6. Runs: 10-turn latency leg for 4b and 1.7b (>= 20 turns each if time allows, they are ~6-10 s each), 2-min smoke, then the 30-min 4b soak in the BACKGROUND with a log (poll with short sleeps; never block). Do not stop/restart ollama serve. Note `uptime` load average and `free -m` at start of every leg.
+Verify:      tests green (`uv run --group speech pytest tests/spikes -q`), ruff clean, reports contain prompt_eval_count per turn, pswpin/pswpout, ps lists. Final message <= 12 lines with numbers.
+Depends on:  T-009          Risks: owner IDE holds ~5 GB; do not close anything, just report start MemAvailable
+```
+
+### Brief — T-009c Pipelined turn + pre-warm (D-04 verdict run)
+```
+T-009c Make the probe match the designed live path, then re-measure
+Why:         Review of T-009b: spikes/loop.py run_voice_turn waits for the FULL LLM reply (complete_turn) and only then calls tts.synth(first_sentence), so total_first_audio_s = asr + LLM_full + tts (sequential upper bound). The design (doc 08 §2, ADR-013) streams: TTS starts at the first sentence boundary while the LLM keeps generating. Also HISTORY_TOKEN_BUDGET=400 caused 42 prefix resets in 90 turns; each reset costs a cold ~400-token prefill (~7 s on 4b).
+Files:       spikes/loop.py, spikes/run_loop_soak.py, tests/spikes/test_run_loop_soak.py; new reports only; no docs edits.
+Do:
+  1. `--mode sequential|pipelined` (default pipelined). Pipelined: consume the Ollama stream; at the first sentence boundary start TTS (Kokoro, in a worker thread) while the LLM stream continues to be consumed to the end. total_first_audio_s = time from turn start to first-sentence audio READY (max(first sentence ready, ASR done) + tts_ttfa); also record total_full_reply_s and total_audio_ready_s (if the reply has >1 sentence, synthesise remaining sentences after the first, not required to be gapless). Because LLM and TTS now compete for 4 cores, report CPU contention honestly: tts_ttfa_s measured WHILE the LLM is generating. Keep sequential mode for comparison and report both.
+  2. History: HISTORY_TOKEN_BUDGET -> 900 and, on overflow, drop the oldest turns in blocks so a reset happens at most every ~6 turns. Add `--prewarm`: right after a reply finishes (while the simulated user is 'thinking' - the idle part of the 20 s soak interval), send a num_predict=1 request with the NEXT turn's prefix when the next turn would be a reset; record prewarm_s separately and exclude it from turn latency (it is off the critical path, but report its count and total CPU seconds).
+  3. Runs (one model resident at a time; unload the other via keep_alive=0, poll /api/ps): 4b and 1.7b, 12 turns each, modes sequential vs pipelined, with and without --prewarm for pipelined only; report p50/p95 of total_first_audio_s for (all turns, non-reset turns), TTS ttfa under contention, prefix resets. Then a 15-minute pipelined+prewarm 4b soak in the BACKGROUND (log file, short polls), 1 turn / ~20 s, capture vmstat swap in/out, PSI, peak RSS self/runner/total, MemAvailable+swap start/end. Do a 2-min smoke first.
+  4. Tests first with fakes (no models); `uv run --group speech pytest tests/spikes -q` and `uv run ruff check spikes tests` green. Do not stop/restart ollama serve (API unload only). Only 127.0.0.1:11434. Do not touch evals/. Leave existing reports untouched.
+Verify:      new reports contain mode, prewarm flag, per-turn prompt_eval_count, prefix_reset, tts_ttfa under contention; final message <= 12 lines with numbers
+Depends on:  T-009b          Risks: IDE/browsers hold ~5 GB so MemAvailable is low: report it at start, do not fix it
+```
+
+### Brief — T-007b S3 detector+classifier eval (LLM-only baseline)
+```
+T-007b S3 eval runner on evals/gold_gec.jsonl
+What:        Measure how well a local LLM alone detects and classifies grammar errors on the gold set, with a precision-first "confirmed" tier. Output: spikes/reports/S3-gec-*.json + a <=15-line summary. Pass criterion (doc 03 §7): precision >= 85% on the confirmed tier (NFR-007), with recall reported honestly.
+Requirements: FR-030, NFR-007            Decisions/ADRs: ADR-004, ADR-013, D-10
+Docs to read: doc 08 §4/§4.1 (edit + classification contract), doc 05 §3.1; evals/README.md, spikes/gold_gec.py, spikes/ollama_client.py, spikes/wer.py
+Workflow:    coach-implement; implementer = composer-2.5-fast (D-10); reviewer re-runs tests and spot-checks FPs/FNs
+Files:       spikes/run_gec_eval.py, spikes/gec_metrics.py (pure functions), tests/spikes/test_gec_metrics.py + test_run_gec_eval.py (fake LLM), spikes/reports/S3-gec-*.json. No docs/evals edits.
+Do:
+  1. Metrics first (pure, unit-tested, no models): sentence-level (flagged vs label!=correct/acceptable -> precision, recall, F1, false-positive rate on `correct` and on `acceptable` separately); edit-level (match gold edit if char spans overlap AND replacement text equal after normalisation; also a lenient overlap-only match) -> precision/recall; category accuracy on matched edits (macro + per category); invalid-output rate (JSON/schema/offset errors).
+  2. Detector prompt per doc 08 §4.1: Ollama `format` JSON schema, `think:false`, temperature 0 for pass 1; output edits [{original, replacement, category (enum from evals/gec_taxonomy.json), confidence 0-1}] and instruction to return [] when unsure or when usage is acceptable (British/American, contractions, spoken fragments). Locate spans in code (find `original` in sentence; reject if not found/ambiguous; code, not LLM, computes offsets). Stable system prefix (ADR-013), short sentences only per request.
+  3. Confirmed tier (code, deterministic): an edit is `confirmed` if it appears (same original span and same category) in >= 2 of 3 samples (temp 0 plus two at temp 0.5), after validation; otherwise `suspected`. Report metrics for suspected+confirmed and for confirmed only. Also report with a confidence threshold sweep (0.5/0.7/0.9) for the pass-1 sample.
+  4. Models: qwen3:4b-instruct (primary, 3 samples) and qwen3:1.7b (1 sample at temp 0, for comparison). One model resident at a time (unload other via keep_alive=0, poll /api/ps before each leg). Do not stop/restart ollama serve. A 10-sentence smoke first, then the full 150 in the BACKGROUND with a log file and checkpointing per sentence (resumable); poll with short sleeps, never one long blocking command.
+  5. Include error analysis in the report: list of the false positives on `correct`/`acceptable` rows (id, text, flagged edit) and the 10 most common missed gold edits by category.
+Out of scope: GEC ONNX models (follow-up if LLM-only misses the bar), editing gold labels (report suspected label errors by id instead), pronunciation, UI, backend/
+Verify:      tests green (`uv run --group speech pytest tests/spikes -q`), ruff clean, report valid JSON with the metrics above; no stray processes after
+Depends on:  T-007a (done), T-009c (done, CPU idle)          Risks: gold labels are agent-written v0 (~8% bad in spot check) so precision is a lower bound; 3 samples x 150 on 4b is ~40 min
+```
+
+### Brief — T-007c S3 redo with diff-derived edits
+```
+T-007c S3 detector redo (doc 08 §4 stages 4-5 done properly)
+Why:         T-007b review: the JSON-edit prompt made qwen3:4b return the whole sentence as original/replacement, so span/category metrics are meaningless; 1.7b returned [] always; the 4b flags 6/20 acceptable (British/informal) sentences ("in hospital", "different to", "on the underground", "Kinda busy"). Sentence-level P/R (0.94/0.90) is valid and is the baseline to beat or match.
+Files:       spikes/run_gec_eval.py, spikes/gec_metrics.py, new spikes/gec_diff.py (pure), tests (fake LLM), new reports only. Do not edit evals/gold_gec.jsonl, docs/, TASKS/HANDOFF/STATUS/DECISIONS.
+Do:
+  1. gec_diff.py (pure, unit-tested): token-level difflib alignment of (text, corrected) -> minimal edits [{start,end,original,replacement,op:M|R|U}] with char offsets, adjacent changed tokens merged, punctuation/case-only changes flagged `style`. Apply it to GOLD (text, corrected) as well to get canonical gold edits; map each canonical gold edit to the category of the overlapping hand-labelled gold edit (so differing span encodings no longer matter). Strict match = same canonical (original,replacement) after normalisation.
+  2. Stage A corrector (LLM, think:false, temp 0 + 2 samples at temp 0.5): prompt returns {"corrected": "<sentence>"} with minimal changes only; explicit rules: keep British and American variants as-is, keep contractions/informal spoken forms ("kinda", "gonna", "No worries"), do not rephrase for style, return the sentence unchanged if it is acceptable. Stable system prefix (ADR-013).
+  3. Stage B classifier (LLM, per edit, JSON schema enum = taxonomy ids + "no_error"): input sentence + code-derived edit; "no_error" for dialect/style/ASR-artefact; max 25 words explanation optional. Edits classified no_error are dropped (and counted).
+  4. Confirmed tier: edit present in >= 2/3 corrector samples AND classifier != no_error AND edit not `style`. Report sentence-level, edit-level strict + lenient (lenient = char overlap AND same category family), category accuracy on strict matches (overall + per category), FPR on `correct` and on `acceptable` separately, invalid-output rate, for ALL and CONFIRMED tiers. Compare with T-007b sentence-level numbers.
+  5. Models: qwen3:4b-instruct (3 corrector samples + classifier) full 150; qwen3:1.7b same pipeline, 1 sample (rewrite style should work where JSON edits did not). One model resident at a time (unload via keep_alive=0, poll /api/ps). Never stop/restart ollama serve; 127.0.0.1:11434 only. Fakes-first tests green, 10-sentence smoke, then full run in the BACKGROUND with a log and per-sentence checkpoints (resumable); short polls only.
+  6. Error analysis in report: all confirmed-tier FPs (id,text,edit,category), 10 most common missed gold edits by category, and any rows where gold looks wrong (report by id; do NOT edit gold).
+Pass bar:    confirmed-tier EDIT precision >= 85% (NFR-007), report recall honestly; acceptable FPR should drop below 15% or explain why not
+Verify:      `uv run --group speech pytest tests/spikes -q` green, ruff clean, valid JSON report, no stray processes; final message <= 15 lines with numbers
+Depends on:  T-007b          Risks: difflib on short sentences may split one human edit into two (merge rule); gold v0 still agent-labelled
+```
+
+### Brief — T-007d Classifier replacement (reuse cached corrector samples)
+```
+T-007d S3 classifier fix
+Why:         T-007c diagnosis (from spikes/out/gec_eval_checkpoint-qwen3_4b-instruct.json): the corrector+diff stage works (85/100 gold-incorrect sentences flagged by >=2/3 samples; 2/50 guard rows flagged) but the per-edit classifier (a) returned `no_error` for 73/91 edits with false reasoning (e.g. "meet is correct in past tense") and (b) only ever emitted M:VERB / M:PREP, i.e. it does not understand ERRANT op prefixes. Its veto destroyed recall (0.17) and category accuracy (~0.06).
+Files:       spikes/run_gec_eval.py, spikes/gec_metrics.py, spikes/gec_diff.py (add op/type helpers), tests (fake LLM), new reports only. Do not edit gold, docs/, TASKS/HANDOFF/STATUS/DECISIONS.
+Do:
+  1. Code derives the OP (M missing / R replacement / U unnecessary) from the diff; the LLM is asked ONLY for the TYPE from a short list: VERB:TENSE, VERB:SVA, VERB:FORM, VERB (missing/extra verb), DET, PREP, NOUN:NUM, WO, ADJ/ADV, OTHER (derive from evals/gec_taxonomy.json by stripping op prefixes; keep mapping in code; final category id = op + ":" + type, falling back to R:OTHER if the combination is not in the taxonomy). Prompt: show FULL original sentence, FULL corrected sentence, and the edit, plus 8-10 few-shot examples (written fresh, NOT from evals/gold_gec.jsonl). Constrained JSON schema enum.
+  2. Remove the `no_error` veto from the default path. Optional dialect guard: a small deterministic allow-list (e.g. "different to", "in hospital", "on the underground", spoken informal forms) may demote an edit to `suspected`; keep it tiny and report how often it fires. Optional second variant `--veto` that lets the classifier answer a yes/no 'is the ORIGINAL acceptable English?' and report it separately (do not make it default).
+  3. REUSE cached corrector samples from the existing checkpoints in spikes/out/ (do not re-run the corrector for 4b; for 1.7b reuse its checkpoint too). Only classifier calls are new (~90-130 calls, short). Verify the checkpoint format is reused read-only (copy to a new checkpoint file for the new run).
+  4. Report for 4b and 1.7b: confirmed and all-tier sentence P/R, edit strict + lenient P/R, category accuracy (overall + per category), FPR on correct and acceptable, number of edits dropped, invalid-output rate. Compare with T-007b and T-007c numbers in one table. Also report CORRECTOR-ONLY sentence P/R (no classifier) as the ceiling.
+  5. Fakes-first tests green (`uv run --group speech pytest tests/spikes -q`), ruff clean; 10-sentence smoke; full run in the BACKGROUND with log + checkpoint; short polls; one model resident; keep_alive=0 unload at end; never touch ollama serve. Final message <= 15 lines.
+Pass bar:    confirmed-tier edit precision >= 85% with edit recall >= 60%; category accuracy on strict matches >= 60% (if lower, list the confusion pairs); report honestly otherwise
+Depends on:  T-007c          Risks: diff-vs-gold span encodings (gec_008/015/023/024/025 suspected): list mismatches by id, do not edit gold
+```
+
+### Brief — T-007a Gold GEC set v0
+```
+T-007a Gold GEC set v0
+What:        150 hand-labelled learner-style sentences with gold edits, in a validated JSONL, so T-007b can measure detector precision/recall and classifier accuracy. DATA + validator only: no model calls, no Ollama, no heavy CPU (T-009 is measuring latency at the same time).
+Requirements: FR-030, NFR-007            Decisions/ADRs: ADR-004, ADR-007, D-10
+Docs to read: doc 05 §3.1 and §4 (precision-first, ERRANT-style taxonomy), doc 08 §4/§4.1 (edit + classification contract), doc 12 §2 (gold sets)
+Workflow:    coach-implement + coach-learning-design (labels); implementer = composer-2.5-fast (D-10); reviewer spot-checks 30 rows
+Files:       evals/gold_gec.jsonl, evals/gec_taxonomy.json, evals/README.md (<= 30 lines: schema, provenance, how to add owner rows), spikes/gold_gec.py (loader + validator), tests/spikes/test_gold_gec.py. No docs/DECISIONS/TASKS edits.
+Content rules:
+  - 150 rows: ~100 with 1-2 errors, ~30 fully correct (guards false positives; most important for precision), ~20 "tricky/acceptable" (British vs American usage, informal contractions, fragments in speech, "gonna", valid but unusual) that a good detector must NOT flag.
+  - Spoken-style, 6-25 words, A2-B2 learner mistakes typical of South-Asian and general L1 learners (articles, prepositions, tense, subject-verb agreement, plural/uncountable, word order, missing/extra word, wrong word form, "do/does" questions, conditionals). Write them yourself (original text; do NOT copy copyrighted corpora; no network).
+  - Row schema: {id, text, source:"agent_synthetic_v0", label:"incorrect|correct|acceptable", edits:[{start,end,original,replacement,category}], corrected, notes?}. start/end are char offsets into text. `corrected` must equal text with edits applied.
+  - Categories: define ~14 ERRANT-style ids in evals/gec_taxonomy.json (e.g. R:VERB:TENSE, R:VERB:SVA, M:DET, U:DET, R:DET, R:PREP, M:PREP, U:PREP, R:NOUN:NUM, R:WO, M:VERB, R:VERB:FORM, R:ADJ/ADV, R:OTHER) with a one-line description + example each. Every edit category must be in the taxonomy; roughly balanced (no category < 5 edits among the top 10).
+  - Validator checks: unique ids, offsets valid and original == text[start:end], applying edits yields `corrected`, label consistency (correct/acceptable => no edits), category in taxonomy, counts per label and per category printed by `uv run python -m spikes.gold_gec --stats`.
+Verify:      `uv run pytest tests/spikes/test_gold_gec.py -q` green; `uv run ruff check spikes tests`; `uv run python -m spikes.gold_gec --stats` prints counts matching the content rules; whole run under 1 min
+Depends on:  T-004          Risks: synthetic text under-represents real learner speech; labelled "v0 synthetic" so owner/own-recording rows can replace it. Labels are agent-written => reviewer spot-check required before S3 results count
+```
+
+## Phase 1+ (not yet broken down)
+P1 task list is generated at **T-012**. Expected epics: app skeleton & DB · ModelManager · voice loop · conversation engine · analysis pipeline (ASR-B, GEC, classify, fluency) · learner service v1 · review builder · UI (setup, onboarding, conversation, review, history, settings) · eval harness · offline/security tests.

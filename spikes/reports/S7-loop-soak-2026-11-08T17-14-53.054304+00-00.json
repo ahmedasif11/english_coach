@@ -1,0 +1,202 @@
+{
+  "created_at": "2026-11-08T17:14:53.054304+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "soak_minutes=15.0; mode=pipelined; prewarm=True; interval_s=20.0; T-009c",
+  "results": [
+    {
+      "baseline_p50_total_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 4.300143626998761
+      },
+      "baseline_source": "first_10_non_reset_turns",
+      "latency_summary_all_turns": {
+        "asr_s": {
+          "p50": 0.6483303610002622,
+          "p95": 3.941535895006382
+        },
+        "llm_first_sentence_s": {
+          "p50": 2.641917764005484,
+          "p95": 4.824381603000802
+        },
+        "llm_ttft_s": {
+          "p50": 2.451834367006086,
+          "p95": 4.495838939998066
+        },
+        "total_audio_ready_s": {
+          "p50": 14.922030031986651,
+          "p95": 24.057190211009583
+        },
+        "total_first_audio_s": {
+          "p50": 4.744295873999363,
+          "p95": 9.535597908994532
+        },
+        "total_full_reply_s": {
+          "p50": 8.761867881999933,
+          "p95": 15.892828169002314
+        },
+        "tts_ttfa_s": {
+          "p50": 1.3153722870047204,
+          "p95": 1.5631320710090222
+        }
+      },
+      "latency_summary_non_reset_turns": {
+        "asr_s": {
+          "p50": 0.6452550889953272,
+          "p95": 3.941535895006382
+        },
+        "llm_first_sentence_s": {
+          "p50": 2.652940467989538,
+          "p95": 4.824381603000802
+        },
+        "llm_ttft_s": {
+          "p50": 2.5178311610070523,
+          "p95": 4.495838939998066
+        },
+        "total_audio_ready_s": {
+          "p50": 14.922030031986651,
+          "p95": 24.057190211009583
+        },
+        "total_first_audio_s": {
+          "p50": 4.744295873999363,
+          "p95": 8.879759101997479
+        },
+        "total_full_reply_s": {
+          "p50": 8.761867881999933,
+          "p95": 15.892828169002314
+        },
+        "tts_ttfa_s": {
+          "p50": 1.2903322869969998,
+          "p95": 2.2122202680038754
+        }
+      },
+      "leg_context": {
+        "load_avg_15m": {
+          "measurement_label": "measured",
+          "value": 3.70166015625
+        },
+        "load_avg_1m": {
+          "measurement_label": "measured",
+          "value": 0.93798828125
+        },
+        "load_avg_5m": {
+          "measurement_label": "measured",
+          "value": 3.15771484375
+        },
+        "mem_available_mb": {
+          "measurement_label": "measured",
+          "value": 7853.953125
+        },
+        "ollama_loaded_models": {
+          "measurement_label": "measured",
+          "value": []
+        },
+        "swap_used_mb": {
+          "measurement_label": "measured",
+          "value": 2561.25390625
+        }
+      },
+      "memory": {
+        "mean_runner_rss_mb": {
+          "measurement_label": "measured",
+          "value": 3421.0849982923496
+        },
+        "mean_self_rss_mb": {
+          "measurement_label": "measured",
+          "value": 1353.0595969945355
+        },
+        "mem_available_start_mb": {
+          "measurement_label": "measured",
+          "value": 6929.00390625
+        },
+        "memory_pressure_full_avg10_max": {
+          "measurement_label": "measured",
+          "value": 0.0
+        },
+        "memory_pressure_some_avg10_max": {
+          "measurement_label": "measured",
+          "value": 0.0
+        },
+        "peak_runner_rss_mb": {
+          "measurement_label": "measured",
+          "value": 3859.62109375
+        },
+        "peak_self_rss_mb": {
+          "measurement_label": "measured",
+          "value": 1709.8828125
+        },
+        "peak_total_rss_mb": {
+          "measurement_label": "measured",
+          "value": 5523.37109375
+        },
+        "swap_delta_mb": {
+          "measurement_label": "measured",
+          "value": -31.94921875
+        },
+        "swap_in_pages": {
+          "measurement_label": "measured",
+          "value": 6243
+        },
+        "swap_out_pages": {
+          "measurement_label": "measured",
+          "value": 0
+        },
+        "swap_used_mb_end": {
+          "measurement_label": "measured",
+          "value": 2532.3671875
+        },
+        "swap_used_mb_start": {
+          "measurement_label": "measured",
+          "value": 2564.31640625
+        }
+      },
+      "minutes": 15.0,
+      "mode": "pipelined",
+      "model": "qwen3:4b-instruct",
+      "prefix_reset_count": 5,
+      "prewarm": true,
+      "prewarm_count": 4,
+      "prewarm_total_s": {
+        "measurement_label": "measured",
+        "value": 46.38795749000565
+      },
+      "turns_completed": 41,
+      "turns_over_2x_p50": [
+        {
+          "prefix_reset": true,
+          "total_first_audio_s": 21.567381019995082,
+          "turn": 22
+        },
+        {
+          "prefix_reset": true,
+          "total_first_audio_s": 10.613498319988139,
+          "turn": 29
+        },
+        {
+          "prefix_reset": false,
+          "total_first_audio_s": 9.535597908994532,
+          "turn": 40
+        },
+        {
+          "prefix_reset": false,
+          "total_first_audio_s": 8.879759101997479,
+          "turn": 41
+        }
+      ]
+    }
+  ],
+  "spike_id": "S7-loop-soak",
+  "system_memory": {
+    "start": {
+      "available_mb": 8556.71484375,
+      "measurement_label": "measured",
+      "swap_used_mb": 2560.07421875,
+      "total_mb": 15219.40625
+    }
+  }
+}

@@ -1,0 +1,512 @@
+{
+  "created_at": "2026-11-08T16:04:26.003348+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "turns_per_model=10; target_p50<=6.0s; T-009b",
+  "results": [
+    {
+      "qwen3:1.7b": {
+        "leg_context": {
+          "load_avg_15m": {
+            "measurement_label": "measured",
+            "value": 2.1748046875
+          },
+          "load_avg_1m": {
+            "measurement_label": "measured",
+            "value": 4.513671875
+          },
+          "load_avg_5m": {
+            "measurement_label": "measured",
+            "value": 2.755859375
+          },
+          "mem_available_mb": {
+            "measurement_label": "measured",
+            "value": 4205.06640625
+          },
+          "ollama_loaded_models": {
+            "measurement_label": "measured",
+            "value": []
+          },
+          "swap_used_mb": {
+            "measurement_label": "measured",
+            "value": 2679.3515625
+          }
+        },
+        "prefix_reset_count": 2,
+        "summary_all_turns": {
+          "asr_s": {
+            "p50": 0.6658801910016336,
+            "p95": 1.2028740380046656
+          },
+          "llm_first_sentence_s": {
+            "p50": 1.4539431579978555,
+            "p95": 3.4822249170028954
+          },
+          "llm_ttft_s": {
+            "p50": 1.0612287779949838,
+            "p95": 2.847361230997194
+          },
+          "total_first_audio_s": {
+            "p50": 5.700343648000853,
+            "p95": 9.849342034001893
+          },
+          "total_full_reply_s": {
+            "p50": 4.078837599998224,
+            "p95": 6.513295291995746
+          },
+          "tts_ttfa_s": {
+            "p50": 1.0374949599936372,
+            "p95": 5.720891887001926
+          }
+        },
+        "summary_non_reset_turns": {
+          "asr_s": {
+            "p50": 0.6658801910016336,
+            "p95": 1.2028740380046656
+          },
+          "llm_first_sentence_s": {
+            "p50": 1.4254871569937677,
+            "p95": 3.4822249170028954
+          },
+          "llm_ttft_s": {
+            "p50": 1.044594685001357,
+            "p95": 1.3628929359983886
+          },
+          "total_first_audio_s": {
+            "p50": 5.700343648000853,
+            "p95": 9.849342034001893
+          },
+          "total_full_reply_s": {
+            "p50": 4.078837599998224,
+            "p95": 5.979429623002943
+          },
+          "tts_ttfa_s": {
+            "p50": 1.0374949599936372,
+            "p95": 5.720891887001926
+          }
+        },
+        "turns": [
+          {
+            "asr_s": 0.7701673730043694,
+            "clip_duration_s": 10.8,
+            "clip_id": "asr_speech_10s.wav",
+            "first_sentence": "You can start with something like, \"Hi there!",
+            "llm_first_sentence_s": 1.0050264649980818,
+            "llm_ttft_s": 0.6093705329985823,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 124,
+            "prompt_eval_duration_ns": 602638000,
+            "total_first_audio_s": 5.454756658000406,
+            "total_full_reply_s": 3.605762733008305,
+            "tts_ttfa_s": 1.8441622190002818
+          },
+          {
+            "asr_s": 0.6407779380024294,
+            "clip_duration_s": 8.64,
+            "clip_id": "asr_speech_8s.wav",
+            "first_sentence": "You can ask follow-up questions like, \"What do you like most about cooking?\" or \"What's your favorite part of walking in the park?\" And if you missed a deadline, you could say, \"I'm sorry I missed the deadline\u2014what did you think about it?\"",
+            "llm_first_sentence_s": 3.4822249170028954,
+            "llm_ttft_s": 1.044594685001357,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 217,
+            "prompt_eval_duration_ns": 1037728000,
+            "total_first_audio_s": 9.849342034001893,
+            "total_full_reply_s": 4.123002855005325,
+            "tts_ttfa_s": 5.720891887001926
+          },
+          {
+            "asr_s": 0.6658801910016336,
+            "clip_duration_s": 8.64,
+            "clip_id": "asr_speech_8s.wav",
+            "first_sentence": "You can ask follow-up questions like, \"What do you think about cooking?\" or \"How do you like walking in the park?\" And if you missed a deadline, you could say, \"I'm sorry I missed the deadline\u2014what did you think about it?\"",
+            "llm_first_sentence_s": 3.41295740899659,
+            "llm_ttft_s": 1.0612287779949838,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 311,
+            "prompt_eval_duration_ns": 1054141000,
+            "total_first_audio_s": 9.340320095994684,
+            "total_full_reply_s": 4.078837599998224,
+            "tts_ttfa_s": 5.254295901999285
+          },
+          {
+            "asr_s": 1.193057240001508,
+            "clip_duration_s": 14.9359375,
+            "clip_id": "asr_speech_15s.wav",
+            "first_sentence": "You can start with something like, \"Hi there!",
+            "llm_first_sentence_s": 1.7206831479998073,
+            "llm_ttft_s": 1.2927764849955565,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 424,
+            "prompt_eval_duration_ns": 1284368000,
+            "total_first_audio_s": 7.801425673998892,
+            "total_full_reply_s": 5.979429623002943,
+            "tts_ttfa_s": 1.8172065879989532
+          },
+          {
+            "asr_s": 1.1931593010012875,
+            "clip_duration_s": 14.9359375,
+            "clip_id": "asr_speech_15s.wav",
+            "first_sentence": "You can start with a simple greeting like, \"Hi there!",
+            "llm_first_sentence_s": 3.363829026995518,
+            "llm_ttft_s": 2.847361230997194,
+            "measurement_label": "measured",
+            "prefix_reset": true,
+            "prompt_eval_count": 371,
+            "prompt_eval_duration_ns": 2804545000,
+            "total_first_audio_s": 8.167724796003313,
+            "total_full_reply_s": 6.513295291995746,
+            "tts_ttfa_s": 1.6513909659988713
+          },
+          {
+            "asr_s": 0.6809209519997239,
+            "clip_duration_s": 10.8,
+            "clip_id": "asr_speech_10s.wav",
+            "first_sentence": "You can say, \"Hi there!",
+            "llm_first_sentence_s": 1.4254871569937677,
+            "llm_ttft_s": 1.1264659730004496,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 470,
+            "prompt_eval_duration_ns": 1117174000,
+            "total_first_audio_s": 5.885865894997551,
+            "total_full_reply_s": 4.844049109997286,
+            "tts_ttfa_s": 1.0374949599936372
+          },
+          {
+            "asr_s": 0.5602581989951432,
+            "clip_duration_s": 2.8373125,
+            "clip_id": "asr_speech_3s.wav",
+            "first_sentence": "Hi there!",
+            "llm_first_sentence_s": 2.5234503190004034,
+            "llm_ttft_s": 2.432789619997493,
+            "measurement_label": "measured",
+            "prefix_reset": true,
+            "prompt_eval_count": 325,
+            "prompt_eval_duration_ns": 2387281000,
+            "total_first_audio_s": 4.778493489000539,
+            "total_full_reply_s": 4.0609781079911045,
+            "tts_ttfa_s": 0.7135377320009866
+          },
+          {
+            "asr_s": 0.5497436799996649,
+            "clip_duration_s": 2.8373125,
+            "clip_id": "asr_speech_3s.wav",
+            "first_sentence": "Hi there!",
+            "llm_first_sentence_s": 0.7632159709974076,
+            "llm_ttft_s": 0.6782424109987915,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 367,
+            "prompt_eval_duration_ns": 670327000,
+            "total_first_audio_s": 3.232999075000407,
+            "total_full_reply_s": 2.2955470369925024,
+            "tts_ttfa_s": 0.932689957000548
+          },
+          {
+            "asr_s": 0.5991776439987007,
+            "clip_duration_s": 5.718,
+            "clip_id": "asr_speech_6s.wav",
+            "first_sentence": "Hi there!",
+            "llm_first_sentence_s": 0.8095170829983545,
+            "llm_ttft_s": 0.7246658369986108,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 419,
+            "prompt_eval_duration_ns": 716486000,
+            "total_first_audio_s": 4.246936502997414,
+            "total_full_reply_s": 3.3548407519920147,
+            "tts_ttfa_s": 0.8878258210024796
+          },
+          {
+            "asr_s": 1.2028740380046656,
+            "clip_duration_s": 14.9359375,
+            "clip_id": "asr_speech_15s.wav",
+            "first_sentence": "Hi there!",
+            "llm_first_sentence_s": 1.4539431579978555,
+            "llm_ttft_s": 1.3628929359983886,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 524,
+            "prompt_eval_duration_ns": 1353264000,
+            "total_first_audio_s": 5.700343648000853,
+            "total_full_reply_s": 4.800200211007905,
+            "tts_ttfa_s": 0.896006845003285
+          }
+        ]
+      },
+      "qwen3:4b-instruct": {
+        "leg_context": {
+          "load_avg_15m": {
+            "measurement_label": "measured",
+            "value": 1.89208984375
+          },
+          "load_avg_1m": {
+            "measurement_label": "measured",
+            "value": 3.162109375
+          },
+          "load_avg_5m": {
+            "measurement_label": "measured",
+            "value": 1.99609375
+          },
+          "mem_available_mb": {
+            "measurement_label": "measured",
+            "value": 7280.32421875
+          },
+          "ollama_loaded_models": {
+            "measurement_label": "measured",
+            "value": []
+          },
+          "swap_used_mb": {
+            "measurement_label": "measured",
+            "value": 2513.51953125
+          }
+        },
+        "prefix_reset_count": 3,
+        "summary_all_turns": {
+          "asr_s": {
+            "p50": 0.6379628449940355,
+            "p95": 4.7913859260006575
+          },
+          "llm_first_sentence_s": {
+            "p50": 2.6611279610006022,
+            "p95": 7.258044491005421
+          },
+          "llm_ttft_s": {
+            "p50": 2.1874024079952505,
+            "p95": 7.1011315130017465
+          },
+          "total_first_audio_s": {
+            "p50": 7.697351172995695,
+            "p95": 16.990531561001262
+          },
+          "total_full_reply_s": {
+            "p50": 6.687026570005401,
+            "p95": 16.21593822700379
+          },
+          "tts_ttfa_s": {
+            "p50": 0.8135574370026006,
+            "p95": 1.4738328629973694
+          }
+        },
+        "summary_non_reset_turns": {
+          "asr_s": {
+            "p50": 0.6568625699947006,
+            "p95": 1.2614670420007315
+          },
+          "llm_first_sentence_s": {
+            "p50": 2.491591587997391,
+            "p95": 2.8083358479998424
+          },
+          "llm_ttft_s": {
+            "p50": 2.1662162709981203,
+            "p95": 2.5730888469988713
+          },
+          "total_first_audio_s": {
+            "p50": 7.328535844004364,
+            "p95": 8.339232678998087
+          },
+          "total_full_reply_s": {
+            "p50": 6.666742550994968,
+            "p95": 7.247519189993909
+          },
+          "tts_ttfa_s": {
+            "p50": 0.9899040649979725,
+            "p95": 1.4738328629973694
+          }
+        },
+        "turns": [
+          {
+            "asr_s": 0.7626213010007632,
+            "clip_duration_s": 5.4,
+            "clip_id": "asr_speech_5s.wav",
+            "first_sentence": "That's great!",
+            "llm_first_sentence_s": 1.1600515889949747,
+            "llm_ttft_s": 0.9154377989980276,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 102,
+            "prompt_eval_duration_ns": 910164000,
+            "total_first_audio_s": 6.309970592999889,
+            "total_full_reply_s": 5.252925970999058,
+            "tts_ttfa_s": 1.0547206639967044
+          },
+          {
+            "asr_s": 0.6568625699947006,
+            "clip_duration_s": 8.64,
+            "clip_id": "asr_speech_8s.wav",
+            "first_sentence": "That\u2019s a great thing you did!",
+            "llm_first_sentence_s": 2.7308408609969774,
+            "llm_ttft_s": 2.1502535109975724,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 182,
+            "prompt_eval_duration_ns": 2144829000,
+            "total_first_audio_s": 7.697351172995695,
+            "total_full_reply_s": 6.666742550994968,
+            "tts_ttfa_s": 1.0261673599961796
+          },
+          {
+            "asr_s": 0.6202709790013614,
+            "clip_duration_s": 8.64,
+            "clip_id": "asr_speech_8s.wav",
+            "first_sentence": "That\u2019s a great thing you did!",
+            "llm_first_sentence_s": 2.8083358479998424,
+            "llm_ttft_s": 2.1874024079952505,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 265,
+            "prompt_eval_duration_ns": 2179867000,
+            "total_first_audio_s": 8.339232678998087,
+            "total_full_reply_s": 6.862711681002111,
+            "tts_ttfa_s": 1.4738328629973694
+          },
+          {
+            "asr_s": 0.6210015000033309,
+            "clip_duration_s": 5.718,
+            "clip_id": "asr_speech_6s.wav",
+            "first_sentence": "Of course!",
+            "llm_first_sentence_s": 2.342567384002905,
+            "llm_ttft_s": 2.1662162709981203,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 338,
+            "prompt_eval_duration_ns": 2156330000,
+            "total_first_audio_s": 7.304972452999209,
+            "total_full_reply_s": 6.310569958004635,
+            "tts_ttfa_s": 0.9899040649979725
+          },
+          {
+            "asr_s": 1.2614670420007315,
+            "clip_duration_s": 14.9359375,
+            "clip_id": "asr_speech_15s.wav",
+            "first_sentence": "Hi!",
+            "llm_first_sentence_s": 2.6611279610006022,
+            "llm_ttft_s": 2.5730888469988713,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 437,
+            "prompt_eval_duration_ns": 2566770000,
+            "total_first_audio_s": 7.328535844004364,
+            "total_full_reply_s": 6.687026570005401,
+            "tts_ttfa_s": 0.6370817619972513
+          },
+          {
+            "asr_s": 4.7913859260006575,
+            "clip_duration_s": 12.6525625,
+            "clip_id": "asr_speech_12s.wav",
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 7.258044491005421,
+            "llm_ttft_s": 7.079915027999959,
+            "measurement_label": "measured",
+            "prefix_reset": true,
+            "prompt_eval_count": 363,
+            "prompt_eval_duration_ns": 7029855000,
+            "total_first_audio_s": 16.990531561001262,
+            "total_full_reply_s": 16.21593822700379,
+            "tts_ttfa_s": 0.7701800089998869
+          },
+          {
+            "asr_s": 0.6893668470002012,
+            "clip_duration_s": 10.8,
+            "clip_id": "asr_speech_10s.wav",
+            "first_sentence": "Hi!",
+            "llm_first_sentence_s": 2.491591587997391,
+            "llm_ttft_s": 2.402688024994859,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 454,
+            "prompt_eval_duration_ns": 2395088000,
+            "total_first_audio_s": 8.06528803499532,
+            "total_full_reply_s": 7.247519189993909,
+            "tts_ttfa_s": 0.8135574370026006
+          },
+          {
+            "asr_s": 0.6285981780019938,
+            "clip_duration_s": 5.718,
+            "clip_id": "asr_speech_6s.wav",
+            "first_sentence": "Hi!",
+            "llm_first_sentence_s": 7.191442706003727,
+            "llm_ttft_s": 7.1011315130017465,
+            "measurement_label": "measured",
+            "prefix_reset": true,
+            "prompt_eval_count": 377,
+            "prompt_eval_duration_ns": 7049294000,
+            "total_first_audio_s": 12.038192470005015,
+            "total_full_reply_s": 11.380505266999535,
+            "tts_ttfa_s": 0.653540792001877
+          },
+          {
+            "asr_s": 0.6189183500027866,
+            "clip_duration_s": 5.4,
+            "clip_id": "asr_speech_5s.wav",
+            "first_sentence": "Hi!",
+            "llm_first_sentence_s": 2.1054469110022183,
+            "llm_ttft_s": 2.0146783700038213,
+            "measurement_label": "measured",
+            "prefix_reset": false,
+            "prompt_eval_count": 447,
+            "prompt_eval_duration_ns": 2007320000,
+            "total_first_audio_s": 7.214340421000088,
+            "total_full_reply_s": 6.559992113005137,
+            "tts_ttfa_s": 0.6522881359996973
+          },
+          {
+            "asr_s": 0.6379628449940355,
+            "clip_duration_s": 5.718,
+            "clip_id": "asr_speech_6s.wav",
+            "first_sentence": "Hi!",
+            "llm_first_sentence_s": 6.20909145999758,
+            "llm_ttft_s": 6.1206633129986585,
+            "measurement_label": "measured",
+            "prefix_reset": true,
+            "prompt_eval_count": 327,
+            "prompt_eval_duration_ns": 6024247000,
+            "total_first_audio_s": 11.328118113000528,
+            "total_full_reply_s": 10.472479535994353,
+            "tts_ttfa_s": 0.8513081490018521
+          }
+        ]
+      }
+    }
+  ],
+  "spike_id": "S6-loop-latency",
+  "system_memory": {
+    "leg": {
+      "load_avg_15m": {
+        "measurement_label": "measured",
+        "value": 1.7353515625
+      },
+      "load_avg_1m": {
+        "measurement_label": "measured",
+        "value": 1.064453125
+      },
+      "load_avg_5m": {
+        "measurement_label": "measured",
+        "value": 1.5048828125
+      },
+      "mem_available_mb": {
+        "measurement_label": "measured",
+        "value": 7799.03125
+      },
+      "swap_used_mb": {
+        "measurement_label": "measured",
+        "value": 2513.9453125
+      }
+    },
+    "start": {
+      "available_mb": 7799.03125,
+      "measurement_label": "measured",
+      "swap_used_mb": 2513.9453125,
+      "total_mb": 15219.40625
+    }
+  }
+}

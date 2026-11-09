@@ -1,0 +1,14 @@
+---
+description: Rules for curated learning content (concept cards, exercises, taxonomy) and mastery configuration
+globs: content/**/*.yaml,content/**/*.md,config/mastery.yaml
+alwaysApply: false
+---
+
+# Learning content & mastery config
+
+- Follow the card schema in `docs/05-learning-methodology.md` §13 and the mastery rules in §6. Do not change numbers without a DECISIONS entry (D-09).
+- Cards are **curated**: no grammar rule may be invented by runtime LLMs. New cards start `reviewed_by_owner: false` and are not used for mastery until the owner reviews them.
+- Every example must be a natural sentence; every "incorrect" example needs `fix` and a one-line `why`. Prefer examples from the learner's goals/interests.
+- Exercise items must pass the deterministic guards (unique key, correct sentence has zero GEC edits, incorrect sentence has the intended edit, no answer leakage).
+- Concept IDs follow `domain.group.name`; never rename a published ID (add `deprecated_by`).
+- Run `scripts/validate_content` (when it exists) before finishing.

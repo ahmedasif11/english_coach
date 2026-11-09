@@ -1,0 +1,289 @@
+{
+  "created_at": "2026-11-08T12:51:39.854505+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "engine=kokoro-bf_emma; load_s=1.105; runs=3; text_sets=['one', 'two', 'three']; reported_load_s=1.105",
+  "results": [
+    {
+      "audio_duration_s": 1.4933333333333334,
+      "engine": "kokoro-bf_emma",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 1.1049066259947722
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 551.16796875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.5859292320019449
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.3923633250013024
+      },
+      "run": 1,
+      "text_chars": 22,
+      "text_set": "one",
+      "text_set_index": 0,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 0.5859292320019449
+      },
+      "wav_path": "spikes/out/kokoro/last.wav"
+    },
+    {
+      "audio_duration_s": 1.4933333333333334,
+      "engine": "kokoro-bf_emma",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 551.296875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.5939310769972508
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.3977217033463733
+      },
+      "run": 2,
+      "text_chars": 22,
+      "text_set": "one",
+      "text_set_index": 0,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 0.5939310769972508
+      },
+      "wav_path": "spikes/out/kokoro/last.wav"
+    },
+    {
+      "audio_duration_s": 1.4933333333333334,
+      "engine": "kokoro-bf_emma",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 551.3046875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.5848008169996319
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.39160768995511064
+      },
+      "run": 3,
+      "text_chars": 22,
+      "text_set": "one",
+      "text_set_index": 0,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 0.5848008169996319
+      },
+      "wav_path": "spikes/out/kokoro/last.wav"
+    },
+    {
+      "audio_duration_s": 3.3066666666666666,
+      "engine": "kokoro-bf_emma",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 554.5859375
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 1.1327339999988908
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.3425606854835355
+      },
+      "run": 1,
+      "text_chars": 59,
+      "text_set": "two",
+      "text_set_index": 1,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 1.1327339999988908
+      },
+      "wav_path": "spikes/out/kokoro/last.wav"
+    },
+    {
+      "audio_duration_s": 3.3066666666666666,
+      "engine": "kokoro-bf_emma",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 625.828125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 1.1446397809995688
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.3461612240926115
+      },
+      "run": 2,
+      "text_chars": 59,
+      "text_set": "two",
+      "text_set_index": 1,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 1.1446397809995688
+      },
+      "wav_path": "spikes/out/kokoro/last.wav"
+    },
+    {
+      "audio_duration_s": 3.3066666666666666,
+      "engine": "kokoro-bf_emma",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 625.828125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 1.1123089460015763
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.33638375383112185
+      },
+      "run": 3,
+      "text_chars": 59,
+      "text_set": "two",
+      "text_set_index": 1,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 1.1123089460015763
+      },
+      "wav_path": "spikes/out/kokoro/last.wav"
+    },
+    {
+      "audio_duration_s": 5.9093333333333335,
+      "engine": "kokoro-bf_emma",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 651.203125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 1.893605249999382
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.3204431266921337
+      },
+      "run": 1,
+      "text_chars": 109,
+      "text_set": "three",
+      "text_set_index": 2,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 1.893605249999382
+      },
+      "wav_path": "spikes/out/kokoro/last.wav"
+    },
+    {
+      "audio_duration_s": 5.9093333333333335,
+      "engine": "kokoro-bf_emma",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 707.90625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 1.9120042449940229
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.3235566750328333
+      },
+      "run": 2,
+      "text_chars": 109,
+      "text_set": "three",
+      "text_set_index": 2,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 1.9120042449940229
+      },
+      "wav_path": "spikes/out/kokoro/last.wav"
+    },
+    {
+      "audio_duration_s": 5.9093333333333335,
+      "engine": "kokoro-bf_emma",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 707.91015625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 1.9173223120014882
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.3244566186825623
+      },
+      "run": 3,
+      "text_chars": 109,
+      "text_set": "three",
+      "text_set_index": 2,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": 1.9173223120014882
+      },
+      "wav_path": "spikes/out/kokoro/last.wav"
+    }
+  ],
+  "spike_id": "S1-tts",
+  "system_memory": {
+    "after": {
+      "available_mb": 6961.75390625,
+      "measurement_label": "measured",
+      "swap_used_mb": 1094.578125,
+      "total_mb": 15219.40625
+    },
+    "before": {
+      "available_mb": 7257.69921875,
+      "measurement_label": "measured",
+      "swap_used_mb": 1094.578125,
+      "total_mb": 15219.40625
+    }
+  }
+}

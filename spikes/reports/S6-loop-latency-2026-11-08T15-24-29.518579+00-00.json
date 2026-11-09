@@ -1,0 +1,304 @@
+{
+  "created_at": "2026-11-08T15:24:29.518579+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "turns_per_model=10; target_p50<=6.0s",
+  "results": [
+    {
+      "qwen3:1.7b": {
+        "summary": {
+          "asr_s": {
+            "p50": 0.5465774729964323,
+            "p95": 0.9916200770021533
+          },
+          "llm_first_sentence_s": {
+            "p50": 2.186973541000043,
+            "p95": 5.822907634996227
+          },
+          "llm_ttft_s": {
+            "p50": 0.8663118569966173,
+            "p95": 3.1364221359981457
+          },
+          "total_first_audio_s": {
+            "p50": 5.69987113699608,
+            "p95": 12.070026979999966
+          },
+          "total_full_reply_s": {
+            "p50": 4.356450974002655,
+            "p95": 6.547006015003717
+          },
+          "tts_ttfa_s": {
+            "p50": 1.067133078999177,
+            "p95": 5.55668093800341
+          }
+        },
+        "turns": [
+          {
+            "asr_s": 0.9916200770021533,
+            "clip_duration_s": 15.5759375,
+            "first_sentence": "You can say, \"Hey, how do you feel when you're nervous before a meeting?\" or \"What's something you've learned to handle your nerves?\" That's friendly and easy to understand.",
+            "llm_first_sentence_s": 2.021800679998705,
+            "llm_ttft_s": 0.5973859150035423,
+            "measurement_label": "measured",
+            "total_first_audio_s": 9.684126250998816,
+            "total_full_reply_s": 4.416836927004624,
+            "tts_ttfa_s": 5.260114097996848
+          },
+          {
+            "asr_s": 0.49889511299988953,
+            "clip_duration_s": 2.8373125,
+            "first_sentence": "Hi Sam, welcome to your new place!",
+            "llm_first_sentence_s": 1.1088377019987092,
+            "llm_ttft_s": 0.8115559860016219,
+            "measurement_label": "measured",
+            "total_first_audio_s": 3.8933283330043196,
+            "total_full_reply_s": 2.8237622770029702,
+            "tts_ttfa_s": 1.067133078999177
+          },
+          {
+            "asr_s": 0.5785621799950604,
+            "clip_duration_s": 8.64,
+            "first_sentence": "You can say, \"Hi there!",
+            "llm_first_sentence_s": 0.9954598589974921,
+            "llm_ttft_s": 0.7202303809972364,
+            "measurement_label": "measured",
+            "total_first_audio_s": 4.097444006001751,
+            "total_full_reply_s": 2.9125301389940432,
+            "tts_ttfa_s": 1.1826316290025716
+          },
+          {
+            "asr_s": 0.6423028760036686,
+            "clip_duration_s": 15.5759375,
+            "first_sentence": "You can say, \"What did you do last week that you're proud of?\" or \"How do you usually spend your free time?\" These questions are polite and easy to understand.",
+            "llm_first_sentence_s": 2.2470250709957327,
+            "llm_ttft_s": 0.8663118569966173,
+            "measurement_label": "measured",
+            "total_first_audio_s": 7.939223982997646,
+            "total_full_reply_s": 4.356450974002655,
+            "tts_ttfa_s": 3.578507689999242
+          },
+          {
+            "asr_s": 0.4825948139987304,
+            "clip_duration_s": 2.8373125,
+            "first_sentence": "Hi Sam, welcome to your new place!",
+            "llm_first_sentence_s": 1.1350268379974295,
+            "llm_ttft_s": 0.8271135780014447,
+            "measurement_label": "measured",
+            "total_first_audio_s": 4.088445590001356,
+            "total_full_reply_s": 2.9097150019952096,
+            "tts_ttfa_s": 1.1761395899957279
+          },
+          {
+            "asr_s": 0.543971558996418,
+            "clip_duration_s": 8.64,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 2.8453293929997017,
+            "llm_ttft_s": 2.7693448989957687,
+            "measurement_label": "measured",
+            "total_first_audio_s": 5.69987113699608,
+            "total_full_reply_s": 4.982590411993442,
+            "tts_ttfa_s": 0.7151523169959546
+          },
+          {
+            "asr_s": 0.634911724999256,
+            "clip_duration_s": 15.5759375,
+            "first_sentence": "You can say, \"What did you do last week that you're proud of?\" or \"How do you usually spend your free time?\" Also, you can say, \"I like to talk about what I do and what I'm interested in, like cooking and walking in the park.\" That's great for small talks!",
+            "llm_first_sentence_s": 5.822907634996227,
+            "llm_ttft_s": 3.107858473995293,
+            "measurement_label": "measured",
+            "total_first_audio_s": 12.070026979999966,
+            "total_full_reply_s": 6.508034733997192,
+            "tts_ttfa_s": 5.55668093800341
+          },
+          {
+            "asr_s": 0.4940910259974771,
+            "clip_duration_s": 2.8373125,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 3.2128614069952164,
+            "llm_ttft_s": 3.1364221359981457,
+            "measurement_label": "measured",
+            "total_first_audio_s": 6.177741863000847,
+            "total_full_reply_s": 5.317483236998669,
+            "tts_ttfa_s": 0.8575702849993831
+          },
+          {
+            "asr_s": 0.5465774729964323,
+            "clip_duration_s": 8.64,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 2.186973541000043,
+            "llm_ttft_s": 2.1105862260010326,
+            "measurement_label": "measured",
+            "total_first_audio_s": 5.183745118993102,
+            "total_full_reply_s": 4.338322160001553,
+            "tts_ttfa_s": 0.8412025559955509
+          },
+          {
+            "asr_s": 0.7175991930052987,
+            "clip_duration_s": 15.5759375,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 3.1639038080029422,
+            "llm_ttft_s": 3.082198978001543,
+            "measurement_label": "measured",
+            "total_first_audio_s": 7.162144573994738,
+            "total_full_reply_s": 6.547006015003717,
+            "tts_ttfa_s": 0.6125219390014536
+          }
+        ]
+      },
+      "qwen3:4b-instruct": {
+        "summary": {
+          "asr_s": {
+            "p50": 0.49151552699913736,
+            "p95": 0.7239924620007514
+          },
+          "llm_first_sentence_s": {
+            "p50": 2.293012093003199,
+            "p95": 7.528032727997925
+          },
+          "llm_ttft_s": {
+            "p50": 1.7212691610038746,
+            "p95": 7.366170702996897
+          },
+          "total_first_audio_s": {
+            "p50": 7.642486455995822,
+            "p95": 12.873782595997909
+          },
+          "total_full_reply_s": {
+            "p50": 6.440217852003116,
+            "p95": 12.221337276001577
+          },
+          "tts_ttfa_s": {
+            "p50": 0.713265013997443,
+            "p95": 1.1999798949982505
+          }
+        },
+        "turns": [
+          {
+            "asr_s": 0.5039886359954835,
+            "clip_duration_s": 2.8373125,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 0.5371942749989103,
+            "llm_ttft_s": 0.4081891949972487,
+            "measurement_label": "measured",
+            "total_first_audio_s": 3.6211088799973368,
+            "total_full_reply_s": 2.8725718739951844,
+            "tts_ttfa_s": 0.744337395997718
+          },
+          {
+            "asr_s": 0.47417604999645846,
+            "clip_duration_s": 8.64,
+            "first_sentence": "Sure!",
+            "llm_first_sentence_s": 1.2053653230032069,
+            "llm_ttft_s": 1.1382988969999133,
+            "measurement_label": "measured",
+            "total_first_audio_s": 5.1410283200020785,
+            "total_full_reply_s": 4.531279666000046,
+            "tts_ttfa_s": 0.605928725002741
+          },
+          {
+            "asr_s": 0.5701538799985428,
+            "clip_duration_s": 15.5759375,
+            "first_sentence": "That\u2019s great you\u2019re honest and open!",
+            "llm_first_sentence_s": 2.293012093003199,
+            "llm_ttft_s": 1.7212691610038746,
+            "measurement_label": "measured",
+            "total_first_audio_s": 7.642486455995822,
+            "total_full_reply_s": 6.440217852003116,
+            "tts_ttfa_s": 1.1999798949982505
+          },
+          {
+            "asr_s": 0.4421141710045049,
+            "clip_duration_s": 2.8373125,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 1.4766278870010865,
+            "llm_ttft_s": 1.3320447420046548,
+            "measurement_label": "measured",
+            "total_first_audio_s": 5.950964248004311,
+            "total_full_reply_s": 5.427595630004362,
+            "tts_ttfa_s": 0.5209529829953681
+          },
+          {
+            "asr_s": 0.49151552699913736,
+            "clip_duration_s": 8.64,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 1.8041862350000883,
+            "llm_ttft_s": 1.6590703119945829,
+            "measurement_label": "measured",
+            "total_first_audio_s": 5.986496113997418,
+            "total_full_reply_s": 5.291272892995039,
+            "tts_ttfa_s": 0.6911462509960984
+          },
+          {
+            "asr_s": 0.7239924620007514,
+            "clip_duration_s": 15.5759375,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 7.183003234000353,
+            "llm_ttft_s": 7.022740301996237,
+            "measurement_label": "measured",
+            "total_first_audio_s": 12.873782595997909,
+            "total_full_reply_s": 11.90014932899794,
+            "tts_ttfa_s": 0.9694198990036966
+          },
+          {
+            "asr_s": 0.46969149600045057,
+            "clip_duration_s": 2.8373125,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 7.528032727997925,
+            "llm_ttft_s": 7.366170702996897,
+            "measurement_label": "measured",
+            "total_first_audio_s": 12.862309657997685,
+            "total_full_reply_s": 12.124113530000614,
+            "tts_ttfa_s": 0.7354906760010635
+          },
+          {
+            "asr_s": 0.5532061710036942,
+            "clip_duration_s": 8.64,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 7.046064282003499,
+            "llm_ttft_s": 6.880437311003334,
+            "measurement_label": "measured",
+            "total_first_audio_s": 11.441085156002373,
+            "total_full_reply_s": 10.704349706007633,
+            "tts_ttfa_s": 0.7326122689992189
+          },
+          {
+            "asr_s": 0.6227619790006429,
+            "clip_duration_s": 15.5759375,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 7.474787341998308,
+            "llm_ttft_s": 7.308544172999973,
+            "measurement_label": "measured",
+            "total_first_audio_s": 12.844159740001487,
+            "total_full_reply_s": 12.221337276001577,
+            "tts_ttfa_s": 0.6186098380057956
+          },
+          {
+            "asr_s": 0.4685205810019397,
+            "clip_duration_s": 2.8373125,
+            "first_sentence": "Hi Sam!",
+            "llm_first_sentence_s": 7.383081767002295,
+            "llm_ttft_s": 7.219263072998729,
+            "measurement_label": "measured",
+            "total_first_audio_s": 12.659922856000776,
+            "total_full_reply_s": 11.942899661007687,
+            "tts_ttfa_s": 0.713265013997443
+          }
+        ]
+      }
+    }
+  ],
+  "spike_id": "S6-loop-latency",
+  "system_memory": {
+    "start": {
+      "available_mb": 7047.3125,
+      "measurement_label": "measured",
+      "swap_used_mb": 1093.9765625,
+      "total_mb": 15219.40625
+    }
+  }
+}

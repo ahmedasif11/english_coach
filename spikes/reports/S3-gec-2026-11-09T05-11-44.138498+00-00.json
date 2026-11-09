@@ -1,0 +1,361 @@
+{
+  "created_at": "2026-11-09T05:11:44.138498+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "T-007d type-only classifier; op from diff; confirmed = >=2/3 corrector samples + classified",
+  "results": [
+    {
+      "classifier_mode": "type_only",
+      "confidence_threshold_sweep_pass1": {
+        "0.5": {
+          "f1": null,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 10,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 0,
+          "tp": 0
+        },
+        "0.7": {
+          "f1": null,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 10,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 0,
+          "tp": 0
+        },
+        "0.9": {
+          "f1": null,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 10,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 0,
+          "tp": 0
+        }
+      },
+      "corrector_only_metrics": {
+        "category_all_tiers": {
+          "accuracy": 0.0,
+          "by_category": {
+            "R:VERB:TENSE": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 7
+            }
+          },
+          "matched_edits": 7
+        },
+        "category_confirmed_tier": {
+          "accuracy": 0.0,
+          "by_category": {
+            "R:VERB:TENSE": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 7
+            }
+          },
+          "matched_edits": 7
+        },
+        "edit_lenient_all_tiers": {
+          "f1": null,
+          "fn": 10,
+          "fp": 10,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "edit_lenient_confirmed_tier": {
+          "f1": null,
+          "fn": 10,
+          "fp": 9,
+          "precision": 0.0,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "edit_strict_all_tiers": {
+          "f1": 0.7,
+          "fn": 3,
+          "fp": 3,
+          "precision": 0.7,
+          "recall": 0.7,
+          "tp": 7
+        },
+        "edit_strict_confirmed_tier": {
+          "f1": 0.7368421052631577,
+          "fn": 3,
+          "fp": 2,
+          "precision": 0.7777777777777778,
+          "recall": 0.7,
+          "tp": 7
+        },
+        "sentence_all_tiers": {
+          "f1": 0.9473684210526316,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 1,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "tn": 0,
+          "tp": 9
+        },
+        "sentence_confirmed_tier": {
+          "f1": 0.9473684210526316,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 1,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "tn": 0,
+          "tp": 9
+        }
+      },
+      "error_analysis": {
+        "category_confusion_pairs": [],
+        "confirmed_tier_false_positives": [],
+        "false_positives_correct_acceptable": [],
+        "suspected_gold_label_errors": [
+          {
+            "canonical_pairs": [
+              [
+                "think",
+                "thinking"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "was think",
+                "was thinking"
+              ]
+            ],
+            "id": "gec_008",
+            "text": "I was think about your idea all morning today."
+          }
+        ],
+        "top_missed_gold_edits": [
+          {
+            "category": "R:VERB:TENSE",
+            "examples": [
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_003",
+                "original": "live",
+                "replacement": "have lived",
+                "text": "I live in this flat since two thousand nineteen."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_007",
+                "original": "is work",
+                "replacement": "has been working",
+                "text": "She is work in a hospital for five years now."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_009",
+                "original": "arrive",
+                "replacement": "arrived",
+                "text": "They already ate when we arrive at the caf\u00e9."
+              }
+            ],
+            "missed_count": 3
+          }
+        ]
+      },
+      "host_context": {
+        "load_avg_1m": 1.36474609375,
+        "mem_available_mb": 7373.79296875,
+        "swap_used_mb": 2321.1796875
+      },
+      "invalid_output": {
+        "category_errors": 0,
+        "classifier_calls": 10,
+        "corrector_calls": 0,
+        "dialect_demoted": 0,
+        "json_error_rate": 0.0,
+        "json_errors": 0,
+        "no_error_dropped": 0,
+        "schema_error_rate": 0.0,
+        "schema_errors": 0,
+        "style_dropped": 0,
+        "total_llm_calls": 10,
+        "unchanged_corrected": 0,
+        "veto_dropped": 0
+      },
+      "metrics": {
+        "category_all_tiers": {
+          "accuracy": 0.7142857142857143,
+          "by_category": {
+            "R:VERB:TENSE": {
+              "accuracy": 0.7142857142857143,
+              "correct": 5,
+              "total": 7
+            }
+          },
+          "matched_edits": 7
+        },
+        "category_confirmed_tier": {
+          "accuracy": 0.7142857142857143,
+          "by_category": {
+            "R:VERB:TENSE": {
+              "accuracy": 0.7142857142857143,
+              "correct": 5,
+              "total": 7
+            }
+          },
+          "matched_edits": 7
+        },
+        "edit_lenient_all_tiers": {
+          "f1": 0.9,
+          "fn": 1,
+          "fp": 1,
+          "precision": 0.9,
+          "recall": 0.9,
+          "tp": 9
+        },
+        "edit_lenient_confirmed_tier": {
+          "f1": 0.9473684210526316,
+          "fn": 1,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.9,
+          "tp": 9
+        },
+        "edit_strict_all_tiers": {
+          "f1": 0.7,
+          "fn": 3,
+          "fp": 3,
+          "precision": 0.7,
+          "recall": 0.7,
+          "tp": 7
+        },
+        "edit_strict_confirmed_tier": {
+          "f1": 0.7368421052631577,
+          "fn": 3,
+          "fp": 2,
+          "precision": 0.7777777777777778,
+          "recall": 0.7,
+          "tp": 7
+        },
+        "sentence_all_tiers": {
+          "f1": 0.9473684210526316,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 1,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "tn": 0,
+          "tp": 9
+        },
+        "sentence_confirmed_tier": {
+          "f1": 0.9473684210526316,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 1,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": 1.0,
+          "recall": 0.9,
+          "tn": 0,
+          "tp": 9
+        }
+      },
+      "model": "qwen3:4b-instruct",
+      "pipeline": "corrector",
+      "sample_specs": [
+        [
+          0.0,
+          42
+        ],
+        [
+          0.5,
+          43
+        ],
+        [
+          0.5,
+          44
+        ]
+      ],
+      "t007_comparison": {
+        "T-007b": {
+          "category_confirmed_accuracy": 0.0,
+          "edit_strict_confirmed_precision": 0.1,
+          "edit_strict_confirmed_recall": 0.12,
+          "false_positive_rate_acceptable": 0.3,
+          "false_positive_rate_correct": 0.0,
+          "sentence_confirmed_precision": 0.937,
+          "sentence_confirmed_recall": 0.89
+        },
+        "T-007c": {
+          "category_confirmed_accuracy": 0.0588,
+          "corrector_only_sentence_recall": 0.85,
+          "edit_strict_confirmed_precision": 1.0,
+          "edit_strict_confirmed_recall": 0.17,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "sentence_confirmed_precision": 1.0,
+          "sentence_confirmed_recall": 0.17
+        }
+      },
+      "t007b_sentence_baseline": {
+        "sentence_confirmed_precision": 0.937,
+        "sentence_confirmed_recall": 0.9
+      },
+      "wall_clock_s": 102.78842710799654
+    }
+  ],
+  "spike_id": "S3-gec",
+  "system_memory": {
+    "available_mb_start": 7373.79296875,
+    "swap_used_mb_start": 2321.1796875
+  }
+}

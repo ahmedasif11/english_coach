@@ -1,0 +1,48 @@
+# ROADMAP
+
+> **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
+> **Updated:** 2026-11-08 · **Current phase:** Planning (pre-P0) — see PROJECT_STATUS.md
+
+```
+P0 Feasibility ─► P1 Talk & Review ─► P2 Teach & Master ══ MVP ══► P3 Pronunciation & Listening ─► P4 Vocabulary·Expression·Scenarios ─► P5 Depth & Polish
+   (1–2 wk)          (3–5 wk)             (4–6 wk)                      (4–6 wk, gated by S5)          (4–6 wk)                              (open-ended)
+```
+
+## P0 — Feasibility & Foundation  *(status: not started; needs D-01…D-05)*
+- **Objective:** replace estimates with measurements; fix model/provider choices; make the environment reproducible; go/no-go on latency & ASR fidelity.
+- **Work:** spikes S1–S7 (doc 03 §7); `scripts/bootstrap` (uv, Ollama, model fetch, checksums); `spikes/` harness; eval harness skeleton; stack rules; DECISIONS updates.
+- **Depends on:** owner approval D-01…D-05; ~1 h owner recordings.
+- **Deliverables:** `docs/research/p0-spike-report.md` (measured tables), pinned `config/models.yaml`, updated docs 03/08, go/no-go record.
+- **Exit criteria:** p50 turn latency ≤6 s achievable with ≥1 model combo (else re-plan hardware/UX); ASR fidelity ≥70% planted errors surfaced; live-stack peak RAM ≤6.5 GB; GEC precision plan viable (≥85% on confirmed tier in dev set); bootstrap works from clean venv.
+
+## P1 — Talk & Review  *(first usable alpha, v0.1)*
+- **Objective:** natural offline voice conversation that ends with a trustworthy, evidence-backed Review and starts the persistent learner model.
+- **Features:** FR-001, 002(light), 003, 010–014, 020, 022(basic), 023, 025, 026, 028, 030, 031, 032(basic), 035, 040, 045, 080–082; NFR-001…009.
+- **Depends on:** P0 exit; D-01, D-04.
+- **Deliverables:** running app (Setup, Onboarding, Conversation, Review, History, Settings/Data); migrations 001; analysis pipeline stages 1–8,10,11; eval reports; offline test.
+- **Exit criteria:** AC-1, AC-2, AC-7 pass; AC-3 (persistence/disputes); 1 week of owner daily use; owner audit ≥85% valid confirmed flags; all P1 tests green.
+
+## P2 — Teach & Master (grammar)  *(MVP complete, v0.2)*
+- **Objective:** close the loop — practise weaknesses with teaching, gated by honest mastery; planner decides what's next.
+- **Features:** FR-022, 024, 029, 041–044, 050–056, 070; ≥8 concept cards (owner-reviewed); delayed probes; Today screen; simulated-learner tests.
+- **Depends on:** P1 exit; D-09.
+- **Deliverables:** Practice Engine, mastery engine live, planner, Progress screen, content validator, content cards.
+- **Exit criteria:** AC-4, AC-5, AC-6; 2 weeks real use; at least 3 concepts moved Needs practice→Improving with evidence; no premature "Mastered".
+
+## P3 — Pronunciation & Listening  *(gated by spike S5 result)*
+- **Objective:** phoneme-level, L1-aware pronunciation practice with honest confidence; listening via dictation/shadowing.
+- **Features:** FR-033, 034, 057, 059(part); phoneme provider, tips table, replay-vs-model; pron concepts.
+- **Exit criteria:** ≥70% of pronunciation flags judged valid by owner over 100 samples; measurable reduction in targeted confusions across 3 weeks. If S5 fails, re-scope to read-aloud + shadowing only.
+
+## P4 — Vocabulary, Expression & Scenarios
+- **Features:** FR-021, 027, 032(full), 036, 058, 060, 061, 071; FSRS lexicon; productive-recall steering; scenarios; impromptu talks; naturalness upgrades; weekly summary.
+- **Exit criteria:** lexicon items reach "used unprompted" criterion; weekly summary useful (owner rating); scenario realism acceptable.
+
+## P5 — Depth & Polish *(optional items chosen by data)*
+FR-015 barge-in, FR-016 own-voice playback (D-06), FR-072 time-capsule; L1-adaptive tuning; BKT/Elo if data justify; installer/packaging; performance upgrade path (second machine/GPU on LAN, TLS+auth ADR first).
+
+## Phase-exit review (required)
+1. Run `coach-verify` (tests, evals, privacy checklist, DoD). 2. Compare delivered vs exit criteria; list gaps. 3. Update docs via `coach-docs-handoff` (status, decisions, requirement statuses). 4. Owner retro: what hurt/helped in real use. 5. Re-prioritise remaining phases using real data (`coach-plan-tasks`); owner approves next phase. 6. Tag release; refresh HANDOFF.md.
+
+## Dependency summary
+P0 → P1 → P2 → (P3, P4 independent after P2; P3 first if S5 passes) → P5. Content authoring (concept cards) is a continuous track from P2 onward.

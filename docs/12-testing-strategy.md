@@ -1,0 +1,41 @@
+# 12 — Testing & Quality Strategy
+
+> **Status:** Draft v0.1. **Summary:** Most risk is in *AI quality* and *state logic*, not CRUD. So: deterministic engines get strong unit/property tests; AI components get **gold-set evals with numeric gates**; the whole loop gets **simulated-learner** tests; latency/RAM/offline are checked by harnesses; real-world precision is measured by the owner's weekly audit.
+
+## 1. Test layers
+| Layer | Scope | Tools | Gate |
+|---|---|---|---|
+| Unit | mastery fold, planner scoring, fluency metrics, taxonomy mapping, divergence alignment, chunker, turn policy | pytest, hypothesis (property tests) | ≥80% line coverage on `learner/`, `planner/`, `analysis/`; all AC-6-style invariants |
+| Contract | provider Protocol conformance with fakes; REST/WS schemas | pytest + schemathesis/httpx; websockets test client | 100% endpoints in doc 10 have tests |
+| Integration | pipeline stages with real small models on fixture audio; DB migrations up/down; job resume after kill | pytest (slow marker) | Stage idempotence; resume works |
+| **AI eval (gold sets)** | GEC detector, LLM classifier, ASR fidelity, dual-pass divergence, pronunciation flags | `scripts/run_evals` → `evals/reports/*.md` | Precision of `confirmed` ≥85% (grammar), ≥70% (pron); planted-error surfacing ≥70% |
+| **Simulated learner** | Synthetic learners with known error profiles run 30 simulated days through observe→mastery→plan→practice | pytest | Planner targets the true weaknesses within 5 days; **never Mastered prematurely**; regression detected |
+| E2E | Browser flow with fake mic audio (Chromium `--use-file-for-fake-audio-capture`) | Playwright | Conversation → Review → Practice smoke passes |
+| Performance | per-stage latency, RAM, analysis time | `scripts/bench_*` writing JSON | NFR-004/005/006 thresholds; regressions >15% flagged |
+| Offline | run full E2E in a network namespace / `docker --network none` | script | Zero outbound attempts (NFR-001) |
+| Security | Host/Origin/token tests; dependency audit; permission checks | pytest, pip-audit, npm audit | doc 11 checklist |
+| Content QA | every concept card/exercise validated | `scripts/validate_content` | Schema valid; examples pass GEC checks; owner-reviewed flag |
+| Human audit | Owner rates 20 random flags/week (valid / not / ASR error) | in-app dispute stats | NFR-007 trend; feeds threshold tuning |
+
+## 2. Gold sets (see doc 08 §9)
+Sources: owner-recorded planted-error sentences (consented, stays local), public learner corpora for GEC dev (licence checked, not committed if restricted), synthetic dialogues. Each set: README (provenance, licence), JSONL schema, versioned. **Do not tune on the test split.**
+
+## 3. Definition of Done (any task)
+1. Linked to requirement IDs; acceptance criteria demonstrably met.
+2. Tests added/updated and passing; evals rerun if prompts/models/thresholds changed.
+3. No new network calls; privacy checklist items touched are re-verified.
+4. Docs synchronised (`coach-docs-handoff` checklist); TASKS/PROJECT_STATUS updated.
+5. No architecture deviation — or an ADR approved by the owner.
+6. Review done (`coach-verify`, built-in `/review` for substantial diffs).
+
+## 4. Regression risk map
+| Change | Re-run |
+|---|---|
+| Prompt/model/GEC threshold | gold-set evals + simulated learner |
+| Mastery config | mastery unit/property tests + simulated learner + `rebuild_mastery` diff report |
+| Audio pipeline/VAD | latency bench + fake-mic E2E |
+| DB schema | migration up/down + export/delete tests |
+| Content card | content QA + owner review |
+
+## 5. Known hard-to-test areas (accepted)
+Conversational naturalness and pedagogy quality → owner blind ratings per model/prompt change; pronunciation correctness → owner judgement samples; real latency under thermal throttling → repeated 30-min soak.

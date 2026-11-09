@@ -1,0 +1,100 @@
+{
+  "created_at": "2026-11-08T10:26:25.383881+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "prompt_set=long; runs=1; num_predict=20; cold_prefill=True; memory_pressure: swap_used_mb=1095 > 500; loaded_models_before_unload=['qwen3:4b-instruct', 'qwen3:1.7b']; loaded_models_after_unload=['qwen3:1.7b']; runner_pids=[57331]",
+  "results": [
+    {
+      "eval_count": 20,
+      "mode": "cold_prefill",
+      "model": "qwen3:1.7b",
+      "num_predict": 20,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 2378.60546875
+      },
+      "prompt_eval_count": 2052,
+      "prompt_index": 0,
+      "prompt_label": "p0",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 135.61520230556417
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 2378.60546875
+        }
+      },
+      "run": 1,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 16.637218789409413
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 16.457512644003145
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 15.247029399004532
+      }
+    },
+    {
+      "eval_count": 20,
+      "mode": "cold_prefill",
+      "model": "qwen3:1.7b",
+      "num_predict": 20,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 2605.1484375
+      },
+      "prompt_eval_count": 2049,
+      "prompt_index": 1,
+      "prompt_label": "p1",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 118.87842815449623
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 2605.1484375
+        }
+      },
+      "run": 1,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 16.914277595432466
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 18.57696430199576
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 17.38805449999927
+      }
+    }
+  ],
+  "spike_id": "S1-llm",
+  "system_memory": {
+    "after": {
+      "available_mb": 5568.66015625,
+      "measurement_label": "measured",
+      "swap_used_mb": 1095.33203125,
+      "total_mb": 15219.40625
+    },
+    "before": {
+      "available_mb": 3011.4375,
+      "measurement_label": "measured",
+      "swap_used_mb": 1095.34765625,
+      "total_mb": 15219.40625
+    }
+  }
+}

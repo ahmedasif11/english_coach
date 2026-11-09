@@ -1,0 +1,132 @@
+# 05 — Learning Methodology & Mastery Evaluation
+
+> **Status:** Draft v0.1 — awaiting owner approval (mastery thresholds = decision D-09). Source of truth for teaching, feedback, evidence, and mastery logic. Implementation must match this doc exactly; tune numbers only via `config/mastery.yaml` + DECISIONS entry.
+> **Summary:** Teach curated content, practise with a feedback ladder (prompt before answer), and certify mastery only from **independent, spontaneous, spaced** evidence. Conversation Mode gathers evidence silently; Practice Mode repairs weaknesses; later conversation verifies transfer. Evidence is weighted, time-decayed, and always explainable.
+> **Evidence base:** `[S]` = fetched this session (doc 02 §3); `[B]` = background SLA/assessment knowledge, not re-verified now.
+
+## 1. Pedagogical foundations
+| Principle | Source | Design consequence |
+|---|---|---|
+| Corrective feedback works; **prompts > recasts** for learning, esp. free production `[S]` | Lyster & Saito 2010; Brown 2016 | Practice: prompt/clue first, explicit last. Conversation: silent, review-time feedback; optional implicit recast. |
+| Spaced, longer-gap practice improves delayed retention `[S]` | Kim 2022 | Mastery requires ≥7-day span + delayed probe; vocab via FSRS. |
+| **Noticing** own errors drives uptake `[B]` | Schmidt; Swain output hypothesis | Review/Practice always quote the learner's own sentences + audio. |
+| Pushed output & task repetition improve fluency/complexity `[B]` | Swain; Bygate; 4/3/2 | Coach asks for elaboration; "Do it again" retell loop. |
+| Input slightly above level (i+1) `[B]` | Krashen | Adaptive coach complexity; challenge ladder. |
+| Mastery learning with prerequisites `[B]` | Bloom | Concept graph with prerequisites; no skipping gates. |
+| Intelligibility principle > nativeness `[S][B]` | native-speakerism critique (Curran et al. 2025); Lingua Franca Core | Pronunciation priority by communicative impact. |
+| Retrieval practice beats re-reading `[B]` | Roediger & Karpicke | Warm-up retrievals; mastery checks are cold. |
+
+## 2. Skill domains and concept IDs
+Concept ID = `domain.group.name`. Curated in `content/concepts/*.yaml` (P2+).
+| Domain | Examples (v0 list; P2 builds ≥8 grammar first) |
+|---|---|
+| `gram` | `verb.past_simple`, `verb.present_perfect`, `verb.sv_agreement`, `verb.progressive`, `verb.future_forms`, `verb.modals`, `verb.conditionals`, `verb.passive`, `verb.gerund_infinitive`, `noun.articles`, `noun.plural_countable`, `prep.time_place`, `prep.dependent`, `order.questions`, `order.negation`, `clause.relative`, `clause.reported`, `clause.connectors`, `pron.reference`, `adj.comparatives`, `sentence.fragments_runons` |
+| `pron` | `seg.th_dh`, `seg.v_w`, `seg.vowel_length`, `seg.final_consonants`, `seg.clusters`, `seg.r_l`, `stress.word`, `stress.sentence`, `rhythm.weak_forms`, `intonation.questions`, `connected_speech` — *priority order is set from the owner's L1 (supplied at onboarding) + observed data; no assumptions* |
+| `vocab` | `topic.<x>`, `collocation`, `phrasal_verbs`, `word_choice`, `register` |
+| `flu` | `pausing`, `fillers`, `self_repair`, `rate`, `chunking` |
+| `comm` | `structure` (point-reason-example), `clarify`, `hedging`, `openers_closers`, `storytelling`, `opinion` |
+| `listen` | `dictation`, `shadowing`, `gist`, `detail`, `connected_speech_decode` |
+Each concept: level (A2–C1), prerequisites, contrasts-with, L1-notes, card path, opportunity detector (how "obligatory contexts" are recognised).
+
+## 3. Evidence model (the Learner Model's currency)
+An **observation** = one piece of evidence about a concept.
+| Field | Values |
+|---|---|
+| `kind` | `error`, `correct_use`, `avoidance` (needed structure sidestepped), `self_repair`, `gap` (couldn't find word), `dispute` |
+| `context` | `conversation`, `exercise`, `delayed_probe`, `baseline` |
+| `scaffold` | **S0** none (spontaneous) · **S1** topic-cued (elicited, no form cue) · **S2** form-cued (exercise names the structure) · **S3** recognition (choose/spot) |
+| `status` | `confirmed`, `suspected`, `disputed`, `rejected` |
+| `confidence` | 0–1 from detectors |
+| `weight` | context×scaffold (below) |
+**Weights (default):** S0 conv 1.0 · S0 delayed probe 1.5 · S1 0.8 · S2 0.5 · S3 0.25. Success uses weight as + to α; failure as + to β. Decay half-life 30 days. Only `confirmed` observations count toward state; `suspected` accumulates and is promoted on recurrence.
+
+### 3.1 Confirmation rules (precision-first)
+`confirmed` if: (GEC edit **and** LLM classification agree **and** ASR word confidence ≥0.7 on the span) **or** same category `suspected` ≥2× in separate turns within 3 sessions. ASR-A/ASR-B divergence raises `suspected` only. Owner dispute → `disputed` (excluded; counted toward detector precision stats; ≥3 disputes of the same pattern lowers its detector threshold weight).
+**Denominators:** an error rate needs opportunities. Practice items give exact opportunities. In conversation, track **errors per 100 words per category** (primary trend) and add `correct_use` observations where the concept's opportunity detector fires (e.g. past-tense verb in past context) — start with a few detectors; absence of detector ⇒ concept uses rate-only trend and cannot reach Mastered from conversation alone.
+
+## 4. Error taxonomy → feedback priority
+Categories follow ERRANT-style operation×type (missing/replacement/unnecessary × part of speech/agreement/tense/…) mapped to concept IDs. **Review prioritisation score** per category in a session:
+`priority = freq_norm × impact × learnability × recurrence_boost × stage_fit`
+- `impact`: 1.0 global (blocks meaning: word order, tense confusion, missing negation) · 0.6 local (articles, plural s).
+- `learnability`: 1.0 rule-governed · 0.5 lexical/idiomatic.
+- `recurrence_boost`: 1 + 0.25×(sessions in last 14 days containing it, max 4).
+- `stage_fit`: 0.5 if concept far above learner level.
+Review shows **top 3** + collapsed "also noticed". Positive evidence (improved categories, new words, longer runs) is mandatory in every Review.
+
+## 5. The feedback ladder (Practice Mode)
+1. **Prompt**: "Check the verb — is this happening now or finished?" (metalinguistic clue / elicitation) → learner retries.
+2. **Hint**: narrow it ("past simple of *go*?").
+3. **Explicit correction + why** (rule from card, linked example). Item scheduled again later in the session and again next day.
+Success at rung 1 = full credit; rung 2 = 0.6; rung 3 = 0.2 (counts as failure for mastery, as learning for adaptation). Feedback text comes from card templates + LLM paraphrase constrained to card facts. Never shows an LLM-invented rule.
+**Conversation Mode:** no live feedback. Optional `implicit_recast` toggle: coach naturally restates correct form in its reply once per ≥3 turns, never mentions the error.
+
+## 6. Mastery states and rules
+Surface states (what the user sees): **Needs practice · Improving · Mastered** (+ *Unassessed* before enough evidence; *Regressed* shown as Improving with a flag).
+Per concept maintain decayed Beta posterior (α, β) from §3 weights; prior from level: pseudo-count 2, mean 0.85/0.6/0.3 for concept ≥2 / 1 / 0 levels below-at-above learner level.
+| State | Rule (all defaults; `config/mastery.yaml`) |
+|---|---|
+| **Unassessed** | effective evidence n < 3 |
+| **Needs practice** | n ≥ 3 and posterior mean < 0.65 |
+| **Improving** | n ≥ 3, mean ≥ 0.65, Mastered criteria not met |
+| **Mastered** | **ALL:** (a) mean ≥ 0.90 and 10th-percentile ≥ 0.80; (b) ≥ 6 independent opportunities (scaffold S0/S1) including ≥ 3 S0 (spontaneous); (c) qualifying successes on ≥ 3 distinct days across ≥ 3 sessions, first→last ≥ 7 days; (d) ≥ 1 **delayed transfer probe** passed (≥ 48 h after last teaching/practice of this concept, no cue, S0); (e) last 3 independent opportunities all correct |
+| **Regressed** | previously Mastered and ≥2 errors in last 5 independent opportunities → Improving + flag, light re-teach scheduled |
+**Exercise completion never advances state beyond Improving** (S2/S3 evidence cannot satisfy (b)–(d)). Unit-tested as AC-6.
+Mastered concepts get **retention probes** (spacing ~7→14→30→60 days, jittered) embedded in conversation/warm-ups; a failed probe counts as evidence like any other.
+
+## 7. Practice Mode session flow (maps to owner's 9 steps)
+| Stage | Owner's step | What happens |
+|---|---|---|
+| 0 Diagnose | — | Show evidence ("7 past-tense errors in 3 sessions"); get consent to start |
+| 1 Teach | 1,2,3,4,5 | Card: what it is; forms & when to use; **contrast with neighbouring concepts** (present/future); ✓/✗ examples; common mistakes; L1 note. Audio of examples (TTS). Max ~3 min; learner can skip if already confident (then a quick pre-test decides) |
+| 2 Noticing | 5 | Learner's own mistaken sentences (text + audio) with the corrected form — "you said / try it as" |
+| 3 Controlled practice | 6 | S3→S2 items: choose, fill, transform, error-spot (8–10 items, mixed with *contrast* items) |
+| 4 Guided speaking | 6,7 | S2: "Tell me what you did yesterday — use finished-time structures"; spoken, evaluated by GEC+rules; feedback ladder |
+| 5 Free transfer | 7,8 | S1: cue-free topic prompt ("Describe a recent trip"); form not mentioned |
+| 6 Adapt | 8 | Next set difficulty/weakness-targeted; interleave with a previously learned concept |
+| 7 Verdict (session) | 9 | "Improving"/"Needs more" with evidence — *never Mastered here* |
+| 8 Delayed check | 9 | Next-day/3-day cold probe (warm-up or covert in Conversation); passing contributes to criterion (d) |
+**Exercise validity guards (deterministic):** each generated or curated item must pass: answer key unique; "correct" sentence yields zero GEC edits; "incorrect" sentence yields the intended edit category; no leakage of answer in prompt; difficulty tag in range. Items failing guards are discarded.
+**Adaptation rule:** rolling accuracy ≥85% over last 6 → raise difficulty/scaffold down one level (S2→S1); ≤50% → drop one level and re-show card excerpt; 3 consecutive fails → pause, offer explanation again, schedule for next day.
+
+## 8. Pronunciation methodology (P3)
+- **Target = intelligibility**; accent target (US/UK) chosen for model voices/references only.
+- **Priority** from (a) L1-transfer table for the owner's L1, (b) observed phoneme confusions in recordings, (c) functional load (contrasts that distinguish many words first).
+- **Flow:** perceive (hear contrast, identify) → isolated production → words → phrases → minimal pairs in sentences → spontaneous (covert probes in conversation).
+- **Feedback:** expected vs heard IPA with confidence ("I think I heard /t/ — target /θ/"), **replay own vs model**, hand-written articulation tips (not LLM-generated: wrong instructions are worse than generic ones), retry loop. Flags in free speech only when ≥3 tokens agree.
+- **Honesty:** scores are practice signals; ~30% false alarms expected in published open systems `[S]`; stress/intonation lower trust.
+- **Mastery:** same rules as §6, with scaffold S0 = spontaneous speech tokens; `pron.*` concepts require ≥ 12 tokens across ≥3 sessions.
+
+## 9. Fluency, vocabulary, communication
+- **Fluency (objective):** articulation rate, speech rate, mean length of run, mid-clause pause rate, filler rate, repetitions/self-repairs per 100 words, lexical diversity (MTLD). Baseline per owner; trend vs own baseline (not vs "native" norms). Drills: task repetition, 4/3/2 retell, chunk practice. Fluency "mastery" = sustained improvement vs baseline over 3 weeks, not a threshold state.
+- **Vocabulary (P4):** personal lexicon from `gap` observations and new-word captures; FSRS scheduling; **productive recall** in conversation (coach steers to elicit target words); "mastered" = used correctly unprompted on ≥2 distinct days after ≥7-day gap.
+- **Communication (P4):** structure (point-reason-example), clarifying/rephrasing, hedging, openers/closers; assessed by rubric-driven LLM scoring *with* deterministic structure markers; low-stakes, trend only.
+
+## 10. Conversation Mode methodology
+- **Coach behaviour:** ≤3 sentences, one question, level i+1 vocabulary; asks for elaboration/examples (pushed output); clarification requests when ASR is uncertain (realistic signal); remembers profile facts; no meta-teaching; no unsolicited corrections.
+- **Session plan (hidden):** ≤2 **probe targets** (weak concepts to elicit covertly via topic choice, e.g. "last weekend" → past simple) + ≤2 **stretch targets** (new structures/vocab). Disclosed in Review ("I steered toward past tense today").
+- **Challenge ladder:** share facts → opinion → hypothetical → argue/defend → narrative → professional register. Moves up when fluency metrics + error rate allow; moves down on long pauses/abandonments.
+- **Optional visible "mission"** (user-chosen): e.g., "use 3 new words today".
+- **Length:** 10–20 min; coach wraps up with a one-sentence recap, then Review.
+
+## 11. Planner (what next)
+Deterministic scoring (LLM-free), each candidate activity gets `score = need × evidence_confidence × due × variety`:
+`need` from state (Needs practice 1.0 > Regressed 0.9 > Improving 0.5 > Unassessed 0.4 > Mastered 0.1 unless probe due); `due` boosts overdue probes/FSRS items; `variety` avoids same concept 2 days running and balances domains; daily budget respects owner's available minutes. Output = Today plan of ≤3 items, each with a one-line **evidence-cited reason**. Owner can swap/skip; skips are logged as signal.
+
+## 12. Cold start
+First sessions have little evidence: P1 baseline conversation + level self-rating seed priors; planner prefers conversation until ≥3 sessions; first Practice suggestions come from the top confirmed categories only.
+
+## 13. Concept card schema (content contract)
+```yaml
+id: gram.verb.past_simple
+level: A2
+prereqs: [gram.verb.present_simple]
+contrasts: [gram.verb.present_perfect, gram.verb.present_simple]
+explain: {what: "...", when: ["finished time", "..."], forms: {regular: "...", irregular: "..."}}
+examples: {correct: [...], incorrect: [{text: "...", fix: "...", why: "..."}]}
+common_mistakes: [...]
+l1_notes: {default: "...", by_l1: {}}
+detector: {opportunity: "past_time_context+finite_verb", error_categories: [R:VERB:TENSE, M:VERB:FORM]}
+exercises: {seed_items: [...], generators: [...]}
+reviewed_by_owner: false
+```
+Cards are authored at development time (Cursor assisted), validated by scripts, and **reviewed by the owner** before `reviewed_by_owner: true`; unreviewed cards are not used for mastery.

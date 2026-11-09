@@ -1,0 +1,117 @@
+# 04 — Requirements & Scope
+
+> **Status:** Draft v0.1 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry.
+> **Summary:** ID'd functional (FR) and non-functional (NFR) requirements with MoSCoW priority and target phase. **MVP = Phases 0–2** (Talk & Review → Teach & Master for grammar). Pronunciation, vocabulary SRS, listening, scenarios, cloning come later. IDs are referenced by tasks, tests, and architecture docs.
+> **Legend:** Pri M/S/C/W = Must/Should/Could/Won't(yet). Phase P0–P5 (see ROADMAP.md).
+
+## 1. Scope
+**In scope:** single-user local app; voice conversation; analysis; learner model; practice with mastery; planner; progress; local data ownership.
+**Out of scope:** see doc 01 §5.
+**Assumptions:** one owner, one reference machine class (CPU-only, ≥14 GB RAM), headphones+mic available, English-only UI, owner's L1 and goals provided during onboarding. **Constraints:** free, local, offline after setup; no paid/cloud AI at runtime; licences tracked.
+
+## 2. Functional requirements
+
+### 2.1 Onboarding & profile
+| ID | Requirement | Pri | Ph |
+|---|---|---|---|
+| FR-001 | Capture profile: goals, native language (L1), target accent (US/UK/either), interests, availability, self-rated level. | M | P1 |
+| FR-002 | Baseline: a 5-min guided intro conversation seeds the learner model (level estimate, first fluency metrics). Structured diagnostic battery later. | M→S | P1 / P2 |
+| FR-003 | Check microphone, audio output, models, and offline readiness before first session. | M | P1 |
+
+### 2.2 Voice
+| ID | Requirement | Pri | Ph |
+|---|---|---|---|
+| FR-010 | Browser mic capture → backend; VAD endpointing with manual push-to-talk fallback. | M | P1 |
+| FR-011 | Local ASR with word-level timestamps and confidences. | M | P1 |
+| FR-012 | **Error-preserving transcript** (dual-pass: readable + verbatim) so learner errors are not auto-corrected away. | M | P1 |
+| FR-013 | Coach speech via local TTS, streamed sentence-by-sentence; every utterance also shown as text. | M | P1 |
+| FR-014 | Store each learner utterance's audio; replay own speech anywhere it is quoted. | M | P1 |
+| FR-015 | Barge-in (interrupt coach). | C | P5 |
+| FR-016 | Optional own-voice cloned playback of corrected sentences (consent, local only). | C | P5 |
+
+### 2.3 Conversation Mode
+| ID | Requirement | Pri | Ph |
+|---|---|---|---|
+| FR-020 | Free spoken conversation: coach opener, topic choice or coach-suggested topic from interests; follow-up questions; context tracking within session. | M | P1 |
+| FR-021 | Scenario role-plays (interview, meeting, small talk, phone, presentation Q&A). | S | P4 |
+| FR-022 | Adaptive difficulty (level-matched vocabulary/complexity; "challenge ladder" opinion → hypothetical → argue → story → professional). | S | P1→P2 |
+| FR-023 | **No interruption or correction by default**; optional toggle for implicit recasts in coach replies. | M | P1 |
+| FR-024 | Covert elicitation: session plan steers questions toward weak structures from the learner model (disclosed afterwards). | S | P2 |
+| FR-025 | Session end triggers background analysis job; resumable if app closes. | M | P1 |
+| FR-026 | **Post-session Review**: ≤3 prioritised focus points w/ learner's own sentences + audio, positives, fluency numbers, new vocabulary, recommended practice. | M | P1 |
+| FR-027 | "Better ways to say it" naturalness upgrades (3–5 per session). | S | P4 |
+| FR-028 | Autosave transcript/audio so a crash loses ≤ last turn. | S | P1 |
+| FR-029 | "Do it again" task repetition from Review (retell with improvements; measure delta). | C | P2 |
+
+### 2.4 Analysis
+| ID | Requirement | Pri | Ph |
+|---|---|---|---|
+| FR-030 | Grammar error detection and classification into the taxonomy (doc 05 §4) with confidence tier (confirmed/suspected). | M | P1 |
+| FR-031 | Fluency metrics: speech rate, articulation rate, mean length of run, pause stats, fillers, repetitions, lexical diversity. | M | P1 |
+| FR-032 | Vocabulary capture: new/advanced words used, gaps ("how do you say…", L1 fallback, circumlocution), repeated words. | S | P1→P4 |
+| FR-033 | Pronunciation analysis on read-aloud items at phoneme level with confidence. | M | P3 |
+| FR-034 | Pronunciation flags in free speech only when consistent across ≥3 tokens. | S | P3 |
+| FR-035 | Owner can **dispute** any flag (“not an error”, “didn’t say that”, “ASR wrong”); disputes adjust evidence and tune thresholds. | M | P1 |
+| FR-036 | Discourse/communication analysis (structure, coherence, hedging, clarity). | C | P4 |
+
+### 2.5 Learner model & planner
+| ID | Requirement | Pri | Ph |
+|---|---|---|---|
+| FR-040 | Persist every observation as timestamped evidence (source, context, spontaneity, confidence, status). | M | P1 |
+| FR-041 | Compute per-concept state: Unassessed / Needs practice / Improving / Mastered (+Regressed); rule-based, reproducible. | M | P2 |
+| FR-042 | Evidence drill-down: why is concept X in state Y (counts, dates, quotes). | M | P2 |
+| FR-043 | Spaced retention probes for Mastered/Improving concepts, delivered inside Conversation or Today warm-ups. | S | P2 |
+| FR-044 | Planner recommends next activity with evidence-cited reason; owner can override. | M | P2 |
+| FR-045 | Personal fact memory (job, plans, family, interests) used to personalise conversation; editable/deletable. | S | P1 |
+
+### 2.6 Practice Mode
+| ID | Requirement | Pri | Ph |
+|---|---|---|---|
+| FR-050 | Concept library of curated cards (explanation, forms, contrasts, ✓/✗ examples, common mistakes, L1 notes). | M | P2 |
+| FR-051 | Session flow: Diagnose → Teach → Noticing (own errors) → Controlled practice → Guided speaking → Free transfer → Mastery check. | M | P2 |
+| FR-052 | Exercise types: choose, fill, transform, error-spot, speak-guided, speak-free. | M | P2 |
+| FR-053 | **Feedback ladder**: prompt/clue → retry → explicit correction + explanation. | M | P2 |
+| FR-054 | Adaptive difficulty and follow-up sets based on attempt results. | M | P2 |
+| FR-055 | **Mastery gate**: concept becomes Mastered only via independent + spaced + spontaneous evidence (doc 05 §6). | M | P2 |
+| FR-056 | Practice built from the owner's own recorded mistakes. | S | P2 |
+| FR-057 | Pronunciation practice flow (perception → production → words → sentences → spontaneous). | M | P3 |
+| FR-058 | Vocabulary practice (personal lexicon, FSRS, productive recall inside conversation). | M | P4 |
+| FR-059 | Listening: dictation, shadowing, comprehension at adjustable speed. | S | P3–P4 |
+| FR-060 | Express: timed impromptu talks with structure coaching (point-reason-example). | S | P4 |
+| FR-061 | "Ask the coach" Q&A on English, grounded in the concept library. | C | P4 |
+
+### 2.7 Progress & system
+| ID | Requirement | Pri | Ph |
+|---|---|---|---|
+| FR-070 | Progress dashboard: mastery map, errors/100 words trend, fluency trends, minutes practised. | M | P2 |
+| FR-071 | Weekly summary and next-week focus. | C | P4 |
+| FR-072 | Time-capsule: repeat a fixed prompt monthly; side-by-side playback and metrics. | C | P5 |
+| FR-080 | Model manager: health, versions, licences, lazy load/unload under RAM budget. | M | P0–P1 |
+| FR-081 | Export all data; delete all data/audio; per-session delete. | M | P1 |
+| FR-082 | Settings: models, voices, devices, retention days, correction toggle. | S | P1 |
+
+## 3. Non-functional requirements
+| ID | Requirement (target) | Verification |
+|---|---|---|
+| NFR-001 | **Offline**: zero outbound network at runtime after bootstrap. | Network-namespace E2E test |
+| NFR-002 | **Free**: no paid APIs/subscriptions; every model licence recorded. | Licence registry check |
+| NFR-003 | **Privacy**: all data local; server binds to 127.0.0.1; Host/Origin validated; no telemetry. | Security tests (doc 11) |
+| NFR-004 | **Latency**: turn-end→first coach audio p50 ≤ 6 s, p95 ≤ 9 s on reference HW (stretch 4 s). | Latency harness (S1) |
+| NFR-005 | **Memory**: live conversation peak RSS ≤ 6.5 GB; works with 8 GB free. | Resource test (S7) |
+| NFR-006 | Background analysis of a 10-min session ≤ 10 min wall time without blocking UI. | Job benchmark |
+| NFR-007 | **Precision-first**: ≥85% of "confirmed" grammar flags valid (owner audit), ≥70% pronunciation flags valid. | Eval harness + weekly audit |
+| NFR-008 | **Reliability**: no data loss on crash (SQLite WAL, autosave); graceful degradation if a model fails (text fallback). | Fault-injection tests |
+| NFR-009 | **Accessibility/usability**: all speech has captions; keyboard operable; clear listening/thinking/speaking states. | Manual + UI tests |
+| NFR-010 | **Maintainability**: provider interfaces for ASR/LLM/TTS/GEC/pronunciation; ≥80% coverage on core engines (mastery, planner, analysis). | CI coverage |
+| NFR-011 | **Reproducible setup**: one bootstrap command; pinned versions; checksummed models. | Fresh-machine run |
+| NFR-012 | **Explainability**: every recommendation/state cites evidence. | UI tests |
+| NFR-013 | **Portability**: CPU-only baseline; auto-use GPU/other host if configured. | Config tests |
+
+## 4. MVP acceptance criteria (Phases 0–2 complete)
+1. **AC-1** Owner completes a 10-min voice conversation fully offline (network disabled), with coach replies p50 ≤ 6 s.
+2. **AC-2** Review appears within 10 min with ≤3 focus points, each citing the owner's own quoted sentences + audio; ≥85% of confirmed flags valid in a 20-item audit.
+3. **AC-3** Learner model persists across restarts; error counts per category visible; disputes recorded.
+4. **AC-4** For ≥8 grammar concepts, Practice runs the full Teach→Mastery-check flow; states Needs practice/Improving/Mastered computed by documented rules; evidence drill-down works.
+5. **AC-5** Planner's "Today" recommendation changes after the owner's performance changes (simulated-learner test passes; real-use confirmed over 2 weeks).
+6. **AC-6** A concept cannot reach Mastered from exercises alone (unit-tested), and regresses when errors recur.
+7. **AC-7** Export and delete-all work; no personal data in the repo directory.

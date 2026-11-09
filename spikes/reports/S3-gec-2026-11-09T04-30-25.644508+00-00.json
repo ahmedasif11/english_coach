@@ -1,0 +1,1019 @@
+{
+  "created_at": "2026-11-09T04:30:25.644508+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "T-007b LLM-only GEC baseline; confirmed tier >=2/3 samples on 4b",
+  "results": [
+    {
+      "confidence_threshold_sweep_pass1": {
+        "0.5": {
+          "f1": 0.9128205128205129,
+          "false_positive_rate_acceptable": 0.3,
+          "false_positive_rate_correct": 0.0,
+          "fn": 11,
+          "fp": 6,
+          "fp_on_acceptable": 6,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": 0.9368421052631579,
+          "recall": 0.89,
+          "tn": 44,
+          "tp": 89
+        },
+        "0.7": {
+          "f1": 0.9128205128205129,
+          "false_positive_rate_acceptable": 0.3,
+          "false_positive_rate_correct": 0.0,
+          "fn": 11,
+          "fp": 6,
+          "fp_on_acceptable": 6,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": 0.9368421052631579,
+          "recall": 0.89,
+          "tn": 44,
+          "tp": 89
+        },
+        "0.9": {
+          "f1": 0.9128205128205129,
+          "false_positive_rate_acceptable": 0.3,
+          "false_positive_rate_correct": 0.0,
+          "fn": 11,
+          "fp": 6,
+          "fp_on_acceptable": 6,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": 0.9368421052631579,
+          "recall": 0.89,
+          "tn": 44,
+          "tp": 89
+        }
+      },
+      "error_analysis": {
+        "false_positives_correct_acceptable": [
+          {
+            "edits": [
+              {
+                "category": "M:PREP",
+                "confidence": 0.95,
+                "original": "She was in hospital for two days after the minor surgery.",
+                "replacement": "She was in the hospital for two days after the minor surgery.",
+                "tier": "confirmed"
+              },
+              {
+                "category": "U:PREP",
+                "confidence": 0.95,
+                "original": "She was in hospital for two days after the minor surgery.",
+                "replacement": "She was in the hospital for two days after the minor surgery.",
+                "tier": "suspected"
+              }
+            ],
+            "id": "gec_a05",
+            "label": "acceptable",
+            "text": "She was in hospital for two days after the minor surgery."
+          },
+          {
+            "edits": [
+              {
+                "category": "M:PREP",
+                "confidence": 0.95,
+                "original": "different to",
+                "replacement": "different from",
+                "tier": "confirmed"
+              },
+              {
+                "category": "M:VERB",
+                "confidence": 0.95,
+                "original": "different to",
+                "replacement": "different from",
+                "tier": "suspected"
+              }
+            ],
+            "id": "gec_a06",
+            "label": "acceptable",
+            "text": "This is different to what the teacher explained in class."
+          },
+          {
+            "edits": [
+              {
+                "category": "M:VERB",
+                "confidence": 0.95,
+                "original": "Kinda",
+                "replacement": "Kind of",
+                "tier": "confirmed"
+              }
+            ],
+            "id": "gec_a08",
+            "label": "acceptable",
+            "text": "Kinda busy today but I can chat for a few minutes."
+          },
+          {
+            "edits": [
+              {
+                "category": "M:VERB",
+                "confidence": 0.9,
+                "original": "underground",
+                "replacement": "underground",
+                "tier": "confirmed"
+              }
+            ],
+            "id": "gec_a13",
+            "label": "acceptable",
+            "text": "I'll text you when I'm on the underground near your station."
+          },
+          {
+            "edits": [
+              {
+                "category": "M:VERB",
+                "confidence": 0.9,
+                "original": "easily",
+                "replacement": "easy",
+                "tier": "confirmed"
+              }
+            ],
+            "id": "gec_a14",
+            "label": "acceptable",
+            "text": "No worries, we can sort it out tomorrow morning easily."
+          },
+          {
+            "edits": [
+              {
+                "category": "M:VERB",
+                "confidence": 0.9,
+                "original": "Could you favour me with an answer by the end of today?",
+                "replacement": "Could you please favour me with an answer by the end of today?",
+                "tier": "confirmed"
+              }
+            ],
+            "id": "gec_a16",
+            "label": "acceptable",
+            "text": "Could you favour me with an answer by the end of today?"
+          }
+        ],
+        "top_missed_gold_edits": [
+          {
+            "category": "M:DET",
+            "examples": [
+              {
+                "category": "M:DET",
+                "id": "gec_023",
+                "original": "bought new",
+                "replacement": "bought a new",
+                "text": "I bought new phone because my old one broke."
+              },
+              {
+                "category": "M:DET",
+                "id": "gec_024",
+                "original": "me salt",
+                "replacement": "me the salt",
+                "text": "Can you pass me salt from the kitchen table please?"
+              },
+              {
+                "category": "M:DET",
+                "id": "gec_025",
+                "original": "is best",
+                "replacement": "is the best",
+                "text": "He is best student in our spoken English class."
+              }
+            ],
+            "missed_count": 12
+          },
+          {
+            "category": "R:VERB:TENSE",
+            "examples": [
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_001",
+                "original": "go",
+                "replacement": "went",
+                "text": "Yesterday I go to the market with my cousin."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_003",
+                "original": "live",
+                "replacement": "have lived",
+                "text": "I live in this flat since two thousand nineteen."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_004",
+                "original": "want",
+                "replacement": "wanted",
+                "text": "When I was young I want to become a doctor."
+              }
+            ],
+            "missed_count": 11
+          },
+          {
+            "category": "R:VERB:SVA",
+            "examples": [
+              {
+                "category": "R:VERB:SVA",
+                "id": "gec_013",
+                "original": "walk",
+                "replacement": "walks",
+                "text": "She walk to college every morning before breakfast."
+              },
+              {
+                "category": "R:VERB:SVA",
+                "id": "gec_014",
+                "original": "are",
+                "replacement": "is",
+                "text": "The news about prices are really worrying my parents."
+              },
+              {
+                "category": "R:VERB:SVA",
+                "id": "gec_015",
+                "original": "was",
+                "replacement": "were",
+                "text": "My friend and me was late for the grammar class."
+              }
+            ],
+            "missed_count": 8
+          },
+          {
+            "category": "U:DET",
+            "examples": [
+              {
+                "category": "U:DET",
+                "id": "gec_035",
+                "original": "the ",
+                "replacement": "",
+                "text": "I enjoy the football very much, especially on weekends."
+              },
+              {
+                "category": "U:DET",
+                "id": "gec_036",
+                "original": "the dark",
+                "replacement": "dark",
+                "text": "She is afraid of the dark when she walks alone."
+              },
+              {
+                "category": "U:DET",
+                "id": "gec_037",
+                "original": "the bed",
+                "replacement": "bed",
+                "text": "He went to the bed very early because he felt tired."
+              }
+            ],
+            "missed_count": 8
+          },
+          {
+            "category": "R:PREP",
+            "examples": [
+              {
+                "category": "R:PREP",
+                "id": "gec_050",
+                "original": "from",
+                "replacement": "on",
+                "text": "I depend from my parents for money while studying."
+              },
+              {
+                "category": "R:PREP",
+                "id": "gec_051",
+                "original": "with",
+                "replacement": "to",
+                "text": "She is married with a doctor from the next town."
+              },
+              {
+                "category": "R:PREP",
+                "id": "gec_052",
+                "original": "to",
+                "replacement": "at",
+                "text": "We arrived to the airport two hours before departure."
+              }
+            ],
+            "missed_count": 8
+          },
+          {
+            "category": "M:PREP",
+            "examples": [
+              {
+                "category": "M:PREP",
+                "id": "gec_059",
+                "original": "listens music",
+                "replacement": "listens to music",
+                "text": "She listens music on the bus every morning."
+              },
+              {
+                "category": "M:PREP",
+                "id": "gec_060",
+                "original": "belong",
+                "replacement": "belong to",
+                "text": "I belong a local running club near the river."
+              },
+              {
+                "category": "M:PREP",
+                "id": "gec_061",
+                "original": "apologised me",
+                "replacement": "apologised to me",
+                "text": "He apologised me for being so late to the party."
+              }
+            ],
+            "missed_count": 7
+          },
+          {
+            "category": "M:VERB",
+            "examples": [
+              {
+                "category": "M:VERB",
+                "id": "gec_086",
+                "original": "going",
+                "replacement": "is going",
+                "text": "She going to visit her aunt in Manchester next weekend."
+              },
+              {
+                "category": "M:VERB",
+                "id": "gec_087",
+                "original": "not",
+                "replacement": "am not",
+                "text": "I not sure about the answer to that grammar question."
+              },
+              {
+                "category": "M:VERB",
+                "id": "gec_089",
+                "original": "born",
+                "replacement": "was born",
+                "text": "He born in a small town near the western mountains."
+              }
+            ],
+            "missed_count": 7
+          },
+          {
+            "category": "R:WO",
+            "examples": [
+              {
+                "category": "R:WO",
+                "id": "gec_077",
+                "original": "Always I am",
+                "replacement": "I am always",
+                "text": "Always I am tired after a long day at the office."
+              },
+              {
+                "category": "R:WO",
+                "id": "gec_078",
+                "original": "Never I have",
+                "replacement": "I have never",
+                "text": "Never I have seen such a crowded train before today."
+              },
+              {
+                "category": "R:WO",
+                "id": "gec_079",
+                "original": "car red",
+                "replacement": "red car",
+                "text": "The car red belongs to my neighbour across the street."
+              }
+            ],
+            "missed_count": 6
+          },
+          {
+            "category": "U:PREP",
+            "examples": [
+              {
+                "category": "U:PREP",
+                "id": "gec_058",
+                "original": "about",
+                "replacement": "",
+                "text": "We discussed about the plan for nearly an hour."
+              },
+              {
+                "category": "U:PREP",
+                "id": "gec_064",
+                "original": "into",
+                "replacement": "",
+                "text": "They entered into the room without knocking on the door."
+              },
+              {
+                "category": "U:PREP",
+                "id": "gec_066",
+                "original": "answer to",
+                "replacement": "answer",
+                "text": "Please answer to my question about the homework tonight."
+              }
+            ],
+            "missed_count": 4
+          },
+          {
+            "category": "R:ADJ/ADV",
+            "examples": [
+              {
+                "category": "R:ADJ/ADV",
+                "id": "gec_082",
+                "original": "more taller",
+                "replacement": "taller",
+                "text": "She is more taller than her younger brother in our class."
+              },
+              {
+                "category": "R:ADJ/ADV",
+                "id": "gec_097",
+                "original": "interesting",
+                "replacement": "interested",
+                "text": "My sister is interesting in learning Japanese next year at college."
+              },
+              {
+                "category": "R:ADJ/ADV",
+                "id": "gec_098",
+                "original": "good",
+                "replacement": "well",
+                "text": "She speaks English very good for her short time living abroad."
+              }
+            ],
+            "missed_count": 4
+          }
+        ]
+      },
+      "host_context": {
+        "load_avg_1m": 3.63330078125,
+        "mem_available_mb": 7113.25,
+        "swap_used_mb": 2486.8046875
+      },
+      "invalid_output": {
+        "category_errors": 0,
+        "json_error_rate": 0.0,
+        "json_errors": 0,
+        "offset_error_rate_per_raw_edit": 0.0,
+        "offset_errors": 0,
+        "schema_error_rate": 0.0,
+        "schema_errors": 0,
+        "total_llm_calls": 420
+      },
+      "metrics": {
+        "category_all_tiers": {
+          "accuracy": 0.0,
+          "by_category": {
+            "R:DET": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 4
+            },
+            "R:NOUN:NUM": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 5
+            },
+            "R:VERB:SVA": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 2
+            },
+            "R:VERB:TENSE": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 1
+            }
+          },
+          "matched_edits": 12
+        },
+        "category_confirmed_tier": {
+          "accuracy": 0.0,
+          "by_category": {
+            "R:DET": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 4
+            },
+            "R:NOUN:NUM": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 5
+            },
+            "R:VERB:SVA": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 2
+            },
+            "R:VERB:TENSE": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 1
+            }
+          },
+          "matched_edits": 12
+        },
+        "edit_lenient_all_tiers": {
+          "f1": 0.8294930875576038,
+          "fn": 10,
+          "fp": 27,
+          "precision": 0.7692307692307693,
+          "recall": 0.9,
+          "tp": 90
+        },
+        "edit_lenient_confirmed_tier": {
+          "f1": 0.9368421052631579,
+          "fn": 11,
+          "fp": 1,
+          "precision": 0.9888888888888889,
+          "recall": 0.89,
+          "tp": 89
+        },
+        "edit_strict_all_tiers": {
+          "f1": 0.11059907834101382,
+          "fn": 88,
+          "fp": 105,
+          "precision": 0.10256410256410256,
+          "recall": 0.12,
+          "tp": 12
+        },
+        "edit_strict_confirmed_tier": {
+          "f1": 0.12631578947368424,
+          "fn": 88,
+          "fp": 78,
+          "precision": 0.13333333333333333,
+          "recall": 0.12,
+          "tp": 12
+        },
+        "sentence_all_tiers": {
+          "f1": 0.9183673469387755,
+          "false_positive_rate_acceptable": 0.3,
+          "false_positive_rate_correct": 0.0,
+          "fn": 10,
+          "fp": 6,
+          "fp_on_acceptable": 6,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": 0.9375,
+          "recall": 0.9,
+          "tn": 44,
+          "tp": 90
+        },
+        "sentence_confirmed_tier": {
+          "f1": 0.9128205128205129,
+          "false_positive_rate_acceptable": 0.3,
+          "false_positive_rate_correct": 0.0,
+          "fn": 11,
+          "fp": 6,
+          "fp_on_acceptable": 6,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": 0.9368421052631579,
+          "recall": 0.89,
+          "tn": 44,
+          "tp": 89
+        }
+      },
+      "model": "qwen3:4b-instruct",
+      "sample_specs": [
+        [
+          0.0,
+          42
+        ],
+        [
+          0.5,
+          43
+        ],
+        [
+          0.5,
+          44
+        ]
+      ],
+      "wall_clock_s": 1576.2851656229905
+    },
+    {
+      "confidence_threshold_sweep_pass1": {
+        "0.5": {
+          "f1": null,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "fn": 100,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 50,
+          "tp": 0
+        },
+        "0.7": {
+          "f1": null,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "fn": 100,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 50,
+          "tp": 0
+        },
+        "0.9": {
+          "f1": null,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "fn": 100,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 50,
+          "tp": 0
+        }
+      },
+      "error_analysis": {
+        "false_positives_correct_acceptable": [],
+        "top_missed_gold_edits": [
+          {
+            "category": "R:VERB:TENSE",
+            "examples": [
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_001",
+                "original": "go",
+                "replacement": "went",
+                "text": "Yesterday I go to the market with my cousin."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_002",
+                "original": "don't",
+                "replacement": "didn't",
+                "text": "Last night she don't finish her homework before dinner."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_003",
+                "original": "live",
+                "replacement": "have lived",
+                "text": "I live in this flat since two thousand nineteen."
+              }
+            ],
+            "missed_count": 12
+          },
+          {
+            "category": "M:DET",
+            "examples": [
+              {
+                "category": "M:DET",
+                "id": "gec_023",
+                "original": "bought new",
+                "replacement": "bought a new",
+                "text": "I bought new phone because my old one broke."
+              },
+              {
+                "category": "M:DET",
+                "id": "gec_024",
+                "original": "me salt",
+                "replacement": "me the salt",
+                "text": "Can you pass me salt from the kitchen table please?"
+              },
+              {
+                "category": "M:DET",
+                "id": "gec_025",
+                "original": "is best",
+                "replacement": "is the best",
+                "text": "He is best student in our spoken English class."
+              }
+            ],
+            "missed_count": 12
+          },
+          {
+            "category": "R:VERB:SVA",
+            "examples": [
+              {
+                "category": "R:VERB:SVA",
+                "id": "gec_013",
+                "original": "walk",
+                "replacement": "walks",
+                "text": "She walk to college every morning before breakfast."
+              },
+              {
+                "category": "R:VERB:SVA",
+                "id": "gec_014",
+                "original": "are",
+                "replacement": "is",
+                "text": "The news about prices are really worrying my parents."
+              },
+              {
+                "category": "R:VERB:SVA",
+                "id": "gec_015",
+                "original": "was",
+                "replacement": "were",
+                "text": "My friend and me was late for the grammar class."
+              }
+            ],
+            "missed_count": 10
+          },
+          {
+            "category": "U:DET",
+            "examples": [
+              {
+                "category": "U:DET",
+                "id": "gec_035",
+                "original": "the ",
+                "replacement": "",
+                "text": "I enjoy the football very much, especially on weekends."
+              },
+              {
+                "category": "U:DET",
+                "id": "gec_036",
+                "original": "the dark",
+                "replacement": "dark",
+                "text": "She is afraid of the dark when she walks alone."
+              },
+              {
+                "category": "U:DET",
+                "id": "gec_037",
+                "original": "the bed",
+                "replacement": "bed",
+                "text": "He went to the bed very early because he felt tired."
+              }
+            ],
+            "missed_count": 8
+          },
+          {
+            "category": "R:PREP",
+            "examples": [
+              {
+                "category": "R:PREP",
+                "id": "gec_050",
+                "original": "from",
+                "replacement": "on",
+                "text": "I depend from my parents for money while studying."
+              },
+              {
+                "category": "R:PREP",
+                "id": "gec_051",
+                "original": "with",
+                "replacement": "to",
+                "text": "She is married with a doctor from the next town."
+              },
+              {
+                "category": "R:PREP",
+                "id": "gec_052",
+                "original": "to",
+                "replacement": "at",
+                "text": "We arrived to the airport two hours before departure."
+              }
+            ],
+            "missed_count": 8
+          },
+          {
+            "category": "R:NOUN:NUM",
+            "examples": [
+              {
+                "category": "R:NOUN:NUM",
+                "id": "gec_069",
+                "original": "advices",
+                "replacement": "advice",
+                "text": "I need some advices about my university application form."
+              },
+              {
+                "category": "R:NOUN:NUM",
+                "id": "gec_070",
+                "original": "furnitures",
+                "replacement": "furniture",
+                "text": "There were many furnitures in the empty old rented flat."
+              },
+              {
+                "category": "R:NOUN:NUM",
+                "id": "gec_071",
+                "original": "informations",
+                "replacement": "information",
+                "text": "She gave me two useful informations for the job interview."
+              }
+            ],
+            "missed_count": 8
+          },
+          {
+            "category": "R:DET",
+            "examples": [
+              {
+                "category": "R:DET",
+                "id": "gec_043",
+                "original": "a elephant",
+                "replacement": "an elephant",
+                "text": "I saw a elephant at the zoo during our school trip."
+              },
+              {
+                "category": "R:DET",
+                "id": "gec_044",
+                "original": "a honest",
+                "replacement": "an honest",
+                "text": "He gave me a honest opinion about my speaking skills."
+              },
+              {
+                "category": "R:DET",
+                "id": "gec_045",
+                "original": "a old",
+                "replacement": "an old",
+                "text": "We stayed at a old hotel near the train station."
+              }
+            ],
+            "missed_count": 7
+          },
+          {
+            "category": "M:PREP",
+            "examples": [
+              {
+                "category": "M:PREP",
+                "id": "gec_059",
+                "original": "listens music",
+                "replacement": "listens to music",
+                "text": "She listens music on the bus every morning."
+              },
+              {
+                "category": "M:PREP",
+                "id": "gec_060",
+                "original": "belong",
+                "replacement": "belong to",
+                "text": "I belong a local running club near the river."
+              },
+              {
+                "category": "M:PREP",
+                "id": "gec_061",
+                "original": "apologised me",
+                "replacement": "apologised to me",
+                "text": "He apologised me for being so late to the party."
+              }
+            ],
+            "missed_count": 7
+          },
+          {
+            "category": "M:VERB",
+            "examples": [
+              {
+                "category": "M:VERB",
+                "id": "gec_086",
+                "original": "going",
+                "replacement": "is going",
+                "text": "She going to visit her aunt in Manchester next weekend."
+              },
+              {
+                "category": "M:VERB",
+                "id": "gec_087",
+                "original": "not",
+                "replacement": "am not",
+                "text": "I not sure about the answer to that grammar question."
+              },
+              {
+                "category": "M:VERB",
+                "id": "gec_089",
+                "original": "born",
+                "replacement": "was born",
+                "text": "He born in a small town near the western mountains."
+              }
+            ],
+            "missed_count": 7
+          },
+          {
+            "category": "R:WO",
+            "examples": [
+              {
+                "category": "R:WO",
+                "id": "gec_077",
+                "original": "Always I am",
+                "replacement": "I am always",
+                "text": "Always I am tired after a long day at the office."
+              },
+              {
+                "category": "R:WO",
+                "id": "gec_078",
+                "original": "Never I have",
+                "replacement": "I have never",
+                "text": "Never I have seen such a crowded train before today."
+              },
+              {
+                "category": "R:WO",
+                "id": "gec_079",
+                "original": "car red",
+                "replacement": "red car",
+                "text": "The car red belongs to my neighbour across the street."
+              }
+            ],
+            "missed_count": 6
+          }
+        ]
+      },
+      "host_context": {
+        "load_avg_1m": 3.63330078125,
+        "mem_available_mb": 7113.25,
+        "swap_used_mb": 2486.8046875
+      },
+      "invalid_output": {
+        "category_errors": 0,
+        "json_error_rate": 0.0,
+        "json_errors": 0,
+        "offset_error_rate_per_raw_edit": 0.0,
+        "offset_errors": 0,
+        "schema_error_rate": 0.0,
+        "schema_errors": 0,
+        "total_llm_calls": 150
+      },
+      "metrics": {
+        "category_all_tiers": {
+          "accuracy": null,
+          "by_category": {},
+          "matched_edits": 0
+        },
+        "category_confirmed_tier": {
+          "accuracy": null,
+          "by_category": {},
+          "matched_edits": 0
+        },
+        "edit_lenient_all_tiers": {
+          "f1": null,
+          "fn": 100,
+          "fp": 0,
+          "precision": null,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "edit_lenient_confirmed_tier": {
+          "f1": null,
+          "fn": 100,
+          "fp": 0,
+          "precision": null,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "edit_strict_all_tiers": {
+          "f1": null,
+          "fn": 100,
+          "fp": 0,
+          "precision": null,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "edit_strict_confirmed_tier": {
+          "f1": null,
+          "fn": 100,
+          "fp": 0,
+          "precision": null,
+          "recall": 0.0,
+          "tp": 0
+        },
+        "sentence_all_tiers": {
+          "f1": null,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "fn": 100,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 50,
+          "tp": 0
+        },
+        "sentence_confirmed_tier": {
+          "f1": null,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "fn": 100,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 20,
+          "n_correct": 30,
+          "n_incorrect": 100,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 50,
+          "tp": 0
+        }
+      },
+      "model": "qwen3:1.7b",
+      "sample_specs": [
+        [
+          0.0,
+          42
+        ]
+      ],
+      "wall_clock_s": 89.52347368000483
+    }
+  ],
+  "spike_id": "S3-gec",
+  "system_memory": {
+    "available_mb_start": 7113.25,
+    "swap_used_mb_start": 2486.8046875
+  }
+}

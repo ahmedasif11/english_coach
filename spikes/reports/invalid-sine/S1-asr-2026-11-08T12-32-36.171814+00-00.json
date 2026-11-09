@@ -1,0 +1,403 @@
+{
+  "created_at": "2026-11-08T12:32:36.171814+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "engine=sherpa-moonshine-base-en-int8; load_s=0.835; runs=5; clips=3; reported_load_s=0.835",
+  "results": [
+    {
+      "audio_duration_s": 3.0,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_3s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.8346712380007375
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 402.171875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.06825380399823189
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.02275126799941063
+      },
+      "run": 1,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 3.0,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_3s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 402.296875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.06494926899904385
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.02164975633301462
+      },
+      "run": 2,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 3.0,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_3s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 402.296875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.055349301001115236
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.018449767000371747
+      },
+      "run": 3,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 3.0,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_3s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 402.296875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.06275715000083437
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.020919050000278123
+      },
+      "run": 4,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 3.0,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_3s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 402.296875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.06975034200149821
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.023250114000499405
+      },
+      "run": 5,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 8.0,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_8s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 402.3046875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.12336081400280818
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.015420101750351023
+      },
+      "run": 1,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 8.0,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_8s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 417.640625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.12092399399989517
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.015115499249986897
+      },
+      "run": 2,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 8.0,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_8s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 436.28515625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.19558812100149225
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.024448515125186532
+      },
+      "run": 3,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 8.0,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_8s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 436.28515625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.13030015799449757
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.016287519749312196
+      },
+      "run": 4,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 8.0,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_8s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 436.2890625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.11216724199766759
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.014020905249708449
+      },
+      "run": 5,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 15.0,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_15s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 436.29296875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.21033352499944158
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.014022234999962772
+      },
+      "run": 1,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 15.0,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_15s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 476.45703125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.2322164739962318
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.015481098266415453
+      },
+      "run": 2,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 15.0,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_15s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 511.28125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.23535217499738792
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.01569014499982586
+      },
+      "run": 3,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 15.0,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_15s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 511.28125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.20117850699898554
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.013411900466599036
+      },
+      "run": 4,
+      "transcript_chars": 0
+    },
+    {
+      "audio_duration_s": 15.0,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/asr_synthetic_15s.wav",
+      "engine": "sherpa-moonshine-base-en-int8",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 511.28125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.2378309170017019
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.015855394466780127
+      },
+      "run": 5,
+      "transcript_chars": 0
+    }
+  ],
+  "spike_id": "S1-asr",
+  "system_memory": {
+    "after": {
+      "available_mb": 7248.203125,
+      "measurement_label": "measured",
+      "swap_used_mb": 1094.65234375,
+      "total_mb": 15219.40625
+    },
+    "before": {
+      "available_mb": 7689.91796875,
+      "measurement_label": "measured",
+      "swap_used_mb": 1094.65234375,
+      "total_mb": 15219.40625
+    }
+  }
+}

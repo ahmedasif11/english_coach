@@ -1,0 +1,463 @@
+{
+  "created_at": "2026-11-08T12:59:12.722500+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "engine=piper-subprocess; load_s=0.000; runs=5; text_sets=['one', 'two', 'three']; reported_load_s=0.000",
+  "results": [
+    {
+      "audio_duration_s": 1.5789569160997732,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 2.0537998352665454e-05
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.50390625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 1.6061517650014139
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 1.0172233001574327
+      },
+      "run": 1,
+      "text_chars": 22,
+      "text_set": "one",
+      "text_set_index": 0,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 1.4280272108843537,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.63671875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 1.9617279230005806
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 1.3737328729091338
+      },
+      "run": 2,
+      "text_chars": 22,
+      "text_set": "one",
+      "text_set_index": 0,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 1.555736961451247,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.640625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 1.9522715919956681
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 1.2548853953913388
+      },
+      "run": 3,
+      "text_chars": 22,
+      "text_set": "one",
+      "text_set_index": 0,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 1.3931972789115645,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.640625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.072078564000549
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 1.4872829536527377
+      },
+      "run": 4,
+      "text_chars": 22,
+      "text_set": "one",
+      "text_set_index": 0,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 1.5905668934240362,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.640625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.0456529870061786
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 1.28611565817422
+      },
+      "run": 5,
+      "text_chars": 22,
+      "text_set": "one",
+      "text_set_index": 0,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 3.2624036281179136,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.640625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 3.2719048239960102
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 1.002912329975423
+      },
+      "run": 1,
+      "text_chars": 59,
+      "text_set": "two",
+      "text_set_index": 1,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 3.3436734693877552,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.64453125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.1914462950007874
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.6554008084413976
+      },
+      "run": 2,
+      "text_chars": 59,
+      "text_set": "two",
+      "text_set_index": 1,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 3.320453514739229,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.6484375
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.1145534720053547
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.6368267053337805
+      },
+      "run": 3,
+      "text_chars": 59,
+      "text_set": "two",
+      "text_set_index": 1,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 3.4249433106575964,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.6484375
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.3634549689959385
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.690071266768544
+      },
+      "run": 4,
+      "text_chars": 59,
+      "text_set": "two",
+      "text_set_index": 1,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 3.3668934240362813,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.65625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.437313530004758
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.7239057561503894
+      },
+      "run": 5,
+      "text_chars": 59,
+      "text_set": "two",
+      "text_set_index": 1,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 6.362267573696145,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.65625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 4.111110451995046
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.646170630891386
+      },
+      "run": 1,
+      "text_chars": 109,
+      "text_set": "three",
+      "text_set_index": 2,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 6.1184580498866215,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.65625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.5122343140028534
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.41059925450488405
+      },
+      "run": 2,
+      "text_chars": 109,
+      "text_set": "three",
+      "text_set_index": 2,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 6.03718820861678,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.65625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.5144791769998847
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.41649839132247185
+      },
+      "run": 3,
+      "text_chars": 109,
+      "text_set": "three",
+      "text_set_index": 2,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 6.060408163265306,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.66015625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.5833278260033694
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.42626301008272194
+      },
+      "run": 4,
+      "text_chars": 109,
+      "text_set": "three",
+      "text_set_index": 2,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    },
+    {
+      "audio_duration_s": 6.141678004535147,
+      "engine": "piper-subprocess",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 30.66015625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 2.69169108299684
+      },
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.43826639576500714
+      },
+      "run": 5,
+      "text_chars": 109,
+      "text_set": "three",
+      "text_set_index": 2,
+      "time_to_first_audio_s": {
+        "measurement_label": "measured",
+        "value": null
+      },
+      "wav_path": "spikes/out/piper/last.wav"
+    }
+  ],
+  "spike_id": "S1-tts",
+  "system_memory": {
+    "after": {
+      "available_mb": 5370.60546875,
+      "measurement_label": "measured",
+      "swap_used_mb": 1094.55078125,
+      "total_mb": 15219.40625
+    },
+    "before": {
+      "available_mb": 7404.56640625,
+      "measurement_label": "measured",
+      "swap_used_mb": 1094.55078125,
+      "total_mb": 15219.40625
+    }
+  }
+}

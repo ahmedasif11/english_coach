@@ -1,0 +1,40 @@
+# Personal learning data must never live in the repo
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+audio/
+*.wav
+*.flac
+*.opus
+*.mp3
+*.m4a
+*.ogg
+*.webm
+# Models & envs
+models/
+*.gguf
+*.onnx
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+.venv/
+node_modules/
+__pycache__/
+.env
+.env.*
+.DS_Store
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+# Next.js frontend build output
+.next/
+frontend/out/
+*.tsbuildinfo
+npm-debug.log*
+# Spike scratch output
+spikes/out/

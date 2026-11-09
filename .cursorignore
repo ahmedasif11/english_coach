@@ -1,0 +1,11 @@
+# Keep personal data, models and bulk artifacts out of agent context
+data/
+models/
+audio/
+*.wav
+*.flac
+*.opus
+*.sqlite*
+spikes/out/
+.venv/
+node_modules/

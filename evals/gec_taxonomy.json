@@ -1,0 +1,61 @@
+{
+  "version": "v0",
+  "categories": {
+    "R:VERB:TENSE": {
+      "description": "Wrong tense or aspect for the intended time reference.",
+      "example": "Yesterday I go to school → went"
+    },
+    "R:VERB:SVA": {
+      "description": "Subject–verb agreement error (number or person).",
+      "example": "She walk every day → walks"
+    },
+    "M:DET": {
+      "description": "Missing determiner (article, demonstrative, etc.).",
+      "example": "I went to store → the store"
+    },
+    "U:DET": {
+      "description": "Unnecessary determiner.",
+      "example": "I like the music → I like music"
+    },
+    "R:DET": {
+      "description": "Wrong determiner choice.",
+      "example": "a university → an university (wrong article)"
+    },
+    "R:PREP": {
+      "description": "Wrong preposition.",
+      "example": "depend from → depend on"
+    },
+    "M:PREP": {
+      "description": "Missing required preposition.",
+      "example": "listen music → listen to music"
+    },
+    "U:PREP": {
+      "description": "Unnecessary preposition.",
+      "example": "discuss about → discuss"
+    },
+    "R:NOUN:NUM": {
+      "description": "Count/mass noun or plural/singular error.",
+      "example": "many informations → much information"
+    },
+    "R:WO": {
+      "description": "Word order error.",
+      "example": "Always I am tired → I am always tired"
+    },
+    "M:VERB": {
+      "description": "Missing auxiliary or main verb.",
+      "example": "She going home → She is going home"
+    },
+    "R:VERB:FORM": {
+      "description": "Wrong verb form (infinitive, gerund, participle).",
+      "example": "I enjoy to read → I enjoy reading"
+    },
+    "R:ADJ/ADV": {
+      "description": "Adjective/adverb confusion or wrong degree.",
+      "example": "He drives very slow → very slowly"
+    },
+    "R:OTHER": {
+      "description": "Other grammatical error (wrong word, do-support, etc.).",
+      "example": "How you call this? → What do you call this?"
+    }
+  }
+}

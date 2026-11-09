@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# English Coach bootstrap (Phase 0 skeleton). Idempotent. The ONLY place that touches the network.
+# Later (T-011): pinned model versions + SHA-256 checks from config/models.yaml.
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:$PATH"
+LLM_MODELS=(qwen3:1.7b qwen3:4b-instruct gemma3:4b)
+PY_VERSION=3.12
+
+say() { printf '\n== %s\n' "$*"; }
+
+say "uv"
+command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
+uv --version
+
+say "Python ${PY_VERSION} (via uv)"
+uv python install "${PY_VERSION}"
+
+say "Ollama"
+command -v ollama >/dev/null || { echo "Ollama missing: install from https://ollama.com/download then re-run."; exit 1; }
+if ! curl -fs -m 3 http://127.0.0.1:11434/api/version >/dev/null; then
+  echo "Ollama server not running. Start it in another terminal: ollama serve"; exit 1
+fi
+
+say "LLM models"
+for m in "${LLM_MODELS[@]}"; do
+  if ollama list | awk 'NR>1{print $1}' | grep -qx "$m"; then echo "have $m"; else ollama pull "$m"; fi
+done
+
+say "Done"
+ollama list

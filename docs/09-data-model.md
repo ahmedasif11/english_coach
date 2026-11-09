@@ -1,0 +1,129 @@
+# 09 — Database & Data Design
+
+> **Status:** Draft v0.1. SQLite (WAL, `foreign_keys=ON`, FTS5). Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations.
+> **Summary:** Evidence-centred schema. `observation` is the atomic fact; `mastery_state` is a derived, rebuildable cache. Audio lives on disk. The learner model is fully reconstructible from observations + config.
+
+## 1. ER overview
+```mermaid
+erDiagram
+  profile ||--o{ profile_fact : has
+  session ||--o{ turn : contains
+  session ||--o| review : produces
+  session ||--o{ job : triggers
+  turn ||--o{ observation : yields
+  concept ||--o{ observation : about
+  concept ||--|| mastery_state : summarised_by
+  mastery_state ||--o{ mastery_history : logs
+  concept ||--o{ exercise_item : has
+  practice_run ||--o{ attempt : has
+  exercise_item ||--o{ attempt : used_in
+  observation ||--o{ attempt : "may originate"
+  lexicon_item }o--o| turn : first_seen_in
+  recommendation }o--|| concept : targets
+```
+
+## 2. Tables (DDL sketch)
+```sql
+-- P1 ---------------------------------------------------------
+CREATE TABLE profile(            -- single row
+  id INTEGER PRIMARY KEY CHECK(id=1), display_name TEXT, l1 TEXT, target_accent TEXT,
+  goals_json TEXT, interests_json TEXT, self_level TEXT, level_estimate TEXT,
+  available_min_per_day INT, settings_json TEXT, created_at TEXT, updated_at TEXT);
+CREATE TABLE profile_fact(       -- personal memory for conversation
+  id INTEGER PRIMARY KEY, key TEXT, value TEXT, source_turn_id INT, confidence REAL,
+  pinned INT DEFAULT 0, deleted INT DEFAULT 0, updated_at TEXT);
+CREATE TABLE session(
+  id INTEGER PRIMARY KEY, mode TEXT CHECK(mode IN('conversation','practice','baseline')),
+  scenario TEXT, concept_id TEXT, started_at TEXT, ended_at TEXT,
+  status TEXT CHECK(status IN('active','ended','analyzing','analyzed','failed')),
+  plan_json TEXT, brief_json TEXT, metrics_json TEXT, model_info_json TEXT);
+CREATE TABLE turn(
+  id INTEGER PRIMARY KEY, session_id INT REFERENCES session(id) ON DELETE CASCADE,
+  idx INT, speaker TEXT CHECK(speaker IN('learner','coach')),
+  text_display TEXT,            -- ASR-A (learner) or coach text
+  text_verbatim TEXT,           -- ASR-B, nullable
+  words_json TEXT,              -- [{w,start_ms,end_ms,conf}] for learner turns
+  started_ms INT, ended_ms INT, audio_path TEXT, asr_info_json TEXT, latency_json TEXT,
+  UNIQUE(session_id, idx));
+CREATE VIRTUAL TABLE turn_fts USING fts5(text_display, content='turn', content_rowid='id');
+CREATE TABLE concept(            -- mirrors content/concepts (loaded at start)
+  id TEXT PRIMARY KEY, domain TEXT, title TEXT, level TEXT, prereqs_json TEXT,
+  card_version TEXT, reviewed_by_owner INT DEFAULT 0);
+CREATE TABLE observation(        -- ATOMIC EVIDENCE
+  id INTEGER PRIMARY KEY, ts TEXT, session_id INT, turn_id INT, concept_id TEXT REFERENCES concept(id),
+  kind TEXT CHECK(kind IN('error','correct_use','avoidance','self_repair','gap','pron')),
+  context TEXT CHECK(context IN('conversation','exercise','delayed_probe','baseline')),
+  scaffold TEXT CHECK(scaffold IN('S0','S1','S2','S3')),
+  status TEXT CHECK(status IN('confirmed','suspected','disputed','rejected')),
+  confidence REAL, weight REAL, span_start INT, span_end INT,
+  original_text TEXT, corrected_text TEXT, explanation TEXT,
+  detail_json TEXT,             -- detectors, edit ids, phones heard/expected, etc.
+  detector TEXT, prompt_version TEXT, model_name TEXT, created_at TEXT);
+CREATE INDEX obs_concept_ts ON observation(concept_id, ts);
+CREATE TABLE dispute(
+  id INTEGER PRIMARY KEY, observation_id INT REFERENCES observation(id) ON DELETE CASCADE,
+  reason TEXT CHECK(reason IN('not_an_error','did_not_say','asr_wrong','other')), note TEXT, ts TEXT);
+CREATE TABLE review(
+  id INTEGER PRIMARY KEY, session_id INT UNIQUE REFERENCES session(id) ON DELETE CASCADE,
+  content_json TEXT, generated_at TEXT, prompt_version TEXT, model_name TEXT);
+CREATE TABLE job(
+  id INTEGER PRIMARY KEY, type TEXT, payload_json TEXT, status TEXT
+  CHECK(status IN('queued','running','done','failed','cancelled')),
+  attempts INT DEFAULT 0, error TEXT, created_at TEXT, started_at TEXT, finished_at TEXT);
+CREATE TABLE model_asset(
+  name TEXT PRIMARY KEY, role TEXT, version TEXT, path TEXT, sha256 TEXT, licence TEXT,
+  est_rss_mb INT, installed_at TEXT);
+CREATE TABLE app_setting(key TEXT PRIMARY KEY, value_json TEXT);
+
+-- P2 ---------------------------------------------------------
+CREATE TABLE mastery_state(      -- DERIVED CACHE (rebuildable from observation)
+  concept_id TEXT PRIMARY KEY REFERENCES concept(id),
+  state TEXT CHECK(state IN('unassessed','needs_practice','improving','mastered')),
+  regressed INT DEFAULT 0, alpha REAL, beta REAL, n_eff REAL, p_mean REAL, p_low REAL,
+  independent_opps INT, spontaneous_opps INT, distinct_days INT, distinct_sessions INT,
+  first_success_at TEXT, last_success_at TEXT, last_evidence_at TEXT,
+  delayed_probe_passed INT DEFAULT 0, last_taught_at TEXT, next_probe_due TEXT,
+  probe_interval_days INT, updated_at TEXT);
+CREATE TABLE mastery_history(
+  id INTEGER PRIMARY KEY, concept_id TEXT, ts TEXT, from_state TEXT, to_state TEXT, reason_json TEXT);
+CREATE TABLE exercise_item(
+  id INTEGER PRIMARY KEY, concept_id TEXT, type TEXT, scaffold TEXT, difficulty INT,
+  prompt_json TEXT, answer_key_json TEXT, source TEXT CHECK(source IN('curated','generated','personal_error')),
+  validated INT DEFAULT 0, created_at TEXT, source_observation_id INT);
+CREATE TABLE practice_run(
+  id INTEGER PRIMARY KEY, session_id INT, concept_id TEXT, stage TEXT, started_at TEXT, ended_at TEXT,
+  verdict TEXT, stage_log_json TEXT);
+CREATE TABLE attempt(
+  id INTEGER PRIMARY KEY, practice_run_id INT, item_id INT, ts TEXT, response_text TEXT, audio_path TEXT,
+  correct INT, ladder_rung INT, credit REAL, latency_ms INT, evaluator_json TEXT);
+CREATE TABLE recommendation(
+  id INTEGER PRIMARY KEY, created_at TEXT, concept_id TEXT, activity TEXT, reason_json TEXT, score REAL,
+  status TEXT CHECK(status IN('open','accepted','skipped','done','expired')), expires_at TEXT);
+
+-- P4 ---------------------------------------------------------
+CREATE TABLE lexicon_item(
+  id INTEGER PRIMARY KEY, lemma TEXT, pos TEXT, definition TEXT, example TEXT, source_turn_id INT,
+  status TEXT, productive_uses INT DEFAULT 0, fsrs_due TEXT, fsrs_stability REAL, fsrs_difficulty REAL,
+  fsrs_state INT, last_review TEXT);
+```
+`mastery_state` and `recommendation` can be dropped and recomputed at any time; observations are never mutated except `status` (via dispute/promotion), with every status change logged in `detail_json.history`.
+
+## 3. File layout (outside the repo)
+```
+~/.local/share/english_coach/
+  app.sqlite  (+ -wal/-shm)
+  audio/<session_id>/<turn_idx>.opus     # learner audio (+ coach audio optional)
+  models/<role>/<name>@<version>/…
+  logs/…
+  exports/…
+```
+Retention: learner audio kept `audio_retention_days` (default 90; 0 = delete after analysis; "forever" allowed). Observations/metrics persist regardless; deleting audio sets `turn.audio_path=NULL` and flags replay unavailable.
+
+## 4. Derived-state rebuild
+`rebuild_mastery(concept_id|all)`: fold observations (status=confirmed, ts order) with weights, decay, thresholds from `config/mastery.yaml`; deterministic; used in tests (simulated learners) and when thresholds change (history rows record `config_version`).
+
+## 5. Data lifecycle
+Create (turn/obs/jobs) → derive (mastery/recommendations/review) → export (JSON + audio zip) → delete (session cascade; "delete everything" wipes DB + audio dir after confirmation). No data leaves the machine; backups are the owner's responsibility (documented `scripts/backup`).
+
+## 6. Integrity rules
+Foreign keys on; observation requires valid `concept_id`; `status='confirmed'` requires `confidence ≥ threshold` or recurrence evidence stored in `detail_json`; mastery transitions only inside Learner Model service (single writer, enforced by module API + test).

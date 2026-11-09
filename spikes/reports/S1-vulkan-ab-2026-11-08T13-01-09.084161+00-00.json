@@ -1,0 +1,135 @@
+{
+  "created_at": "2026-11-08T13:01:09.084161+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "{\"vulkan\": {\"iris_xe_mentioned\": true, \"vulkan_mentioned\": true, \"snippets\": [\"time=2026-11-08T17:58:35.502+05:00 level=INFO source=routes.go:2474 msg=\\\"server config\\\" env=\\\"map[CUDA_VISIBLE_DEVICES: GGML_VK_VISIBLE_DEVICES: GPU_DEVICE_ORDINAL: HIP_VISIBLE_DEVICES: HSA_OVERRIDE_GF\", \"time=2026-11-08T17:58:35.658+05:00 level=INFO source=runner.go:405 msg=\\\"dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1\\\" id=0 library=Vulkan compute=0.0 name=Vulkan0 description=\\\"Intel(R)\"]}, \"cpu\": {\"iris_xe_mentioned\": true, \"vulkan_mentioned\": true, \"snippets\": [\"time=2026-11-08T17:59:56.956+05:00 level=INFO source=routes.go:2474 msg=\\\"server config\\\" env=\\\"map[CUDA_VISIBLE_DEVICES: GGML_VK_VISIBLE_DEVICES: GPU_DEVICE_ORDINAL: HIP_VISIBLE_DEVICES: HSA_OVERRIDE_GF\", \"time=2026-11-08T17:59:57.106+05:00 level=INFO source=runner.go:405 msg=\\\"dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1\\\" id=0 library=Vulkan compute=0.0 name=Vulkan0 description=\\\"Intel(R)\"]}}",
+  "results": [
+    {
+      "backend": "vulkan",
+      "gen_tok_s": 25.330273597109937,
+      "prefill_tok_s": 115.96804561786925,
+      "prompt_eval_count": 246,
+      "prompt_name": "prefill_250",
+      "run": 1,
+      "total_s": 5.830505259997153,
+      "ttft_s": 4.170566164000775
+    },
+    {
+      "backend": "vulkan",
+      "gen_tok_s": 24.429384827374406,
+      "prefill_tok_s": 118.72982256648507,
+      "prompt_eval_count": 246,
+      "prompt_name": "prefill_250",
+      "run": 2,
+      "total_s": 3.81410058199981,
+      "ttft_s": 2.093563313006598
+    },
+    {
+      "backend": "vulkan",
+      "gen_tok_s": 26.36387546458484,
+      "prefill_tok_s": 125.33225837475266,
+      "prompt_eval_count": 245,
+      "prompt_name": "prefill_250",
+      "run": 3,
+      "total_s": 3.571231075999094,
+      "ttft_s": 1.97676221599977
+    },
+    {
+      "backend": "vulkan",
+      "gen_tok_s": 15.416343405215889,
+      "prefill_tok_s": 91.0468981640222,
+      "prompt_eval_count": 2051,
+      "prompt_name": "prefill_1000",
+      "run": 1,
+      "total_s": 27.766103166999528,
+      "ttft_s": 22.56837338100013
+    },
+    {
+      "backend": "vulkan",
+      "gen_tok_s": 16.98236890460324,
+      "prefill_tok_s": 123.35753949246497,
+      "prompt_eval_count": 2050,
+      "prompt_name": "prefill_1000",
+      "run": 2,
+      "total_s": 20.015694032001193,
+      "ttft_s": 16.76834614999825
+    },
+    {
+      "backend": "vulkan",
+      "gen_tok_s": 17.03536272321929,
+      "prefill_tok_s": 123.53281443528219,
+      "prompt_eval_count": 2051,
+      "prompt_name": "prefill_1000",
+      "run": 3,
+      "total_s": 20.104837628001405,
+      "ttft_s": 16.750415401998907
+    },
+    {
+      "backend": "cpu",
+      "gen_tok_s": 28.82460167220287,
+      "prefill_tok_s": 163.62167182454928,
+      "prompt_eval_count": 244,
+      "prompt_name": "prefill_250",
+      "run": 1,
+      "total_s": 4.387947258001077,
+      "ttft_s": 2.790930183000455
+    },
+    {
+      "backend": "cpu",
+      "gen_tok_s": 28.246425460416738,
+      "prefill_tok_s": 146.73330506033065,
+      "prompt_eval_count": 246,
+      "prompt_name": "prefill_250",
+      "run": 2,
+      "total_s": 2.8004417780030053,
+      "ttft_s": 1.7016290760002448
+    },
+    {
+      "backend": "cpu",
+      "gen_tok_s": 28.104303624233243,
+      "prefill_tok_s": 142.8829922977869,
+      "prompt_eval_count": 244,
+      "prompt_name": "prefill_250",
+      "run": 3,
+      "total_s": 3.37040636799793,
+      "ttft_s": 1.7321271010005148
+    },
+    {
+      "backend": "cpu",
+      "gen_tok_s": 17.020274897633143,
+      "prefill_tok_s": 119.51105005228827,
+      "prompt_eval_count": 2051,
+      "prompt_name": "prefill_1000",
+      "run": 1,
+      "total_s": 20.678327522000473,
+      "ttft_s": 17.202666009994573
+    },
+    {
+      "backend": "cpu",
+      "gen_tok_s": 16.985058419815587,
+      "prefill_tok_s": 123.86365669464718,
+      "prompt_eval_count": 2050,
+      "prompt_name": "prefill_1000",
+      "run": 2,
+      "total_s": 20.123133695000433,
+      "ttft_s": 16.70018882599834
+    },
+    {
+      "backend": "cpu",
+      "gen_tok_s": 17.00838602949075,
+      "prefill_tok_s": 123.90961353273676,
+      "prompt_eval_count": 2051,
+      "prompt_name": "prefill_1000",
+      "run": 3,
+      "total_s": 20.062768647003395,
+      "ttft_s": 16.702500275001512
+    }
+  ],
+  "spike_id": "S1-vulkan-ab",
+  "system_memory": null
+}

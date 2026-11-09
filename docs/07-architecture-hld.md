@@ -1,0 +1,93 @@
+# 07 — High-Level Design (System Architecture)
+
+> **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries.
+> **Summary:** A single-machine **local web application**: browser UI ⇄ FastAPI backend (one process, asyncio) ⇄ Ollama + local speech models, with SQLite as the single source of truth. A **Learner Model** module owns all state; AI components sit behind provider interfaces; heavy models are managed by a **ModelManager** under a RAM budget; slow analysis runs as background **jobs**.
+
+## 1. Architecture drivers
+Offline & free (NFR-001/002) · CPU-only with ~7 GB (NFR-005) · seconds-level latency (NFR-004) · precision-first analysis (NFR-007) · one developer using Cursor (small, boundary-clear modules) · swap-able AI components (NFR-010/013).
+
+## 2. Context diagram
+```mermaid
+flowchart LR
+  U[Owner + headphones/mic] <--> B[Browser UI\nReact+TS, AudioWorklet]
+  B <-- "REST + WebSocket (127.0.0.1)" --> S
+  subgraph Local machine
+    S[FastAPI app server]
+    S --> OL[Ollama\nLLM]
+    S --> W[Speech workers\nASR / VAD / TTS / GEC / phonemes]
+    S --> DB[(SQLite WAL + FTS5)]
+    S --> FS[(Audio files)]
+    S --> C[Content library\nYAML concept cards]
+  end
+```
+
+## 3. Logical components
+```mermaid
+flowchart TB
+  UI[UI] --> API[API layer: REST + WS]
+  API --> VL[Voice Loop]
+  API --> CE[Conversation Engine]
+  API --> PE[Practice Engine]
+  API --> PL[Planner]
+  API --> RV[Review Builder]
+  VL --> PR[(Providers: ASR · TTS · VAD)]
+  CE --> LLM[(LLM provider)]
+  PE --> LLM
+  PE --> CL[Content Library]
+  AN[Analysis Pipeline\nbackground jobs] --> PR2[(ASR-B · GEC · Pron · LLM)]
+  AN --> LM
+  CE --> LM[Learner Model\nevidence · mastery · profile memory]
+  PE --> LM
+  PL --> LM
+  RV --> LM
+  JOBS[Job runner] --> AN
+  MM[ModelManager\nRAM budget · lazy load] --- PR
+  MM --- PR2
+  LM --> DB[(SQLite)]
+```
+| Module | Responsibility | Never does |
+|---|---|---|
+| **Voice Loop** | Mic frames → VAD → ASR-A → emits turn text; TTS stream out; turn state machine; latency metrics | Decide pedagogy |
+| **Conversation Engine** | Build Coach Brief + prompt, stream LLM reply, sentence chunking, session plan (probe/stretch targets) | Write to mastery state |
+| **Analysis Pipeline** | Post-turn/-session stages: ASR-B, divergence, GEC, LLM classify, fluency metrics, (P3) pronunciation → **observations** | Run during live turn (RAM) |
+| **Learner Model** | Sole writer of observations/mastery/profile facts; computes states per doc 05; evidence drill-down queries | Call LLMs |
+| **Planner** | Deterministic Today plan from Learner Model | Call LLMs |
+| **Practice Engine** | Run concept flow stages, select/generate/validate items, feedback ladder, adaptation | Mark Mastered directly |
+| **Review Builder** | Aggregate observations → prioritised focus points + LLM prose (facts-constrained) | Invent findings |
+| **Content Library** | Load/validate concept cards, taxonomy, scenarios, prompts (versioned files) | Mutate at runtime |
+| **ModelManager** | Registry, checksum, licence, load/unload, memory budget, health | — |
+| **Job runner** | SQLite-backed queue, retry, resume after restart | — |
+| **Storage** | SQLAlchemy models, migrations, audio file store, export/delete | — |
+
+## 4. Key runtime flows
+**A. Conversation turn (live)** — see doc 08 §2 for timings.
+`UI audio → WS → VAD endpoint → ASR-A → persist turn (+audio) → Brief+history → LLM stream → sentence chunker → TTS → WS audio → UI`. Nothing else runs concurrently except lightweight writes.
+**B. Post-session analysis (background)** — `session.end → job(analyze_session)` → unload TTS/ASR-A/LLM-chat → ASR-B per turn → divergence candidates → GEC → LLM classify/explain (JSON schema) → fluency metrics → create observations (`suspected`/`confirmed`) → Learner Model recompute → Review Builder → `review.ready` event.
+**C. Practice item** — Planner/Review selects concept → Practice Engine loads card → stage state machine → item (curated/generated+validated) → answer (text/voice→ASR-A) → evaluator (deterministic first, LLM rubric for open speech) → ladder → attempt row → observations (context=`exercise`) → Learner Model.
+**D. Delayed probe** — Learner Model marks `next_probe_due` → Planner puts probe in Today warm-up or injects covert target into next Conversation plan → evidence (S0/S1) → mastery check.
+
+## 5. Technology stack (provisional)
+| Layer | Choice | Reason |
+|---|---|---|
+| UI | React + TypeScript + Vite, minimal CSS (Tailwind optional) | Browser provides mic, AEC, playback, visualisation; best Cursor support |
+| Audio in browser | `getUserMedia` (echoCancellation on), AudioWorklet → PCM16 16 kHz frames over WS | No native install |
+| Backend | Python 3.12 (uv), FastAPI, asyncio, Pydantic v2 | ML ecosystem; typed schemas |
+| Concurrency | asyncio + subprocess workers for heavy ML (isolate crashes/RAM) | Simple; no Redis/Celery |
+| LLM | Ollama HTTP API (`/api/chat`, JSON-schema `format`, `think:false`) | Owner preference |
+| DB | SQLite (WAL, FTS5) via SQLAlchemy 2 + Alembic | Zero-ops, local, transactional |
+| Content | YAML/JSON in repo (`content/`) validated by Pydantic | Reviewable, versioned |
+| Packaging | `scripts/bootstrap` (uv + Ollama pulls + model fetch + checksum) | NFR-011 |
+| Alternatives rejected | Electron/Tauri (extra weight; wrap later if wanted) · Pipecat/LiveKit (framework overhead; DIY loop is ~400 lines and we need custom turn/analysis hooks) · Postgres/Redis/vector DB (unnecessary) · cloud anything |
+
+## 6. Deployment & process model
+One command `scripts/run` starts: Ollama (system service, already running) · FastAPI (uvicorn, 127.0.0.1:8765) · serves built UI. Worker subprocesses are spawned by ModelManager on demand. Data dir `~/.local/share/english_coach/` (DB, audio, logs); models dir `~/.local/share/english_coach/models/` (never in repo).
+
+## 7. Cross-cutting
+- **Config:** `config/*.yaml` (mastery thresholds, model budgets, prompts versions) loaded at start; changes logged to DECISIONS.
+- **Observability (local only):** structured logs; per-turn latency timeline; model RSS; shown in a hidden debug panel; no telemetry.
+- **Error handling:** every provider call has timeout + typed error; UI degrades to text-only; analysis stages are idempotent and resumable.
+- **Versioning:** DB migrations; prompt/content versions stored on observations/reviews for reproducibility.
+- **Extensibility seams:** provider Protocols (ASR, TTS, LLM, GEC, Pronunciation, VAD); `ModelManager` registry; new domains add concept YAML + detectors + exercise types, not core changes.
+
+## 8. Architectural decisions (see DECISIONS.md)
+ADR-001 local web app · ADR-002 Learner Model single writer · ADR-003 dual-pass ASR · ADR-004 LLM proposes/code disposes · ADR-005 sequential model loading · ADR-006 rule+Beta mastery (no BKT yet) · ADR-007 curated content library · ADR-008 SQLite only · ADR-009 Python 3.12 via uv.

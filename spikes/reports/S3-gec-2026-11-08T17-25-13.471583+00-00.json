@@ -1,0 +1,221 @@
+{
+  "created_at": "2026-11-08T17:25:13.471583+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "T-007b LLM-only GEC baseline; confirmed tier >=2/3 samples on 4b",
+  "results": [
+    {
+      "confidence_threshold_sweep_pass1": {
+        "0.5": {
+          "f1": 1.0,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 0,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tn": 0,
+          "tp": 10
+        },
+        "0.7": {
+          "f1": 1.0,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 0,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tn": 0,
+          "tp": 10
+        },
+        "0.9": {
+          "f1": 1.0,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 0,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tn": 0,
+          "tp": 10
+        }
+      },
+      "error_analysis": {
+        "false_positives_correct_acceptable": [],
+        "top_missed_gold_edits": [
+          {
+            "category": "R:VERB:TENSE",
+            "examples": [
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_001",
+                "original": "go",
+                "replacement": "went",
+                "text": "Yesterday I go to the market with my cousin."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_003",
+                "original": "live",
+                "replacement": "have lived",
+                "text": "I live in this flat since two thousand nineteen."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_004",
+                "original": "want",
+                "replacement": "wanted",
+                "text": "When I was young I want to become a doctor."
+              }
+            ],
+            "missed_count": 9
+          }
+        ]
+      },
+      "host_context": {
+        "load_avg_1m": 0.97998046875,
+        "mem_available_mb": 10338.63671875,
+        "swap_used_mb": 2488.18359375
+      },
+      "invalid_output": {
+        "category_errors": 0,
+        "json_error_rate": 0.0,
+        "json_errors": 0,
+        "offset_error_rate_per_raw_edit": 0.0,
+        "offset_errors": 0,
+        "schema_error_rate": 0.0,
+        "schema_errors": 0,
+        "total_llm_calls": 30
+      },
+      "metrics": {
+        "category_all_tiers": {
+          "accuracy": 0.0,
+          "by_category": {
+            "R:VERB:TENSE": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 1
+            }
+          },
+          "matched_edits": 1
+        },
+        "category_confirmed_tier": {
+          "accuracy": 0.0,
+          "by_category": {
+            "R:VERB:TENSE": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 1
+            }
+          },
+          "matched_edits": 1
+        },
+        "edit_lenient_all_tiers": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 10
+        },
+        "edit_lenient_confirmed_tier": {
+          "f1": 1.0,
+          "fn": 0,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tp": 10
+        },
+        "edit_strict_all_tiers": {
+          "f1": 0.10000000000000002,
+          "fn": 9,
+          "fp": 9,
+          "precision": 0.1,
+          "recall": 0.1,
+          "tp": 1
+        },
+        "edit_strict_confirmed_tier": {
+          "f1": 0.10000000000000002,
+          "fn": 9,
+          "fp": 9,
+          "precision": 0.1,
+          "recall": 0.1,
+          "tp": 1
+        },
+        "sentence_all_tiers": {
+          "f1": 1.0,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 0,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tn": 0,
+          "tp": 10
+        },
+        "sentence_confirmed_tier": {
+          "f1": 1.0,
+          "false_positive_rate_acceptable": null,
+          "false_positive_rate_correct": null,
+          "fn": 0,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 0,
+          "n_correct": 0,
+          "n_incorrect": 10,
+          "precision": 1.0,
+          "recall": 1.0,
+          "tn": 0,
+          "tp": 10
+        }
+      },
+      "model": "qwen3:4b-instruct",
+      "sample_specs": [
+        [
+          0.0,
+          42
+        ],
+        [
+          0.5,
+          43
+        ],
+        [
+          0.5,
+          44
+        ]
+      ],
+      "wall_clock_s": 284.51488228900416
+    }
+  ],
+  "spike_id": "S3-gec",
+  "system_memory": {
+    "available_mb_start": 10338.63671875,
+    "swap_used_mb_start": 2488.18359375
+  }
+}

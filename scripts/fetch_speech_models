@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Download speech models for S1 spikes (only sanctioned network entry). Idempotent."""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path
+
+OUT_ROOT = Path("spikes/out/models")
+
+WHISPER_REPO = "Systran/faster-whisper-base.en"
+KOKORO_MODEL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"
+KOKORO_VOICES = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
+PIPER_VOICE_URL = (
+    "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/"
+    "en_US-lessac-medium.onnx"
+)
+PIPER_CONFIG_URL = (
+    "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/"
+    "en_US-lessac-medium.onnx.json"
+)
+MOONSHINE_TGZ = (
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
+    "sherpa-onnx-moonshine-base-en-int8.tar.bz2"
+)
+PARAKEET_TGZ = (
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
+    "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
+)
+
+
+def _human_mb(path: Path) -> str:
+    if not path.exists():
+        return "0"
+    if path.is_file():
+        size = path.stat().st_size
+    else:
+        size = sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+    return f"{size / (1024 * 1024):.1f} MB"
+
+
+def _download(url: str, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.is_file() and dest.stat().st_size > 0:
+        print(f"skip (exists) {dest} ({_human_mb(dest)})")
+        return
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    print(f"download {url} -> {dest}")
+    with urllib.request.urlopen(url, timeout=120) as resp, tmp.open("wb") as out:
+        shutil.copyfileobj(resp, out, length=1024 * 256)
+    tmp.replace(dest)
+    print(f"done {dest} ({_human_mb(dest)})")
+
+
+def fetch_whisper() -> None:
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError:
+        print("skip faster-whisper: install speech group (huggingface-hub)", file=sys.stderr)
+        return
+    target = OUT_ROOT / "faster-whisper-base.en"
+    if target.is_dir() and any(target.iterdir()):
+        print(f"skip whisper cache {_human_mb(target)} at {target}")
+        return
+    target.mkdir(parents=True, exist_ok=True)
+    path = snapshot_download(repo_id=WHISPER_REPO, local_dir=target)
+    print(f"faster-whisper at {path} ({_human_mb(Path(path))})")
+
+
+def fetch_kokoro() -> None:
+    root = OUT_ROOT / "kokoro"
+    root.mkdir(parents=True, exist_ok=True)
+    _download(KOKORO_MODEL, root / "kokoro-v1.0.onnx")
+    _download(KOKORO_VOICES, root / "voices-v1.0.bin")
+    print(f"kokoro total {_human_mb(root)}")
+
+
+def fetch_piper() -> None:
+    root = OUT_ROOT / "piper"
+    _download(PIPER_VOICE_URL, root / "en_US-lessac-medium.onnx")
+    _download(PIPER_CONFIG_URL, root / "en_US-lessac-medium.onnx.json")
+    print(f"piper voice total {_human_mb(root)}")
+
+
+def _extract_tgz(url: str, dest: Path, *, label: str) -> None:
+    if dest.is_dir() and any(dest.glob("*.onnx")):
+        print(f"skip {label} ({_human_mb(dest)})")
+        return
+    dest.mkdir(parents=True, exist_ok=True)
+    print(f"fetch {label} from {url}")
+    with tempfile.TemporaryDirectory() as td:
+        archive = Path(td) / "archive.tar.bz2"
+        with urllib.request.urlopen(url, timeout=300) as resp, archive.open("wb") as out:
+            shutil.copyfileobj(resp, out, length=1024 * 256)
+        print(f"downloaded archive {_human_mb(archive)}")
+        with tarfile.open(archive, "r:bz2") as tf:
+            tf.extractall(dest, filter="data")
+    # Flatten single top-level folder if present.
+    subdirs = [p for p in dest.iterdir() if p.is_dir()]
+    if len(subdirs) == 1 and not any(dest.glob("*.onnx")):
+        inner = subdirs[0]
+        for child in inner.iterdir():
+            target = dest / child.name
+            if target.exists():
+                continue
+            child.rename(target)
+        inner.rmdir()
+    print(f"{label} ready at {dest} ({_human_mb(dest)})")
+
+
+def fetch_moonshine() -> None:
+    _extract_tgz(MOONSHINE_TGZ, OUT_ROOT / "moonshine", label="moonshine")
+
+
+def fetch_parakeet() -> None:
+    _extract_tgz(PARAKEET_TGZ, OUT_ROOT / "parakeet", label="parakeet")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Fetch S1 speech models (smallest first)")
+    parser.add_argument(
+        "--only",
+        choices=["whisper", "kokoro", "piper", "moonshine", "parakeet", "all"],
+        default="all",
+    )
+    args = parser.parse_args(argv)
+    steps = {
+        "whisper": fetch_whisper,
+        "kokoro": fetch_kokoro,
+        "piper": fetch_piper,
+        "moonshine": fetch_moonshine,
+        "parakeet": fetch_parakeet,
+    }
+    order = ["whisper", "kokoro", "piper", "moonshine", "parakeet"]
+    if args.only != "all":
+        order = [args.only]
+    for key in order:
+        print(f"\n== {key}")
+        try:
+            steps[key]()
+        except Exception as exc:
+            print(f"error {key}: {exc}", file=sys.stderr)
+            if key in ("whisper", "kokoro"):
+                return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

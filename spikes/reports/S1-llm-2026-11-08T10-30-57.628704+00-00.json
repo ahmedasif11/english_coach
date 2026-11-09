@@ -1,0 +1,532 @@
+{
+  "created_at": "2026-11-08T10:30:57.628704+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "prompt_set=all; runs=2; num_predict=40; cold_prefill=True; memory_pressure: swap_used_mb=1095 > 500; loaded_models_before_unload=['qwen3:1.7b']; loaded_models_after_unload=[]; runner_pids=[59044]",
+  "results": [
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3038.046875
+      },
+      "prompt_eval_count": 31,
+      "prompt_index": 0,
+      "prompt_label": "p0",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 64.52042591806322
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3038.046875
+        }
+      },
+      "run": 1,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 14.326806637179711
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 3.2788932449984713
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 0.4864522220013896
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3047.97265625
+      },
+      "prompt_eval_count": 31,
+      "prompt_index": 0,
+      "prompt_label": "p0",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 65.05429935470332
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3047.97265625
+        }
+      },
+      "run": 2,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 14.234870379049687
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 3.296089187999314
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 0.4851697769991006
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3057.89453125
+      },
+      "prompt_eval_count": 28,
+      "prompt_index": 1,
+      "prompt_label": "p1",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 56.467551324970756
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3057.89453125
+        }
+      },
+      "run": 1,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 14.519546394851078
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 3.2601014570027473
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 0.5046565860029659
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3067.3984375
+      },
+      "prompt_eval_count": 30,
+      "prompt_index": 1,
+      "prompt_label": "p1",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 66.88933382682798
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3067.3984375
+        }
+      },
+      "run": 2,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 14.901097689361288
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 3.141638557994156
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 0.45680353799980367
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3077.15625
+      },
+      "prompt_eval_count": 31,
+      "prompt_index": 2,
+      "prompt_label": "p2",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 62.94518489640441
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3077.15625
+        }
+      },
+      "run": 1,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 13.062209753617333
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 3.5654924560003565
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 0.5018131550023099
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3087.04296875
+      },
+      "prompt_eval_count": 32,
+      "prompt_index": 2,
+      "prompt_label": "p2",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 49.70487729108419
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3087.04296875
+        }
+      },
+      "run": 2,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 13.50329480393216
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 3.617774810998526
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 0.6550357270025415
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3131.7734375
+      },
+      "prompt_eval_count": 240,
+      "prompt_index": 3,
+      "prompt_label": "p3",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 52.53946206158282
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3131.7734375
+        }
+      },
+      "run": 1,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 12.814848821626594
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 7.702272798000195
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 4.579365645004145
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3171.21875
+      },
+      "prompt_eval_count": 239,
+      "prompt_index": 3,
+      "prompt_label": "p3",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 54.56457809138585
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3171.21875
+        }
+      },
+      "run": 2,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 11.87626240958082
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 7.781292861000111
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 4.412179935003223
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3210.60546875
+      },
+      "prompt_eval_count": 240,
+      "prompt_index": 4,
+      "prompt_label": "p4",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 56.218688838744114
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3210.60546875
+        }
+      },
+      "run": 1,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 12.841759346714017
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 7.414505967004516
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 4.297968930004572
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3249.88671875
+      },
+      "prompt_eval_count": 239,
+      "prompt_index": 4,
+      "prompt_label": "p4",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 56.71898024891302
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3249.88671875
+        }
+      },
+      "run": 2,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 12.807959378276037
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 7.36730883600103
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 4.242781865999859
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3330.26953125
+      },
+      "prompt_eval_count": 2043,
+      "prompt_index": 5,
+      "prompt_label": "p5",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 48.00930012756656
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3330.26953125
+        }
+      },
+      "run": 1,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 7.932979020047035
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 47.64623497999855
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 42.597025312999904
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3623.93359375
+      },
+      "prompt_eval_count": 2044,
+      "prompt_index": 5,
+      "prompt_label": "p5",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 48.09447750691405
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3623.93359375
+        }
+      },
+      "run": 2,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 7.926475597651306
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 47.73549051900045
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 42.680925201995706
+      }
+    },
+    {
+      "eval_count": 28,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 3917.25
+      },
+      "prompt_eval_count": 2043,
+      "prompt_index": 6,
+      "prompt_label": "p6",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 48.38019759438881
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 3917.25
+        }
+      },
+      "run": 1,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 8.068406253475898
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 45.8909905670007
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 42.41220817700378
+      }
+    },
+    {
+      "eval_count": 40,
+      "mode": "cold_prefill",
+      "model": "qwen3:4b-instruct",
+      "num_predict": 40,
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 4208.61328125
+      },
+      "prompt_eval_count": 2046,
+      "prompt_index": 6,
+      "prompt_label": "p6",
+      "prompt_tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 48.54872761757726
+      },
+      "rss_by_process": {
+        "measurement_label": "measured",
+        "value": {
+          "llama-server": 4208.61328125
+        }
+      },
+      "run": 2,
+      "tokens_per_second": {
+        "measurement_label": "measured",
+        "value": 8.10589377509914
+      },
+      "total_s": {
+        "measurement_label": "measured",
+        "value": 47.26473418299429
+      },
+      "ttft_s": {
+        "measurement_label": "measured",
+        "value": 42.323582794000686
+      }
+    }
+  ],
+  "spike_id": "S1-llm",
+  "system_memory": {
+    "after": {
+      "available_mb": 3955.859375,
+      "measurement_label": "measured",
+      "swap_used_mb": 1095.3125,
+      "total_mb": 15219.40625
+    },
+    "before": {
+      "available_mb": 5558.9609375,
+      "measurement_label": "measured",
+      "swap_used_mb": 1095.33203125,
+      "total_mb": 15219.40625
+    }
+  }
+}

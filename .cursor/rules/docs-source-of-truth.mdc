@@ -1,0 +1,14 @@
+---
+description: Conventions for editing project documentation (headers, IDs, brevity, change control)
+globs: docs/**/*.md,ROADMAP.md,TASKS.md,DECISIONS.md,PROJECT_STATUS.md,HANDOFF.md
+alwaysApply: false
+---
+
+# Editing project docs
+
+- Every `docs/NN-*.md` starts with a `> **Status:** … **Summary:** …` block (≤8 lines). Keep it accurate.
+- Preserve stable IDs: `FR-/NFR-/AC-` (doc 04), `D-` and `ADR-` (DECISIONS.md), `T-` (TASKS.md), `S1–S7` spikes. Never renumber or reuse; deprecate instead.
+- Status words: `Draft` → `Approved vX` (owner approval only). Editing an `Approved` doc requires a new DECISIONS entry first.
+- Be dense: tables and bullets, no filler, no duplicated content — link to the owning doc instead of copying.
+- Mark evidence: `[S]` sourced, `[M]` measured, `[E]` estimate, `[V]` verify. Cite sources in research docs.
+- After edits run `python3 scripts/docs_check.py` and fix reported problems.

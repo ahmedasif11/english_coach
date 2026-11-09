@@ -1,0 +1,9 @@
+leg_start load_1m=2.92 MemAvailable=6607 MB swap_used=2746 MB
+soak turn=1 reset=False total_first_audio=10.15s
+soak turn=2 reset=False total_first_audio=9.07s
+soak turn=3 reset=False total_first_audio=9.59s
+soak turn=4 reset=False total_first_audio=10.99s
+soak turn=5 reset=False total_first_audio=9.56s
+soak turn=6 reset=True total_first_audio=18.81s
+soak complete turns=6 peak_total_rss=4074 MB
+wrote spikes/reports/S7-loop-soak-2026-11-08T16-06-57.187193+00-00.json

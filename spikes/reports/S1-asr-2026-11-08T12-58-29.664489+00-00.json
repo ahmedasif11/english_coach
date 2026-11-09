@@ -1,0 +1,523 @@
+{
+  "created_at": "2026-11-08T12:58:29.664489+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "fixture=kokoro_tts_speech_indicative; WER optimistic (clean TTS); RTF indicative only; engine=sherpa-parakeet-tdt-0.6b-v2-int8; load_s=1.733; runs=5; clips=3; reported_load_s=1.733",
+  "results": [
+    {
+      "audio_duration_s": 2.8373125,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_3s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 1.7326396810021834
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1075.67578125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.20268818499607733
+      },
+      "reference_text": "Hi, my name is Sam and I moved here recently.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.07143667995544281
+      },
+      "run": 1,
+      "target_duration_s": 3.0,
+      "transcript": "Hi my name is Sam, and I moved here recently.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    },
+    {
+      "audio_duration_s": 2.8373125,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_3s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1093.69140625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.23965427200164413
+      },
+      "reference_text": "Hi, my name is Sam and I moved here recently.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.08446523673428434
+      },
+      "run": 2,
+      "target_duration_s": 3.0,
+      "transcript": "Hi my name is Sam, and I moved here recently.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    },
+    {
+      "audio_duration_s": 2.8373125,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_3s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1093.70703125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.19777031700505177
+      },
+      "reference_text": "Hi, my name is Sam and I moved here recently.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.06970339608522212
+      },
+      "run": 3,
+      "target_duration_s": 3.0,
+      "transcript": "Hi my name is Sam, and I moved here recently.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    },
+    {
+      "audio_duration_s": 2.8373125,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_3s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1093.70703125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.20458960499672685
+      },
+      "reference_text": "Hi, my name is Sam and I moved here recently.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.0721068282033533
+      },
+      "run": 4,
+      "target_duration_s": 3.0,
+      "transcript": "Hi my name is Sam, and I moved here recently.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    },
+    {
+      "audio_duration_s": 2.8373125,
+      "clip_index": 0,
+      "clip_label": "c0",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_3s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1093.70703125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.19792773199878866
+      },
+      "reference_text": "Hi, my name is Sam and I moved here recently.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.0697588764010974
+      },
+      "run": 5,
+      "target_duration_s": 3.0,
+      "transcript": "Hi my name is Sam, and I moved here recently.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    },
+    {
+      "audio_duration_s": 8.64,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_8s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1157.25
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.5108310739960871
+      },
+      "reference_text": "I would like to practise small talk with my neighbours. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.05912396689769526
+      },
+      "run": 1,
+      "target_duration_s": 8.0,
+      "transcript": "I would like to practice small talk with my neighbors. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0714
+      }
+    },
+    {
+      "audio_duration_s": 8.64,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_8s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1238.69140625
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.4914608239996596
+      },
+      "reference_text": "I would like to practise small talk with my neighbours. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.056882039814775416
+      },
+      "run": 2,
+      "target_duration_s": 8.0,
+      "transcript": "I would like to practice small talk with my neighbors. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0714
+      }
+    },
+    {
+      "audio_duration_s": 8.64,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_8s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1238.6953125
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.47028310900350334
+      },
+      "reference_text": "I would like to practise small talk with my neighbours. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.054430915393923994
+      },
+      "run": 3,
+      "target_duration_s": 8.0,
+      "transcript": "I would like to practice small talk with my neighbors. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0714
+      }
+    },
+    {
+      "audio_duration_s": 8.64,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_8s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1238.69921875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.4606858769984683
+      },
+      "reference_text": "I would like to practise small talk with my neighbours. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.05332012465260049
+      },
+      "run": 4,
+      "target_duration_s": 8.0,
+      "transcript": "I would like to practice small talk with my neighbors. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0714
+      }
+    },
+    {
+      "audio_duration_s": 8.64,
+      "clip_index": 1,
+      "clip_label": "c1",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_8s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1238.69921875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.48053670299850637
+      },
+      "reference_text": "I would like to practise small talk with my neighbours. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.05561767395816045
+      },
+      "run": 5,
+      "target_duration_s": 8.0,
+      "transcript": "I would like to practice small talk with my neighbors. Yesterday I joined an English conversation club downtown. Could you recommend a friendly way to start a chat?",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0714
+      }
+    },
+    {
+      "audio_duration_s": 15.5759375,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_15s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1256.38671875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.8731714520035894
+      },
+      "reference_text": "I feel nervous before meetings but I want to improve. Please tell me how to ask follow up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.05605899818252284
+      },
+      "run": 1,
+      "target_duration_s": 15.0,
+      "transcript": "I feel nervous before meetings, but I want to improve. Please tell me how to ask follow-up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    },
+    {
+      "audio_duration_s": 15.5759375,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_15s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1403.234375
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.860999119002372
+      },
+      "reference_text": "I feel nervous before meetings but I want to improve. Please tell me how to ask follow up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.05527751501329355
+      },
+      "run": 2,
+      "target_duration_s": 15.0,
+      "transcript": "I feel nervous before meetings, but I want to improve. Please tell me how to ask follow-up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    },
+    {
+      "audio_duration_s": 15.5759375,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_15s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1403.2421875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.8243305669966503
+      },
+      "reference_text": "I feel nervous before meetings but I want to improve. Please tell me how to ask follow up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.05292333556144857
+      },
+      "run": 3,
+      "target_duration_s": 15.0,
+      "transcript": "I feel nervous before meetings, but I want to improve. Please tell me how to ask follow-up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    },
+    {
+      "audio_duration_s": 15.5759375,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_15s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1403.2421875
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.8346510600022157
+      },
+      "reference_text": "I feel nervous before meetings but I want to improve. Please tell me how to ask follow up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.05358592765297213
+      },
+      "run": 4,
+      "target_duration_s": 15.0,
+      "transcript": "I feel nervous before meetings, but I want to improve. Please tell me how to ask follow-up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    },
+    {
+      "audio_duration_s": 15.5759375,
+      "clip_index": 2,
+      "clip_label": "c2",
+      "clip_path": "spikes/out/asr_clips/speech/asr_speech_15s.wav",
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8",
+      "fixture_kind": "kokoro_tts_speech",
+      "fixture_measurement_label": "tts_synthesised_speech_indicative",
+      "load_s": {
+        "measurement_label": "measured",
+        "value": 0.0
+      },
+      "peak_rss_mb": {
+        "measurement_label": "measured",
+        "value": 1403.25
+      },
+      "process_s": {
+        "measurement_label": "measured",
+        "value": 0.8403212399935001
+      },
+      "reference_text": "I feel nervous before meetings but I want to improve. Please tell me how to ask follow up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "rtf": {
+        "measurement_label": "measured",
+        "value": 0.05394996224102081
+      },
+      "run": 5,
+      "target_duration_s": 15.0,
+      "transcript": "I feel nervous before meetings, but I want to improve. Please tell me how to ask follow-up questions politely. I enjoy cooking and walking in the park on weekends. Last week I missed a deadline and explained it honestly. I need to describe my project role in simple English.",
+      "wer": {
+        "measurement_label": "measured",
+        "value": 0.0
+      }
+    }
+  ],
+  "spike_id": "S1-asr",
+  "system_memory": {
+    "after": {
+      "available_mb": 6096.34375,
+      "measurement_label": "measured",
+      "swap_used_mb": 1094.55078125,
+      "total_mb": 15219.40625
+    },
+    "before": {
+      "available_mb": 7295.62109375,
+      "measurement_label": "measured",
+      "swap_used_mb": 1094.55078125,
+      "total_mb": 15219.40625
+    }
+  }
+}

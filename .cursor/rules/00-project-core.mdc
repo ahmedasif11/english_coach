@@ -1,0 +1,29 @@
+---
+description: Core constraints, source-of-truth hierarchy, and session-start protocol for the English Coach project
+alwaysApply: true
+---
+
+# English Coach — core rules
+
+**Product:** offline, free, voice-first English coach built on a Learner Model (evidence → mastery). Details live in `docs/`, not here.
+
+## Session start (token-efficient)
+1. Read `PROJECT_STATUS.md` and `HANDOFF.md`, then the current phase in `TASKS.md`.
+2. Load only the doc **sections** the task needs (map: `docs/README.md`). Never load all docs.
+3. Heavy web research or wide reading → delegate to `coach-researcher` / `coach-auditor` subagents.
+
+## Hard constraints
+- Runtime must be **free, local, offline**: no paid APIs, no cloud AI, no network calls except loopback (Ollama/app). No telemetry.
+- Personal data (audio, DB, transcripts) lives in `~/.local/share/english_coach/`, never in the repo or in chat.
+- No application code before the phase is approved in `ROADMAP.md`/`TASKS.md` and a task brief exists.
+- **D-10 model gate:** implementation (code, tests, scripts, config) only by a **Cursor model** (Composer family, e.g. `composer-2.5`). If you are not one, stop coding: ask the owner to switch model, or delegate to a `Task` subagent with an explicit `composer-*` model. Docs/design/research/review are unrestricted.
+
+## Source of truth (never contradict; conflict ⇒ stop, ask owner, log)
+`DECISIONS.md` > `docs/01,04,05` (product truth) > `docs/07–10` (design) > `ROADMAP/TASKS/PROJECT_STATUS`.
+Approved docs change only with a DECISIONS entry. Learner state is written only by the Learner Model; the LLM never writes state.
+
+## Workflow
+- Task brief first (template in `TASKS.md`) → matching `coach-*` skill → one writer per file; subagents are read-only.
+- Finish every task with `coach-docs-handoff` (sync docs/status/tasks; refresh `HANDOFF.md`).
+- Label claims `measured` / `sourced` / `estimate`; never present estimates as measurements (incl. token counts).
+- Skill map: research→`coach-research`, requirements→`coach-requirements`, teaching/mastery→`coach-learning-design`, design→`coach-architecture`, task breakdown→`coach-plan-tasks`, code→`coach-implement`, tests/review→`coach-verify`, docs/handoff→`coach-docs-handoff`.

@@ -1,0 +1,24 @@
+leg_start load_1m=1.06 MemAvailable=7799 MB swap_used=2514 MB
+model=qwen3:4b-instruct turn=1 clip=5s reset=False total_first_audio=6.31s
+model=qwen3:4b-instruct turn=2 clip=8s reset=False total_first_audio=7.70s
+model=qwen3:4b-instruct turn=3 clip=8s reset=False total_first_audio=8.34s
+model=qwen3:4b-instruct turn=4 clip=6s reset=False total_first_audio=7.30s
+model=qwen3:4b-instruct turn=5 clip=15s reset=False total_first_audio=7.33s
+model=qwen3:4b-instruct turn=6 clip=12s reset=True total_first_audio=16.99s
+model=qwen3:4b-instruct turn=7 clip=10s reset=False total_first_audio=8.07s
+model=qwen3:4b-instruct turn=8 clip=6s reset=True total_first_audio=12.04s
+model=qwen3:4b-instruct turn=9 clip=5s reset=False total_first_audio=7.21s
+model=qwen3:4b-instruct turn=10 clip=6s reset=True total_first_audio=11.33s
+summary model=qwen3:4b-instruct total_first_audio (non-reset) p50=7.33s p95=8.34s resets=3 gate=PASS
+model=qwen3:1.7b turn=1 clip=10s reset=False total_first_audio=5.45s
+model=qwen3:1.7b turn=2 clip=8s reset=False total_first_audio=9.85s
+model=qwen3:1.7b turn=3 clip=8s reset=False total_first_audio=9.34s
+model=qwen3:1.7b turn=4 clip=15s reset=False total_first_audio=7.80s
+model=qwen3:1.7b turn=5 clip=15s reset=True total_first_audio=8.17s
+model=qwen3:1.7b turn=6 clip=10s reset=False total_first_audio=5.89s
+model=qwen3:1.7b turn=7 clip=3s reset=True total_first_audio=4.78s
+model=qwen3:1.7b turn=8 clip=3s reset=False total_first_audio=3.23s
+model=qwen3:1.7b turn=9 clip=6s reset=False total_first_audio=4.25s
+model=qwen3:1.7b turn=10 clip=15s reset=False total_first_audio=5.70s
+summary model=qwen3:1.7b total_first_audio (non-reset) p50=5.70s p95=9.85s resets=2 gate=PASS
+wrote spikes/reports/S6-loop-latency-2026-11-08T16-04-26.003348+00-00.json

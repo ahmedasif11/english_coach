@@ -1,0 +1,135 @@
+# 10 — Low-Level Design: Modules, Interfaces & API
+
+> **Status:** Draft v0.1. **Detail level:** P1 interfaces specified fully; P2+ marked *outline* and are detailed (via `coach-architecture` skill) at the start of their phase to avoid speculative design.
+> **Summary:** Repo layout, provider Protocols, Learner Model API (single writer), mastery fold algorithm, REST/WebSocket contract, config files, error model.
+
+## 1. Repository layout (created in P0/P1)
+```
+backend/app/
+  main.py                 # FastAPI app factory, lifespan (init DB, ModelManager, job runner)
+  api/{rest.py,ws.py,schemas.py}
+  core/{config.py,logging.py,errors.py,clock.py}
+  storage/{db.py,models.py,audio_store.py,migrations/}
+  providers/{base.py,asr_*.py,tts_*.py,llm_ollama.py,gec_*.py,vad_silero.py,pron_*.py}
+  models_mgr/{manager.py,registry.py,workers/}
+  voice/{loop.py,turn_policy.py,chunker.py}
+  conversation/{engine.py,brief.py,plan.py}
+  analysis/{pipeline.py,stages/*.py,fluency.py,taxonomy.py}
+  learner/{service.py,mastery.py,evidence.py,profile.py}      # ONLY writer of observation/mastery
+  planner/{planner.py}
+  practice/{engine.py,stages.py,items.py,evaluator.py}        # P2
+  review/{builder.py,prioritise.py}
+  jobs/{runner.py}
+backend/tests/{unit,integration,e2e}
+frontend/src/{pages,components,audio,api,state}
+content/{concepts/,taxonomy.yaml,prompts/,scenarios/,exercises/}
+config/{mastery.yaml,models.yaml,app.yaml}
+evals/  scripts/  spikes/  docs/
+```
+Dependency rule: `api → engines → learner/providers/storage`; **engines never import each other's internals** (only via service interfaces); `learner` imports nothing from engines.
+
+## 2. Provider interfaces (`providers/base.py`)
+```python
+class ASRProvider(Protocol):
+    name: str
+    async def transcribe(self, pcm16: bytes, sr: int = 16000, *, hints: list[str] | None = None) -> Transcript: ...
+@dataclass class Word: text: str; start_ms: int; end_ms: int; conf: float
+@dataclass class Transcript: text: str; words: list[Word]; avg_conf: float; model: str; verbatim: bool
+
+class TTSProvider(Protocol):
+    async def synthesize(self, text: str, *, voice: str, speed: float = 1.0) -> AsyncIterator[bytes]: ...  # PCM16 chunks
+
+class LLMProvider(Protocol):
+    async def chat(self, messages: list[Msg], *, schema: dict | None = None, stream: bool = False,
+                   options: LLMOptions) -> str | AsyncIterator[str]: ...   # think=False always
+    async def prewarm(self, messages: list[Msg]) -> None: ...
+
+class GECProvider(Protocol):
+    def detect(self, sentence: str) -> list[Edit]: ...    # Edit(start,end,replacement,type,score)
+
+class VADProvider(Protocol):
+    def feed(self, frame: bytes) -> VADEvent | None: ...  # speech_start / speech_end
+
+class PronunciationProvider(Protocol):                       # P3
+    async def assess(self, pcm16: bytes, *, expected_text: str | None) -> PronResult: ...
+```
+All providers: async-safe, typed errors (`ProviderTimeout`, `ProviderUnavailable`), time-boxed, no network except Ollama on `127.0.0.1`.
+
+## 3. Learner Model service (`learner/service.py`) — single writer
+```python
+class LearnerService:
+    def add_observations(self, obs: list[NewObservation]) -> list[int]: ...   # validates concept, thresholds
+    def promote_or_demote(self) -> None: ...                                  # recurrence promotion (doc 05 §3.1)
+    def dispute(self, observation_id: int, reason: DisputeReason, note: str|None) -> None: ...
+    def recompute(self, concept_ids: list[str] | None = None) -> list[MasteryChange]: ...
+    def mastery_map(self) -> list[ConceptState]: ...
+    def evidence(self, concept_id: str, limit: int = 50) -> EvidenceBundle: ...   # quotes, counts, dates, why-state
+    def categories_in_session(self, session_id: int) -> list[CategoryStat]: ...
+    def due_probes(self, now) -> list[ProbeDue]: ...
+    def profile_facts(self) -> list[Fact]: ...  # + add/edit/delete
+```
+### 3.1 Mastery fold (`learner/mastery.py`) — pure function
+```
+inputs: observations(confirmed, ts asc), concept(level), learner_level, cfg(config/mastery.yaml), now
+α,β ← prior(concept.level vs learner_level, pseudo=2)
+for o in obs:  w ← cfg.weights[o.context][o.scaffold] * 0.5**((now-o.ts)/half_life)
+   success if o.kind in {correct_use}; failure if o.kind in {error, avoidance}
+   α += w if success else 0; β += w if failure else 0
+n_eff ← (α+β) − prior_pseudo; p_mean ← α/(α+β); p_low ← beta.ppf(0.10, α, β)
+independent ← [o for o in obs if o.scaffold in (S0,S1)]  # un-decayed counts
+criteria(a..e) per doc 05 §6 → state; regressed flag if prev=mastered and ≥2 errors in last 5 independent
+return MasteryState(...)   # deterministic; no I/O
+```
+Unit tests: monotonic sanity, AC-6 (S2/S3 only never > Improving), regression, decay, config changes.
+
+## 4. Planner (`planner/planner.py`) — pure + DB read
+`plan(now, minutes) -> list[PlanItem(activity, concept_id, reason, est_min)]` per doc 05 §11. Reason strings are templated from evidence numbers (no LLM).
+
+## 5. REST API (JSON; all under `/api`, loopback only)
+| Method & path | Purpose | Phase |
+|---|---|---|
+| `GET /health` | server+models+ollama status, offline flag, RAM | P1 |
+| `GET /models` / `POST /models/{role}/warm` | registry/health; manual warm | P1 |
+| `GET/PUT /profile` ; `GET/POST/PATCH/DELETE /profile/facts` | profile & personal memory | P1 |
+| `POST /sessions` `{mode, scenario?, concept_id?}` → `{id, ws_url}` | start | P1 |
+| `POST /sessions/{id}/end` | end → enqueue analysis | P1 |
+| `GET /sessions` `GET /sessions/{id}` `DELETE /sessions/{id}` | history | P1 |
+| `GET /sessions/{id}/review` | 404 until ready; includes `status` (`analyzing`) | P1 |
+| `POST /observations/{id}/dispute` `{reason, note?}` | dispute | P1 |
+| `GET /audio/{turn_id}` | learner audio (Range supported) | P1 |
+| `GET /jobs/{id}` | analysis progress | P1 |
+| `GET /learner/mastery` `GET /learner/concepts/{id}` `GET /learner/metrics?range=` | progress/evidence | P2 |
+| `GET /plan/today` `POST /plan/items/{id}/{accept\|skip}` | planner | P2 |
+| `GET /practice/concepts/{id}/card` `POST /practice/runs` `GET /practice/runs/{id}/next` `POST /practice/runs/{id}/attempts` | practice | P2 |
+| `GET /export` `DELETE /data` (typed confirm) | data ownership | P1 |
+Errors: `{ "error": {"code": "MODEL_UNAVAILABLE", "message": "...", "retryable": true } }`; HTTP 4xx/5xx mapped from `core.errors`.
+
+## 6. WebSocket `/ws/session/{id}` (JSON text frames + binary audio)
+**Client → server**
+| Frame | Payload |
+|---|---|
+| binary | PCM16 mono 16 kHz, 20 ms frames |
+| `{"t":"ptt","on":true|false}` | push-to-talk |
+| `{"t":"mode","handsfree":bool}` | VAD vs PTT |
+| `{"t":"text","text":"..."}` | typed input (fallback/testing) |
+| `{"t":"end"}` | end session |
+**Server → client**
+| Frame | Payload |
+|---|---|
+| `{"t":"state","v":"listening|transcribing|thinking|speaking|idle"}` | state |
+| `{"t":"asr","text":"…","final":bool,"turn":n}` | caption (learner) |
+| `{"t":"coach","delta":"…","turn":n}` / `{"t":"coach_done","turn":n}` | caption stream |
+| binary (tagged by preceding `{"t":"audio","turn":n,"sr":24000}`) | TTS PCM16 |
+| `{"t":"metrics","turn":n,"asr_ms":..,"llm_first_ms":..,"tts_first_ms":..,"total_ms":..}` | latency |
+| `{"t":"error","code":"…","message":"…"}` | recoverable errors |
+| `{"t":"analysis","job":id,"progress":0-1}` | post-session progress |
+Origin and Host validated on upgrade (DNS-rebinding defence). One active session per socket.
+
+## 7. Configuration files
+`config/models.yaml` (roles→provider, model name, quantisation, RSS estimate, budget_mb) · `config/mastery.yaml` (weights, half-life, thresholds, probe schedule; `config_version`) · `config/app.yaml` (ports, data dir, retention, VAD params, turn policy, feature flags).
+
+## 8. Error & resilience model
+`ProviderTimeout` → retry once → degrade (ASR-B skipped; TTS fallback to Piper; LLM fallback to smaller model; else text-only). Jobs: max 3 attempts, resumable stage checkpoints. Startup self-check refuses to run if any network egress is attempted (`NFR-001` guard in dev: socket monkey-patch allowing only loopback).
+
+## 9. P2+ outline (to be detailed at phase start)
+Practice Engine stage machine and item generation/validation (doc 05 §7) · Content loader/validator CLI · Evaluator rubric schemas · Review prioritisation tests · Progress queries · Pronunciation provider + tips table · Lexicon/FSRS service · Express/Scenario engines.
