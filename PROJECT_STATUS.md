@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-> Read this first in every new session (≈60 lines). Keep it current; keep it short. **Updated:** 2026-11-08
+> Read this first in every new session (≈60 lines). Keep it current; keep it short. **Updated:** 2026-11-09
 
 ## Now
 - **Phase:** Phase 0 — Feasibility & Foundation, started 2026-11-08. Decisions D-01, D-03…D-09 accepted (see DECISIONS.md).
@@ -11,7 +11,8 @@
 - **T-005 (S1) done:** ASR (faster-whisper/Moonshine/Parakeet) RTF ≤0.14 `[M]` on TTS-synth speech, Kokoro TTFA ≈1.2 s, Piper RTF 0.69, Vulkan gives no gain (iGPU dropped by Ollama). Component latencies fit D-04; full-loop p50 still to be measured (T-009/T-011).
 - **T-009 (S6/S7) done:** 4b pipelined p50 ≈4.3–4.7 s (target ≤6 met with pipelining+pre-warm; D-04 gate ≤8 s not triggered), soak peak RSS 5.5 GB. T-007a gold set done (needs owner spot-check).
 - **S3 (T-007) conditional pass:** 4b confirmed sentence P .98/R .85, edit P .835/R .71, category .85; 1.7b not usable for analysis.
-- **Next action:** all remaining P0 spikes need the **owner**: D-02 profile (L1, accent, goal, level) → T-006 (S2 recordings), T-008 (S4 blind test), T-010 (S5). Then T-011 report + go/no-go. ASR engine undecided until S2.
+- **2026-11-09:** D-02 profile received (Urdu L1, GA reference, intermediate). Gold GEC v0.1 (8 fixes) ⇒ S3 meets the 85/60 bar (P .871 / R .747). Kits for T-006/T-008/T-010 built by Composer, reviewed, committed (143 tests).
+- **Next action (owner):** record S2 + S5 (`spikes/OWNER_RECORDING.md`, ≈30 min), rate S4 (`spikes/out/s4/RATE_ME.md`), spot-check 30 gold rows (`docs/research/gold-gec-owner-review.md`). Then agent: analyse ⇒ T-011 report + go/no-go ⇒ T-012.
 
 ## Completed (this session)
 - Researched competitors, local ASR/TTS/LLM/pronunciation/GEC/voice-cloning feasibility, learning science, Cursor capabilities (docs 02, 03).
