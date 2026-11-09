@@ -1,0 +1,280 @@
+"""Score owner blind ratings for S4 conversation spike."""
+
+# ruff: noqa: E501
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, field_validator
+
+from spikes.report import SpikeReport, host_info, write_report
+from spikes.s4_common import LABELS, MODELS, aggregate_automatic_metrics
+
+CRITERIA = ("natural", "keeps_talking", "length", "level", "no_lecture")
+SCORE_MIN = 1
+SCORE_MAX = 5
+
+
+class RatingRow(BaseModel):
+    dialogue: str
+    label: str
+    natural: int | None = None
+    keeps_talking: int | None = None
+    length: int | None = None
+    level: int | None = None
+    no_lecture: int | None = None
+    rank: int | None = None
+    comment: str = ""
+
+    @field_validator("label")
+    @classmethod
+    def label_abc(cls, v: str) -> str:
+        u = v.strip().upper()
+        if u not in LABELS:
+            msg = f"label must be one of {LABELS}"
+            raise ValueError(msg)
+        return u
+
+
+def _parse_int(cell: str) -> int | None:
+    cell = cell.strip()
+    if not cell:
+        return None
+    return int(cell)
+
+
+def load_ratings_csv(path: Path) -> list[RatingRow]:
+    rows: list[RatingRow] = []
+    with path.open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        for raw in reader:
+            rows.append(
+                RatingRow(
+                    dialogue=raw.get("dialogue", "").strip(),
+                    label=str(raw.get("label", "")).strip(),
+                    natural=_parse_int(str(raw.get("natural", "") or "")),
+                    keeps_talking=_parse_int(str(raw.get("keeps_talking", "") or "")),
+                    length=_parse_int(str(raw.get("length", "") or "")),
+                    level=_parse_int(str(raw.get("level", "") or "")),
+                    no_lecture=_parse_int(str(raw.get("no_lecture", "") or "")),
+                    rank=_parse_int(str(raw.get("rank", "") or "")),
+                    comment=(raw.get("comment") or "").strip(),
+                )
+            )
+    return rows
+
+
+def load_blind_key(path: Path) -> dict[str, dict[str, str]]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        msg = "key.json must be a dialogue -> label map object"
+        raise ValueError(msg)
+    return data
+
+
+def validate_ratings(
+    rows: list[RatingRow],
+    *,
+    dialogue_ids: list[str] | None = None,
+) -> list[str]:
+    errors: list[str] = []
+    expected_dialogues = set(dialogue_ids or [])
+    by_dialogue: dict[str, list[RatingRow]] = {}
+    for row in rows:
+        by_dialogue.setdefault(row.dialogue, []).append(row)
+
+    if expected_dialogues:
+        for did in expected_dialogues:
+            if did not in by_dialogue:
+                errors.append(f"missing dialogue {did}")
+
+    for dialogue, group in by_dialogue.items():
+        if len(group) != len(LABELS):
+            errors.append(f"{dialogue}: expected {len(LABELS)} rows, got {len(group)}")
+        labels_seen = {r.label for r in group}
+        if labels_seen != set(LABELS):
+            errors.append(f"{dialogue}: labels {labels_seen!r} != {set(LABELS)!r}")
+
+        ranks = [r.rank for r in group if r.rank is not None]
+        if len(ranks) != len(LABELS):
+            errors.append(f"{dialogue}: incomplete rank column")
+        elif sorted(ranks) != [1, 2, 3]:
+            errors.append(f"{dialogue}: rank must be permutation of 1,2,3 not {ranks}")
+
+        for row in group:
+            for field in CRITERIA:
+                val = getattr(row, field)
+                if val is None:
+                    errors.append(f"{dialogue} {row.label}: missing {field}")
+                elif not SCORE_MIN <= val <= SCORE_MAX:
+                    errors.append(f"{dialogue} {row.label}: {field}={val} out of range")
+
+    return errors
+
+
+def unblind_ratings(
+    rows: list[RatingRow],
+    key: dict[str, dict[str, str]],
+) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        mapping = key.get(row.dialogue)
+        if mapping is None:
+            msg = f"no blind key for dialogue {row.dialogue!r}"
+            raise KeyError(msg)
+        model = mapping.get(row.label)
+        if model is None:
+            msg = f"no model for {row.dialogue} label {row.label}"
+            raise KeyError(msg)
+        scores = {c: getattr(row, c) for c in CRITERIA}
+        overall = sum(scores.values()) / len(CRITERIA) if all(v is not None for v in scores.values()) else None
+        out.append(
+            {
+                "dialogue": row.dialogue,
+                "label": row.label,
+                "model": model,
+                "rank": row.rank,
+                "scores": scores,
+                "mean_criterion_score": overall,
+                "comment": row.comment,
+            }
+        )
+    return out
+
+
+def summarize_by_model(unblinded: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    bucket: dict[str, list[dict[str, Any]]] = {m: [] for m in MODELS}
+    for row in unblinded:
+        model = row["model"]
+        if model in bucket:
+            bucket[model].append(row)
+
+    summary: dict[str, dict[str, Any]] = {}
+    for model, items in bucket.items():
+        if not items:
+            summary[model] = {"rated_rows": 0}
+            continue
+        crit_means: dict[str, float] = {}
+        for c in CRITERIA:
+            vals = [row["scores"][c] for row in items if row["scores"].get(c) is not None]
+            crit_means[c] = sum(vals) / len(vals) if vals else 0.0
+        ranks = [row["rank"] for row in items if row["rank"] is not None]
+        mean_rank = sum(ranks) / len(ranks) if ranks else None
+        first_places = sum(1 for r in ranks if r == 1)
+        overall_vals = [row["mean_criterion_score"] for row in items if row["mean_criterion_score"] is not None]
+        summary[model] = {
+            "rated_rows": len(items),
+            "mean_per_criterion": crit_means,
+            "mean_overall_score": sum(overall_vals) / len(overall_vals) if overall_vals else None,
+            "mean_rank": mean_rank,
+            "first_place_count": first_places,
+        }
+    return summary
+
+
+def verdict_from_summaries(
+    human: dict[str, dict[str, Any]],
+    automatic: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    acceptable: list[str] = []
+    for model, h in human.items():
+        auto = automatic.get(model) or {}
+        overall = h.get("mean_overall_score")
+        rate = float(auto.get("explicit_correction_rate_pct") or 100.0)
+        if overall is not None and overall >= 3.5 and rate <= 10.0:
+            acceptable.append(model)
+
+    ranked = [
+        (
+            m,
+            h.get("mean_rank") if h.get("mean_rank") is not None else 999.0,
+            h.get("first_place_count") or 0,
+        )
+        for m, h in human.items()
+    ]
+    ranked.sort(key=lambda x: (x[1], -x[2]))
+    clear_winner: str | None = None
+    if ranked:
+        best_model, best_rank, firsts = ranked[0]
+        if firsts >= 5 and all(r[1] >= best_rank for r in ranked[1:]):
+            clear_winner = best_model
+
+    return {
+        "acceptable_models": acceptable,
+        "one_model_clearly_acceptable": len(acceptable) >= 1,
+        "clear_winner_model": clear_winner,
+        "verdict_note": "acceptable requires mean overall >= 3.5 and explicit_correction_rate <= 10%",
+    }
+
+
+def score_ratings(
+    ratings_path: Path,
+    key_path: Path,
+    gen_report_path: Path | None = None,
+) -> dict[str, Any]:
+    rows = load_ratings_csv(ratings_path)
+    key = load_blind_key(key_path)
+    errors = validate_ratings(rows, dialogue_ids=list(key.keys()))
+    unblinded = unblind_ratings(rows, key) if not errors else []
+    human = summarize_by_model(unblinded) if unblinded else {m: {"rated_rows": 0} for m in MODELS}
+
+    automatic: dict[str, dict[str, Any]] = {}
+    if gen_report_path and gen_report_path.is_file():
+        gen = json.loads(gen_report_path.read_text(encoding="utf-8"))
+        reply_rows = []
+        for block in gen.get("results") or []:
+            for r in block.get("replies") or []:
+                reply_rows.append(r)
+        automatic = aggregate_automatic_metrics(reply_rows)
+
+    verdict = verdict_from_summaries(human, automatic)
+    return {
+        "validation_errors": errors,
+        "human_summary_by_model": human,
+        "automatic_metrics_by_model": automatic,
+        "verdict": verdict,
+        "unblinded_rows": unblinded,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Score S4 blind conversation ratings")
+    parser.add_argument("--ratings", type=Path, default=Path("spikes/out/s4/ratings.csv"))
+    parser.add_argument("--key", type=Path, default=Path("spikes/out/s4/key.json"))
+    parser.add_argument("--gen-report", type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    if not args.ratings.is_file():
+        print(f"error: missing {args.ratings}", file=sys.stderr)
+        return 1
+    if not args.key.is_file():
+        print(f"error: missing {args.key}", file=sys.stderr)
+        return 1
+
+    payload = score_ratings(args.ratings, args.key, gen_report_path=args.gen_report)
+    if payload["validation_errors"]:
+        print("validation errors:", file=sys.stderr)
+        for e in payload["validation_errors"]:
+            print(f"  - {e}", file=sys.stderr)
+
+    report = SpikeReport(
+        spike_id="S4-blind-scored",
+        created_at=datetime.now(UTC).isoformat(),
+        host=host_info(),
+        results=[payload],
+        notes="Owner blind ratings merged with optional generation report metrics",
+    )
+    path = write_report(report)
+    print(path)
+    return 0 if not payload["validation_errors"] else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

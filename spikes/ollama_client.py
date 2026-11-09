@@ -103,7 +103,7 @@ class OllamaClient:
         temperature: float = 0.0,
         seed: int | None = None,
         keep_alive: str | int | None = None,
-        think: bool = False,
+        think: bool | None = False,
         extra_options: dict[str, Any] | None = None,
         json_schema: dict[str, Any] | None = None,
     ) -> Iterator[tuple[str, dict[str, Any]]]:
@@ -120,9 +120,10 @@ class OllamaClient:
             "model": model,
             "prompt": prompt,
             "stream": True,
-            "think": think,
             "options": options,
         }
+        if think is not None:
+            body["think"] = think
         if json_schema is not None:
             body["format"] = json_schema
         if keep_alive is not None:
@@ -148,7 +149,7 @@ class OllamaClient:
         temperature: float = 0.0,
         seed: int | None = None,
         keep_alive: str | int | None = None,
-        think: bool = False,
+        think: bool | None = False,
         extra_options: dict[str, Any] | None = None,
         json_schema: dict[str, Any] | None = None,
     ) -> GenerateStats:
