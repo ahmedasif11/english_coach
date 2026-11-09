@@ -1,6 +1,6 @@
 # 08 — AI & Speech-Processing Architecture
 
-> **Status:** Draft v0.1 — thresholds and model picks to be fixed by Phase 0 spikes (doc 03 §7).
+> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004).
 > **Summary:** Live path is minimal (VAD → ASR-A → LLM → TTS). All judgement happens **after** the turn/session in a staged, idempotent pipeline that converts audio into *observations*. The LLM is used only for conversation, constrained classification/explanation, and prose — every output is schema-validated and cross-checked by deterministic code.
 
 ## 1. Guardrail principles
@@ -51,10 +51,15 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 **Problem:** Whisper-class decoders contain a language model that "repairs" learner grammar (86–99% of erroneous verb/noun forms modified in a published L2 study). Errors vanish before analysis.
 **Design:**
 1. **ASR-A (display/live):** fast model (Moonshine/Parakeet/Whisper-base; P0 decides). Gives readable text, punctuation, word timestamps.
-2. **ASR-B (verbatim, post-turn):** CTC character/word model (e.g. wav2vec2-large-960h family) — no external LM → closer to what was *said*.
-3. **Divergence alignment:** align A and B word sequences (edit distance on normalised tokens). Where B shows a *different inflection/function word* than A at the same time span (e.g. A "I went", B "I go"), emit a **normalisation candidate** with span + audio time.
-4. Candidates and A-text both go to GEC; a candidate whose B-form is ungrammatical in context raises error confidence (+detector agreement).
-5. **Confidence gates:** if B and A both low-confidence at span → drop (likely ASR noise, not learner error). Owner dispute "ASR wrong" feeds a per-word calibration table.
+2. **ASR-B (verbatim, post-turn):** CTC model **wav2vec2-base-960h** (spike default; `config/models.yaml`) — no external LM → closer to what was *said*.
+3. **Divergence alignment:** token-sequence alignment (see `spikes/s2_metrics.divergence_candidates`) on normalised ASR-A vs ASR-B words. Each mismatched span becomes a **divergence candidate** `(a_words, b_words)` with audio time when available.
+4. **Divergence filter (spelling-split / inflection-first, deterministic):** before surfacing a candidate, classify it in code (`classify_divergence_candidate`):
+   - **Keep** if the diff is function-word insert/delete/substitute/reorder, **inflection** (shared stem + productive suffix or small irregular group), or a **mixed function/inflection** token swap in a multi-word span.
+   - **Drop** if the diff is only **compound/spacing** (space-joined forms equal, e.g. A "TO DAY" vs B "TODAY") or **near-spelling** at char distance ≤1 on the space-joined form (ASR-B artefact).
+   - **Drop** if B tokens fail a plausible-vocab check (non-words).
+   - Otherwise **drop** as `not_function_or_inflection` (content-word ASR noise).
+5. Surviving candidates and A-text go to grammar detection; a candidate whose B-form is ungrammatical in context can raise error confidence (+detector agreement).
+6. **ASR confidence gates:** if A and B both low-confidence at span → drop (likely ASR noise, not learner error). **⚠ Untested in spikes** — implement in P1; owner dispute "ASR wrong" feeds a per-word calibration table.
 **Fallbacks:** if ASR-B too slow/unavailable → analysis runs on A-text with reduced confidence (all findings `suspected` unless GEC+LLM agree *and* acoustic confidence high) and a banner explains reduced precision.
 **P0/S2 acceptance:** planted-error surfacing ≥70% with false candidate rate ≤15%.
 
@@ -64,9 +69,9 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 | 1 | Segment & normalise | turns → clean learner sentences (A-text, B-text, times) | rules | strip fillers into separate feature |
 | 2 | ASR-B pass | audio → verbatim words | CTC model | skipped if disabled |
 | 3 | Divergence | A vs B → candidates | edit-distance align | §3 |
-| 4 | GEC detect | sentence → edit list (span, type, replacement) | GECToR-class ONNX | thresholds precision-first |
-| 5 | Classify/explain | (sentence, edits, candidates) → `{category_id, confidence, minimal_fix, why_short}` | LLM, JSON schema, `think:false` | categories restricted to taxonomy enum; validator checks spans |
-| 6 | Confirm | apply doc 05 §3.1 rules → status confirmed/suspected | code | recurrence lookup in DB |
+| 4 | Grammar detect | sentence → minimal edits (span, op, replacement) | **LLM corrector** (rewrite) + **code diff** (`gec_diff`) | 3 samples temp 0 / 0.5; minimal-change rules preserve dialect/informal; **replaces planned GECToR ONNX path** (S3 validated LLM-only) |
+| 5 | Grammar classify | per edit → `{category_id}` (ERRANT op×type) | **Code** derives op (M/R/U) from diff; **LLM** picks type only from short enum, JSON schema, `think:false` | **No LLM veto** / no `no_error`; dialect/style via tiny deterministic allow-list only (ADR-004) |
+| 6 | Confirm | `confirmed` if edit in ≥2/3 corrector samples + valid type + passes allow-list; else `suspected` | code | then doc 05 §3.1 recurrence / ASR rules; analysis model = `qwen3:4b-instruct` |
 | 7 | Fluency metrics | word times → metrics JSON | code (numpy) | deterministic |
 | 8 | Vocabulary capture | transcript + word-freq lists + gap phrases ("how do you say", L1 insertions) → lexicon candidates | code + small LLM check | P1 basic, P4 full |
 | 9 | Pronunciation (P3) | audio + expected/aligned text → phone-level flags | wav2vec2 phone recogniser + GOP | only when enabled; consistent-token rule |
@@ -74,10 +79,12 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 | 11 | Review build | observations (+ metrics + positives) → Review JSON | code select + LLM prose | prioritisation score doc 05 §4; fact-checked |
 **Runtime:** ordered stages with checkpoints in `job.payload`; sequential model loading via ModelManager (§7). Target ≤10 min for 10-min session (NFR-006).
 
-### 4.1 Classification prompt contract (sketch)
-Input: `sentence`, `edits[]`, `context` (prev sentence), allowed `categories[]` (enum from taxonomy), `max_words:25`.
-Output schema: `{"findings":[{"edit_id":int,"category":enum,"confidence":0-1,"fix":str,"why":str}],"no_error_edits":[int]}`.
-Rules: do not add new edits; may mark an edit as `no_error` (style/dialect/ASR artefact); `why` ≤ 20 words and grammar-term-free unless card id given.
+### 4.1 Grammar detection contract (S3-adopted)
+**Stage A — corrector (LLM):** input `sentence`; output `{"corrected":"<sentence>"}` only. Rules: minimal edits; keep British/American/informal contractions; do not rephrase for style; unchanged if acceptable.
+**Stage B — diff (code):** `gec_diff` token alignment → edits with char spans and op `M|R|U`.
+**Stage C — type (LLM):** input original sentence, corrected sentence, one edit; output `{"type": enum}` where enum is taxonomy **types** without op prefix (code prepends op → full `category_id`). No `no_error` option.
+**Confirmed tier:** same `(original, replacement)` edit in ≥2 of 3 corrector samples, classifier type valid, not demoted by dialect allow-list. Invalid JSON → retry once → drop edit.
+**Supersedes:** earlier doc drafts that used GECToR ONNX as primary detector and LLM span edits / `no_error` veto (T-007b/c failure modes).
 
 ## 5. Evaluation of open production in Practice (speak items)
 Order: (1) deterministic checks (target structure present via detector/regex-on-POS; GEC edits restricted to target category), (2) GEC result for correctness, (3) LLM rubric (structured: `target_attempted`, `target_correct`, `other_issues[]`) only for freer prompts; if (1) and (3) disagree → treat as `suspected` and prefer asking the learner to retry.

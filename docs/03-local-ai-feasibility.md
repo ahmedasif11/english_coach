@@ -1,7 +1,7 @@
 # 03 — Local AI Feasibility & Technology Selection
 
-> **Status:** Draft v0.1 — selections are **provisional until Phase 0 spikes measure them on the reference machine**.
-> **Researched:** 2026-11-08. Labels: `[M]` measured on reference HW (none yet), `[S]` third-party benchmark/source (different hardware), `[E]` my estimate, `[V]` verify in P0.
+> **Status:** Draft v0.2 — P0 partial measurements below; S2/S4/S5 need owner data (see `docs/research/p0-spike-report.md`).
+> **Researched:** 2026-11-08; **measured:** 2026-11-08/09. Labels: `[M]` measured on reference HW, `[S]` third-party benchmark/source (different hardware), `[E]` estimate, `[V]` verify later.
 > **Summary:** A fully local coach is **feasible but constrained**. The reference machine is CPU-only with 14 GB RAM, so we pick small, quantised models, run heavy models *sequentially*, and accept **5–8 s** turn latency (`[E]`). Conversation LLM ≈ 4B-class; ASR must be checked for error-preservation; coach voice = Kokoro; pronunciation = wav2vec2 phoneme recognition (practice signal only); voice cloning is possible on CPU but low-value and deferred.
 
 ## 1. Reference machine (measured 2026-11-08)
@@ -26,7 +26,7 @@
 | `qwen3:8b` | 5.2 GB | 8–15 tok/s est. `[S]`; OOM-killed in 6 GB VM `[S]` | Only for **offline post-session analysis**, loaded alone |
 | Newer: `qwen3.5:4b`, `gemma4:e2b` | 3.3 / 4.6 GB | slower on CPU `[S]` | Evaluate in P0 |
 
-**Decision (provisional):** conversation = best of {qwen3:4b-instruct, gemma3:4b, qwen3:1.7b} by P0 eval; analysis = same 4B (8B optional). Always: `think:false`, JSON-schema `format`, `num_ctx` ≤ 4096, `keep_alive` managed by app. Ollama can pin/unload models per request (`keep_alive`), and caches prompt prefix `[S]`.
+**Decision (P0):** **analysis / grammar = `qwen3:4b-instruct`** `[M]` (S3 conditional pass). **Conversation model TBD** — owner blind-rates S4 among {qwen3:4b-instruct, gemma3:4b, qwen3:1.7b}. `qwen3:1.7b` is a latency fallback for live turns only, not analysis. Always: `think:false`, JSON-schema `format`, `num_ctx` ≤ 4096, `keep_alive` managed by app. Ollama caches stable prompt prefix `[S]` (ADR-013).
 
 **CPU prefill is the hidden cost:** reading a long prompt can be tens of tokens/s `[E]`. Therefore: keep the **Coach Brief ≤ ~500 tokens**, keep system prefix byte-stable so the KV cache is reused, and **pre-warm** the prompt while the coach greets.
 
@@ -39,7 +39,7 @@
 | **Parakeet TDT 0.6B v2** (sherpa-onnx) | RTF 0.113, punctuated | Unknown, transducer ≠ Whisper decoder `[V]` | CC-BY-4.0 `[V]`; ~660 MB |
 | **wav2vec2-large-960h (CTC)** | ~real-time-ish `[E]` | **High** (character CTC, no LM) | Verbatim second opinion; no punctuation |
 
-**Decision (provisional): dual-pass ASR.** Pass A (fast, readable: Moonshine/Parakeet/base.en) for live turns and display. Pass B (CTC, error-preserving) on the same audio *after* the turn/session. Words where A and B disagree become **"possible normalised error" candidates** fed to GEC. P0 spike measures real preservation on the owner's own planted-error recordings (see §7).
+**Decision (P0): dual-pass ASR (ADR-003).** Pass A (**TBD** after S2; candidates Moonshine / Parakeet / faster-whisper base.en) for live readable text. Pass B **wav2vec2-base-960h** CTC after the turn. Filtered A/B divergence candidates (doc 08 §3) feed grammar detection with A-text. S2 **owner speech pending**; synthetic rehearsal only (see spike report).
 
 ### 2.3 Voice activity detection / turn-taking
 Silero VAD (MIT `[V]`, ONNX, CPU-trivial) with ~700 ms hangover; push-to-talk fallback. **Headphones required in MVP** (avoids echo self-interruption; barge-in deferred — open-source projects show naive barge-in cuts itself off `[S]`).
@@ -53,8 +53,9 @@ Silero VAD (MIT `[V]`, ONNX, CPU-trivial) with ~700 ms hangover; push-to-talk fa
 
 **Decision:** Kokoro-82M default (US + UK voices), Piper as low-latency fallback. Sentence-level streaming synthesis. On the reference CPU, expect RTF ≈ 0.3–0.6 `[E]` → first audio 0.4–1.0 s after first sentence.
 
-### 2.5 Grammar error detection
-GECToR-class ONNX token tagger (e.g. `kotoshu/grammar-en`: 123 MB int8, ~6 ms/sentence, CoNLL-2014 F0.5 0.52, precision 0.61 `[S]`; licence `[V]`) as **detector** → LLM classifies/explains using our taxonomy (structured output). LanguageTool is a weak primary (F0.5 0.17 `[S]`), optional extra rules. All thresholds tuned precision-first.
+### 2.5 Grammar error detection *(supersedes GECToR-first plan)*
+**Adopted (S3 `[M]`, ADR-004):** LLM **corrector rewrite** → **code diff** into minimal edits → **code-derived op** (M/R/U) + **LLM-chosen type** from taxonomy — **no LLM veto**, `confirmed` only with **≥2/3** corrector samples + tiny dialect allow-list. On agent-reviewed gold v0.1, qwen3:4b-instruct confirmed edit precision **0.871** / recall **0.747** (provisional until owner spot-check). ~8.3 s/sentence with 3 samples on CPU.
+GECToR ONNX (`kotoshu/grammar-en` etc.) remains a **fallback research option** if the LLM path regresses in P1; not on the critical path. LanguageTool optional for extra rules only.
 
 ### 2.6 Pronunciation assessment
 `facebook/wav2vec2-lv-60-espeak-cv-ft` (phoneme recogniser, ~1.2 GB fp32 `[V]`) + espeak-ng/CMUdict expected phones + CTC alignment/GOP. Reference implementations: **OpenPronounce** (CPU, IPA-level diffs) and a GOP-SF coach (phone-level r = 0.75 vs experts on speechocean762, ~6× real time on CPU, ~30% false alarms at default, trained on Mandarin-L1 mostly children) `[S]`.

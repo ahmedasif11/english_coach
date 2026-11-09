@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-11-08
+> **Updated:** 2026-11-09
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -35,10 +35,11 @@ Depends on:  <T-ids>        Risks: <short>
 | T-007e | Fix dialect-guard bug + corrected-sentence-exact metric; recompute from cache | FR-030, NFR-007 | agent (`composer-2.5-fast`) | T-007d | **done** 2026-11-09 — guard fixed (0 demotions). `[M]` 4b confirmed: sentence P .98 / R .85, edit strict P .835 / R .71, cat .85, FPR 0/30 & 2/20, sentence-exact .54; 1.7b: sent 1.0/.56, edit .82/.46, cat .63. Bar (edit P ≥85, R ≥60) missed by 1.5 pts on 4b. Review: the 53 'genuine gold problems' are mostly **encoding**: gold writes M:/U: edits as multi-word context spans ("bought new"→"bought a new") while the diff yields the single inserted word; classification in the report is wrong ⇒ metric understated ⇒ T-007f |
 | T-007f | Normalise zero-width/insert-delete matching; re-classify encoding vs genuine; recompute offline | FR-030, NFR-007 | agent (`composer-2.5-fast`) | T-007e | **done** 2026-11-09 — strict unchanged (.835/.71; strict already used canonical diffs, my 'understated' guess was wrong for strict), lenient fixed (~1%→70% recall), 54/54 mismatches = encoding, 0 genuine gold errors. 91 tests + ruff, 0 LLM calls |
 | T-007 | **S3 verdict (series a–f closed)** | FR-030, NFR-007 | agent | T-007a–f | **CONDITIONAL PASS** 2026-11-09 — design validated; model = qwen3:4b-instruct (see DECISIONS). Gold v0.1 (8 label fixes, offline recompute, 0 LLM calls): confirmed edit P .871 / R .747 ⇒ bar met on agent-reviewed gold. Pending: owner spot-check `docs/research/gold-gec-owner-review.md` |
+| T-007g | Owner spot-check **30** gold GEC rows (`docs/research/gold-gec-owner-review.md`); if fixes, recompute S3 from checkpoint; bump gold `source` to `owner_reviewed_v1` | FR-030, NFR-007 | owner | T-007 | **owner's turn** — kit ready; blocks final S3 sign-off only (design already accepted) |
 | T-008 | **S4** conversation-quality blind test (3 LLMs × 10 dialogues) | FR-020 | owner+agent | T-005 | **owner's turn** 2026-11-09 — 120 replies generated (same prompt/settings, one model resident, per-dialogue A/B/C blinding). Owner fills `spikes/out/s4/RATE_ME.md` or `ratings.csv`, then `uv run python -m spikes.score_s4`. Auto metrics: all 3 short (22–34 words), 100% follow-up questions, 1/40 explicit corrections each, 0 think leaks |
 | T-009 | **S6** TTS bench and **S7** 30-min live-stack memory soak + **full-loop p50 turn latency** (D-04 gate) | NFR-004, NFR-005, D-04 | agent (implementer: `composer-2.5-fast`, D-10) | T-005 | **done** 2026-11-08 — see T-009c (final); gate D-04 not triggered |
 | T-010 | **S5** pronunciation spike (wav2vec2 phone recogniser on owner minimal pairs) — informs P3 | FR-033, D-03 | owner+agent | T-004, D-02 | **owner's turn** 2026-11-09 — kit ready (30 Urdu-L1 contrasts, careful + planted takes ⇒ known ground truth). Synthetic rehearsal (Kokoro): planted recall .87, careful false alarm .03, precision .96 — pipeline check only, Kokoro is not an L2 speaker. Waiting for owner recordings |
-| T-011 | Write `docs/research/p0-spike-report.md`; update docs 03/08, `config/models.yaml`, DECISIONS; go/no-go | all P0 | agent | T-005…T-010 | blocked |
+| T-011 | Write `docs/research/p0-spike-report.md`; update docs 03/08/05, `config/models.yaml`; go/no-go (owner spikes may stay PENDING) | all P0 | agent | T-005…T-010 | **doing** — owner-independent prep; final go/no-go after T-006/008/010/007g |
 | T-012 | Detail P1 LLD (migration 001, WS protocol, module stubs list) via `coach-architecture`; break P1 into tasks via `coach-plan-tasks` | doc 10 | agent | T-011 | blocked |
 
 ### Brief — T-004 Spike harness

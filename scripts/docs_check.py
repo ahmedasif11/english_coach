@@ -178,9 +178,16 @@ def size_table() -> None:
         fm = parse_frontmatter(s.read_text())
         if fm:
             catalog += est_tokens(len(fm[0].get("name", "") + fm[0].get("description", "")) + 40)
-    print(f"\nAlways-loaded project context (est.): rules ~{always} tok + skill catalog ~{catalog} tok = ~{always + catalog} tok")
-    print("Typical session start (PROJECT_STATUS+HANDOFF+TASKS) est.:",
-          sum(est_tokens(len((ROOT / n).read_text())) for n in ("PROJECT_STATUS.md", "HANDOFF.md", "TASKS.md")), "tok")
+    total_always = always + catalog
+    print(
+        f"\nAlways-loaded project context (est.): rules ~{always} tok "
+        f"+ skill catalog ~{catalog} tok = ~{total_always} tok"
+    )
+    start_tok = sum(
+        est_tokens(len((ROOT / n).read_text()))
+        for n in ("PROJECT_STATUS.md", "HANDOFF.md", "TASKS.md")
+    )
+    print("Typical session start (PROJECT_STATUS+HANDOFF+TASKS) est.:", start_tok, "tok")
 
 
 def main() -> int:

@@ -41,7 +41,10 @@ An **observation** = one piece of evidence about a concept.
 **Weights (default):** S0 conv 1.0 · S0 delayed probe 1.5 · S1 0.8 · S2 0.5 · S3 0.25. Success uses weight as + to α; failure as + to β. Decay half-life 30 days. Only `confirmed` observations count toward state; `suspected` accumulates and is promoted on recurrence.
 
 ### 3.1 Confirmation rules (precision-first)
-`confirmed` if: (GEC edit **and** LLM classification agree **and** ASR word confidence ≥0.7 on the span) **or** same category `suspected` ≥2× in separate turns within 3 sessions. ASR-A/ASR-B divergence raises `suspected` only. Owner dispute → `disputed` (excluded; counted toward detector precision stats; ≥3 disputes of the same pattern lowers its detector threshold weight).
+Grammar path (S3-adopted; doc 08 §4): an edit reaches **`confirmed`** when (a) the same minimal edit appears in **≥2 of 3** corrector samples, (b) the LLM type classifier returns a valid taxonomy type (op comes from code, not the LLM), (c) a **deterministic dialect allow-list** does not demote it, and (d) optional **ASR word confidence ≥0.7 on the span** when A/B agree — **(d) untested in P0 spikes; implement in P1**.
+Also `confirmed` if: same category `suspected` **≥2×** in separate turns within 3 sessions (recurrence promotion).
+ASR-A/ASR-B **filtered** divergence candidates (doc 08 §3) add supporting evidence but alone do not confirm. Owner dispute → `disputed` (excluded from mastery; counted in precision stats; ≥3 disputes on one pattern lowers detector weight).
+**Supersedes:** treating a single GECToR tag or an LLM `no_error` veto as authoritative.
 **Denominators:** an error rate needs opportunities. Practice items give exact opportunities. In conversation, track **errors per 100 words per category** (primary trend) and add `correct_use` observations where the concept's opportunity detector fires (e.g. past-tense verb in past context) — start with a few detectors; absence of detector ⇒ concept uses rate-only trend and cannot reach Mastered from conversation alone.
 
 ## 4. Error taxonomy → feedback priority
