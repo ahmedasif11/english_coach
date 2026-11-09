@@ -9,6 +9,10 @@ PY_VERSION=3.12
 
 say() { printf '\n== %s\n' "$*"; }
 
+say "git hooks"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+"$ROOT/scripts/git-hooks/install.sh"
+
 say "uv"
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 uv --version

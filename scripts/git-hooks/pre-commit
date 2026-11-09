@@ -1,0 +1,167 @@
+#!/bin/sh
+# Block commits that stage heavy paths, secrets, or policy-violating files.
+set -eu
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+BYPASS_MSG='Bypassing this hook with git commit --no-verify is not allowed (see .cursor/rules/git-workflow.mdc).'
+
+MAX_DEFAULT=1048576
+MAX_LOCK=5242880
+
+violations="$(mktemp)"
+trap 'rm -f "$violations"' EXIT
+
+is_under_policy_path() {
+  p="$1"
+  case "$p" in
+    data/*|data) return 0 ;;
+    audio/*|audio) return 0 ;;
+    models/*|models) return 0 ;;
+    spikes/out/*|spikes/out) return 0 ;;
+    .venv/*|.venv) return 0 ;;
+    frontend/out/*|frontend/out) return 0 ;;
+    *) ;;
+  esac
+  case "/$p" in
+    */node_modules/*|*/node_modules|*/.next/*|*/.next) return 0 ;;
+  esac
+  return 1
+}
+
+has_blocked_extension() {
+  p="$1"
+  base="${p##*/}"
+  ext="${base##*.}"
+  if [ "$ext" = "$base" ]; then
+    return 1
+  fi
+  lower="$(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]')"
+  case "$lower" in
+    wav|flac|opus|mp3|m4a|ogg|webm|sqlite|sqlite-wal|sqlite-shm|db|gguf|onnx|safetensors|pt|pth|ckpt|bin)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
+is_blocked_env_file() {
+  p="$1"
+  base="${p##*/}"
+  case "$base" in
+    .env) return 0 ;;
+    .env.*)
+      case "$base" in
+        .env.example) return 1 ;;
+        *) return 0 ;;
+      esac
+      ;;
+  esac
+  return 1
+}
+
+size_limit_for() {
+  p="$1"
+  base="${p##*/}"
+  case "$base" in
+    uv.lock|package-lock.json|pnpm-lock.yaml) printf '%s' "$MAX_LOCK" ;;
+    *) printf '%s' "$MAX_DEFAULT" ;;
+  esac
+}
+
+file_is_binary() {
+  p="$1"
+  chunk="$(git show ":$p" 2>/dev/null | head -c 8192 || true)"
+  if [ -z "$chunk" ]; then
+    return 1
+  fi
+  if printf '%s' "$chunk" | grep -q $'\0'; then
+    return 0
+  fi
+  if ! printf '%s' "$chunk" | grep -q '[[:print:][:space:]]'; then
+    return 0
+  fi
+  return 1
+}
+
+scan_secrets() {
+  p="$1"
+  if file_is_binary "$p"; then
+    return 1
+  fi
+  if git show ":$p" 2>/dev/null | grep -qEe \
+    'BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{36}'; then
+    return 0
+  fi
+  return 1
+}
+
+add_violation() {
+  tag="$1"
+  path="$2"
+  printf '%s\t%s\n' "$tag" "$path" >>"$violations"
+}
+
+# Null-delimited paths converted to newlines (paths with embedded newlines are not supported).
+while IFS= read -r path; do
+  [ -n "$path" ] || continue
+
+  if is_under_policy_path "$path"; then
+    add_violation path "$path"
+  fi
+  if has_blocked_extension "$path"; then
+    add_violation ext "$path"
+  fi
+  if is_blocked_env_file "$path"; then
+    add_violation env "$path"
+  fi
+
+  size="$(git cat-file -s ":$path" 2>/dev/null || echo 0)"
+  limit="$(size_limit_for "$path")"
+  if [ "$size" -gt "$limit" ]; then
+    add_violation size "${path} (${size} bytes > ${limit})"
+  fi
+
+  if scan_secrets "$path"; then
+    add_violation secret "$path"
+  fi
+done <<EOF
+$(git diff --cached --name-only --diff-filter=ACMR -z | tr '\0' '\n')
+EOF
+
+if [ ! -s "$violations" ]; then
+  exit 0
+fi
+
+echo "pre-commit: commit blocked." >&2
+echo >&2
+
+if grep -q '^path	' "$violations" 2>/dev/null; then
+  echo "Disallowed paths (data/, audio/, models/, spikes/out/, .venv/, node_modules/, .next/, frontend/out/):" >&2
+  grep '^path	' "$violations" | cut -f2- | sed 's/^/  /' >&2
+  echo >&2
+fi
+if grep -q '^ext	' "$violations" 2>/dev/null; then
+  echo "Disallowed file types (audio, DB, model weights, etc.):" >&2
+  grep '^ext	' "$violations" | cut -f2- | sed 's/^/  /' >&2
+  echo >&2
+fi
+if grep -q '^env	' "$violations" 2>/dev/null; then
+  echo "Disallowed env files (.env / .env.*; .env.example is allowed):" >&2
+  grep '^env	' "$violations" | cut -f2- | sed 's/^/  /' >&2
+  echo >&2
+fi
+if grep -q '^size	' "$violations" 2>/dev/null; then
+  echo "Staged file exceeds size limit (1 MB; lockfiles up to 5 MB):" >&2
+  grep '^size	' "$violations" | cut -f2- | sed 's/^/  /' >&2
+  echo >&2
+fi
+if grep -q '^secret	' "$violations" 2>/dev/null; then
+  echo "Staged content matches likely secret patterns:" >&2
+  grep '^secret	' "$violations" | cut -f2- | sed 's/^/  /' >&2
+  echo >&2
+fi
+
+echo "$BYPASS_MSG" >&2
+exit 1
