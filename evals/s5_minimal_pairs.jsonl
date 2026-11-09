@@ -1,0 +1,30 @@
+{"id": "s5_01", "word": "vest", "contrast": "v/w", "expected_phone": "v", "substitute": "w", "planted_reading": "west", "word_ipa": "vɛst", "carrier": "I say vest again."}
+{"id": "s5_02", "word": "vine", "contrast": "v/w", "expected_phone": "v", "substitute": "w", "planted_reading": "wine", "word_ipa": "vaɪn", "carrier": "I say vine again."}
+{"id": "s5_03", "word": "wine", "contrast": "v/w", "expected_phone": "w", "substitute": "v", "planted_reading": "vine", "word_ipa": "waɪn", "carrier": "I say wine again."}
+{"id": "s5_04", "word": "thin", "contrast": "θ/t", "expected_phone": "θ", "substitute": "t", "planted_reading": "tin", "word_ipa": "θɪn", "carrier": "I say thin again."}
+{"id": "s5_05", "word": "three", "contrast": "θ/t", "expected_phone": "θ", "substitute": "t", "planted_reading": "tree", "word_ipa": "θɹiː", "carrier": "I say three again."}
+{"id": "s5_06", "word": "thank", "contrast": "θ/t", "expected_phone": "θ", "substitute": "t", "planted_reading": "tank", "word_ipa": "θæŋk", "carrier": "I say thank again."}
+{"id": "s5_07", "word": "then", "contrast": "ð/d", "expected_phone": "ð", "substitute": "d", "planted_reading": "den", "word_ipa": "ðɛn", "carrier": "I say then again."}
+{"id": "s5_08", "word": "they", "contrast": "ð/d", "expected_phone": "ð", "substitute": "d", "planted_reading": "day", "word_ipa": "ðeɪ", "carrier": "I say they again."}
+{"id": "s5_09", "word": "those", "contrast": "ð/d", "expected_phone": "ð", "substitute": "d", "planted_reading": "doze", "word_ipa": "ðoʊz", "carrier": "I say those again."}
+{"id": "s5_10", "word": "zoo", "contrast": "z/dʒ", "expected_phone": "z", "substitute": "dʒ", "planted_reading": "joo", "word_ipa": "zuː", "carrier": "I say zoo again."}
+{"id": "s5_11", "word": "zero", "contrast": "z/dʒ", "expected_phone": "z", "substitute": "dʒ", "planted_reading": "jero", "word_ipa": "zɪɹoʊ", "carrier": "I say zero again."}
+{"id": "s5_12", "word": "zest", "contrast": "z/dʒ", "expected_phone": "z", "substitute": "dʒ", "planted_reading": "jest", "word_ipa": "zɛst", "carrier": "I say zest again."}
+{"id": "s5_13", "word": "school", "contrast": "s-cluster epenthesis", "expected_phone": "s", "substitute": "insert:ɪ", "planted_reading": "iskool", "word_ipa": "skuːl", "carrier": "I say school again."}
+{"id": "s5_14", "word": "speak", "contrast": "s-cluster epenthesis", "expected_phone": "s", "substitute": "insert:ɪ", "planted_reading": "ispeak", "word_ipa": "spiːk", "carrier": "I say speak again."}
+{"id": "s5_15", "word": "street", "contrast": "s-cluster epenthesis", "expected_phone": "s", "substitute": "insert:ɪ", "planted_reading": "istreet", "word_ipa": "stɹiːt", "carrier": "I say street again."}
+{"id": "s5_16", "word": "ship", "contrast": "ɪ/iː", "expected_phone": "ɪ", "substitute": "iː", "planted_reading": "sheep", "word_ipa": "ʃɪp", "carrier": "I say ship again."}
+{"id": "s5_17", "word": "live", "contrast": "ɪ/iː", "expected_phone": "ɪ", "substitute": "iː", "planted_reading": "leave", "word_ipa": "lɪv", "carrier": "I say live again."}
+{"id": "s5_18", "word": "sheep", "contrast": "ɪ/iː", "expected_phone": "iː", "substitute": "ɪ", "planted_reading": "ship", "word_ipa": "ʃiːp", "carrier": "I say sheep again."}
+{"id": "s5_19", "word": "bad", "contrast": "æ/ɛ", "expected_phone": "æ", "substitute": "ɛ", "planted_reading": "bed", "word_ipa": "bæd", "carrier": "I say bad again."}
+{"id": "s5_20", "word": "man", "contrast": "æ/ɛ", "expected_phone": "æ", "substitute": "ɛ", "planted_reading": "men", "word_ipa": "mæn", "carrier": "I say man again."}
+{"id": "s5_21", "word": "sat", "contrast": "æ/ɛ", "expected_phone": "æ", "substitute": "ɛ", "planted_reading": "set", "word_ipa": "sæt", "carrier": "I say sat again."}
+{"id": "s5_22", "word": "measure", "contrast": "ʒ/dʒ", "expected_phone": "ʒ", "substitute": "dʒ", "planted_reading": "mejer", "word_ipa": "mɛʒɚ", "carrier": "I say measure again."}
+{"id": "s5_23", "word": "vision", "contrast": "ʒ/dʒ", "expected_phone": "ʒ", "substitute": "dʒ", "planted_reading": "vijon", "word_ipa": "vɪʒən", "carrier": "I say vision again."}
+{"id": "s5_24", "word": "usual", "contrast": "ʒ/dʒ", "expected_phone": "ʒ", "substitute": "dʒ", "planted_reading": "yoojual", "word_ipa": "juːʒuəl", "carrier": "I say usual again."}
+{"id": "s5_25", "word": "asked", "contrast": "final cluster", "expected_phone": "t", "substitute": "delete:t", "planted_reading": "ask", "word_ipa": "æskt", "carrier": "I say asked again."}
+{"id": "s5_26", "word": "world", "contrast": "final cluster", "expected_phone": "d", "substitute": "delete:d", "planted_reading": "worl", "word_ipa": "wɝld", "carrier": "I say world again."}
+{"id": "s5_27", "word": "texts", "contrast": "final cluster", "expected_phone": "s", "substitute": "delete:s", "planted_reading": "text", "word_ipa": "tɛksts", "carrier": "I say texts again."}
+{"id": "s5_28", "word": "singer", "contrast": "ŋ/ŋg", "expected_phone": "ŋ", "substitute": "insert:ɡ", "planted_reading": "sing-ger", "word_ipa": "sɪŋɚ", "carrier": "I say singer again."}
+{"id": "s5_29", "word": "ringing", "contrast": "ŋ/ŋg", "expected_phone": "ŋ", "substitute": "insert:ɡ", "planted_reading": "ring-ging", "word_ipa": "ɹɪŋɪŋ", "carrier": "I say ringing again."}
+{"id": "s5_30", "word": "hanger", "contrast": "ŋ/ŋg", "expected_phone": "ŋ", "substitute": "insert:ɡ", "planted_reading": "hang-ger", "word_ipa": "hæŋɚ", "carrier": "I say hanger again."}

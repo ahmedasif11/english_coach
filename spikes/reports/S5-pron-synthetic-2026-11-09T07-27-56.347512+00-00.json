@@ -1,0 +1,1688 @@
+{
+  "created_at": "2026-11-09T07:27:56.347512+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.40625
+  },
+  "notes": "pipeline_dress_rehearsal_not_acceptance_verdict",
+  "results": [
+    {
+      "aggregate": {
+        "acceptance_precision_ge_0_70": true,
+        "careful_false_alarm_rate": 0.03333333333333333,
+        "confusion": {
+          "i\u02d0": {
+            "\u026a": 2
+          },
+          "s": {
+            "a\u026a": 1,
+            "s": 6,
+            "\u026a": 1
+          },
+          "v": {
+            "v": 2,
+            "w": 2
+          },
+          "w": {
+            "v": 1,
+            "w": 1
+          },
+          "z": {
+            "d\u0292": 3,
+            "z": 3
+          },
+          "\u00e6": {
+            "\u00e6": 3,
+            "\u025b": 3
+          },
+          "\u00f0": {
+            "d": 3,
+            "\u00f0": 3
+          },
+          "\u014b": {
+            "\u014b": 6
+          },
+          "\u026a": {
+            "a\u026a": 1,
+            "\u026a": 3
+          },
+          "\u0292": {
+            "d\u0292": 3,
+            "\u0292": 3
+          },
+          "\u03b8": {
+            "t": 3,
+            "\u03b8": 3
+          }
+        },
+        "per_contrast": {
+          "final cluster": {
+            "flagged": 2,
+            "planted": 3,
+            "recall": 0.6666666666666666
+          },
+          "s-cluster epenthesis": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          },
+          "v/w": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          },
+          "z/d\u0292": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          },
+          "\u00e6/\u025b": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          },
+          "\u00f0/d": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          },
+          "\u014b/\u014bg": {
+            "flagged": 0,
+            "planted": 3,
+            "recall": 0.0
+          },
+          "\u026a/i\u02d0": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          },
+          "\u0292/d\u0292": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          },
+          "\u03b8/t": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          }
+        },
+        "planted_recall": 0.8666666666666667,
+        "precision": 0.9629629629629629,
+        "synthetic_unreliable_planted_readings": [
+          "hang-ger",
+          "iskool",
+          "ispeak",
+          "istreet",
+          "jero",
+          "mejer",
+          "ring-ging",
+          "sing-ger",
+          "vijon",
+          "yoojual"
+        ]
+      },
+      "clips": [
+        {
+          "contrast": "v/w",
+          "expected_phone": "v",
+          "flagged": false,
+          "heard_at_target": "v",
+          "id": "s5_01",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "v",
+            "\u025b",
+            "s",
+            "t",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "v",
+            "\u025b",
+            "s",
+            "t"
+          ],
+          "substitute": "w",
+          "take": "careful"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "v",
+          "flagged": true,
+          "heard_at_target": "w",
+          "id": "s5_01",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "w",
+            "\u025b",
+            "s",
+            "t",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "w",
+            "\u025b",
+            "s",
+            "t"
+          ],
+          "substitute": "w",
+          "take": "planted"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "v",
+          "flagged": false,
+          "heard_at_target": "v",
+          "id": "s5_02",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "v",
+            "a\u026a",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "v",
+            "a\u026a",
+            "n"
+          ],
+          "substitute": "w",
+          "take": "careful"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "v",
+          "flagged": true,
+          "heard_at_target": "w",
+          "id": "s5_02",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "w",
+            "a\u026a",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "w",
+            "a\u026a",
+            "n"
+          ],
+          "substitute": "w",
+          "take": "planted"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "w",
+          "flagged": false,
+          "heard_at_target": "w",
+          "id": "s5_03",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "w",
+            "a\u026a",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "w",
+            "a\u026a",
+            "n"
+          ],
+          "substitute": "v",
+          "take": "careful"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "w",
+          "flagged": true,
+          "heard_at_target": "v",
+          "id": "s5_03",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "v",
+            "a\u026a",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "v",
+            "a\u026a",
+            "n"
+          ],
+          "substitute": "v",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": false,
+          "heard_at_target": "\u03b8",
+          "id": "s5_04",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u03b8",
+            "\u026a",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u03b8",
+            "\u026a",
+            "n"
+          ],
+          "substitute": "t",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": true,
+          "heard_at_target": "t",
+          "id": "s5_04",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "t",
+            "\u026a",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "t",
+            "\u026a",
+            "n"
+          ],
+          "substitute": "t",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": false,
+          "heard_at_target": "\u03b8",
+          "id": "s5_05",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u03b8",
+            "\u0279",
+            "i",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u03b8",
+            "\u0279",
+            "\u026a"
+          ],
+          "substitute": "t",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": true,
+          "heard_at_target": "t",
+          "id": "s5_05",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "t",
+            "\u0279",
+            "i",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "t",
+            "\u0279",
+            "\u026a"
+          ],
+          "substitute": "t",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": false,
+          "heard_at_target": "\u03b8",
+          "id": "s5_06",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u03b8",
+            "\u00e6",
+            "\u014b",
+            "k",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u03b8",
+            "\u00e6",
+            "\u014b",
+            "k"
+          ],
+          "substitute": "t",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": true,
+          "heard_at_target": "t",
+          "id": "s5_06",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "t",
+            "\u00e6",
+            "\u014b",
+            "k",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "t",
+            "\u00e6",
+            "\u014b",
+            "k"
+          ],
+          "substitute": "t",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": false,
+          "heard_at_target": "\u00f0",
+          "id": "s5_07",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u00f0",
+            "\u025b",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u00f0",
+            "\u025b",
+            "n"
+          ],
+          "substitute": "d",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": true,
+          "heard_at_target": "d",
+          "id": "s5_07",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "d",
+            "\u025b",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "d",
+            "\u025b",
+            "n"
+          ],
+          "substitute": "d",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": false,
+          "heard_at_target": "\u00f0",
+          "id": "s5_08",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u00f0",
+            "e\u026a",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u00f0",
+            "e\u026a"
+          ],
+          "substitute": "d",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": true,
+          "heard_at_target": "d",
+          "id": "s5_08",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "d",
+            "e\u026a",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "d",
+            "e\u026a"
+          ],
+          "substitute": "d",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": false,
+          "heard_at_target": "\u00f0",
+          "id": "s5_09",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u00f0",
+            "o\u028a",
+            "z",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u00f0",
+            "o\u028a",
+            "z"
+          ],
+          "substitute": "d",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": true,
+          "heard_at_target": "d",
+          "id": "s5_09",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "d",
+            "o\u028a",
+            "z",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "d",
+            "o\u028a",
+            "z"
+          ],
+          "substitute": "d",
+          "take": "planted"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": false,
+          "heard_at_target": "z",
+          "id": "s5_10",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "z",
+            "u",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "z",
+            "u"
+          ],
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": true,
+          "heard_at_target": "d\u0292",
+          "id": "s5_10",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "d\u0292",
+            "u",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "d\u0292",
+            "u"
+          ],
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": false,
+          "heard_at_target": "z",
+          "id": "s5_11",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "z",
+            "i",
+            "\u0279",
+            "o\u028a",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "z",
+            "\u026a",
+            "\u0279",
+            "o\u028a"
+          ],
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": true,
+          "heard_at_target": "d\u0292",
+          "id": "s5_11",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "d\u0292",
+            "i",
+            "\u0279",
+            "o\u028a",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "d\u0292",
+            "\u026a",
+            "\u0279",
+            "o\u028a"
+          ],
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": false,
+          "heard_at_target": "z",
+          "id": "s5_12",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "z",
+            "\u025b",
+            "s",
+            "t",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "z",
+            "\u025b",
+            "s",
+            "t"
+          ],
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": true,
+          "heard_at_target": "d\u0292",
+          "id": "s5_12",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "d\u0292",
+            "s",
+            "t",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "d\u0292",
+            "s",
+            "t"
+          ],
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": false,
+          "heard_at_target": "s",
+          "id": "s5_13",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "s",
+            "k",
+            "u",
+            "l",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "s",
+            "k",
+            "u",
+            "l"
+          ],
+          "substitute": "insert:\u026a",
+          "take": "careful"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": true,
+          "heard_at_target": "\u026a",
+          "id": "s5_13",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u026a",
+            "s",
+            "k",
+            "u",
+            "l",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u026a",
+            "s",
+            "k",
+            "u"
+          ],
+          "substitute": "insert:\u026a",
+          "take": "planted"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": false,
+          "heard_at_target": "s",
+          "id": "s5_14",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "s",
+            "p",
+            "i",
+            "k",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "s",
+            "p",
+            "\u026a",
+            "k"
+          ],
+          "substitute": "insert:\u026a",
+          "take": "careful"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": true,
+          "heard_at_target": "a\u026a",
+          "id": "s5_14",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "a\u026a",
+            "s",
+            "p",
+            "i",
+            "k",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "a\u026a",
+            "s",
+            "p",
+            "\u026a"
+          ],
+          "substitute": "insert:\u026a",
+          "take": "planted"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": false,
+          "heard_at_target": "s",
+          "id": "s5_15",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "s",
+            "t",
+            "\u0279",
+            "i",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "s",
+            "t",
+            "\u0279",
+            "\u026a"
+          ],
+          "substitute": "insert:\u026a",
+          "take": "careful"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": true,
+          "heard_at_target": "s",
+          "id": "s5_15",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u026a",
+            "s",
+            "t",
+            "\u0279",
+            "i",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "s",
+            "t",
+            "\u0279",
+            "\u026a"
+          ],
+          "substitute": "insert:\u026a",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "\u026a",
+          "flagged": false,
+          "heard_at_target": "\u026a",
+          "id": "s5_16",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u026a",
+            "p",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u026a",
+            "p"
+          ],
+          "substitute": "i\u02d0",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "\u026a",
+          "flagged": true,
+          "heard_at_target": "\u026a",
+          "id": "s5_16",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "i",
+            "p",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u026a",
+            "p"
+          ],
+          "substitute": "i\u02d0",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "\u026a",
+          "flagged": true,
+          "heard_at_target": "a\u026a",
+          "id": "s5_17",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "l",
+            "a\u026a",
+            "v",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "l",
+            "a\u026a",
+            "v"
+          ],
+          "substitute": "i\u02d0",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "\u026a",
+          "flagged": true,
+          "heard_at_target": "\u026a",
+          "id": "s5_17",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "l",
+            "i",
+            "v",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "l",
+            "\u026a",
+            "v"
+          ],
+          "substitute": "i\u02d0",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "i\u02d0",
+          "flagged": false,
+          "heard_at_target": "\u026a",
+          "id": "s5_18",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "i",
+            "p",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u026a",
+            "p"
+          ],
+          "substitute": "\u026a",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "i\u02d0",
+          "flagged": true,
+          "heard_at_target": "\u026a",
+          "id": "s5_18",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u026a",
+            "p",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u026a",
+            "p"
+          ],
+          "substitute": "\u026a",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": false,
+          "heard_at_target": "\u00e6",
+          "id": "s5_19",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "b",
+            "\u00e6",
+            "d",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "b",
+            "\u00e6",
+            "d"
+          ],
+          "substitute": "\u025b",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_19",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "b",
+            "\u025b",
+            "d",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "b",
+            "\u025b",
+            "d"
+          ],
+          "substitute": "\u025b",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": false,
+          "heard_at_target": "\u00e6",
+          "id": "s5_20",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "m",
+            "\u00e6",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "m",
+            "\u00e6",
+            "n"
+          ],
+          "substitute": "\u025b",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_20",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "m",
+            "\u025b",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "m",
+            "\u025b",
+            "n"
+          ],
+          "substitute": "\u025b",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": false,
+          "heard_at_target": "\u00e6",
+          "id": "s5_21",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "s",
+            "\u00e6",
+            "d",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "s",
+            "\u00e6"
+          ],
+          "substitute": "\u025b",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_21",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "s",
+            "\u025b",
+            "d",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "s",
+            "\u025b"
+          ],
+          "substitute": "\u025b",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": false,
+          "heard_at_target": "\u0292",
+          "id": "s5_22",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "m",
+            "\u025b",
+            "\u0292",
+            "\u0279",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "m",
+            "\u025b",
+            "\u0292"
+          ],
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": true,
+          "heard_at_target": "d\u0292",
+          "id": "s5_22",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "m",
+            "\u025b",
+            "d\u0292",
+            "\u0279",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "m",
+            "\u025b",
+            "d\u0292"
+          ],
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": false,
+          "heard_at_target": "\u0292",
+          "id": "s5_23",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "v",
+            "\u026a",
+            "\u0292",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "v",
+            "\u026a",
+            "\u0292",
+            "n"
+          ],
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": true,
+          "heard_at_target": "d\u0292",
+          "id": "s5_23",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "v",
+            "\u026a",
+            "d\u0292",
+            "n",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "v",
+            "\u026a",
+            "d\u0292",
+            "n"
+          ],
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": false,
+          "heard_at_target": "\u0292",
+          "id": "s5_24",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "j",
+            "u",
+            "\u0292",
+            "u",
+            "w",
+            "l",
+            "l",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "d\u0292",
+            "u",
+            "\u0292",
+            "u",
+            "w"
+          ],
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": true,
+          "heard_at_target": "d\u0292",
+          "id": "s5_24",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "j",
+            "u",
+            "d\u0292",
+            "u",
+            "l",
+            "l",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "d\u0292",
+            "u",
+            "d\u0292",
+            "u",
+            "l"
+          ],
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "t",
+          "flagged": false,
+          "heard_at_target": null,
+          "id": "s5_25",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u00e6",
+            "s",
+            "t",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u00e6",
+            "s",
+            "t"
+          ],
+          "substitute": "delete:t",
+          "take": "careful"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "t",
+          "flagged": true,
+          "heard_at_target": null,
+          "id": "s5_25",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u00e6",
+            "s",
+            "k",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u00e6",
+            "s",
+            "k"
+          ],
+          "substitute": "delete:t",
+          "take": "planted"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "d",
+          "flagged": false,
+          "heard_at_target": null,
+          "id": "s5_26",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "w",
+            "l",
+            "d",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "w",
+            "l",
+            "d"
+          ],
+          "substitute": "delete:d",
+          "take": "careful"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "d",
+          "flagged": true,
+          "heard_at_target": null,
+          "id": "s5_26",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "w",
+            "l",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "w",
+            "l"
+          ],
+          "substitute": "delete:d",
+          "take": "planted"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "s",
+          "flagged": false,
+          "heard_at_target": "s",
+          "id": "s5_27",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "t",
+            "\u025b",
+            "k",
+            "s",
+            "t",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "t",
+            "\u025b",
+            "k",
+            "s",
+            "t"
+          ],
+          "substitute": "delete:s",
+          "take": "careful"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "s",
+          "flagged": false,
+          "heard_at_target": "s",
+          "id": "s5_27",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "t",
+            "\u025b",
+            "k",
+            "s",
+            "t",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "t",
+            "\u025b",
+            "k",
+            "s",
+            "t"
+          ],
+          "substitute": "delete:s",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": false,
+          "heard_at_target": "\u014b",
+          "id": "s5_28",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "s",
+            "\u026a",
+            "\u014b",
+            "\u0279",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "s",
+            "\u026a",
+            "\u014b"
+          ],
+          "substitute": "insert:\u0261",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": false,
+          "heard_at_target": "\u014b",
+          "id": "s5_28",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "s",
+            "\u026a",
+            "\u014b",
+            "d\u0292",
+            "\u0279",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "s",
+            "\u026a",
+            "\u014b"
+          ],
+          "substitute": "insert:\u0261",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": false,
+          "heard_at_target": "\u014b",
+          "id": "s5_29",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u0279",
+            "\u026a",
+            "\u014b",
+            "\u026a",
+            "\u014b",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u0279",
+            "\u026a",
+            "\u014b",
+            "\u026a",
+            "\u014b"
+          ],
+          "substitute": "insert:\u0261",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": false,
+          "heard_at_target": "\u014b",
+          "id": "s5_29",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "\u0279",
+            "\u026a",
+            "\u014b",
+            "d\u0292",
+            "\u026a",
+            "\u014b",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "\u0279",
+            "\u026a",
+            "\u014b",
+            "d\u0292",
+            "\u026a"
+          ],
+          "substitute": "insert:\u0261",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": false,
+          "heard_at_target": "\u014b",
+          "id": "s5_30",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "h",
+            "\u00e6",
+            "\u014b",
+            "\u0279",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "h",
+            "\u00e6",
+            "\u014b"
+          ],
+          "substitute": "insert:\u0261",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": false,
+          "heard_at_target": "\u014b",
+          "id": "s5_30",
+          "phones_raw": [
+            "a\u026a",
+            "s",
+            "e\u026a",
+            "h",
+            "\u00e6",
+            "\u014b",
+            "d\u0292",
+            "\u0279",
+            "\u0261",
+            "\u025b",
+            "n"
+          ],
+          "phones_word": [
+            "h",
+            "\u00e6",
+            "\u014b"
+          ],
+          "substitute": "insert:\u0261",
+          "take": "planted"
+        }
+      ]
+    }
+  ],
+  "spike_id": "S5-pron-synthetic",
+  "system_memory": {
+    "available_mb": 9169.9765625,
+    "measurement_label": "measured",
+    "swap_used_mb": 3717.32421875,
+    "total_mb": 15219.40625
+  }
+}

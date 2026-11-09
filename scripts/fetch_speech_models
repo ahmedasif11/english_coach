@@ -32,6 +32,9 @@ PARAKEET_TGZ = (
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
     "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
 )
+W2V_ASR_REPO = "facebook/wav2vec2-base-960h"
+W2V_PHONE_REPO = "facebook/wav2vec2-lv-60-espeak-cv-ft"
+W2V_LARGE_REPO = "facebook/wav2vec2-large-960h-lv60-self"
 
 
 def _human_mb(path: Path) -> str:
@@ -121,11 +124,51 @@ def fetch_parakeet() -> None:
     _extract_tgz(PARAKEET_TGZ, OUT_ROOT / "parakeet", label="parakeet")
 
 
+def _hf_snapshot(repo_id: str, dest: Path, *, label: str) -> None:
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError:
+        print(f"skip {label}: install huggingface-hub", file=sys.stderr)
+        return
+    dest.mkdir(parents=True, exist_ok=True)
+    if dest.is_dir() and any(dest.iterdir()):
+        print(f"skip {label} cache {_human_mb(dest)} at {dest}")
+        return
+    path = snapshot_download(repo_id=repo_id, local_dir=dest)
+    print(f"{label} at {path} ({_human_mb(Path(path))}) licence=Apache-2.0 expected")
+
+
+def fetch_wav2vec_asr() -> None:
+    _hf_snapshot(W2V_ASR_REPO, OUT_ROOT / "wav2vec2-base-960h", label="wav2vec2-asr-b")
+
+
+def fetch_wav2vec_phone() -> None:
+    _hf_snapshot(
+        W2V_PHONE_REPO, OUT_ROOT / "wav2vec2-lv-60-espeak-cv-ft", label="wav2vec2-phone"
+    )
+
+
+def fetch_wav2vec_large_optional() -> None:
+    _hf_snapshot(
+        W2V_LARGE_REPO, OUT_ROOT / "wav2vec2-large-960h-lv60-self", label="wav2vec2-large-opt"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fetch S1 speech models (smallest first)")
     parser.add_argument(
         "--only",
-        choices=["whisper", "kokoro", "piper", "moonshine", "parakeet", "all"],
+        choices=[
+            "whisper",
+            "kokoro",
+            "piper",
+            "moonshine",
+            "parakeet",
+            "wav2vec-asr",
+            "wav2vec-phone",
+            "wav2vec-large",
+            "all",
+        ],
         default="all",
     )
     args = parser.parse_args(argv)
@@ -135,17 +178,35 @@ def main(argv: list[str] | None = None) -> int:
         "piper": fetch_piper,
         "moonshine": fetch_moonshine,
         "parakeet": fetch_parakeet,
+        "wav2vec-asr": fetch_wav2vec_asr,
+        "wav2vec-phone": fetch_wav2vec_phone,
+        "wav2vec-large": fetch_wav2vec_large_optional,
     }
-    order = ["whisper", "kokoro", "piper", "moonshine", "parakeet"]
+    order = [
+        "whisper",
+        "kokoro",
+        "piper",
+        "moonshine",
+        "parakeet",
+        "wav2vec-asr",
+        "wav2vec-phone",
+        "wav2vec-large",
+    ]
     if args.only != "all":
         order = [args.only]
     for key in order:
+        if key == "wav2vec-large":
+            asr = OUT_ROOT / "wav2vec2-base-960h"
+            phone = OUT_ROOT / "wav2vec2-lv-60-espeak-cv-ft"
+            if not (asr.is_dir() and any(asr.iterdir()) and phone.is_dir() and any(phone.iterdir())):
+                print("skip wav2vec-large until wav2vec-asr and wav2vec-phone are present")
+                continue
         print(f"\n== {key}")
         try:
             steps[key]()
         except Exception as exc:
             print(f"error {key}: {exc}", file=sys.stderr)
-            if key in ("whisper", "kokoro"):
+            if key in ("whisper", "kokoro", "wav2vec-asr", "wav2vec-phone"):
                 return 1
     return 0
 

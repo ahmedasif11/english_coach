@@ -23,6 +23,18 @@ speech = [
     "huggingface-hub>=0.23",
     "piper-tts>=1.2",
 ]
+pron = [
+    "torch",
+    "transformers>=4.40",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,40 @@
+{"id": "s2_01", "text": "Yesterday I present my project to the whole team.", "label": "planted", "error": {"original": "present", "replacement": "presented", "category": "R:VERB:TENSE", "start": 12, "end": 19}}
+{"id": "s2_02", "text": "She go to the office by bus every morning.", "label": "planted", "error": {"original": "go", "replacement": "goes", "category": "R:VERB:SVA", "start": 4, "end": 6}}
+{"id": "s2_03", "text": "He don't like long meetings on Monday.", "label": "planted", "error": {"original": "don't", "replacement": "doesn't", "category": "R:VERB:SVA", "start": 3, "end": 8}}
+{"id": "s2_04", "text": "I have seen him at the conference last week.", "label": "planted", "error": {"original": "have seen", "replacement": "saw", "category": "R:VERB:TENSE", "start": 2, "end": 11}}
+{"id": "s2_05", "text": "I am living in this city since my childhood.", "label": "planted", "error": {"original": "am living", "replacement": "have lived", "category": "R:VERB:TENSE", "start": 2, "end": 11}}
+{"id": "s2_06", "text": "We discussed about the budget in the meeting.", "label": "planted", "error": {"original": "about", "replacement": "", "category": "U:PREP", "start": 13, "end": 18}}
+{"id": "s2_07", "text": "Please explain me the main idea again.", "label": "planted", "error": {"original": "explain me", "replacement": "explain to me", "category": "M:PREP", "start": 7, "end": 17}}
+{"id": "s2_08", "text": "I am knowing the answer to this question.", "label": "planted", "error": {"original": "am knowing", "replacement": "know", "category": "R:VERB:FORM", "start": 2, "end": 12}}
+{"id": "s2_09", "text": "Can you tell me where is the meeting room?", "label": "planted", "error": {"original": "is the meeting room", "replacement": "the meeting room is", "category": "R:WO", "start": 22, "end": 41}}
+{"id": "s2_10", "text": "Why you are late for the presentation today?", "label": "planted", "error": {"original": "you are", "replacement": "are you", "category": "R:WO", "start": 4, "end": 11}}
+{"id": "s2_11", "text": "She gave me some useful advices about public speaking.", "label": "planted", "error": {"original": "advices", "replacement": "advice", "category": "R:NOUN:NUM", "start": 24, "end": 31}}
+{"id": "s2_12", "text": "I need to buy new laptop for my work.", "label": "planted", "error": {"original": "new laptop", "replacement": "a new laptop", "category": "M:DET", "start": 14, "end": 24}}
+{"id": "s2_13", "text": "He is best speaker in our company.", "label": "planted", "error": {"original": "best speaker", "replacement": "the best speaker", "category": "M:DET", "start": 6, "end": 18}}
+{"id": "s2_14", "text": "My manager and I was very happy with the results.", "label": "planted", "error": {"original": "was", "replacement": "were", "category": "R:VERB:SVA", "start": 17, "end": 20}}
+{"id": "s2_15", "text": "If I will get the job, I will move to a new city.", "label": "planted", "error": {"original": "will get", "replacement": "get", "category": "R:VERB:TENSE", "start": 5, "end": 13}}
+{"id": "s2_16", "text": "I need more informations about the project.", "label": "planted", "error": {"original": "informations", "replacement": "information", "category": "R:NOUN:NUM", "start": 12, "end": 24}}
+{"id": "s2_17", "text": "She is married with a software engineer.", "label": "planted", "error": {"original": "with", "replacement": "to", "category": "R:PREP", "start": 15, "end": 19}}
+{"id": "s2_18", "text": "We reached to the hotel late at night.", "label": "planted", "error": {"original": "to", "replacement": "", "category": "U:PREP", "start": 11, "end": 13}}
+{"id": "s2_19", "text": "He has went to the bank to deposit the money.", "label": "planted", "error": {"original": "went", "replacement": "gone", "category": "R:VERB:FORM", "start": 7, "end": 11}}
+{"id": "s2_20", "text": "They was waiting for us outside the hall.", "label": "planted", "error": {"original": "was", "replacement": "were", "category": "R:VERB:SVA", "start": 5, "end": 8}}
+{"id": "s2_21", "text": "I didn't went to the office yesterday.", "label": "planted", "error": {"original": "went", "replacement": "go", "category": "R:VERB:FORM", "start": 9, "end": 13}}
+{"id": "s2_22", "text": "There is many people in the audience today.", "label": "planted", "error": {"original": "is", "replacement": "are", "category": "R:VERB:SVA", "start": 6, "end": 8}}
+{"id": "s2_23", "text": "She speak English very fluently at work.", "label": "planted", "error": {"original": "speak", "replacement": "speaks", "category": "R:VERB:SVA", "start": 4, "end": 9}}
+{"id": "s2_24", "text": "I am agree with your point about the deadline.", "label": "planted", "error": {"original": "am agree", "replacement": "agree", "category": "R:VERB:FORM", "start": 2, "end": 10}}
+{"id": "s2_25", "text": "Every member of the team have a laptop.", "label": "planted", "error": {"original": "have", "replacement": "has", "category": "R:VERB:SVA", "start": 25, "end": 29}}
+{"id": "s2_26", "text": "I look forward to meet you next week.", "label": "planted", "error": {"original": "meet", "replacement": "meeting", "category": "R:VERB:FORM", "start": 18, "end": 22}}
+{"id": "s2_27", "text": "Let's discuss on this topic after lunch.", "label": "planted", "error": {"original": "on", "replacement": "", "category": "U:PREP", "start": 14, "end": 16}}
+{"id": "s2_28", "text": "The meeting will start after ten minutes.", "label": "planted", "error": {"original": "after", "replacement": "in", "category": "R:PREP", "start": 23, "end": 28}}
+{"id": "s2_29", "text": "I have two years experience in sales.", "label": "planted", "error": {"original": "years experience", "replacement": "years of experience", "category": "M:PREP", "start": 11, "end": 27}}
+{"id": "s2_30", "text": "She did a mistake on the first slide.", "label": "planted", "error": {"original": "did", "replacement": "made", "category": "R:OTHER", "start": 4, "end": 7}}
+{"id": "s2_31", "text": "He works here since last year.", "label": "planted", "error": {"original": "works", "replacement": "has worked", "category": "R:VERB:TENSE", "start": 3, "end": 8}}
+{"id": "s2_32", "text": "I went to the Karachi last summer with my family.", "label": "planted", "error": {"original": "the", "replacement": "", "category": "U:DET", "start": 10, "end": 13}}
+{"id": "s2_c1", "text": "I presented the results to the whole team yesterday.", "label": "control", "error": null}
+{"id": "s2_c2", "text": "She has been working on this project for two years.", "label": "control", "error": null}
+{"id": "s2_c3", "text": "Could you tell me where the meeting room is?", "label": "control", "error": null}
+{"id": "s2_c4", "text": "We arrived at the hotel late at night.", "label": "control", "error": null}
+{"id": "s2_c5", "text": "He doesn't usually speak during long meetings.", "label": "control", "error": null}
+{"id": "s2_c6", "text": "I'm looking forward to meeting you next week.", "label": "control", "error": null}
+{"id": "s2_c7", "text": "There are many people in the audience today.", "label": "control", "error": null}
+{"id": "s2_c8", "text": "If I get the job, I will move to a new city.", "label": "control", "error": null}
