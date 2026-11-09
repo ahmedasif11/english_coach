@@ -21,7 +21,7 @@ backend/app/
   review/{builder.py,prioritise.py}
   jobs/{runner.py}
 backend/tests/{unit,integration,e2e}
-frontend/src/{pages,components,audio,api,state}
+frontend/src/{app,components,audio,api,state}        # Next.js App Router, static export (ADR-014)
 content/{concepts/,taxonomy.yaml,prompts/,scenarios/,exercises/}
 config/{mastery.yaml,models.yaml,app.yaml}
 evals/  scripts/  spikes/  docs/

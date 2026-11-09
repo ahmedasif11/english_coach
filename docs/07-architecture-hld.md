@@ -9,7 +9,7 @@ Offline & free (NFR-001/002) · CPU-only with ~7 GB (NFR-005) · seconds-level l
 ## 2. Context diagram
 ```mermaid
 flowchart LR
-  U[Owner + headphones/mic] <--> B[Browser UI\nReact+TS, AudioWorklet]
+  U[Owner + headphones/mic] <--> B[Browser UI\nNext.js static export, AudioWorklet]
   B <-- "REST + WebSocket (127.0.0.1)" --> S
   subgraph Local machine
     S[FastAPI app server]
@@ -69,7 +69,7 @@ flowchart TB
 ## 5. Technology stack (provisional)
 | Layer | Choice | Reason |
 |---|---|---|
-| UI | React + TypeScript + Vite, minimal CSS (Tailwind optional) | Browser provides mic, AEC, playback, visualisation; best Cursor support |
+| UI | Next.js (App Router) + React + TypeScript, static export served by FastAPI, minimal CSS (Tailwind optional) — D-11, ADR-014 | Browser provides mic, AEC, playback, visualisation; owner choice; static export keeps one backend process and offline runtime |
 | Audio in browser | `getUserMedia` (echoCancellation on), AudioWorklet → PCM16 16 kHz frames over WS | No native install |
 | Backend | Python 3.12 (uv), FastAPI, asyncio, Pydantic v2 | ML ecosystem; typed schemas |
 | Concurrency | asyncio + subprocess workers for heavy ML (isolate crashes/RAM) | Simple; no Redis/Celery |

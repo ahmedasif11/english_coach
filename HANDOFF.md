@@ -3,7 +3,7 @@
 > Concise context for a fresh Cursor session (target ≤50 lines). Rewrite at every session end (`coach-docs-handoff`). **Updated:** 2026-11-08
 
 ## Project in one paragraph
-Offline, free, voice-first personal English coach. Core = a **Learner Model** (evidence → mastery states Needs practice/Improving/Mastered). Two experiences: **Conversation** (no live correction; background analysis; evidence-backed Review) and **Practice** (teach → practise → verify; mastery only from independent, spontaneous, spaced evidence). Local stack: Ollama LLM, local ASR/TTS, SQLite, FastAPI + React. Reference HW: i5-11320H, 14 GB RAM, CPU only.
+Offline, free, voice-first personal English coach. Core = a **Learner Model** (evidence → mastery states Needs practice/Improving/Mastered). Two experiences: **Conversation** (no live correction; background analysis; evidence-backed Review) and **Practice** (teach → practise → verify; mastery only from independent, spontaneous, spaced evidence). Local stack: Ollama LLM, local ASR/TTS, SQLite, FastAPI + Next.js (static export, D-11/ADR-014). Repo is under git; agents auto-commit per `git-workflow.mdc` (D-12). Reference HW: i5-11320H, 14 GB RAM, CPU only.
 
 ## Where we are
 Planning v0.1 done; decisions accepted 2026-11-08 (D-02 inputs still owed). Phase 0: T-003 (rules, bootstrap) and T-004 (spike harness `spikes/`, 17 tests) done; T-002 done (3 LLMs installed, bootstrap verified); T-005 (S1) done: LLM, ASR, TTS legs measured (37 tests, `speech` uv group, `scripts/fetch_speech_models`, models in gitignored `spikes/out/`, ~1.6 GB). **No `backend/` code yet.**

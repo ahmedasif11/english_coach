@@ -35,7 +35,7 @@ Combined deliberately: research+local-AI, docs+handoff (shared "continuity" job)
 | `00-project-core.mdc` | Always (~35 lines) | Constraints, hierarchy, session-start protocol, skill map |
 | `docs-source-of-truth.mdc` | Globs (`docs/**`, tracker files) | Header/ID/change-control conventions |
 | `learning-content.mdc` | Globs (`content/**`, mastery config) | Card/exercise/mastery guardrails |
-Stack rules (`backend-python.mdc`, `frontend-react.mdc`) are created in P0 task T-003 *after* D-01 is approved — avoids encoding unapproved choices.
+Stack rules (`backend-python.mdc`, `frontend-nextjs.mdc`) are created in P0 task T-003 *after* D-01 is approved — avoids encoding unapproved choices. `frontend-nextjs.mdc` replaced `frontend-react.mdc` with D-11. `git-workflow.mdc` (always on) holds the D-12 auto-commit and git safety rules.
 
 ## 4. Development workflow
 ```mermaid

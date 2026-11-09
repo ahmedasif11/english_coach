@@ -1,0 +1,23 @@
+---
+description: Git auto-commit policy and safety rules (D-12)
+alwaysApply: true
+---
+
+# Git workflow (D-12)
+
+**Auto-commit:** commit on your own, without asking the owner, after each coherent and verified unit of work (a finished task, a doc sync, a passing test fix). Small commits; one topic per commit. Do not commit half-done or failing work unless it is clearly marked `wip:` on a non-`master` branch.
+
+## Before every commit
+1. `git status` and `git diff --cached --stat`: stage only files that belong to this change (prefer explicit paths over `git add -A`).
+2. Nothing personal or heavy is staged: no audio, SQLite DBs, transcripts, model weights, `.env*`, `spikes/out/`, `data/`, files > 1 MB. The pre-commit hook (`scripts/git-hooks/pre-commit`) enforces this; never bypass it with `--no-verify`.
+3. Tests/lint for touched code pass where they exist.
+
+## Message format
+`type(scope): summary` — types: `feat`, `fix`, `docs`, `test`, `chore`, `refactor`, `spike`. Body says *why*, and the task ID (e.g. `T-011`) when there is one.
+
+## Never (these can destroy work)
+- `git push --force`, `git reset --hard`, `git clean -fd`, `git checkout -- .`/`git restore .` on uncommitted work, `git rebase` or `--amend` of commits already made in an earlier turn, `git filter-branch`, deleting branches, editing `.git/` by hand.
+- Committing over the owner's unrelated uncommitted changes: if `git status` shows changes you did not make, leave them unstaged and mention them.
+- `git push` or adding remotes unless the owner asks.
+
+If git is in an unexpected state (merge conflict, detached HEAD, failed hook), stop and report instead of forcing it.
