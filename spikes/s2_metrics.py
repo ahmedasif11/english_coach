@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 from spikes.wer import _edit_distance_words
@@ -356,7 +358,7 @@ def surfaced_error(
     a_span = planted_a_word_span(
         read_text, asr_a, error_start=error_start, error_end=error_end
     )
-    for cand in divergence_candidates(asr_a, asr_b):
+    for cand in kept_divergence_candidates(asr_a, asr_b):
         if not candidate_overlaps_planted(cand, a_span=a_span):
             continue
         if b_shows_erroneous_form(cand, error_original=error_original):
@@ -388,3 +390,375 @@ def aggregate_rates(
 
 # Re-export base WER for tests comparing normalisation choice
 s2_wer = word_error_rate_vs_read_text
+
+# --- ASR-A vs ASR-B divergence filter (doc 08 §3) ---
+
+_DICT_PATH = Path("/usr/share/dict/american-english")
+
+_EXTRA_VOCAB: frozenset[str] = frozenset(
+    {
+        "doesn't",
+        "don't",
+        "didn't",
+        "isn't",
+        "aren't",
+        "wasn't",
+        "weren't",
+        "haven't",
+        "hasn't",
+        "hadn't",
+        "won't",
+        "can't",
+        "couldn't",
+        "wouldn't",
+        "shouldn't",
+        "let's",
+        "i'm",
+        "you're",
+        "they're",
+        "we're",
+        "he's",
+        "she's",
+        "it's",
+        "i've",
+        "you've",
+        "karachi",
+        "informations",
+        "advices",
+    }
+)
+
+_FUNCTION_WORDS: frozenset[str] = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "to",
+        "of",
+        "in",
+        "on",
+        "at",
+        "by",
+        "for",
+        "from",
+        "with",
+        "about",
+        "as",
+        "into",
+        "through",
+        "after",
+        "before",
+        "between",
+        "under",
+        "over",
+        "up",
+        "down",
+        "off",
+        "out",
+        "than",
+        "that",
+        "this",
+        "these",
+        "those",
+        "i",
+        "me",
+        "my",
+        "mine",
+        "you",
+        "your",
+        "yours",
+        "he",
+        "him",
+        "his",
+        "she",
+        "her",
+        "hers",
+        "it",
+        "its",
+        "we",
+        "us",
+        "our",
+        "ours",
+        "they",
+        "them",
+        "their",
+        "theirs",
+        "who",
+        "whom",
+        "whose",
+        "which",
+        "what",
+        "where",
+        "when",
+        "why",
+        "how",
+        "and",
+        "or",
+        "but",
+        "if",
+        "so",
+        "because",
+        "while",
+        "although",
+        "though",
+        "be",
+        "am",
+        "is",
+        "are",
+        "was",
+        "were",
+        "been",
+        "being",
+        "have",
+        "has",
+        "had",
+        "having",
+        "do",
+        "does",
+        "did",
+        "doing",
+        "will",
+        "would",
+        "shall",
+        "should",
+        "may",
+        "might",
+        "must",
+        "can",
+        "could",
+        "not",
+    }
+)
+
+_IRREGULAR_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"go", "goes", "going", "went", "gone"}),
+    frozenset({"do", "does", "doing", "did", "done"}),
+    frozenset({"have", "has", "having", "had"}),
+    frozenset({"be", "am", "is", "are", "was", "were", "been", "being"}),
+    frozenset({"know", "knows", "knowing", "knew", "known"}),
+    frozenset({"meet", "meets", "meeting", "met"}),
+    frozenset({"tell", "tells", "telling", "told"}),
+    frozenset({"get", "gets", "getting", "got", "gotten"}),
+    frozenset({"see", "sees", "seeing", "saw", "seen"}),
+)
+
+_INFLECTION_SUFFIXES: frozenset[str] = frozenset({"s", "es", "ed", "d", "ing", "er", "est"})
+
+
+@functools.lru_cache(maxsize=1)
+def english_vocab() -> frozenset[str]:
+    words: set[str] = set(_EXTRA_VOCAB)
+    if _DICT_PATH.is_file():
+        for line in _DICT_PATH.read_text(encoding="utf-8", errors="replace").splitlines():
+            w = line.strip().lower()
+            if w:
+                words.add(w)
+                if "'" in w:
+                    words.add(w.replace("'", ""))
+    return frozenset(words)
+
+
+_LEARNER_EXTRA_NONSTANDARD: frozenset[str] = frozenset(
+    {
+        "advices",
+        "informations",
+        "furnitures",
+        "peoples",
+        "childs",
+        "goed",
+        "buyed",
+    }
+)
+
+_REGULAR_SUFFIXES_FOR_STEM: tuple[str, ...] = ("es", "s", "ed", "d", "ing", "er", "est")
+
+
+def is_real_word(token: str, *, vocab: frozenset[str] | None = None) -> bool:
+    v = vocab or english_vocab()
+    t = token.lower().strip()
+    if not t:
+        return False
+    if t in v:
+        return True
+    if t.endswith("'s") and t[:-2] in v:
+        return True
+    return t.replace("'", "") in v
+
+
+def is_plausible_b_word(token: str, *, vocab: frozenset[str] | None = None) -> bool:
+    """Dictionary word or learner-plausible stem+regular-suffix form."""
+    v = vocab or english_vocab()
+    t = token.lower().strip()
+    if not t:
+        return False
+    if is_real_word(t, vocab=v):
+        return True
+    if t in _LEARNER_EXTRA_NONSTANDARD:
+        return True
+    for suf in _REGULAR_SUFFIXES_FOR_STEM:
+        if len(t) > len(suf) + 2 and t.endswith(suf):
+            stem = t[: -len(suf)]
+            if stem in v:
+                return True
+    return False
+
+
+def _char_edit_distance(a: str, b: str) -> int:
+    if not a:
+        return len(b)
+    if not b:
+        return len(a)
+    rows = len(a) + 1
+    cols = len(b) + 1
+    dist = [[0] * cols for _ in range(rows)]
+    for i in range(rows):
+        dist[i][0] = i
+    for j in range(cols):
+        dist[0][j] = j
+    for i in range(1, rows):
+        for j in range(1, cols):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            dist[i][j] = min(dist[i - 1][j] + 1, dist[i][j - 1] + 1, dist[i - 1][j - 1] + cost)
+    return dist[rows - 1][cols - 1]
+
+
+def _space_free_span(words: tuple[str, ...]) -> str:
+    joined = "".join(words).lower()
+    return joined.replace("'", "").replace(" ", "")
+
+
+def _drop_compound_or_spacing(a_words: tuple[str, ...], b_words: tuple[str, ...]) -> str | None:
+    af = _space_free_span(a_words)
+    bf = _space_free_span(b_words)
+    if af == bf:
+        return "compound_or_spacing"
+    if _char_edit_distance(af, bf) <= 1:
+        return "near_spelling_compound"
+    return None
+
+
+def is_function_word(token: str) -> bool:
+    return token.lower() in _FUNCTION_WORDS
+
+
+def is_inflection_pair(a: str, b: str) -> bool:
+    la, lb = a.lower(), b.lower()
+    if la == lb:
+        return False
+    for group in _IRREGULAR_GROUPS:
+        if la in group and lb in group:
+            return True
+    for suf in ("es", "s", "ed", "d", "ing", "er", "est"):
+        if la + suf == lb or lb + suf == la:
+            return True
+    common = 0
+    for ca, cb in zip(la, lb, strict=False):
+        if ca == cb:
+            common += 1
+        else:
+            break
+    if common < 3:
+        return False
+    sa, sb = la[common:], lb[common:]
+    return sa in _INFLECTION_SUFFIXES or sb in _INFLECTION_SUFFIXES
+
+
+def _keep_function_or_inflection(
+    a_words: tuple[str, ...],
+    b_words: tuple[str, ...],
+) -> str | None:
+    a_tokens = tuple(w.lower() for w in a_words)
+    b_tokens = tuple(w.lower() for w in b_words)
+
+    if a_tokens and b_tokens and sorted(a_tokens) == sorted(b_tokens) and a_tokens != b_tokens:
+        return "function_reorder"
+
+    if len(a_tokens) == 1 and len(b_tokens) == 1:
+        if is_inflection_pair(a_tokens[0], b_tokens[0]):
+            return "inflection"
+        if is_function_word(a_tokens[0]) and is_function_word(b_tokens[0]) and a_tokens != b_tokens:
+            return "function_subst"
+        if is_function_word(a_tokens[0]) or is_function_word(b_tokens[0]):
+            return "function_subst"
+
+    if not a_tokens and b_tokens and all(is_function_word(w) for w in b_tokens):
+        return "function_insert"
+    if not b_tokens and a_tokens and all(is_function_word(w) for w in a_tokens):
+        return "function_delete"
+
+    if (
+        a_tokens
+        and b_tokens
+        and len(a_tokens) == len(b_tokens)
+        and any(x != y for x, y in zip(a_tokens, b_tokens, strict=True))
+    ) and all(
+        is_function_word(x) and is_function_word(y)
+        for x, y in zip(a_tokens, b_tokens, strict=True)
+    ):
+        return "function_subst"
+
+    if len(a_tokens) == len(b_tokens) and len(a_tokens) > 1:
+        for at, bt in zip(a_tokens, b_tokens, strict=True):
+            if at != bt and (
+                is_function_word(at) or is_function_word(bt) or is_inflection_pair(at, bt)
+            ):
+                return "mixed_function_inflection"
+
+    return None
+
+
+@dataclass(frozen=True)
+class FilteredCandidate:
+    candidate: DivergenceCandidate
+    kept: bool
+    reason: str
+
+    @property
+    def a_span(self) -> str:
+        return " ".join(self.candidate.a_words) if self.candidate.a_words else "∅"
+
+    @property
+    def b_span(self) -> str:
+        return " ".join(self.candidate.b_words) if self.candidate.b_words else "∅"
+
+
+def classify_divergence_candidate(
+    candidate: DivergenceCandidate,
+    *,
+    vocab: frozenset[str] | None = None,
+) -> FilteredCandidate:
+    keep = _keep_function_or_inflection(candidate.a_words, candidate.b_words)
+    if keep:
+        return FilteredCandidate(candidate=candidate, kept=True, reason=f"keep:{keep}")
+
+    drop = _drop_compound_or_spacing(candidate.a_words, candidate.b_words)
+    if drop:
+        return FilteredCandidate(candidate=candidate, kept=False, reason=f"drop:{drop}")
+
+    for word in candidate.b_words:
+        if not is_plausible_b_word(word, vocab=vocab):
+            return FilteredCandidate(candidate=candidate, kept=False, reason="drop:b_nonword")
+
+    return FilteredCandidate(
+        candidate=candidate,
+        kept=False,
+        reason="drop:not_function_or_inflection",
+    )
+
+
+def filter_divergence_candidates(
+    candidates: list[DivergenceCandidate],
+    *,
+    vocab: frozenset[str] | None = None,
+) -> list[FilteredCandidate]:
+    return [classify_divergence_candidate(c, vocab=vocab) for c in candidates]
+
+
+def kept_divergence_candidates(
+    transcript_a: str,
+    transcript_b: str,
+    *,
+    vocab: frozenset[str] | None = None,
+) -> list[DivergenceCandidate]:
+    raw = divergence_candidates(transcript_a, transcript_b)
+    return [fc.candidate for fc in filter_divergence_candidates(raw, vocab=vocab) if fc.kept]

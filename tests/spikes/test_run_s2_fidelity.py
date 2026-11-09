@@ -24,20 +24,25 @@ def test_aggregate_engine_keys() -> None:
         {
             "label": "planted",
             "surfaced": True,
+            "surfaced_filtered": True,
             "preserved_by_a": True,
-            "divergence_candidates": 1,
-            "false_candidates": 0,
+            "divergence_candidates_raw": 1,
+            "divergence_candidates_filtered": 0,
+            "false_candidates_raw": 0,
+            "false_candidates_filtered": 0,
             "category": "R:VERB:SVA",
             "wer_a": 0.1,
             "wer_b": 0.0,
         },
         {
             "label": "control",
-            "control_candidates": 2,
-            "divergence_candidates": 2,
+            "control_candidates_raw": 2,
+            "control_candidates_filtered": 0,
+            "divergence_candidates_raw": 2,
+            "divergence_candidates_filtered": 0,
             "wer_a": 0.0,
             "wer_b": 0.0,
         },
     ]
-    agg = _aggregate_engine(rows)
+    agg = _aggregate_engine(rows, filtered=True)
     assert agg["a_b_surfacing_rate"] == 1.0
