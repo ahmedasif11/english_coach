@@ -83,7 +83,7 @@ def test_resolve_conflict_when_both_filled(tmp_path: Path) -> None:
     assert any("both" in e for e in errs)
 
 
-def test_real_rate_me_reports_no_scores_yet() -> None:
+def test_real_rate_me_scoring_state() -> None:
     if not DEFAULT_RATE_ME.is_file():
         return
     rows = load_rate_me_md(DEFAULT_RATE_ME)
@@ -92,10 +92,20 @@ def test_real_rate_me_reports_no_scores_yet() -> None:
     key = DEFAULT_RATE_ME.parent / "key.json"
     if not key.is_file():
         return
+    csv_path = DEFAULT_RATE_ME.parent / "ratings.csv"
+    csv_has_scores = False
+    if csv_path.is_file():
+        from spikes.score_s4 import load_ratings_csv, rating_rows_have_any_score
+
+        csv_has_scores = rating_rows_have_any_score(load_ratings_csv(csv_path))
     payload = score_ratings(
-        DEFAULT_RATE_ME.parent / "ratings.csv",
+        csv_path,
         key,
         rate_me_path=DEFAULT_RATE_ME,
         source="auto",
     )
-    assert payload["rating_status"] == "no_scores_yet"
+    if csv_has_scores:
+        assert payload["rating_status"] == "scored"
+        assert payload["validation_errors"] == []
+    else:
+        assert payload["rating_status"] == "no_scores_yet"
