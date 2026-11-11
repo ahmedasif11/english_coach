@@ -4,9 +4,9 @@
 
 ## Now
 - **Phase:** **P1 — Talk & Review** (in progress). **P0 closed** 2026-11-11 (**D-13** conditional GO).
-- **Code:** `spikes/` + `backend/app` skeleton (T-013 done: config, logging, errors, clock, offline guard, `/api/health`); 156 tests green `[M]`. Next **T-014** storage.
+- **Code:** `spikes/` + `backend/app` skeleton (T-013: config, errors, offline guard, `/api/health`) + storage (T-014: migration 001, models, audio store); 170 tests green `[M]`. Next **T-015** providers.
 - **P0 evidence (locked):** S6/S7 p50 4.3–4.7 s pipelined `[M]` · S2 surfacing 0.875–0.906, false-candidate 0.54–0.67 (conditional) · S3 conf. edit P .880 / R .760 on `owner_reviewed_v1` · S4 **qwen3:4b-instruct** (AI-assisted) · S5 **fail** → no phoneme flags in MVP · peak RSS 5.5 GB.
-- **Next (agent):** T-014 migration 001 + storage → T-015 providers → walking skeleton toward voice loop.
+- **Next (agent):** T-015 providers → T-016 ModelManager (T-017 jobs / T-019 learner also unblocked) → walking skeleton toward voice loop.
 - **Open (owner):** none. (`gec_064` rechecked 2026-11-11: correction kept.)
 
 ## Document status
