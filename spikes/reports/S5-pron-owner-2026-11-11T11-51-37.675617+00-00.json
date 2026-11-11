@@ -1,0 +1,694 @@
+{
+  "created_at": "2026-11-11T11:51:37.675617+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.41015625
+  },
+  "notes": "owner_aggregate_only",
+  "results": [
+    {
+      "aggregate": {
+        "acceptance_precision_ge_0_70": false,
+        "careful_false_alarm_rate": 0.6333333333333333,
+        "confusion": {
+          "d": {
+            "\u0279": 1
+          },
+          "i\u02d0": {
+            "\u026a": 2
+          },
+          "s": {
+            "s": 4,
+            "\u025b": 1,
+            "\u026a": 3
+          },
+          "t": {
+            "d": 1,
+            "t": 1
+          },
+          "v": {
+            "v": 3,
+            "w": 1
+          },
+          "w": {
+            "v": 1,
+            "\u025b": 1
+          },
+          "z": {
+            "d\u0292": 2,
+            "e\u026a": 2,
+            "z": 2
+          },
+          "\u00e6": {
+            "e\u026a": 2,
+            "\u025b": 4
+          },
+          "\u00f0": {
+            "d": 3,
+            "\u025b": 3
+          },
+          "\u014b": {
+            "n": 4,
+            "\u00e6": 1,
+            "\u014b": 1
+          },
+          "\u026a": {
+            "l": 1,
+            "\u025b": 1,
+            "\u026a": 2
+          },
+          "\u0292": {
+            "d\u0292": 1,
+            "f": 1,
+            "m": 2,
+            "u": 1,
+            "\u026a": 1
+          },
+          "\u03b8": {
+            "s": 1,
+            "t": 4,
+            "\u025b": 1
+          }
+        },
+        "per_contrast": {
+          "final cluster": {
+            "flagged": 1,
+            "planted": 3,
+            "recall": 0.3333333333333333
+          },
+          "s-cluster epenthesis": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          },
+          "v/w": {
+            "flagged": 2,
+            "planted": 3,
+            "recall": 0.6666666666666666
+          },
+          "z/d\u0292": {
+            "flagged": 2,
+            "planted": 3,
+            "recall": 0.6666666666666666
+          },
+          "\u00e6/\u025b": {
+            "flagged": 3,
+            "planted": 3,
+            "recall": 1.0
+          },
+          "\u00f0/d": {
+            "flagged": 2,
+            "planted": 3,
+            "recall": 0.6666666666666666
+          },
+          "\u014b/\u014bg": {
+            "flagged": 1,
+            "planted": 3,
+            "recall": 0.3333333333333333
+          },
+          "\u026a/i\u02d0": {
+            "flagged": 2,
+            "planted": 3,
+            "recall": 0.6666666666666666
+          },
+          "\u0292/d\u0292": {
+            "flagged": 0,
+            "planted": 3,
+            "recall": 0.0
+          },
+          "\u03b8/t": {
+            "flagged": 2,
+            "planted": 3,
+            "recall": 0.6666666666666666
+          }
+        },
+        "planted_recall": 0.6,
+        "precision": 0.4864864864864865,
+        "synthetic_unreliable_planted_readings": [
+          "hang-ger",
+          "iskool",
+          "ispeak",
+          "istreet",
+          "jero",
+          "mejer",
+          "ring-ging",
+          "sing-ger",
+          "vijon",
+          "yoojual"
+        ]
+      },
+      "clips": [
+        {
+          "contrast": "v/w",
+          "expected_phone": "v",
+          "flagged": false,
+          "heard_at_target": "v",
+          "id": "s5_01",
+          "substitute": "w",
+          "take": "careful"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "v",
+          "flagged": false,
+          "heard_at_target": "v",
+          "id": "s5_01",
+          "substitute": "w",
+          "take": "planted"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "v",
+          "flagged": false,
+          "heard_at_target": "v",
+          "id": "s5_02",
+          "substitute": "w",
+          "take": "careful"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "v",
+          "flagged": true,
+          "heard_at_target": "w",
+          "id": "s5_02",
+          "substitute": "w",
+          "take": "planted"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "w",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_03",
+          "substitute": "v",
+          "take": "careful"
+        },
+        {
+          "contrast": "v/w",
+          "expected_phone": "w",
+          "flagged": true,
+          "heard_at_target": "v",
+          "id": "s5_03",
+          "substitute": "v",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": true,
+          "heard_at_target": "t",
+          "id": "s5_04",
+          "substitute": "t",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": true,
+          "heard_at_target": "t",
+          "id": "s5_04",
+          "substitute": "t",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": true,
+          "heard_at_target": "t",
+          "id": "s5_05",
+          "substitute": "t",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": false,
+          "heard_at_target": "\u025b",
+          "id": "s5_05",
+          "substitute": "t",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": true,
+          "heard_at_target": "s",
+          "id": "s5_06",
+          "substitute": "t",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u03b8/t",
+          "expected_phone": "\u03b8",
+          "flagged": true,
+          "heard_at_target": "t",
+          "id": "s5_06",
+          "substitute": "t",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": true,
+          "heard_at_target": "d",
+          "id": "s5_07",
+          "substitute": "d",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": true,
+          "heard_at_target": "d",
+          "id": "s5_07",
+          "substitute": "d",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_08",
+          "substitute": "d",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": false,
+          "heard_at_target": "\u025b",
+          "id": "s5_08",
+          "substitute": "d",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_09",
+          "substitute": "d",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00f0/d",
+          "expected_phone": "\u00f0",
+          "flagged": true,
+          "heard_at_target": "d",
+          "id": "s5_09",
+          "substitute": "d",
+          "take": "planted"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": false,
+          "heard_at_target": "z",
+          "id": "s5_10",
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": false,
+          "heard_at_target": "e\u026a",
+          "id": "s5_10",
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": false,
+          "heard_at_target": "z",
+          "id": "s5_11",
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": true,
+          "heard_at_target": "d\u0292",
+          "id": "s5_11",
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": true,
+          "heard_at_target": "e\u026a",
+          "id": "s5_12",
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "z/d\u0292",
+          "expected_phone": "z",
+          "flagged": true,
+          "heard_at_target": "d\u0292",
+          "id": "s5_12",
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": false,
+          "heard_at_target": "s",
+          "id": "s5_13",
+          "substitute": "insert:\u026a",
+          "take": "careful"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": true,
+          "heard_at_target": "\u026a",
+          "id": "s5_13",
+          "substitute": "insert:\u026a",
+          "take": "planted"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": false,
+          "heard_at_target": "s",
+          "id": "s5_14",
+          "substitute": "insert:\u026a",
+          "take": "careful"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": true,
+          "heard_at_target": "\u026a",
+          "id": "s5_14",
+          "substitute": "insert:\u026a",
+          "take": "planted"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_15",
+          "substitute": "insert:\u026a",
+          "take": "careful"
+        },
+        {
+          "contrast": "s-cluster epenthesis",
+          "expected_phone": "s",
+          "flagged": true,
+          "heard_at_target": "\u026a",
+          "id": "s5_15",
+          "substitute": "insert:\u026a",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "\u026a",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_16",
+          "substitute": "i\u02d0",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "\u026a",
+          "flagged": true,
+          "heard_at_target": "\u026a",
+          "id": "s5_16",
+          "substitute": "i\u02d0",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "\u026a",
+          "flagged": false,
+          "heard_at_target": "\u026a",
+          "id": "s5_17",
+          "substitute": "i\u02d0",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "\u026a",
+          "flagged": false,
+          "heard_at_target": "l",
+          "id": "s5_17",
+          "substitute": "i\u02d0",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "i\u02d0",
+          "flagged": false,
+          "heard_at_target": "\u026a",
+          "id": "s5_18",
+          "substitute": "\u026a",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u026a/i\u02d0",
+          "expected_phone": "i\u02d0",
+          "flagged": true,
+          "heard_at_target": "\u026a",
+          "id": "s5_18",
+          "substitute": "\u026a",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_19",
+          "substitute": "\u025b",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_19",
+          "substitute": "\u025b",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": true,
+          "heard_at_target": "e\u026a",
+          "id": "s5_20",
+          "substitute": "\u025b",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_20",
+          "substitute": "\u025b",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": true,
+          "heard_at_target": "e\u026a",
+          "id": "s5_21",
+          "substitute": "\u025b",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u00e6/\u025b",
+          "expected_phone": "\u00e6",
+          "flagged": true,
+          "heard_at_target": "\u025b",
+          "id": "s5_21",
+          "substitute": "\u025b",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": true,
+          "heard_at_target": "m",
+          "id": "s5_22",
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": false,
+          "heard_at_target": "m",
+          "id": "s5_22",
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": true,
+          "heard_at_target": "d\u0292",
+          "id": "s5_23",
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": false,
+          "heard_at_target": "\u026a",
+          "id": "s5_23",
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": true,
+          "heard_at_target": "f",
+          "id": "s5_24",
+          "substitute": "d\u0292",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u0292/d\u0292",
+          "expected_phone": "\u0292",
+          "flagged": false,
+          "heard_at_target": "u",
+          "id": "s5_24",
+          "substitute": "d\u0292",
+          "take": "planted"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "t",
+          "flagged": true,
+          "heard_at_target": "d",
+          "id": "s5_25",
+          "substitute": "delete:t",
+          "take": "careful"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "t",
+          "flagged": false,
+          "heard_at_target": "t",
+          "id": "s5_25",
+          "substitute": "delete:t",
+          "take": "planted"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "d",
+          "flagged": false,
+          "heard_at_target": null,
+          "id": "s5_26",
+          "substitute": "delete:d",
+          "take": "careful"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "d",
+          "flagged": true,
+          "heard_at_target": "\u0279",
+          "id": "s5_26",
+          "substitute": "delete:d",
+          "take": "planted"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "s",
+          "flagged": false,
+          "heard_at_target": "s",
+          "id": "s5_27",
+          "substitute": "delete:s",
+          "take": "careful"
+        },
+        {
+          "contrast": "final cluster",
+          "expected_phone": "s",
+          "flagged": false,
+          "heard_at_target": "s",
+          "id": "s5_27",
+          "substitute": "delete:s",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": false,
+          "heard_at_target": "\u014b",
+          "id": "s5_28",
+          "substitute": "insert:\u0261",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": false,
+          "heard_at_target": "n",
+          "id": "s5_28",
+          "substitute": "insert:\u0261",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": true,
+          "heard_at_target": "n",
+          "id": "s5_29",
+          "substitute": "insert:\u0261",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": true,
+          "heard_at_target": "n",
+          "id": "s5_29",
+          "substitute": "insert:\u0261",
+          "take": "planted"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": true,
+          "heard_at_target": "\u00e6",
+          "id": "s5_30",
+          "substitute": "insert:\u0261",
+          "take": "careful"
+        },
+        {
+          "contrast": "\u014b/\u014bg",
+          "expected_phone": "\u014b",
+          "flagged": false,
+          "heard_at_target": "n",
+          "id": "s5_30",
+          "substitute": "insert:\u0261",
+          "take": "planted"
+        }
+      ]
+    }
+  ],
+  "spike_id": "S5-pron-owner",
+  "system_memory": {
+    "available_mb": 7988.30078125,
+    "measurement_label": "measured",
+    "swap_used_mb": 0.58203125,
+    "total_mb": 15219.41015625
+  }
+}

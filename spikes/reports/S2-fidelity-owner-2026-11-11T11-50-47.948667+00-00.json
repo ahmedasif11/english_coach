@@ -1,0 +1,626 @@
+{
+  "created_at": "2026-11-11T11:50:47.948667+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.41015625
+  },
+  "notes": "owner_aggregate_only_no_transcripts",
+  "results": [
+    {
+      "aggregate": {
+        "acceptance_false_candidate_le_0_15_filtered": false,
+        "acceptance_surfacing_ge_0_70_filtered": true,
+        "filtered": {
+          "a_b_surfacing_rate": 0.875,
+          "a_preservation_rate": 0.8125,
+          "acceptance_false_candidate_le_0_15": false,
+          "acceptance_surfacing_ge_0_70": true,
+          "control_candidate_count": 2.0,
+          "false_candidate_rate": 0.6666666666666666,
+          "mean_wer_a": 0.06313492063492063,
+          "mean_wer_b": 0.26434523809523813,
+          "per_category": {
+            "M:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 0.5,
+              "total": 2
+            },
+            "M:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:NOUN:NUM": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:OTHER": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "R:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:VERB:FORM": {
+              "surfaced": 4,
+              "surfacing_rate": 0.8,
+              "total": 5
+            },
+            "R:VERB:SVA": {
+              "surfaced": 5,
+              "surfacing_rate": 0.7142857142857143,
+              "total": 7
+            },
+            "R:VERB:TENSE": {
+              "surfaced": 5,
+              "surfacing_rate": 1.0,
+              "total": 5
+            },
+            "R:WO": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "U:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "U:PREP": {
+              "surfaced": 3,
+              "surfacing_rate": 1.0,
+              "total": 3
+            }
+          }
+        },
+        "mean_wer_a": 0.06313492063492063,
+        "mean_wer_b": 0.26434523809523813,
+        "per_category": {
+          "M:DET": {
+            "surfaced": 1,
+            "surfacing_rate": 0.5,
+            "total": 2
+          },
+          "M:PREP": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "R:NOUN:NUM": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "R:OTHER": {
+            "surfaced": 1,
+            "surfacing_rate": 1.0,
+            "total": 1
+          },
+          "R:PREP": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "R:VERB:FORM": {
+            "surfaced": 4,
+            "surfacing_rate": 0.8,
+            "total": 5
+          },
+          "R:VERB:SVA": {
+            "surfaced": 5,
+            "surfacing_rate": 0.7142857142857143,
+            "total": 7
+          },
+          "R:VERB:TENSE": {
+            "surfaced": 5,
+            "surfacing_rate": 1.0,
+            "total": 5
+          },
+          "R:WO": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "U:DET": {
+            "surfaced": 1,
+            "surfacing_rate": 1.0,
+            "total": 1
+          },
+          "U:PREP": {
+            "surfaced": 3,
+            "surfacing_rate": 1.0,
+            "total": 3
+          }
+        },
+        "raw": {
+          "a_b_surfacing_rate": 0.875,
+          "a_preservation_rate": 0.8125,
+          "acceptance_false_candidate_le_0_15": false,
+          "acceptance_surfacing_ge_0_70": true,
+          "control_candidate_count": 11.0,
+          "false_candidate_rate": 0.5849056603773585,
+          "mean_wer_a": 0.06313492063492063,
+          "mean_wer_b": 0.26434523809523813,
+          "per_category": {
+            "M:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 0.5,
+              "total": 2
+            },
+            "M:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:NOUN:NUM": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:OTHER": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "R:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:VERB:FORM": {
+              "surfaced": 4,
+              "surfacing_rate": 0.8,
+              "total": 5
+            },
+            "R:VERB:SVA": {
+              "surfaced": 5,
+              "surfacing_rate": 0.7142857142857143,
+              "total": 7
+            },
+            "R:VERB:TENSE": {
+              "surfaced": 5,
+              "surfacing_rate": 1.0,
+              "total": 5
+            },
+            "R:WO": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "U:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "U:PREP": {
+              "surfaced": 3,
+              "surfacing_rate": 1.0,
+              "total": 3
+            }
+          }
+        }
+      },
+      "candidate_filter_audit": [],
+      "clips": [],
+      "engine": "faster-whisper-base.en-int8"
+    },
+    {
+      "aggregate": {
+        "acceptance_false_candidate_le_0_15_filtered": false,
+        "acceptance_surfacing_ge_0_70_filtered": true,
+        "filtered": {
+          "a_b_surfacing_rate": 0.875,
+          "a_preservation_rate": 0.875,
+          "acceptance_false_candidate_le_0_15": false,
+          "acceptance_surfacing_ge_0_70": true,
+          "control_candidate_count": 3.0,
+          "false_candidate_rate": 0.6,
+          "mean_wer_a": 0.08073412698412699,
+          "mean_wer_b": 0.26434523809523813,
+          "per_category": {
+            "M:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 0.5,
+              "total": 2
+            },
+            "M:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:NOUN:NUM": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:OTHER": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "R:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:VERB:FORM": {
+              "surfaced": 4,
+              "surfacing_rate": 0.8,
+              "total": 5
+            },
+            "R:VERB:SVA": {
+              "surfaced": 6,
+              "surfacing_rate": 0.8571428571428571,
+              "total": 7
+            },
+            "R:VERB:TENSE": {
+              "surfaced": 4,
+              "surfacing_rate": 0.8,
+              "total": 5
+            },
+            "R:WO": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "U:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "U:PREP": {
+              "surfaced": 3,
+              "surfacing_rate": 1.0,
+              "total": 3
+            }
+          }
+        },
+        "mean_wer_a": 0.08073412698412699,
+        "mean_wer_b": 0.26434523809523813,
+        "per_category": {
+          "M:DET": {
+            "surfaced": 1,
+            "surfacing_rate": 0.5,
+            "total": 2
+          },
+          "M:PREP": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "R:NOUN:NUM": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "R:OTHER": {
+            "surfaced": 1,
+            "surfacing_rate": 1.0,
+            "total": 1
+          },
+          "R:PREP": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "R:VERB:FORM": {
+            "surfaced": 4,
+            "surfacing_rate": 0.8,
+            "total": 5
+          },
+          "R:VERB:SVA": {
+            "surfaced": 6,
+            "surfacing_rate": 0.8571428571428571,
+            "total": 7
+          },
+          "R:VERB:TENSE": {
+            "surfaced": 4,
+            "surfacing_rate": 0.8,
+            "total": 5
+          },
+          "R:WO": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "U:DET": {
+            "surfaced": 1,
+            "surfacing_rate": 1.0,
+            "total": 1
+          },
+          "U:PREP": {
+            "surfaced": 3,
+            "surfacing_rate": 1.0,
+            "total": 3
+          }
+        },
+        "raw": {
+          "a_b_surfacing_rate": 0.875,
+          "a_preservation_rate": 0.875,
+          "acceptance_false_candidate_le_0_15": false,
+          "acceptance_surfacing_ge_0_70": true,
+          "control_candidate_count": 11.0,
+          "false_candidate_rate": 0.6181818181818182,
+          "mean_wer_a": 0.08073412698412699,
+          "mean_wer_b": 0.26434523809523813,
+          "per_category": {
+            "M:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 0.5,
+              "total": 2
+            },
+            "M:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:NOUN:NUM": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:OTHER": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "R:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:VERB:FORM": {
+              "surfaced": 4,
+              "surfacing_rate": 0.8,
+              "total": 5
+            },
+            "R:VERB:SVA": {
+              "surfaced": 6,
+              "surfacing_rate": 0.8571428571428571,
+              "total": 7
+            },
+            "R:VERB:TENSE": {
+              "surfaced": 4,
+              "surfacing_rate": 0.8,
+              "total": 5
+            },
+            "R:WO": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "U:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "U:PREP": {
+              "surfaced": 3,
+              "surfacing_rate": 1.0,
+              "total": 3
+            }
+          }
+        }
+      },
+      "candidate_filter_audit": [],
+      "clips": [],
+      "engine": "sherpa-moonshine-base-en-int8"
+    },
+    {
+      "aggregate": {
+        "acceptance_false_candidate_le_0_15_filtered": false,
+        "acceptance_surfacing_ge_0_70_filtered": true,
+        "filtered": {
+          "a_b_surfacing_rate": 0.90625,
+          "a_preservation_rate": 0.84375,
+          "acceptance_false_candidate_le_0_15": false,
+          "acceptance_surfacing_ge_0_70": true,
+          "control_candidate_count": 4.0,
+          "false_candidate_rate": 0.5384615384615384,
+          "mean_wer_a": 0.036825396825396824,
+          "mean_wer_b": 0.26434523809523813,
+          "per_category": {
+            "M:DET": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "M:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:NOUN:NUM": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:OTHER": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "R:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:VERB:FORM": {
+              "surfaced": 4,
+              "surfacing_rate": 0.8,
+              "total": 5
+            },
+            "R:VERB:SVA": {
+              "surfaced": 5,
+              "surfacing_rate": 0.7142857142857143,
+              "total": 7
+            },
+            "R:VERB:TENSE": {
+              "surfaced": 5,
+              "surfacing_rate": 1.0,
+              "total": 5
+            },
+            "R:WO": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "U:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "U:PREP": {
+              "surfaced": 3,
+              "surfacing_rate": 1.0,
+              "total": 3
+            }
+          }
+        },
+        "mean_wer_a": 0.036825396825396824,
+        "mean_wer_b": 0.26434523809523813,
+        "per_category": {
+          "M:DET": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "M:PREP": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "R:NOUN:NUM": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "R:OTHER": {
+            "surfaced": 1,
+            "surfacing_rate": 1.0,
+            "total": 1
+          },
+          "R:PREP": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "R:VERB:FORM": {
+            "surfaced": 4,
+            "surfacing_rate": 0.8,
+            "total": 5
+          },
+          "R:VERB:SVA": {
+            "surfaced": 5,
+            "surfacing_rate": 0.7142857142857143,
+            "total": 7
+          },
+          "R:VERB:TENSE": {
+            "surfaced": 5,
+            "surfacing_rate": 1.0,
+            "total": 5
+          },
+          "R:WO": {
+            "surfaced": 2,
+            "surfacing_rate": 1.0,
+            "total": 2
+          },
+          "U:DET": {
+            "surfaced": 1,
+            "surfacing_rate": 1.0,
+            "total": 1
+          },
+          "U:PREP": {
+            "surfaced": 3,
+            "surfacing_rate": 1.0,
+            "total": 3
+          }
+        },
+        "raw": {
+          "a_b_surfacing_rate": 0.90625,
+          "a_preservation_rate": 0.84375,
+          "acceptance_false_candidate_le_0_15": false,
+          "acceptance_surfacing_ge_0_70": true,
+          "control_candidate_count": 11.0,
+          "false_candidate_rate": 0.5660377358490566,
+          "mean_wer_a": 0.036825396825396824,
+          "mean_wer_b": 0.26434523809523813,
+          "per_category": {
+            "M:DET": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "M:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:NOUN:NUM": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:OTHER": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "R:PREP": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "R:VERB:FORM": {
+              "surfaced": 4,
+              "surfacing_rate": 0.8,
+              "total": 5
+            },
+            "R:VERB:SVA": {
+              "surfaced": 5,
+              "surfacing_rate": 0.7142857142857143,
+              "total": 7
+            },
+            "R:VERB:TENSE": {
+              "surfaced": 5,
+              "surfacing_rate": 1.0,
+              "total": 5
+            },
+            "R:WO": {
+              "surfaced": 2,
+              "surfacing_rate": 1.0,
+              "total": 2
+            },
+            "U:DET": {
+              "surfaced": 1,
+              "surfacing_rate": 1.0,
+              "total": 1
+            },
+            "U:PREP": {
+              "surfaced": 3,
+              "surfacing_rate": 1.0,
+              "total": 3
+            }
+          }
+        }
+      },
+      "candidate_filter_audit": [],
+      "clips": [],
+      "engine": "sherpa-parakeet-tdt-0.6b-v2-int8"
+    }
+  ],
+  "spike_id": "S2-fidelity-owner",
+  "system_memory": {
+    "available_mb": 7373.9140625,
+    "measurement_label": "measured",
+    "swap_used_mb": 0.00390625,
+    "total_mb": 15219.41015625
+  }
+}
