@@ -9,10 +9,11 @@ Offline, free, voice-first personal English coach. Core = a **Learner Model** (e
 Urdu L1 · neutral international English, General American reference · intermediate (≈B1) · goal: smooth, clear, confident speech incl. presenting to large audiences and choosing the right sentence. Presentation goal ↔ FR-021 (P4): revisit priority at T-012; MVP scope (D-03) unchanged.
 
 ## Where we are (Phase 0)
-**Owner recordings done (2026-11-11):** S2 (40/40) and S5 (60/60), QA clean. **`[M]` verdicts:** S2 **conditional** (surfacing 87.5–90.6% ✓; false candidates 54–67% ✗); S5 **fail** (precision 0.49, recall 0.60 — defer phoneme P3). Reports: `S2-fidelity-owner-2026-11-11T11-50-47.948667+00-00.json`, `S5-pron-owner-2026-11-11T11-51-37.675617+00-00.json`. Details: `docs/research/p0-spike-report.md`.
-**Still waiting for owner:** **T-008 S4** blind rating (`spikes/out/s4/RATE_ME.md` → `uv run python -m spikes.score_s4`). Never show `spikes/out/s4/key.json` before rating.
-**T-011** finishing report + `config/models.yaml` after S4 (or owner accepts gap). **T-012** blocked until T-011 go/no-go.
-Agent-done: S1, S3 (conditional pass), S6/S7, T-007g. No `backend/` yet.
+**T-011 draft done (2026-11-11):** all spikes measured; `docs/research/p0-spike-report.md` proposes **conditional GO** to P1. **Owner still must approve P0 exit** (phase not Approved).
+- **S4:** qwen3:4b-instruct wins blind ranks (`S4-blind-scored-2026-11-11T12-01-54.794965+00-00.json`) — **owner-approved, AI-assisted (external chatbot)**; not a live owner blind test.
+- **S3:** gold `owner_reviewed_v1`; conf. edit P **.880** / R **.760** (`S3-gec-2026-11-11T12-01-54.411533+00-00.json`, 0 LLM).
+- **S2:** conditional (surfacing OK; false candidates high). **S5:** fail → defer phoneme flags.
+**Next:** owner reads p0-spike-report → approve or challenge GO → **T-012** LLD + P1 task break. No `backend/` yet.
 
 ## Read order for a new session (token-efficient)
 1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` current phase → 4. only the doc **sections** the task needs → 5. `DECISIONS.md` only if touching an ADR. Use `coach-researcher`/`coach-auditor` subagents for heavy reading.

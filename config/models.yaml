@@ -9,7 +9,11 @@ updated: "2026-11-11"
 
 roles:
   conversation_llm:
-    status: tbd  # owner S4 blind rating
+    status: adopted  # S4 blind rating 2026-11-11 (see p0-spike-report)
+    primary: ollama:qwen3:4b-instruct
+    notes: >-
+      Owner-approved blind ranks (AI-assisted external chatbot): 8/10 first place,
+      mean rank 1.2; weaker evidence than a live owner preference test.
     candidates:
       - ollama:qwen3:4b-instruct
       - ollama:gemma3:4b
@@ -73,6 +77,7 @@ roles:
     status: adopted
     pipeline: corrector_rewrite_then_code_diff
     model: ollama:qwen3:4b-instruct
+    notes: "Gold owner_reviewed_v1 2026-11-11 (AI-assisted external chatbot spot-check)"
     superseded: gector-onnx-primary
 
 budgets_mb:

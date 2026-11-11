@@ -1,6 +1,6 @@
 # P0 Spike Report (draft skeleton)
 
-> **Status:** T-011 in progress — S2/S5 owner verdicts `[M]` 2026-11-11; S4 still pending.  
+> **Status:** T-011 draft complete — awaiting **owner P0 exit approval** (not Approved v1). S2/S4/S5/S7 `[M]` on owner or AI-assisted ratings 2026-11-11.  
 > **Hardware:** i5-11320H, 14 GiB RAM, CPU only (Iris Xe; Vulkan/iGPU no gain for Ollama prefill in S1).  
 > **Updated:** 2026-11-11
 
@@ -79,28 +79,38 @@ Vulkan/iGPU: **no meaningful gain**; Ollama drops Iris Xe by default (`S1-vulkan
 
 Model: **qwen3:4b-instruct**. Pipeline: corrector rewrite → `gec_diff` → code op + LLM type, ≥2/3 samples, dialect allow-list (**supersedes GECToR-primary plan**).
 
-Gold: `evals/gold_gec.jsonl` v0.2 — 30-row spot-check done 2026-11-09 as **agent-suggested, owner-approved** (not an independent owner review; `gec_033` left unresolved). Fixes to gec_054/063/075; the 30 rows carry `source: owner_approved_agent_suggested_v1`.  
-Report: `S3-gec-2026-11-09T08-25-21.569498+00-00.json` (offline recompute on T-007d checkpoint, 0 LLM calls).
+Gold: `evals/gold_gec.jsonl` — 30-row spot-check **`owner_reviewed_v1`** (2026-11-11). **Provenance: owner-approved, AI-assisted (external chatbot)** — not an independent owner linguistics review. Row fixes: gec_032 (a wedding), gec_033/064/065 → acceptable no-edit; gec_054/063/075 retained from prior pass.  
+Report: `S3-gec-2026-11-11T12-01-54.411533+00-00.json` (offline recompute on T-007d checkpoint, 0 LLM calls). Prior gold: `S3-gec-2026-11-09T08-25-21.569498+00-00.json` (agent-suggested pass).
 
-| Metric (confirmed tier) | Value | Bar (NFR-007 / P0) |
-|---|---|---|
-| Edit precision (strict) | **0.894** | ≥ 0.85 |
-| Edit recall (strict) | **0.768** | ≥ 0.60 (report honestly) |
-| Edit P / R (lenient) | 0.847 / 0.727 | — |
-| Sentence precision / recall | 0.977 / 0.859 | — |
-| Category accuracy (matched edits) | **0.84** | ≥ 0.60 |
-| FPR correct / acceptable | 0 / 0.10 | precision-first |
+| Metric (confirmed tier) | Before (2026-11-09) | After (owner_reviewed_v1) | Bar (NFR-007 / P0) |
+|---|---|---|---|
+| Edit precision (strict) | **0.894** | **0.880** | ≥ 0.85 |
+| Edit recall (strict) | **0.768** | **0.760** | ≥ 0.60 |
+| Sentence precision / recall | 0.977 / 0.859 | 0.955 / 0.885 | — |
+| Category accuracy (matched edits) | **0.84** | **0.78** | ≥ 0.60 |
+| FPR correct / acceptable | 0 / 0.10 | 0 / 0.17 | precision-first |
 
-Verdict: **PASS on agent-suggested/owner-approved gold**. Caveat: model outputs were not re-run after gold fixes (offline recompute only). qwen3:1.7b **not viable** for analysis.
+Verdict: **CONDITIONAL PASS** — bars still met after owner_reviewed_v1; acceptable FPR rose (4/23 acceptable flagged at confirmed tier). Model outputs not re-run (offline recompute only). qwen3:1.7b **not viable** for analysis.
 
 ---
 
-## S4 — Conversation quality
+## S4 — Conversation quality `[M]` 2026-11-11
 
 | Item | Result |
 |---|---|
-| Blind owner rating | **PENDING-OWNER** (T-008; `spikes/out/s4/RATE_ME.md`) |
-| Auto metrics (generated) | All 3 models short replies (22–34 words), 100% follow-up questions, minimal live correction |
+| Blind rating (T-008) | **Done** — `spikes/out/s4/ratings.csv` → `S4-blind-scored-2026-11-11T12-01-54.794965+00-00.json` |
+| Provenance | **Owner-approved, AI-assisted (external chatbot)** — ranks reflect an external AI’s preference, not a live blind test by the learner; weaker evidence than NFR-007 ideal. |
+| Auto metrics (generation) | All 3 models short replies (22–34 words), 100% follow-up questions, ~2.5% explicit correction (`S4-blind-gen-2026-11-09T06-14-27.542607+00-00.json`) |
+
+### Human blind ranks (rank-only proxy scores 5/3/2 per criterion)
+
+| Model | Mean rank | First place (of 10) | Mean overall (1–5) |
+|---|---|---|---|
+| **qwen3:4b-instruct** | **1.2** | **8** | **4.6** |
+| gemma3:4b | 2.1 | 1 | 3.0 |
+| qwen3:1.7b | 2.7 | 1 | 2.4 |
+
+**Verdict:** **Adopt qwen3:4b-instruct** for conversation LLM (clear winner by rank; same model as analysis). Caveat: AI-assisted preference + derived criterion scores, not owner live ratings.
 
 ---
 
@@ -164,20 +174,21 @@ Reports: `S6-loop-latency-2026-11-08T16-56-23.146646+00-00.json`, `S7-loop-soak-
 | p50 > 8 s re-plan | Not triggered | **Go** |
 | ASR planted surfacing ≥ 70% | S2 owner filtered surfacing 0.875–0.906 `[M]` | **Go** (false-candidate noise **not** go — see S2) |
 | Peak RAM ≤ 6.5 GB | 5.5 GB soak `[M]` | **Go** |
-| GEC confirmed precision ≥ 85% | 0.894 on owner-approved gold `[M]` T-007g | **Go** (provisional labels) |
+| GEC confirmed precision ≥ 85% | 0.880 on `owner_reviewed_v1` `[M]` T-007g | **Go** (AI-assisted spot-check) |
 | Bootstrap / env | uv + Ollama + hooks `[M]` | **Go** |
-| Conversation model chosen | S4 | **PENDING-OWNER** |
+| Conversation model chosen | S4 → **qwen3:4b-instruct** `[M]` | **Go** (weaker evidence; see S4) |
 | Pronunciation spike | S5 owner precision 0.49 `[M]` | **No-go** for phoneme flags; fluency-only OK |
+| S2 false-candidate rate | 54–67% on owner speech | **Conditional** — needs P1 gating |
 
 ### Recommended P0 outcome (2026-11-11)
 
-**Conditional GO to P1 planning (T-012)** after owner **S4 blind rating** (or explicit accept of gaps). S2 supports dual-pass grammar path with filter tuning; **do not** ship wav2vec2 phoneme flags in MVP. T-007g closed.
+**Proposed conditional GO to P1 planning (T-012)** — spikes complete, but **owner must explicitly approve P0 exit** (ROADMAP). Do not ship wav2vec2 phoneme flags in MVP; tighten dual-pass candidate gating in P1; re-check turn latency on real voice.
 
 ---
 
 ## Adopted configuration
 
-See `config/models.yaml`: analysis **qwen3:4b-instruct**, ASR-B **wav2vec2-base-960h**, TTS **Kokoro**, ASR-A **Parakeet leading** (S2 owner), conversation LLM **TBD (S4)**, pronunciation phoneme path **deferred (S5 fail)**.
+See `config/models.yaml`: analysis + conversation **qwen3:4b-instruct**, ASR-B **wav2vec2-base-960h**, TTS **Kokoro**, ASR-A **Parakeet leading** (S2 owner conditional), pronunciation phoneme path **deferred (S5 fail)**.
 
 ---
 
