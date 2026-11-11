@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -14,19 +15,21 @@ from backend.app.models_mgr.registry import (
     load_manager_yaml,
 )
 
+_HANDLE_ID_GEN = itertools.count(1)
+_HANDLE_OWNERS: dict[int, ModelManager] = {}
+
 
 @dataclass(frozen=True)
 class ModelHandle:
-  role: RoleName
-  handle_id: int
+    role: RoleName
+    handle_id: int
 
-  @property
-  def provider(self) -> Any:
-    mgr: ModelManager = _HANDLE_OWNERS[self.handle_id]
-    return mgr._provider_for_handle(self)
-
-
-_HANDLE_OWNERS: dict[int, ModelManager] = {}
+    @property
+    def provider(self) -> Any:
+        mgr = _HANDLE_OWNERS.get(self.handle_id)
+        if mgr is None:
+            raise ModelUnavailable("invalid or released model handle")
+        return mgr._provider_for_handle(self)
 
 
 @dataclass
@@ -58,7 +61,6 @@ class ModelManager:
             raise ValueError(msg)
         self._profile = initial_profile
         self._lock = asyncio.Lock()
-        self._next_handle_id = 1
         self._handles: dict[int, tuple[RoleName, str]] = {}
         self._entries: dict[str, _EntryState] = {}
         self._role_refcount: dict[RoleName, int] = {r: 0 for r in ALL_ROLES}
@@ -117,14 +119,14 @@ class ModelManager:
             charged = self._charged_mb()
 
     async def acquire(self, role: RoleName) -> ModelHandle:
-        if role not in self._profile_roles():
-            err = ModelUnavailable(
-                f"role {role!r} is not in active profile {self._profile!r}",
-            )
-            err.retryable = False
-            raise err
         entry_key = self._registry.entry_key(role)
         async with self._lock:
+            if role not in self._profile_roles():
+                err = ModelUnavailable(
+                    f"role {role!r} is not in active profile {self._profile!r}",
+                )
+                err.retryable = False
+                raise err
             entry = self._get_entry(entry_key)
             if not entry.loaded:
                 await self._ensure_room_for(entry)
@@ -135,8 +137,7 @@ class ModelManager:
             entry.refcount += 1
             entry.last_used = time.monotonic()
             self._role_refcount[role] += 1
-            handle_id = self._next_handle_id
-            self._next_handle_id += 1
+            handle_id = next(_HANDLE_ID_GEN)
             self._handles[handle_id] = (role, entry_key)
             _HANDLE_OWNERS[handle_id] = self
             return ModelHandle(role=role, handle_id=handle_id)
@@ -202,6 +203,8 @@ class ModelManager:
             for entry in list(self._entries.values()):
                 if entry.loaded:
                     await self._evict_entry(entry)
+            for handle_id in list(self._handles):
+                _HANDLE_OWNERS.pop(handle_id, None)
             self._handles.clear()
             for role in ALL_ROLES:
                 self._role_refcount[role] = 0

@@ -6,7 +6,7 @@
 Offline, free, voice-first English coach. **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, SQLite, FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**P0 done (D-13).** **T-013…T-016 done:** FastAPI skeleton, storage 001, provider adapters, **ModelManager** (`backend/app/models_mgr/`) — profiles `live`/`analysis` from `config/models.yaml`, ref-counted `acquire`/`release`, shared Ollama LLM entry, LRU idle eviction vs `est_rss_mb` budgets, `health()`/`shutdown()`; lifespan sets `app.state.model_manager` without eager loads. ASR-B still in-process until **T-016b**. **211** unit tests `[M]`.
+**P0 done (D-13).** **T-013…T-016 done:** FastAPI skeleton, storage 001, provider adapters, **ModelManager** (`backend/app/models_mgr/`) — profiles `live`/`analysis` from `config/models.yaml`, ref-counted `acquire`/`release`, shared Ollama LLM entry, LRU idle eviction vs `est_rss_mb` budgets, `health()`/`shutdown()`; lifespan sets `app.state.model_manager` without eager loads. ASR-B still in-process until **T-016b**. **214** unit tests `[M]`.
 
 ## Read order
 1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` **Brief — T-016b** → 4. `backend/app/models_mgr/` + doc 08 §7 → 5. `DECISIONS.md` ADR-005.

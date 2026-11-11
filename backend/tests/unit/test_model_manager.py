@@ -123,32 +123,92 @@ def test_lazy_load_and_refcount() -> None:
     asyncio.run(_run())
 
 
-def test_lru_evicts_idle_not_in_use() -> None:
+def test_lru_evicts_oldest_idle_spares_newer_and_in_use() -> None:
     async def _run() -> None:
-        base = _test_config(live_budget=600)
+        base = _test_config(live_budget=250)
         est = dict(base.est_rss_mb)
-        est["asr_a"] = 400
+        est["asr_a"] = 100
         est["vad"] = 50
-        est["tts_coach"] = 200
+        est["tts_coach"] = 50
+        est["conversation_llm"] = 80
         cfg = ManagerYamlConfig(
-            profiles=base.profiles,
-            budgets_mb=base.budgets_mb,
+            profiles={
+                "live": ("asr_a", "vad", "tts_coach", "conversation_llm"),
+                "analysis": base.profiles["analysis"],
+            },
+            budgets_mb={**base.budgets_mb, "live": 250},
             est_rss_mb=est,  # type: ignore[arg-type]
             llm_model=base.llm_model,
             entry_keys=base.entry_keys,
         )
         mgr, pool = _manager(cfg)
         h_asr = await mgr.acquire("asr_a")
-        await asyncio.sleep(0.01)
         h_vad = await mgr.acquire("vad")
         await mgr.release(h_vad)
-        assert pool.get("vad").loaded
+        await asyncio.sleep(0.05)
         h_tts = await mgr.acquire("tts_coach")
-        assert not pool.get("vad").loaded
-        assert pool.get("vad").unload_calls >= 1
-        assert pool.get("asr_a").loaded
-        await mgr.release(h_asr)
         await mgr.release(h_tts)
+        assert pool.get("vad").loaded and pool.get("tts_coach").loaded
+        h_llm = await mgr.acquire("conversation_llm")
+        assert not pool.get("vad").loaded
+        assert pool.get("tts_coach").loaded
+        assert pool.get("asr_a").loaded
+        assert pool.get("vad").unload_calls >= 1
+        assert pool.get("tts_coach").unload_calls == 0
+        await mgr.release(h_asr)
+        await mgr.release(h_llm)
+
+    asyncio.run(_run())
+
+
+def test_handle_ids_unique_across_managers() -> None:
+    async def _run() -> None:
+        mgr1, pool1 = _manager()
+        mgr2, pool2 = _manager()
+        h1 = await mgr1.acquire("vad")
+        h2 = await mgr2.acquire("vad")
+        assert h1.handle_id != h2.handle_id
+        assert h1.provider is pool1.get("vad")
+        assert h2.provider is pool2.get("vad")
+        await mgr1.release(h1)
+        await mgr2.release(h2)
+
+    asyncio.run(_run())
+
+
+def test_shutdown_invalidates_handle_provider() -> None:
+    async def _run() -> None:
+        mgr, _pool = _manager()
+        handle = await mgr.acquire("vad")
+        assert handle.provider is not None
+        await mgr.shutdown()
+        with pytest.raises(ModelUnavailable, match="invalid or released"):
+            _ = handle.provider
+
+    asyncio.run(_run())
+
+
+def test_acquire_rechecks_profile_after_waiting_for_lock() -> None:
+    async def _run() -> None:
+        mgr, _pool = _manager()
+        proceed = asyncio.Event()
+        got_inner = asyncio.Event()
+
+        async def hold_lock() -> None:
+            async with mgr._lock:
+                got_inner.set()
+                await proceed.wait()
+
+        holder = asyncio.create_task(hold_lock())
+        await got_inner.wait()
+        profile_switch = asyncio.create_task(mgr.use_profile("analysis"))
+        await asyncio.sleep(0)
+        pending = asyncio.create_task(mgr.acquire("vad"))
+        proceed.set()
+        await holder
+        await profile_switch
+        with pytest.raises(ModelUnavailable, match="not in active profile"):
+            await pending
 
     asyncio.run(_run())
 
@@ -272,14 +332,23 @@ def test_ollama_unload_keep_alive_zero() -> None:
             return httpx.Response(200, json={"done": True})
 
         transport = httpx.MockTransport(handler)
-        async with httpx.AsyncClient(
-            transport=transport, base_url="http://127.0.0.1:11434"
-        ) as client:
-            llm = OllamaLlmProvider(client=client, model="qwen3:4b-instruct", timeout_s=5.0)
-            await llm.unload()
-            await llm.unload()
+        client = httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:11434")
+        injected = OllamaLlmProvider(client=client, model="qwen3:4b-instruct", timeout_s=5.0)
+        await injected.unload()
+        assert not client.is_closed
+
+        owned = OllamaLlmProvider(model="qwen3:4b-instruct", timeout_s=5.0)
+        assert owned._owns_client
+        owned._client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler),
+            base_url="http://127.0.0.1:11434",
+        )
+        await owned.unload()
+        assert owned._client.is_closed
+        await owned.unload()
         assert captured["body"]["keep_alive"] == 0
         assert "127.0.0.1" in str(captured["url"])
+        await client.aclose()
 
     asyncio.run(_run())
 

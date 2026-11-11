@@ -145,16 +145,19 @@ class OllamaLlmProvider:
         """Resident memory is in the Ollama runner; ModelManager accounts by estimate."""
 
     async def unload(self) -> None:
-        body = {"model": self._model, "prompt": "", "keep_alive": 0}
-        try:
-            resp = await run_with_timeout(
-                self._client.post("/api/generate", json=body),
-                self._timeout_s,
-                label="Ollama unload",
-            )
-            resp.raise_for_status()
-        except httpx.HTTPError:
-            pass
+        if not self._client.is_closed:
+            body = {"model": self._model, "prompt": "", "keep_alive": 0}
+            try:
+                resp = await run_with_timeout(
+                    self._client.post("/api/generate", json=body),
+                    self._timeout_s,
+                    label="Ollama unload",
+                )
+                resp.raise_for_status()
+            except httpx.HTTPError:
+                pass
+        if self._owns_client and not self._client.is_closed:
+            await self._client.aclose()
 
     async def prewarm(self, messages: list[Msg]) -> None:
         opts = LLMOptions(num_predict=1, temperature=0.0)
