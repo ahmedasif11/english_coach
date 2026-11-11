@@ -180,9 +180,9 @@ Reports: `S6-loop-latency-2026-11-08T16-56-23.146646+00-00.json`, `S7-loop-soak-
 | Pronunciation spike | S5 owner precision 0.49 `[M]` | **No-go** for phoneme flags; fluency-only OK |
 | S2 false-candidate rate | 54–67% on owner speech | **Conditional** — needs P1 gating |
 
-### Recommended P0 outcome (2026-11-11)
+### P0 outcome (2026-11-11)
 
-**Proposed conditional GO to P1 planning (T-012)** — spikes complete, but **owner must explicitly approve P0 exit** (ROADMAP). Do not ship wav2vec2 phoneme flags in MVP; tighten dual-pass candidate gating in P1; re-check turn latency on real voice.
+**Owner approved conditional GO to Phase 1 (D-13).** Spikes complete. Do not ship wav2vec2 phoneme flags in MVP (S5 fail); tighten dual-pass candidate gating and filter false candidates before surfacing in P1 (S2 conditional); re-check turn latency on real voice. Open: recheck gold `gec_064`.
 
 ---
 

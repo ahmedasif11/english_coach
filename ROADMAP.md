@@ -1,25 +1,22 @@
 # ROADMAP
 
 > **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
-> **Updated:** 2026-11-09 · **Current phase:** **P0 — in progress** — see PROJECT_STATUS.md
+> **Updated:** 2026-11-11 · **Current phase:** **P1 — Talk & Review** — see PROJECT_STATUS.md
 
 ```
 P0 Feasibility ─► P1 Talk & Review ─► P2 Teach & Master ══ MVP ══► P3 Pronunciation & Listening ─► P4 Vocabulary·Expression·Scenarios ─► P5 Depth & Polish
    (1–2 wk)          (3–5 wk)             (4–6 wk)                      (4–6 wk, gated by S5)          (4–6 wk)                              (open-ended)
 ```
 
-## P0 — Feasibility & Foundation  *(status: **in progress**; D-01…D-05 accepted)*
-- **Objective:** replace estimates with measurements; fix model/provider choices; make the environment reproducible; go/no-go on latency & ASR fidelity.
-- **Work:** spikes S1–S7 (doc 03 §7); `scripts/bootstrap`; `spikes/` harness; `config/models.yaml`; stack rules; DECISIONS updates; `docs/research/p0-spike-report.md`.
-- **Spikes done (agent):** **S1** component latency · **S3** GEC+LLM (conditional pass, qwen3:4b-instruct) · **S6/S7** loop latency + memory soak. Kits ready for **S2, S4, S5** (owner turn).
-- **Depends on:** owner recordings + S4 rating + gold spot-check (T-007g) for full go/no-go.
-- **Deliverables:** `docs/research/p0-spike-report.md`, pinned `config/models.yaml`, updated docs 03/08/05, go/no-go record (T-011).
-- **Exit criteria:** p50 turn latency ≤6 s achievable with ≥1 combo `[M]` partial — synthetic audio; ASR fidelity ≥70% planted errors surfaced **(PENDING-OWNER S2)**; live-stack peak RAM ≤6.5 GB `[M]` pass; GEC confirmed edit precision ≥85% on dev set `[M]` conditional — agent gold v0.1; bootstrap works from clean venv.
+## P0 — Feasibility & Foundation  *(status: **done** 2026-11-11; D-13 conditional GO)*
+- **Deliverables:** spike report, `config/models.yaml`, harness, bootstrap — **delivered** (T-011).
+- **Exit criteria (met):** turn p50 ≤6 s `[M]` synthetic · S2 surfacing ≥70% (false-candidate conditional) · RAM ≤6.5 GB `[M]` · GEC P ≥85% on `owner_reviewed_v1` · models chosen · **owner exit D-13**.
 
-## P1 — Talk & Review  *(first usable alpha, v0.1)*
+## P1 — Talk & Review  *(status: **in progress**; first usable alpha, v0.1)*
 - **Objective:** natural offline voice conversation that ends with a trustworthy, evidence-backed Review and starts the persistent learner model.
 - **Features:** FR-001, 002(light), 003, 010–014, 020, 022(basic), 023, 025, 026, 028, 030, 031, 032(basic), 035, 040, 045, 080–082; NFR-001…009.
-- **Depends on:** P0 exit; D-01, D-04.
+- **Depends on:** P0 exit (D-13); D-01, D-04, D-11/ADR-014.
+- **Constraints (D-13):** S2 false-candidate gating before surfacing; no phoneme flags (S5); conversation/analysis model `qwen3:4b-instruct`; re-verify latency on real voice.
 - **Deliverables:** running app (Setup, Onboarding, Conversation, Review, History, Settings/Data); migrations 001; analysis pipeline stages 1–8,10,11; eval reports; offline test.
 - **Exit criteria:** AC-1, AC-2, AC-7 pass; AC-3 (persistence/disputes); 1 week of owner daily use; owner audit ≥85% valid confirmed flags; all P1 tests green.
 

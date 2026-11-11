@@ -1,6 +1,6 @@
 # 03 — Local AI Feasibility & Technology Selection
 
-> **Status:** Draft v0.2 — P0 partial measurements; S2/S5 owner `[M]` 2026-11-11; S4 pending (see `docs/research/p0-spike-report.md`).
+> **Status:** Draft v0.2 — P0 exit **D-13** (2026-11-11); S1–S7 measured; see `docs/research/p0-spike-report.md`.
 > **Researched:** 2026-11-08; **measured:** 2026-11-08/09. Labels: `[M]` measured on reference HW, `[S]` third-party benchmark/source (different hardware), `[E]` estimate, `[V]` verify later.
 > **Summary:** A fully local coach is **feasible but constrained**. The reference machine is CPU-only with 14 GB RAM, so we pick small, quantised models, run heavy models *sequentially*, and accept **5–8 s** turn latency (`[E]`). Conversation LLM ≈ 4B-class; ASR must be checked for error-preservation; coach voice = Kokoro; pronunciation = wav2vec2 phoneme recognition (practice signal only); voice cloning is possible on CPU but low-value and deferred.
 
