@@ -4,9 +4,9 @@
 
 ## Now
 - **Phase:** **P1 — Talk & Review** (in progress). **P0 closed** 2026-11-11 (**D-13** conditional GO).
-- **Code:** `spikes/` + `backend/app` skeleton (T-013: config, errors, offline guard, `/api/health`) + storage (T-014: migration 001, models, audio store) + providers (T-015: Protocols, fakes, Parakeet/wav2vec2/Kokoro/Ollama/Silero adapters); 198 tests green `[M]`. Next **T-016** ModelManager.
+- **Code:** `backend/app` through **T-016**: ModelManager (`models_mgr/`) — `acquire`/`release`, live/analysis profiles, shared LLM entry, LRU eviction on `est_rss_mb`; lifespan wires `app.state.model_manager` (no loads at startup); provider `load()`/`unload()` incl. Ollama `keep_alive=0`. **211** tests green `[M]`. Next **T-016b** ASR-B subprocess worker.
 - **P0 evidence (locked):** S6/S7 p50 4.3–4.7 s pipelined `[M]` · S2 surfacing 0.875–0.906, false-candidate 0.54–0.67 (conditional) · S3 conf. edit P .880 / R .760 on `owner_reviewed_v1` · S4 **qwen3:4b-instruct** (AI-assisted) · S5 **fail** → no phoneme flags in MVP · peak RSS 5.5 GB.
-- **Next (agent):** T-016 ModelManager (brief ready; then T-016b ASR-B worker; T-017 jobs / T-019 learner also unblocked) → walking skeleton toward voice loop. Silero VAD ONNX not yet fetched by bootstrap (adapter reports unavailable).
+- **Next (agent):** **T-016b** ASR-B worker (T-023 depends on it); T-017 jobs / T-018 REST / T-019 learner unblocked for parallel prep after worker. Silero VAD ONNX not yet fetched by bootstrap.
 - **Open (owner):** none.
 
 ## Document status
