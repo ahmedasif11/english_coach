@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+
+class CoachError(Exception):
+    """Base application error with API mapping metadata."""
+
+    code: str = "COACH_ERROR"
+    retryable: bool = False
+    http_status: int = 500
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class ConfigError(CoachError):
+    code = "CONFIG_ERROR"
+    http_status = 500
+
+
+class NotFound(CoachError):
+    code = "NOT_FOUND"
+    http_status = 404
+
+
+class ModelUnavailable(CoachError):
+    code = "MODEL_UNAVAILABLE"
+    retryable = True
+    http_status = 503
+
+
+class ProviderTimeout(CoachError):
+    code = "PROVIDER_TIMEOUT"
+    retryable = True
+    http_status = 504
+
+
+class OfflineViolation(CoachError):
+    code = "OFFLINE_VIOLATION"
+    http_status = 503

@@ -1,0 +1,77 @@
+from __future__ import annotations
+
+import ipaddress
+import os
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, Field, ValidationError, field_validator
+
+from backend.app.core.errors import ConfigError
+
+_CONFIG_ENV = "ENGLISH_COACH_CONFIG"
+_DATA_DIR_ENV = "ENGLISH_COACH_DATA_DIR"
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_DEFAULT_CONFIG = _REPO_ROOT / "config" / "app.yaml"
+
+
+def _is_loopback_host(host: str) -> bool:
+    if host in ("localhost", "::1"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+class Settings(BaseModel):
+    host: str = "127.0.0.1"
+    port: int = 8765
+    data_dir: Path = Field(default=Path("~/.local/share/english_coach"))
+    log_level: str = "INFO"
+    offline_guard: bool = True
+
+    @field_validator("host")
+    @classmethod
+    def host_must_be_loopback(cls, value: str) -> str:
+        if not _is_loopback_host(value):
+            msg = f"host must be loopback (127.0.0.0/8, ::1, or localhost); got {value!r}"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("data_dir", mode="before")
+    @classmethod
+    def expand_data_dir(cls, value: Any) -> Path:
+        if isinstance(value, str):
+            return Path(value).expanduser()
+        if isinstance(value, Path):
+            return value.expanduser()
+        return Path(value)
+
+
+def load_settings(
+    config_path: Path | None = None,
+    *,
+    env: dict[str, str] | None = None,
+) -> Settings:
+    """Load settings from YAML with optional env overrides (for tests)."""
+    environ = os.environ if env is None else env
+    path = config_path
+    if path is None:
+        raw = environ.get(_CONFIG_ENV)
+        path = Path(raw) if raw else _DEFAULT_CONFIG
+    if not path.is_file():
+        raise ConfigError(f"config file not found: {path}")
+
+    with path.open(encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+
+    data_dir_override = environ.get(_DATA_DIR_ENV)
+    if data_dir_override:
+        data["data_dir"] = data_dir_override
+
+    try:
+        return Settings.model_validate(data)
+    except ValidationError as exc:
+        raise ConfigError(f"invalid configuration: {exc}") from exc

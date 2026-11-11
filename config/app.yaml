@@ -1,0 +1,5 @@
+host: 127.0.0.1
+port: 8765
+data_dir: ~/.local/share/english_coach
+log_level: INFO
+offline_guard: true
