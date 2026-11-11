@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-11-11
+> **Updated:** 2026-11-11 · **Current phase:** P1 (T-013+)
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -39,8 +39,8 @@ Depends on:  <T-ids>        Risks: <short>
 | T-008 | **S4** conversation-quality blind test (3 LLMs × 10 dialogues) | FR-020 | owner+agent | T-005 | **done** 2026-11-11 — ratings via AI-assisted external chatbot (owner-approved); `S4-blind-scored-2026-11-11T12-01-54.794965+00-00.json`; **qwen3:4b-instruct** clear winner (8/10 first, mean rank 1.2); weaker than live owner blind test |
 | T-009 | **S6** TTS bench and **S7** 30-min live-stack memory soak + **full-loop p50 turn latency** (D-04 gate) | NFR-004, NFR-005, D-04 | agent (implementer: `composer-2.5-fast`, D-10) | T-005 | **done** 2026-11-08 — see T-009c (final); gate D-04 not triggered |
 | T-010 | **S5** pronunciation spike (wav2vec2 phone recogniser on owner minimal pairs) — informs P3 | FR-033, D-03 | owner+agent | T-004, D-02 | **FAIL** 2026-11-11 — owner 60/60 takes QA-clean; `[M]` planted recall 0.60, careful false alarm 0.63, precision 0.49 (vs ≥0.70). Report `S5-pron-owner-2026-11-11T11-51-37.675617+00-00.json`. **Defer phoneme-flag P3**; fluency metrics still OK for MVP |
-| T-011 | Write `docs/research/p0-spike-report.md`; update docs 03/08/05, `config/models.yaml`; go/no-go (owner spikes may stay PENDING) | all P0 | agent | T-005…T-010 | **done** 2026-11-11 — report + models.yaml; **proposed conditional GO**; owner P0 exit approval still required; T-012 unblocked pending that approval |
-| T-012 | Detail P1 LLD (migration 001, WS protocol, module stubs list) via `coach-architecture`; break P1 into tasks via `coach-plan-tasks` | doc 10 | agent | T-011 | blocked |
+| T-011 | Write `docs/research/p0-spike-report.md`; update docs 03/08/05, `config/models.yaml`; go/no-go (owner spikes may stay PENDING) | all P0 | agent | T-005…T-010 | **done** 2026-11-11 — report + models.yaml; **P0 exit approved D-13** |
+| T-012 | Break P1 into task briefs (`coach-plan-tasks`); LLD source = doc 10/09 (no new ADR unless gap) | D-13, doc 10 | agent | T-011 | **done** 2026-11-11 — P1 tasks T-013…T-034 in table below |
 
 ### Brief — T-004 Spike harness
 ```
@@ -194,5 +194,122 @@ Verify:      `uv run pytest tests/spikes/test_gold_gec.py -q` green; `uv run ruf
 Depends on:  T-004          Risks: synthetic text under-represents real learner speech; labelled "v0 synthetic" so owner/own-recording rows can replace it. Labels are agent-written => reviewer spot-check required before S3 results count
 ```
 
-## Phase 1+ (not yet broken down)
-P1 task list is generated at **T-012**. Expected epics: app skeleton & DB · ModelManager · voice loop · conversation engine · analysis pipeline (ASR-B, GEC, classify, fluency) · learner service v1 · review builder · UI in Next.js static export (D-11, ADR-014: setup, onboarding, conversation, review, history, settings) · eval harness · offline/security tests.
+## Phase 1 — Talk & Review
+**Order:** T-013→019 core · T-020→022 live path · T-023→025 analysis (D-13/S2 gating in T-023) · T-026→030 UI · T-031→034 ship/verify. **D-10:** every code task → implementer `composer-2.5` or `composer-2.5-fast`. **File ownership:** `backend/app/main.py`+`core/*` (T-013) then `storage/*` (T-014); `providers/*` (T-015) before `models_mgr/*` (T-016); `api/*` (T-018,T-021); `voice/*`+`conversation/*` (T-020–022); `analysis/*` (T-023–025); `frontend/*` (T-026–030 sequential). Parallel only read-only subagents.
+
+| ID | Task | Req/Decision | Owner | Depends | Status |
+|---|---|---|---|---|---|
+| T-013 | Backend app skeleton: `backend/app/main.py`, `core/{config,logging,errors,clock}`, lifespan stub, `127.0.0.1` bind, offline egress guard hook | NFR-001, D-01, ADR-001 | agent (D-10) | T-012 | todo |
+| T-014 | Storage: Alembic migration **001** (doc 09 P1 tables), SQLAlchemy models, `audio_store.py`, data dir `~/.local/share/english_coach/` | FR-035, ADR-008 | agent (D-10) | T-013 | todo |
+| T-015 | Provider Protocols + adapters porting spikes ASR-A/B, TTS, LLM, VAD (fakes-first tests; no pron provider) | NFR-010, ADR-003/011, D-13 | agent (D-10) | T-014 | todo |
+| T-016 | ModelManager: registry, `acquire`/`release`, live vs analysis RAM profiles per `config/models.yaml` | NFR-005, ADR-005 | agent (D-10) | T-015 | todo |
+| T-017 | Job runner: SQLite queue, retry, resume, `analyze_session` payload checkpoints | doc 08 §4, FR-028 | agent (D-10) | T-014 | todo |
+| T-018 | REST P1: `GET /health`, profile CRUD, session start/end/list, review 404-until-ready, jobs, export/delete scaffolds | doc 10 §5, FR-080–082 | agent (D-10) | T-016, T-017 | todo |
+| T-019 | Learner service v1: `add_observations`, `dispute`, concept mirror load; **no** mastery_state writes (P2) | FR-031, ADR-002 | agent (D-10) | T-014 | todo |
+| T-020 | Voice loop: VAD/PTT policy, turn state machine, persist turn+audio before LLM | FR-010–012, doc 08 §2 | agent (D-10) | T-015, T-016 | todo |
+| T-021 | WebSocket `/ws/session/{id}` frames per doc 10 §6; origin/host check | FR-001, doc 11 | agent (D-10) | T-018, T-020 | todo |
+| T-022 | Conversation engine: Brief builder, ADR-013 history/pre-warm, pipelined sentence→TTS | FR-020, ADR-013 | agent (D-10) | T-021 | todo |
+| T-023 | Analysis stages 1–3: segment, ASR-B, divergence + **false-candidate gate** (port `classify_divergence_filter` + ASR conf gate doc 08 §3.6; **no stage-9 pron**) | FR-012, **D-13**, S2 | agent (D-10) | T-017, T-015 | todo |
+| T-024 | Analysis stages 4–6: GEC corrector→`gec_diff`→type classifier + confirmed tier (reuse spikes) | FR-030, ADR-004 | agent (D-10) | T-023 | todo |
+| T-025 | Analysis stages 7–8,10–11: fluency metrics, vocab basic, persist obs, Review builder (facts-constrained LLM prose) | FR-023, 025, 026 | agent (D-10) | T-024, T-019 | todo |
+| T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | todo |
+| T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10) | T-026 | todo |
+| T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-001, AC-1 | agent (D-10) | T-027, T-022 | todo |
+| T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10) | T-028, T-025 | todo |
+| T-030 | UI Settings/Data: voices, retention, export/delete | FR-045, 082 | agent (D-10) | T-029 | todo |
+| T-031 | `scripts/run` one-command start; wire `scripts/bootstrap`; README run path | NFR-011 | agent (D-10) | T-030 | todo |
+| T-032 | Integration tests: offline socket guard, loopback-only, no repo personal data in tests | NFR-001, doc 11 §4 | agent (D-10) | T-031 | todo |
+| T-033 | P1 eval harness: `scripts/run_evals` — GEC on `owner_reviewed_v1`, S2 fidelity regression gates | NFR-007, doc 12 | agent (D-10) | T-025 | todo |
+| T-034 | P1 exit verify: AC-1/2/3/7 measured; owner-audit checklist; `coach-verify` + docs handoff | AC-1…3,7 | agent+owner | T-032, T-033 | todo |
+
+### Brief — T-013 Backend app skeleton
+```
+T-013 Backend app skeleton
+What:        Create `backend/app/` package with FastAPI factory, typed config loader (`config/app.yaml`), structured logging, error types, and testable lifespan (DB/ModelManager slots empty ok).
+Requirements: NFR-001, NFR-002, FR-035     Decisions/ADRs: D-01, D-10, ADR-001
+Docs to read: doc 07 §5–6, doc 10 §1–2, doc 11 §1, `backend-python.mdc`
+Workflow:    coach-implement; implementer = composer-2.5 (D-10); coach-verify; coach-docs-handoff
+Files:       backend/app/main.py, backend/app/core/{config,logging,errors,clock}.py, backend/tests/unit/test_config.py, pyproject.toml (backend package), config/app.yaml (ports, data_dir)
+Out of scope: providers, DB migrations, frontend, WS
+Validity:    No outbound network in import/app startup except 127.0.0.1 placeholder; pytest uses tmp data dir not ~/.local/share
+Verify:      `uv run pytest backend/tests/unit -q` green; `uv run ruff check backend`; `uv run python -c "from backend.app.main import create_app"`
+Depends on:  T-012     Risks: none
+Done:        importable app, `/health` stub returns offline=true on loopback test client
+```
+
+### Brief — T-014 Storage migration 001
+```
+T-014 Storage migration 001
+What:        Alembic env + migration 001 creating doc 09 P1 tables (no P2 mastery/practice tables); SQLAlchemy models; audio file store under configured data dir.
+Requirements: FR-035, NFR-008     Decisions/ADRs: ADR-008, ADR-010
+Docs to read: doc 09 §2 (P1 DDL), doc 10 §1 storage/, doc 11 (paths)
+Workflow:    coach-implement; implementer = composer-2.5-fast (D-10)
+Files:       backend/app/storage/{db,models,audio_store}.py, backend/app/storage/migrations/001_*.py, alembic.ini, backend/tests/unit/test_models.py
+Out of scope: FTS triggers content sync, P2 tables, learner logic
+Validity:    tests use :memory: or tmp_path; never write owner audio to repo
+Verify:      alembic upgrade head on tmp DB; pytest model round-trips; WAL pragma set
+Depends on:  T-013     Risks: FTS5 availability — gate migration on sqlite compile options
+Done:        empty DB schema matches doc 09 P1 sketch
+```
+
+### Brief — T-015 Provider layer
+```
+T-015 Provider layer
+What:        Implement `providers/base.py` Protocols and production adapters wrapping spikes engines (ASR-A Parakeet path, ASR-B wav2vec2, Kokoro TTS, Ollama LLM, Silero VAD). **No PronunciationProvider** (D-13/S5).
+Requirements: FR-010–012, NFR-010     Decisions/ADRs: ADR-003, D-13, config/models.yaml
+Docs to read: doc 08 §2–3, doc 10 §2, spikes/{asr_engines,tts_engines,ollama_client}.py
+Workflow:    coach-implement; implementer = composer-2.5-fast (D-10)
+Files:       backend/app/providers/*.py, backend/tests/unit/test_providers_fakes.py
+Out of scope: ModelManager loading policy, WS, analysis pipeline
+Validity:    unit tests use fakes only; optional live smoke manual not in CI
+Verify:      pytest providers fakes green; ruff clean; one manual smoke script optional in spikes style
+Depends on:  T-014     Risks: torch group alignment with spikes uv groups
+Done:        Protocol-compliant fakes + real adapter modules importable
+```
+
+### Brief — T-023 Analysis stages 1–3 + S2 gating (D-13)
+```
+T-023 Analysis divergence + false-candidate gate
+What:        Pipeline stages 1–3 with checkpoints: normalise turns, ASR-B pass, divergence candidates via ported `spikes/s2_metrics` + **filter false candidates before any grammar stage**; implement doc 08 §3.6 ASR confidence drop; stage 9 pron **stubbed disabled**.
+Requirements: FR-012, FR-030     Decisions/ADRs: **D-13**, ADR-003, S2 conditional
+Docs to read: doc 08 §3–4 stages 1–3, doc 05 §3.1(d), spikes/s2_metrics.py
+Workflow:    coach-implement; implementer = composer-2.5-fast (D-10)
+Files:       backend/app/analysis/{pipeline,stages/divergence.py,...}, backend/tests/unit/test_divergence_gate.py
+Out of scope: GEC stages (T-024), surfacing UI
+Validity:    run `evals/asr_fidelity` or owner set metrics: false-candidate rate must drop vs raw S2 before merge
+Verify:      unit tests on planted-error fixtures; checkpoint resume test; no phoneme stage imports
+Depends on:  T-017, T-015     Risks: over-filtering hurts planted recall — tune with measured table
+Done:        job payload records filtered vs raw candidate counts per turn
+```
+
+### Brief — T-022 Conversation engine (walking skeleton milestone)
+```
+T-022 Conversation engine
+What:        End-to-end live turn: Brief from profile/plan stub, Ollama stream with stable prefix, sentence chunker, pipelined TTS; wire into voice loop + WS.
+Requirements: FR-020, NFR-004     Decisions/ADRs: ADR-013, D-13 (model qwen3:4b-instruct)
+Docs to read: doc 08 §2, doc 10 §6, spikes/loop.py (reference only)
+Workflow:    coach-implement; implementer = composer-2.5-fast (D-10)
+Files:       backend/app/conversation/{engine,brief,plan}.py, backend/app/voice/{loop,chunker,turn_policy}.py, tests
+Out of scope: real planner, probe injection (P2), analysis
+Validity:    integration test with fakes hits state machine; optional owner smoke records p50
+Verify:      pytest integration fakes; WS test client receives asr+coach+audio sequence
+Depends on:  T-021     Risks: latency regression vs spikes — log metrics per turn
+Done:        simulated session completes ≥3 turns in test harness
+```
+
+### Brief — T-034 Phase 1 exit verification
+```
+T-034 P1 exit verification
+What:        Run coach-verify: AC-1 offline 10-min conversation p50≤6s; AC-2 review ≤10 min; AC-3 dispute persistence; AC-7 security checklist; owner ≥85% confirmed-flag audit over 1 week (owner).
+Requirements: AC-1, AC-2, AC-3, AC-7, NFR-001–009     Decisions/ADRs: D-13, D-04
+Docs to read: doc 04 §4, doc 12 §4, ROADMAP P1 exit
+Workflow:    coach-verify + coach-docs-handoff; code fixes via delegated composer if gaps
+Files:       docs only unless blocking bugs; evals/reports/
+Out of scope: P2 practice, phoneme flags
+Validity:    network disabled during AC-1; label measurements [M] with date
+Verify:      checklist in doc 12; pytest e2e green; docs_check clean
+Depends on:  T-032, T-033, owner week     Risks: AC-1 fail triggers D-04 re-plan talk
+Done:        ROADMAP P1 exit criteria met or gaps logged with owner approval
+```
+
+*(Briefs for T-016–021, T-024–033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*
