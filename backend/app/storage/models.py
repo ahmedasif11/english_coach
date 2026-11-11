@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+from sqlalchemy import (
+    CheckConstraint,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Profile(Base):
+    __tablename__ = "profile"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_profile_single_row"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    display_name: Mapped[str | None] = mapped_column(Text)
+    l1: Mapped[str | None] = mapped_column(Text)
+    target_accent: Mapped[str | None] = mapped_column(Text)
+    goals_json: Mapped[str | None] = mapped_column(Text)
+    interests_json: Mapped[str | None] = mapped_column(Text)
+    self_level: Mapped[str | None] = mapped_column(Text)
+    level_estimate: Mapped[str | None] = mapped_column(Text)
+    available_min_per_day: Mapped[int | None] = mapped_column(Integer)
+    settings_json: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[str | None] = mapped_column(Text)
+
+
+class ProfileFact(Base):
+    __tablename__ = "profile_fact"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str | None] = mapped_column(Text)
+    value: Mapped[str | None] = mapped_column(Text)
+    source_turn_id: Mapped[int | None] = mapped_column(Integer)
+    confidence: Mapped[float | None] = mapped_column(Float)
+    pinned: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    deleted: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    updated_at: Mapped[str | None] = mapped_column(Text)
+
+
+class Session(Base):
+    __tablename__ = "session"
+    __table_args__ = (
+        CheckConstraint(
+            "mode IN ('conversation', 'practice', 'baseline')",
+            name="ck_session_mode",
+        ),
+        CheckConstraint(
+            "status IN ('active', 'ended', 'analyzing', 'analyzed', 'failed')",
+            name="ck_session_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mode: Mapped[str | None] = mapped_column(Text)
+    scenario: Mapped[str | None] = mapped_column(Text)
+    concept_id: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[str | None] = mapped_column(Text)
+    ended_at: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str | None] = mapped_column(Text)
+    plan_json: Mapped[str | None] = mapped_column(Text)
+    brief_json: Mapped[str | None] = mapped_column(Text)
+    metrics_json: Mapped[str | None] = mapped_column(Text)
+    model_info_json: Mapped[str | None] = mapped_column(Text)
+
+
+class Turn(Base):
+    __tablename__ = "turn"
+    __table_args__ = (
+        UniqueConstraint("session_id", "idx", name="uq_turn_session_idx"),
+        CheckConstraint(
+            "speaker IN ('learner', 'coach')",
+            name="ck_turn_speaker",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("session.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    idx: Mapped[int] = mapped_column(Integer, nullable=False)
+    speaker: Mapped[str | None] = mapped_column(Text)
+    text_display: Mapped[str | None] = mapped_column(Text)
+    text_verbatim: Mapped[str | None] = mapped_column(Text)
+    words_json: Mapped[str | None] = mapped_column(Text)
+    started_ms: Mapped[int | None] = mapped_column(Integer)
+    ended_ms: Mapped[int | None] = mapped_column(Integer)
+    audio_path: Mapped[str | None] = mapped_column(Text)
+    asr_info_json: Mapped[str | None] = mapped_column(Text)
+    latency_json: Mapped[str | None] = mapped_column(Text)
+
+
+class Concept(Base):
+    __tablename__ = "concept"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    domain: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text)
+    level: Mapped[str | None] = mapped_column(Text)
+    prereqs_json: Mapped[str | None] = mapped_column(Text)
+    card_version: Mapped[str | None] = mapped_column(Text)
+    reviewed_by_owner: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class Observation(Base):
+    __tablename__ = "observation"
+    __table_args__ = (
+        Index("obs_concept_ts", "concept_id", "ts"),
+        CheckConstraint(
+            "kind IN ('error', 'correct_use', 'avoidance', 'self_repair', 'gap', 'pron')",
+            name="ck_observation_kind",
+        ),
+        CheckConstraint(
+            "context IN ('conversation', 'exercise', 'delayed_probe', 'baseline')",
+            name="ck_observation_context",
+        ),
+        CheckConstraint(
+            "scaffold IN ('S0', 'S1', 'S2', 'S3')",
+            name="ck_observation_scaffold",
+        ),
+        CheckConstraint(
+            "status IN ('confirmed', 'suspected', 'disputed', 'rejected')",
+            name="ck_observation_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ts: Mapped[str | None] = mapped_column(Text)
+    session_id: Mapped[int | None] = mapped_column(Integer)
+    turn_id: Mapped[int | None] = mapped_column(Integer)
+    concept_id: Mapped[str | None] = mapped_column(
+        String,
+        ForeignKey("concept.id"),
+    )
+    kind: Mapped[str | None] = mapped_column(Text)
+    context: Mapped[str | None] = mapped_column(Text)
+    scaffold: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str | None] = mapped_column(Text)
+    confidence: Mapped[float | None] = mapped_column(Float)
+    weight: Mapped[float | None] = mapped_column(Float)
+    span_start: Mapped[int | None] = mapped_column(Integer)
+    span_end: Mapped[int | None] = mapped_column(Integer)
+    original_text: Mapped[str | None] = mapped_column(Text)
+    corrected_text: Mapped[str | None] = mapped_column(Text)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    detail_json: Mapped[str | None] = mapped_column(Text)
+    detector: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    model_name: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str | None] = mapped_column(Text)
+
+
+class Dispute(Base):
+    __tablename__ = "dispute"
+    __table_args__ = (
+        CheckConstraint(
+            "reason IN ('not_an_error', 'did_not_say', 'asr_wrong', 'other')",
+            name="ck_dispute_reason",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    observation_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("observation.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    reason: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    ts: Mapped[str | None] = mapped_column(Text)
+
+
+class Review(Base):
+    __tablename__ = "review"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("session.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    content_json: Mapped[str | None] = mapped_column(Text)
+    generated_at: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    model_name: Mapped[str | None] = mapped_column(Text)
+
+
+class Job(Base):
+    __tablename__ = "job"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('queued', 'running', 'done', 'failed', 'cancelled')",
+            name="ck_job_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    type: Mapped[str | None] = mapped_column(Text)
+    payload_json: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[str | None] = mapped_column(Text)
+    finished_at: Mapped[str | None] = mapped_column(Text)
+
+
+class ModelAsset(Base):
+    __tablename__ = "model_asset"
+
+    name: Mapped[str] = mapped_column(String, primary_key=True)
+    role: Mapped[str | None] = mapped_column(Text)
+    version: Mapped[str | None] = mapped_column(Text)
+    path: Mapped[str | None] = mapped_column(Text)
+    sha256: Mapped[str | None] = mapped_column(Text)
+    licence: Mapped[str | None] = mapped_column(Text)
+    est_rss_mb: Mapped[int | None] = mapped_column(Integer)
+    installed_at: Mapped[str | None] = mapped_column(Text)
+
+
+class AppSetting(Base):
+    __tablename__ = "app_setting"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    value_json: Mapped[str | None] = mapped_column(Text)
+
+
+# turn_fts (FTS5 virtual table) is created only in Alembic migration 001, not in ORM metadata.
