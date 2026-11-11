@@ -7,9 +7,16 @@
 version: "p0.1"
 updated: "2026-11-11"
 
+profiles:
+  live:
+    roles: [asr_a, conversation_llm, tts_coach, vad]
+  analysis:
+    roles: [asr_b, analysis_llm]
+
 roles:
   conversation_llm:
     status: adopted  # S4 blind rating 2026-11-11 (see p0-spike-report)
+    est_rss_mb: 3860  # [M S7] Ollama runner RSS (shared with analysis_llm)
     primary: ollama:qwen3:4b-instruct
     notes: >-
       Owner-approved blind ranks (AI-assisted external chatbot): 8/10 first place,
@@ -25,6 +32,7 @@ roles:
 
   analysis_llm:
     status: adopted  # S3 conditional pass
+    est_rss_mb: 3860  # [M S7] same Ollama runner as conversation_llm (one charge)
     primary: ollama:qwen3:4b-instruct
     fallback_note: qwen3:1.7b not usable for grammar analysis (S3)
     samples_per_sentence: 3
@@ -34,6 +42,7 @@ roles:
 
   asr_a:
     status: leading_candidate  # S2 owner 2026-11-11 conditional pass
+    est_rss_mb: 1240  # [M S1] sherpa Parakeet peak RSS
     primary:
       id: sherpa-parakeet-tdt-0.6b-v2-int8
       notes: "S2 owner filtered surfacing 0.906; false-candidate rate 0.538 (still above 15% bar — needs P1 gating)"
@@ -47,6 +56,7 @@ roles:
 
   asr_b:
     status: adopted
+    est_rss_mb: 1300  # [E] wav2vec2-base-960h in-process (subprocess in T-016b)
     primary:
       id: wav2vec2-base-960h
       hf_id: facebook/wav2vec2-base-960h
@@ -54,6 +64,7 @@ roles:
 
   tts_coach:
     status: adopted
+    est_rss_mb: 600  # [E] Kokoro ONNX resident
     primary:
       id: kokoro-82m-onnx
       default_voice: af_sarah  # GA reference per D-02
@@ -64,6 +75,7 @@ roles:
     notes: "GPL; subprocess only; higher RTF on long text"
 
   vad:
+    est_rss_mb: 50  # [E] Silero VAD ONNX
     id: silero-vad-onnx
     hangover_ms: 700
     min_segment_ms: 400

@@ -65,6 +65,10 @@ def _guarded_create_connection(address: object, *args: object, **kwargs: object)
     return _orig_create_connection(address, *args, **kwargs)  # type: ignore[arg-type]
 
 
+def offline_guard_active() -> bool:
+    return _installed
+
+
 def install_offline_guard() -> None:
     global _installed, _orig_connect, _orig_connect_ex, _orig_create_connection
     if _installed:

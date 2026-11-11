@@ -36,11 +36,19 @@ class SileroVadProvider:
     ) -> None:
         self._models_root = models_root or resolve_models_root()
         self._config = config or default_vad_config()
+        self._backend_injected = backend is not None
         self._backend = backend
         self._tracker = VadSegmentTracker(
             hangover_ms=self._config.hangover_ms,
             min_segment_ms=self._config.min_segment_ms,
         )
+
+    def load(self) -> None:
+        self._ensure_loaded()
+
+    def unload(self) -> None:
+        if not self._backend_injected:
+            self._backend = None
 
     def _ensure_loaded(self) -> _VadBackend:
         if self._backend is not None:

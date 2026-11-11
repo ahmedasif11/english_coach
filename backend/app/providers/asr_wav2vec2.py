@@ -32,6 +32,13 @@ class Wav2Vec2AsrProvider:
         roles = load_models_roles()
         self.name = roles.asr_b_id
 
+    def load(self) -> None:
+        self._ensure_loaded()
+
+    def unload(self) -> None:
+        self._model = None
+        self._processor = None
+
     def _ensure_loaded(self) -> None:
         if self._model is not None:
             return

@@ -32,6 +32,12 @@ class ParakeetAsrProvider:
         roles = load_models_roles()
         self.name = roles.asr_a_id
 
+    def load(self) -> None:
+        self._ensure_loaded()
+
+    def unload(self) -> None:
+        self._recognizer = None
+
     def _ensure_loaded(self) -> None:
         if self._recognizer is not None:
             return

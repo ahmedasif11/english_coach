@@ -28,6 +28,12 @@ class KokoroTtsProvider:
         roles = load_models_roles()
         self._default_voice = default_voice or roles.tts_default_voice
 
+    def load(self) -> None:
+        self._ensure_loaded()
+
+    def unload(self) -> None:
+        self._kokoro = None
+
     def _ensure_loaded(self) -> None:
         if self._kokoro is not None:
             return
