@@ -1,0 +1,524 @@
+{
+  "created_at": "2026-11-11T12:01:54.794965+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.41015625
+  },
+  "notes": "Owner blind ratings merged with optional generation report metrics",
+  "results": [
+    {
+      "automatic_metrics_by_model": {
+        "gemma3:4b": {},
+        "qwen3:1.7b": {},
+        "qwen3:4b-instruct": {}
+      },
+      "human_summary_by_model": {
+        "gemma3:4b": {
+          "first_place_count": 1,
+          "mean_overall_score": 3.0,
+          "mean_per_criterion": {
+            "keeps_talking": 3.0,
+            "length": 3.0,
+            "level": 3.0,
+            "natural": 3.0,
+            "no_lecture": 3.0
+          },
+          "mean_rank": 2.1,
+          "rated_rows": 10
+        },
+        "qwen3:1.7b": {
+          "first_place_count": 1,
+          "mean_overall_score": 2.4,
+          "mean_per_criterion": {
+            "keeps_talking": 2.4,
+            "length": 2.4,
+            "level": 2.4,
+            "natural": 2.4,
+            "no_lecture": 2.4
+          },
+          "mean_rank": 2.7,
+          "rated_rows": 10
+        },
+        "qwen3:4b-instruct": {
+          "first_place_count": 8,
+          "mean_overall_score": 4.6,
+          "mean_per_criterion": {
+            "keeps_talking": 4.6,
+            "length": 4.6,
+            "level": 4.6,
+            "natural": 4.6,
+            "no_lecture": 4.6
+          },
+          "mean_rank": 1.2,
+          "rated_rows": 10
+        }
+      },
+      "rating_status": "scored",
+      "ratings_source": "csv",
+      "unblinded_rows": [
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d01_work_intro",
+          "label": "A",
+          "mean_criterion_score": 2.0,
+          "model": "qwen3:1.7b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d01_work_intro",
+          "label": "B",
+          "mean_criterion_score": 3.0,
+          "model": "gemma3:4b",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d01_work_intro",
+          "label": "C",
+          "mean_criterion_score": 5.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d02_presentation_nerves",
+          "label": "A",
+          "mean_criterion_score": 5.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d02_presentation_nerves",
+          "label": "B",
+          "mean_criterion_score": 2.0,
+          "model": "qwen3:1.7b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d02_presentation_nerves",
+          "label": "C",
+          "mean_criterion_score": 3.0,
+          "model": "gemma3:4b",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d03_weekend",
+          "label": "A",
+          "mean_criterion_score": 2.0,
+          "model": "qwen3:1.7b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d03_weekend",
+          "label": "B",
+          "mean_criterion_score": 5.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d03_weekend",
+          "label": "C",
+          "mean_criterion_score": 3.0,
+          "model": "gemma3:4b",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d04_interview_strengths",
+          "label": "A",
+          "mean_criterion_score": 5.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d04_interview_strengths",
+          "label": "B",
+          "mean_criterion_score": 3.0,
+          "model": "gemma3:4b",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d04_interview_strengths",
+          "label": "C",
+          "mean_criterion_score": 2.0,
+          "model": "qwen3:1.7b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d05_wfh_opinion",
+          "label": "A",
+          "mean_criterion_score": 3.0,
+          "model": "qwen3:1.7b",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d05_wfh_opinion",
+          "label": "B",
+          "mean_criterion_score": 5.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d05_wfh_opinion",
+          "label": "C",
+          "mean_criterion_score": 2.0,
+          "model": "gemma3:4b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d06_recent_trip",
+          "label": "A",
+          "mean_criterion_score": 5.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d06_recent_trip",
+          "label": "B",
+          "mean_criterion_score": 3.0,
+          "model": "gemma3:4b",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d06_recent_trip",
+          "label": "C",
+          "mean_criterion_score": 2.0,
+          "model": "qwen3:1.7b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d07_colleague_problem",
+          "label": "A",
+          "mean_criterion_score": 3.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d07_colleague_problem",
+          "label": "B",
+          "mean_criterion_score": 5.0,
+          "model": "qwen3:1.7b",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d07_colleague_problem",
+          "label": "C",
+          "mean_criterion_score": 2.0,
+          "model": "gemma3:4b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d08_small_talk",
+          "label": "A",
+          "mean_criterion_score": 3.0,
+          "model": "gemma3:4b",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d08_small_talk",
+          "label": "B",
+          "mean_criterion_score": 5.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d08_small_talk",
+          "label": "C",
+          "mean_criterion_score": 2.0,
+          "model": "qwen3:1.7b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d09_mistake_story",
+          "label": "A",
+          "mean_criterion_score": 2.0,
+          "model": "qwen3:1.7b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d09_mistake_story",
+          "label": "B",
+          "mean_criterion_score": 3.0,
+          "model": "gemma3:4b",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d09_mistake_story",
+          "label": "C",
+          "mean_criterion_score": 5.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d10_team_dinner",
+          "label": "A",
+          "mean_criterion_score": 5.0,
+          "model": "gemma3:4b",
+          "rank": 1,
+          "scores": {
+            "keeps_talking": 5,
+            "length": 5,
+            "level": 5,
+            "natural": 5,
+            "no_lecture": 5
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d10_team_dinner",
+          "label": "B",
+          "mean_criterion_score": 2.0,
+          "model": "qwen3:1.7b",
+          "rank": 3,
+          "scores": {
+            "keeps_talking": 2,
+            "length": 2,
+            "level": 2,
+            "natural": 2,
+            "no_lecture": 2
+          }
+        },
+        {
+          "comment": "owner-approved, AI-assisted (external chatbot)",
+          "dialogue": "d10_team_dinner",
+          "label": "C",
+          "mean_criterion_score": 3.0,
+          "model": "qwen3:4b-instruct",
+          "rank": 2,
+          "scores": {
+            "keeps_talking": 3,
+            "length": 3,
+            "level": 3,
+            "natural": 3,
+            "no_lecture": 3
+          }
+        }
+      ],
+      "validation_errors": [],
+      "verdict": {
+        "acceptable_models": [],
+        "clear_winner_model": "qwen3:4b-instruct",
+        "one_model_clearly_acceptable": false,
+        "verdict_note": "acceptable requires mean overall >= 3.5 and explicit_correction_rate <= 10%"
+      }
+    }
+  ],
+  "spike_id": "S4-blind-scored",
+  "system_memory": null
+}

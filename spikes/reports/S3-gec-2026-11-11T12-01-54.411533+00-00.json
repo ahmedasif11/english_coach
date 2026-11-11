@@ -1,0 +1,1162 @@
+{
+  "created_at": "2026-11-11T12:01:54.411533+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.41015625
+  },
+  "notes": "T-007f offline recompute; zero-width overlap + encoding reclass; no LLM",
+  "results": [
+    {
+      "classifier_mode": "type_only",
+      "confidence_threshold_sweep_pass1": {
+        "0.5": {
+          "f1": null,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "fn": 96,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 23,
+          "n_correct": 31,
+          "n_incorrect": 96,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 54,
+          "tp": 0
+        },
+        "0.7": {
+          "f1": null,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "fn": 96,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 23,
+          "n_correct": 31,
+          "n_incorrect": 96,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 54,
+          "tp": 0
+        },
+        "0.9": {
+          "f1": null,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "fn": 96,
+          "fp": 0,
+          "fp_on_acceptable": 0,
+          "fp_on_correct": 0,
+          "n_acceptable": 23,
+          "n_correct": 31,
+          "n_incorrect": 96,
+          "precision": null,
+          "recall": 0.0,
+          "tn": 54,
+          "tp": 0
+        }
+      },
+      "corrector_only_metrics": {
+        "category_all_tiers": {
+          "accuracy": 0.02702702702702703,
+          "by_category": {
+            "M:DET": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 9
+            },
+            "M:PREP": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 5
+            },
+            "M:VERB": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 1
+            },
+            "R:ADJ/ADV": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 4
+            },
+            "R:DET": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 7
+            },
+            "R:NOUN:NUM": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 6
+            },
+            "R:OTHER": {
+              "accuracy": 1.0,
+              "correct": 2,
+              "total": 2
+            },
+            "R:PREP": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 6
+            },
+            "R:VERB:FORM": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 4
+            },
+            "R:VERB:SVA": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 10
+            },
+            "R:VERB:TENSE": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 9
+            },
+            "R:WO": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 3
+            },
+            "U:DET": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 5
+            },
+            "U:PREP": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 3
+            }
+          },
+          "matched_edits": 74
+        },
+        "category_confirmed_tier": {
+          "accuracy": 0.0273972602739726,
+          "by_category": {
+            "M:DET": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 9
+            },
+            "M:PREP": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 5
+            },
+            "M:VERB": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 1
+            },
+            "R:ADJ/ADV": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 4
+            },
+            "R:DET": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 6
+            },
+            "R:NOUN:NUM": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 6
+            },
+            "R:OTHER": {
+              "accuracy": 1.0,
+              "correct": 2,
+              "total": 2
+            },
+            "R:PREP": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 6
+            },
+            "R:VERB:FORM": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 4
+            },
+            "R:VERB:SVA": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 10
+            },
+            "R:VERB:TENSE": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 9
+            },
+            "R:WO": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 3
+            },
+            "U:DET": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 5
+            },
+            "U:PREP": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 3
+            }
+          },
+          "matched_edits": 73
+        },
+        "corrected_sentence_exact": {
+          "applied_equals_gold_rate_on_guards": 0.0,
+          "exact_match_rate_incorrect": 0.59375,
+          "guard_applied_equals_gold": 0,
+          "guard_sentences_with_confirmed_edit": 4,
+          "incorrect_exact_match": 57,
+          "incorrect_total": 96
+        },
+        "edit_lenient_all_tiers": {
+          "f1": 0.02197802197802198,
+          "fn": 94,
+          "fp": 84,
+          "precision": 0.023255813953488372,
+          "recall": 0.020833333333333332,
+          "tp": 2
+        },
+        "edit_lenient_confirmed_tier": {
+          "f1": 0.022346368715083796,
+          "fn": 94,
+          "fp": 81,
+          "precision": 0.024096385542168676,
+          "recall": 0.020833333333333332,
+          "tp": 2
+        },
+        "edit_strict_all_tiers": {
+          "f1": 0.8131868131868132,
+          "fn": 22,
+          "fp": 12,
+          "precision": 0.8604651162790697,
+          "recall": 0.7708333333333334,
+          "tp": 74
+        },
+        "edit_strict_confirmed_tier": {
+          "f1": 0.8156424581005586,
+          "fn": 23,
+          "fp": 10,
+          "precision": 0.8795180722891566,
+          "recall": 0.7604166666666666,
+          "tp": 73
+        },
+        "sentence_all_tiers": {
+          "f1": 0.918918918918919,
+          "false_positive_rate_acceptable": 0.17391304347826086,
+          "false_positive_rate_correct": 0.0,
+          "fn": 11,
+          "fp": 4,
+          "fp_on_acceptable": 4,
+          "fp_on_correct": 0,
+          "n_acceptable": 23,
+          "n_correct": 31,
+          "n_incorrect": 96,
+          "precision": 0.9550561797752809,
+          "recall": 0.8854166666666666,
+          "tn": 50,
+          "tp": 85
+        },
+        "sentence_confirmed_tier": {
+          "f1": 0.907103825136612,
+          "false_positive_rate_acceptable": 0.17391304347826086,
+          "false_positive_rate_correct": 0.0,
+          "fn": 13,
+          "fp": 4,
+          "fp_on_acceptable": 4,
+          "fp_on_correct": 0,
+          "n_acceptable": 23,
+          "n_correct": 31,
+          "n_incorrect": 96,
+          "precision": 0.9540229885057471,
+          "recall": 0.8645833333333334,
+          "tn": 50,
+          "tp": 83
+        }
+      },
+      "error_analysis": {
+        "category_confusion_pairs": [],
+        "confirmed_tier_false_positives": [
+          {
+            "category": "U:PREP",
+            "confidence": 0.99,
+            "id": "gec_064",
+            "label": "acceptable",
+            "original": "into",
+            "replacement": "",
+            "text": "They entered into the room without knocking on the door."
+          },
+          {
+            "category": "M:PREP",
+            "confidence": 0.95,
+            "id": "gec_065",
+            "label": "acceptable",
+            "original": "",
+            "replacement": "from",
+            "text": "I graduated university last year and found work quickly."
+          },
+          {
+            "category": "R:ADJ/ADV",
+            "confidence": 0.98,
+            "id": "gec_a03",
+            "label": "acceptable",
+            "original": "gray",
+            "replacement": "grey",
+            "text": "I prefer colour over gray when I paint the bedroom walls."
+          },
+          {
+            "category": "R:ADJ/ADV",
+            "confidence": 0.95,
+            "id": "gec_a14",
+            "label": "acceptable",
+            "original": "tomorrow morning easily.",
+            "replacement": "easily tomorrow morning.",
+            "text": "No worries, we can sort it out tomorrow morning easily."
+          }
+        ],
+        "false_positives_correct_acceptable": [
+          {
+            "edits": [
+              {
+                "category": "U:PREP",
+                "confidence": 0.99,
+                "original": "into",
+                "replacement": "",
+                "tier": "confirmed"
+              },
+              {
+                "category": "R:VERB:FORM",
+                "confidence": 0.95,
+                "original": "entered",
+                "replacement": "walked",
+                "tier": "suspected"
+              }
+            ],
+            "id": "gec_064",
+            "label": "acceptable",
+            "text": "They entered into the room without knocking on the door."
+          },
+          {
+            "edits": [
+              {
+                "category": "M:PREP",
+                "confidence": 0.95,
+                "original": "",
+                "replacement": "from",
+                "tier": "confirmed"
+              }
+            ],
+            "id": "gec_065",
+            "label": "acceptable",
+            "text": "I graduated university last year and found work quickly."
+          },
+          {
+            "edits": [
+              {
+                "category": "R:ADJ/ADV",
+                "confidence": 0.98,
+                "original": "gray",
+                "replacement": "grey",
+                "tier": "confirmed"
+              }
+            ],
+            "id": "gec_a03",
+            "label": "acceptable",
+            "text": "I prefer colour over gray when I paint the bedroom walls."
+          },
+          {
+            "edits": [
+              {
+                "category": "R:ADJ/ADV",
+                "confidence": 0.95,
+                "original": "tomorrow morning easily.",
+                "replacement": "easily tomorrow morning.",
+                "tier": "confirmed"
+              }
+            ],
+            "id": "gec_a14",
+            "label": "acceptable",
+            "text": "No worries, we can sort it out tomorrow morning easily."
+          }
+        ],
+        "suspected_gold_label_errors": [
+          {
+            "canonical_pairs": [
+              [
+                "think",
+                "thinking"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "was think",
+                "was thinking"
+              ]
+            ],
+            "id": "gec_008",
+            "text": "I was think about your idea all morning today."
+          },
+          {
+            "canonical_pairs": [
+              [
+                "me was",
+                "i were"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "me",
+                "i"
+              ],
+              [
+                "was",
+                "were"
+              ]
+            ],
+            "id": "gec_015",
+            "text": "My friend and me was late for the grammar class."
+          },
+          {
+            "canonical_pairs": [
+              [
+                "",
+                "a"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "bought new",
+                "bought a new"
+              ]
+            ],
+            "id": "gec_023",
+            "text": "I bought new phone because my old one broke."
+          },
+          {
+            "canonical_pairs": [
+              [
+                "",
+                "the"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "me salt",
+                "me the salt"
+              ]
+            ],
+            "id": "gec_024",
+            "text": "Can you pass me salt from the kitchen table please?"
+          },
+          {
+            "canonical_pairs": [
+              [
+                "",
+                "the"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "is best",
+                "is the best"
+              ]
+            ],
+            "id": "gec_025",
+            "text": "He is best student in our spoken English class."
+          },
+          {
+            "canonical_pairs": [
+              [
+                "",
+                "the"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "to park",
+                "to the park"
+              ]
+            ],
+            "id": "gec_026",
+            "text": "We went to park near our house after school."
+          },
+          {
+            "canonical_pairs": [
+              [
+                "",
+                "a"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "become doctor",
+                "become a doctor"
+              ]
+            ],
+            "id": "gec_027",
+            "text": "She wants to become doctor like her older brother."
+          },
+          {
+            "canonical_pairs": [
+              [
+                "",
+                "an"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "saw interesting",
+                "saw an interesting"
+              ]
+            ],
+            "id": "gec_028",
+            "text": "I saw interesting movie about life in another country."
+          },
+          {
+            "canonical_pairs": [
+              [
+                "",
+                "the"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "close window",
+                "close the window"
+              ]
+            ],
+            "id": "gec_029",
+            "text": "Please close window because it is quite cold tonight."
+          },
+          {
+            "canonical_pairs": [
+              [
+                "",
+                "the"
+              ]
+            ],
+            "hand_pairs": [
+              [
+                "in same",
+                "in the same"
+              ]
+            ],
+            "id": "gec_030",
+            "text": "They live in same building as my cousin and me."
+          }
+        ],
+        "top_confirmed_false_positive_edits": [
+          {
+            "category": "U:PREP",
+            "confidence": 0.99,
+            "gold": "They entered into the room without knocking on the door.",
+            "id": "gec_064",
+            "predicted_edit": "'into' -> ''",
+            "text": "They entered into the room without knocking on the door."
+          },
+          {
+            "category": "R:ADJ/ADV",
+            "confidence": 0.98,
+            "gold": "I prefer colour over gray when I paint the bedroom walls.",
+            "id": "gec_a03",
+            "predicted_edit": "'gray' -> 'grey'",
+            "text": "I prefer colour over gray when I paint the bedroom walls."
+          },
+          {
+            "category": "M:PREP",
+            "confidence": 0.95,
+            "gold": "I graduated university last year and found work quickly.",
+            "id": "gec_065",
+            "predicted_edit": "'' -> 'from'",
+            "text": "I graduated university last year and found work quickly."
+          },
+          {
+            "category": "R:ADJ/ADV",
+            "confidence": 0.95,
+            "gold": "No worries, we can sort it out tomorrow morning easily.",
+            "id": "gec_a14",
+            "predicted_edit": "'tomorrow morning easily.' -> 'easily tomorrow morning.'",
+            "text": "No worries, we can sort it out tomorrow morning easily."
+          }
+        ],
+        "top_missed_gold_edits": [
+          {
+            "category": "M:VERB",
+            "examples": [
+              {
+                "category": "M:VERB",
+                "id": "gec_086",
+                "original": "",
+                "replacement": "is",
+                "text": "She going to visit her aunt in Manchester next weekend."
+              },
+              {
+                "category": "M:VERB",
+                "id": "gec_087",
+                "original": "",
+                "replacement": "am",
+                "text": "I not sure about the answer to that grammar question."
+              },
+              {
+                "category": "M:VERB",
+                "id": "gec_090",
+                "original": "",
+                "replacement": "are",
+                "text": "We looking forward to meeting you at the conference hall."
+              }
+            ],
+            "missed_count": 6
+          },
+          {
+            "category": "R:WO",
+            "examples": [
+              {
+                "category": "R:WO",
+                "id": "gec_077",
+                "original": "Always I am",
+                "replacement": "I am always",
+                "text": "Always I am tired after a long day at the office."
+              },
+              {
+                "category": "R:WO",
+                "id": "gec_078",
+                "original": "Never I have",
+                "replacement": "I have never",
+                "text": "Never I have seen such a crowded train before today."
+              },
+              {
+                "category": "R:WO",
+                "id": "gec_079",
+                "original": "car red",
+                "replacement": "red car",
+                "text": "The car red belongs to my neighbour across the street."
+              }
+            ],
+            "missed_count": 4
+          },
+          {
+            "category": "R:VERB:TENSE",
+            "examples": [
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_003",
+                "original": "live",
+                "replacement": "have lived",
+                "text": "I live in this flat since two thousand nineteen."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_007",
+                "original": "is work",
+                "replacement": "has been working",
+                "text": "She is work in a hospital for five years now."
+              },
+              {
+                "category": "R:VERB:TENSE",
+                "id": "gec_009",
+                "original": "arrive",
+                "replacement": "arrived",
+                "text": "They already ate when we arrive at the caf\u00e9."
+              }
+            ],
+            "missed_count": 3
+          },
+          {
+            "category": "M:DET",
+            "examples": [
+              {
+                "category": "M:DET",
+                "id": "gec_024",
+                "original": "",
+                "replacement": "the",
+                "text": "Can you pass me salt from the kitchen table please?"
+              },
+              {
+                "category": "M:DET",
+                "id": "gec_032",
+                "original": "",
+                "replacement": "a great time at a",
+                "text": "We had great time at wedding last Saturday evening."
+              }
+            ],
+            "missed_count": 2
+          },
+          {
+            "category": "U:DET",
+            "examples": [
+              {
+                "category": "U:DET",
+                "id": "gec_038",
+                "original": "the books about history in",
+                "replacement": "books about history in my",
+                "text": "I enjoy reading the books about history in free time."
+              },
+              {
+                "category": "U:DET",
+                "id": "gec_042",
+                "original": "the",
+                "replacement": "",
+                "text": "I prefer the tea with a little milk and sugar."
+              }
+            ],
+            "missed_count": 2
+          },
+          {
+            "category": "R:PREP",
+            "examples": [
+              {
+                "category": "R:PREP",
+                "id": "gec_053",
+                "original": "in",
+                "replacement": "at",
+                "text": "He is good in maths but weak in speaking English."
+              },
+              {
+                "category": "R:PREP",
+                "id": "gec_054",
+                "original": "am afraid from",
+                "replacement": "have been afraid of",
+                "text": "I am afraid from dogs since I was bitten once."
+              }
+            ],
+            "missed_count": 2
+          },
+          {
+            "category": "R:DET",
+            "examples": [
+              {
+                "category": "R:DET",
+                "id": "gec_049",
+                "original": "a",
+                "replacement": "an",
+                "text": "It was a honour to meet your family last night."
+              }
+            ],
+            "missed_count": 1
+          },
+          {
+            "category": "R:NOUN:NUM",
+            "examples": [
+              {
+                "category": "R:NOUN:NUM",
+                "id": "gec_070",
+                "original": "were many furnitures",
+                "replacement": "was a lot of furniture",
+                "text": "There were many furnitures in the empty old rented flat."
+              }
+            ],
+            "missed_count": 1
+          },
+          {
+            "category": "R:OTHER",
+            "examples": [
+              {
+                "category": "R:OTHER",
+                "id": "gec_088",
+                "original": "borrow",
+                "replacement": "lend",
+                "text": "Can you borrow me ten pounds until my salary arrives tomorrow?"
+              }
+            ],
+            "missed_count": 1
+          }
+        ]
+      },
+      "gold_span_mismatch_analysis": {
+        "encoding_only_count": 51,
+        "encoding_only_ids": [
+          "gec_008",
+          "gec_015",
+          "gec_023",
+          "gec_024",
+          "gec_025",
+          "gec_026",
+          "gec_027",
+          "gec_028",
+          "gec_029",
+          "gec_030",
+          "gec_031",
+          "gec_034",
+          "gec_035",
+          "gec_037",
+          "gec_038",
+          "gec_039",
+          "gec_040",
+          "gec_041",
+          "gec_042",
+          "gec_043",
+          "gec_044",
+          "gec_045",
+          "gec_046",
+          "gec_047",
+          "gec_048",
+          "gec_049",
+          "gec_053",
+          "gec_054",
+          "gec_056",
+          "gec_058",
+          "gec_059",
+          "gec_060",
+          "gec_061",
+          "gec_062",
+          "gec_063",
+          "gec_066",
+          "gec_067",
+          "gec_068",
+          "gec_073",
+          "gec_081",
+          "gec_082",
+          "gec_083",
+          "gec_084",
+          "gec_086",
+          "gec_087",
+          "gec_089",
+          "gec_090",
+          "gec_091",
+          "gec_092",
+          "gec_093",
+          "gec_096"
+        ],
+        "genuine_count": 1,
+        "genuine_label_problem_ids": [
+          "gec_032"
+        ],
+        "genuine_reasons": {
+          "gec_032": "canonical diff does not reproduce gold corrected"
+        },
+        "span_mismatch_count": 52
+      },
+      "host_context": {
+        "load_avg_1m": 0.88427734375,
+        "mem_available_mb": 7152.25,
+        "swap_used_mb": 0.91015625
+      },
+      "invalid_output": {
+        "category_errors": 0,
+        "classifier_calls": 0,
+        "corrector_calls": 0,
+        "dialect_demoted": 0,
+        "json_error_rate": 0.0,
+        "json_errors": 0,
+        "no_error_dropped": 0,
+        "schema_error_rate": 0.0,
+        "schema_errors": 0,
+        "style_dropped": 0,
+        "total_llm_calls": 0,
+        "unchanged_corrected": 0,
+        "veto_dropped": 0
+      },
+      "metrics": {
+        "category_all_tiers": {
+          "accuracy": 0.8378378378378378,
+          "by_category": {
+            "M:DET": {
+              "accuracy": 1.0,
+              "correct": 9,
+              "total": 9
+            },
+            "M:PREP": {
+              "accuracy": 1.0,
+              "correct": 5,
+              "total": 5
+            },
+            "M:VERB": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 1
+            },
+            "R:ADJ/ADV": {
+              "accuracy": 0.75,
+              "correct": 3,
+              "total": 4
+            },
+            "R:DET": {
+              "accuracy": 1.0,
+              "correct": 7,
+              "total": 7
+            },
+            "R:NOUN:NUM": {
+              "accuracy": 0.6666666666666666,
+              "correct": 4,
+              "total": 6
+            },
+            "R:OTHER": {
+              "accuracy": 0.5,
+              "correct": 1,
+              "total": 2
+            },
+            "R:PREP": {
+              "accuracy": 0.8333333333333334,
+              "correct": 5,
+              "total": 6
+            },
+            "R:VERB:FORM": {
+              "accuracy": 0.75,
+              "correct": 3,
+              "total": 4
+            },
+            "R:VERB:SVA": {
+              "accuracy": 0.9,
+              "correct": 9,
+              "total": 10
+            },
+            "R:VERB:TENSE": {
+              "accuracy": 0.7777777777777778,
+              "correct": 7,
+              "total": 9
+            },
+            "R:WO": {
+              "accuracy": 0.3333333333333333,
+              "correct": 1,
+              "total": 3
+            },
+            "U:DET": {
+              "accuracy": 1.0,
+              "correct": 5,
+              "total": 5
+            },
+            "U:PREP": {
+              "accuracy": 1.0,
+              "correct": 3,
+              "total": 3
+            }
+          },
+          "matched_edits": 74
+        },
+        "category_confirmed_tier": {
+          "accuracy": 0.8356164383561644,
+          "by_category": {
+            "M:DET": {
+              "accuracy": 1.0,
+              "correct": 9,
+              "total": 9
+            },
+            "M:PREP": {
+              "accuracy": 1.0,
+              "correct": 5,
+              "total": 5
+            },
+            "M:VERB": {
+              "accuracy": 0.0,
+              "correct": 0,
+              "total": 1
+            },
+            "R:ADJ/ADV": {
+              "accuracy": 0.75,
+              "correct": 3,
+              "total": 4
+            },
+            "R:DET": {
+              "accuracy": 1.0,
+              "correct": 6,
+              "total": 6
+            },
+            "R:NOUN:NUM": {
+              "accuracy": 0.6666666666666666,
+              "correct": 4,
+              "total": 6
+            },
+            "R:OTHER": {
+              "accuracy": 0.5,
+              "correct": 1,
+              "total": 2
+            },
+            "R:PREP": {
+              "accuracy": 0.8333333333333334,
+              "correct": 5,
+              "total": 6
+            },
+            "R:VERB:FORM": {
+              "accuracy": 0.75,
+              "correct": 3,
+              "total": 4
+            },
+            "R:VERB:SVA": {
+              "accuracy": 0.9,
+              "correct": 9,
+              "total": 10
+            },
+            "R:VERB:TENSE": {
+              "accuracy": 0.7777777777777778,
+              "correct": 7,
+              "total": 9
+            },
+            "R:WO": {
+              "accuracy": 0.3333333333333333,
+              "correct": 1,
+              "total": 3
+            },
+            "U:DET": {
+              "accuracy": 1.0,
+              "correct": 5,
+              "total": 5
+            },
+            "U:PREP": {
+              "accuracy": 1.0,
+              "correct": 3,
+              "total": 3
+            }
+          },
+          "matched_edits": 73
+        },
+        "corrected_sentence_exact": {
+          "applied_equals_gold_rate_on_guards": 0.0,
+          "exact_match_rate_incorrect": 0.59375,
+          "guard_applied_equals_gold": 0,
+          "guard_sentences_with_confirmed_edit": 4,
+          "incorrect_exact_match": 57,
+          "incorrect_total": 96
+        },
+        "edit_lenient_all_tiers": {
+          "f1": 0.7912087912087912,
+          "fn": 24,
+          "fp": 14,
+          "precision": 0.8372093023255814,
+          "recall": 0.75,
+          "tp": 72
+        },
+        "edit_lenient_confirmed_tier": {
+          "f1": 0.7821229050279329,
+          "fn": 26,
+          "fp": 13,
+          "precision": 0.8433734939759037,
+          "recall": 0.7291666666666666,
+          "tp": 70
+        },
+        "edit_strict_all_tiers": {
+          "f1": 0.8131868131868132,
+          "fn": 22,
+          "fp": 12,
+          "precision": 0.8604651162790697,
+          "recall": 0.7708333333333334,
+          "tp": 74
+        },
+        "edit_strict_confirmed_tier": {
+          "f1": 0.8156424581005586,
+          "fn": 23,
+          "fp": 10,
+          "precision": 0.8795180722891566,
+          "recall": 0.7604166666666666,
+          "tp": 73
+        },
+        "sentence_all_tiers": {
+          "f1": 0.918918918918919,
+          "false_positive_rate_acceptable": 0.17391304347826086,
+          "false_positive_rate_correct": 0.0,
+          "fn": 11,
+          "fp": 4,
+          "fp_on_acceptable": 4,
+          "fp_on_correct": 0,
+          "n_acceptable": 23,
+          "n_correct": 31,
+          "n_incorrect": 96,
+          "precision": 0.9550561797752809,
+          "recall": 0.8854166666666666,
+          "tn": 50,
+          "tp": 85
+        },
+        "sentence_confirmed_tier": {
+          "f1": 0.907103825136612,
+          "false_positive_rate_acceptable": 0.17391304347826086,
+          "false_positive_rate_correct": 0.0,
+          "fn": 13,
+          "fp": 4,
+          "fp_on_acceptable": 4,
+          "fp_on_correct": 0,
+          "n_acceptable": 23,
+          "n_correct": 31,
+          "n_incorrect": 96,
+          "precision": 0.9540229885057471,
+          "recall": 0.8645833333333334,
+          "tn": 50,
+          "tp": 83
+        }
+      },
+      "model": "qwen3:4b-instruct",
+      "pipeline": "corrector",
+      "recompute": {
+        "dialect_allowlist_phrases": [
+          "different to",
+          "in hospital",
+          "on the underground",
+          "at the weekend",
+          "stood in the queue",
+          "maths",
+          "learnt",
+          "amongst",
+          "kinda",
+          "gonna",
+          "No worries"
+        ],
+        "dialect_demotions": 0,
+        "llm_calls": 0,
+        "source_checkpoint": "spikes/out/gec_eval_checkpoint-t007d-qwen3_4b-instruct.json"
+      },
+      "sample_specs": [
+        [
+          0.0,
+          42
+        ],
+        [
+          0.5,
+          43
+        ],
+        [
+          0.5,
+          44
+        ]
+      ],
+      "t007_comparison": {
+        "T-007b": {
+          "category_confirmed_accuracy": 0.0,
+          "edit_strict_confirmed_precision": 0.1,
+          "edit_strict_confirmed_recall": 0.12,
+          "false_positive_rate_acceptable": 0.3,
+          "false_positive_rate_correct": 0.0,
+          "sentence_confirmed_precision": 0.937,
+          "sentence_confirmed_recall": 0.89
+        },
+        "T-007c": {
+          "category_confirmed_accuracy": 0.0588,
+          "corrector_only_sentence_recall": 0.85,
+          "edit_strict_confirmed_precision": 1.0,
+          "edit_strict_confirmed_recall": 0.17,
+          "false_positive_rate_acceptable": 0.0,
+          "false_positive_rate_correct": 0.0,
+          "sentence_confirmed_precision": 1.0,
+          "sentence_confirmed_recall": 0.17
+        }
+      },
+      "t007b_sentence_baseline": null,
+      "t007d_baseline": {
+        "category_confirmed_accuracy": 0.78,
+        "dialect_demoted": 34,
+        "edit_strict_confirmed_precision": 0.804,
+        "edit_strict_confirmed_recall": 0.41,
+        "false_positive_rate_acceptable": 0.1,
+        "false_positive_rate_correct": 0.0,
+        "sentence_confirmed_precision": 0.962,
+        "sentence_confirmed_recall": 0.51
+      },
+      "wall_clock_s": 0.0
+    }
+  ],
+  "spike_id": "S3-gec",
+  "system_memory": {
+    "available_mb_start": 7152.25,
+    "swap_used_mb_start": 0.91015625
+  }
+}
