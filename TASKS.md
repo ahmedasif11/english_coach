@@ -202,14 +202,15 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-013 | Backend app skeleton: `backend/app/main.py`, `core/{config,logging,errors,clock}`, lifespan stub, `127.0.0.1` bind, offline egress guard hook | NFR-001, D-01, ADR-001, ADR-015 | agent (D-10) | T-012 | **done** 2026-11-11 — `create_app`, `/api/health` (REST under `/api` per doc 10 §5), guard in `core/offline.py`; 13 backend unit tests |
 | T-014 | Storage: Alembic migration **001** (doc 09 P1 tables), SQLAlchemy models, `audio_store.py`, data dir `~/.local/share/english_coach/` | FR-035, ADR-008 | agent (D-10) | T-013 | **done** 2026-11-11 — 11 doc 09 P1 tables + FTS5-gated `turn_fts`; DB `app.sqlite` (doc 09 §3); WAL/FK pragmas per connection; not yet wired into lifespan; 14 storage tests |
 | T-015 | Provider Protocols + adapters porting spikes ASR-A/B, TTS, LLM, VAD (fakes-first tests; no pron provider) | NFR-010, ADR-003/011, D-13 | agent (D-10) | T-014 | done |
-| T-016 | ModelManager: registry, `acquire`/`release`, live vs analysis RAM profiles per `config/models.yaml` | NFR-005, ADR-005 | agent (D-10) | T-015 | todo |
+| T-016 | ModelManager: registry, `acquire`/`release`, live vs analysis RAM profiles per `config/models.yaml` (in-process models) | NFR-005, ADR-005 | agent (D-10) | T-015 | todo |
+| T-016b | ModelManager subprocess worker for ASR-B (wav2vec2/torch, analysis-only); crash/timeout handling | NFR-005, NFR-006, ADR-005 | agent (D-10) | T-016 | todo |
 | T-017 | Job runner: SQLite queue, retry, resume, `analyze_session` payload checkpoints | doc 08 §4, FR-028 | agent (D-10) | T-014 | todo |
 | T-018 | REST P1: `GET /health`, profile CRUD, session start/end/list, review 404-until-ready, jobs, export/delete scaffolds | doc 10 §5, FR-080–082 | agent (D-10) | T-016, T-017 | todo |
 | T-019 | Learner service v1: `add_observations`, `dispute`, concept mirror load; **no** mastery_state writes (P2) | FR-031, ADR-002 | agent (D-10) | T-014 | todo |
 | T-020 | Voice loop: VAD/PTT policy, turn state machine, persist turn+audio before LLM | FR-010–012, doc 08 §2 | agent (D-10) | T-015, T-016 | todo |
 | T-021 | WebSocket `/ws/session/{id}` frames per doc 10 §6; origin/host check | FR-001, doc 11 | agent (D-10) | T-018, T-020 | todo |
 | T-022 | Conversation engine: Brief builder, ADR-013 history/pre-warm, pipelined sentence→TTS | FR-020, ADR-013 | agent (D-10) | T-021 | todo |
-| T-023 | Analysis stages 1–3: segment, ASR-B, divergence + **false-candidate gate** (port `classify_divergence_filter` + ASR conf gate doc 08 §3.6; **no stage-9 pron**) | FR-012, **D-13**, S2 | agent (D-10) | T-017, T-015 | todo |
+| T-023 | Analysis stages 1–3: segment, ASR-B, divergence + **false-candidate gate** (port `classify_divergence_filter` + ASR conf gate doc 08 §3.6; **no stage-9 pron**) | FR-012, **D-13**, S2 | agent (D-10) | T-017, T-015, T-016b | todo |
 | T-024 | Analysis stages 4–6: GEC corrector→`gec_diff`→type classifier + confirmed tier (reuse spikes) | FR-030, ADR-004 | agent (D-10) | T-023 | todo |
 | T-025 | Analysis stages 7–8,10–11: fluency metrics, vocab basic, persist obs, Review builder (facts-constrained LLM prose) | FR-023, 025, 026 | agent (D-10) | T-024, T-019 | todo |
 | T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | todo |
@@ -267,6 +268,71 @@ Depends on:  T-014     Risks: torch group alignment with spikes uv groups
 Done:        Protocol-compliant fakes + real adapter modules importable
 ```
 
+### Brief — T-016 ModelManager (in-process)
+```
+T-016 ModelManager
+What:        `models_mgr/` registry + manager over the T-015 adapters: `acquire(role)` → handle (lazy load, ref-counted),
+             `release(handle)`, `use_profile("live"|"analysis")`, `health()`, `shutdown()`; RAM accounting on per-role
+             `est_rss_mb` against the profile budget; LRU-evict idle models; never evict a model with open handles.
+             Models stay in-process (ASR-B subprocess worker = T-016b; owner 2026-11-11).
+Requirements: NFR-005, NFR-001, NFR-006     Decisions/ADRs: ADR-005 (clarified 2026-11-11), ADR-013, D-13
+Docs to read: doc 08 §7, doc 03 §3, doc 10 §1–2 + §8, config/models.yaml, backend/app/providers/{base,models_config,llm_ollama}.py
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); coach-verify; coach-docs-handoff
+Files:       backend/app/models_mgr/{__init__,registry,manager}.py; config/models.yaml (per-role `est_rss_mb`, profiles);
+             providers adapters: add idempotent `unload()` (Ollama: POST /api/generate keep_alive=0 on 127.0.0.1);
+             backend/app/main.py (lifespan: create manager, no model loads at startup; `shutdown()` on exit);
+             backend/tests/unit/test_model_manager.py
+Rules:       - Roles: conversation_llm, analysis_llm, asr_a, asr_b, tts_coach, vad. Profiles from models.yaml:
+               live = asr_a + conversation_llm + tts_coach + vad, budget `live_stack_target` (6500);
+               analysis = asr_b + analysis_llm, budget `analysis_sequential_max` (5000).
+             - Roles that resolve to the same model (both LLM roles = qwen3:4b-instruct) share ONE loaded entry and
+               one RSS charge; switching profile must not unload/reload it.
+             - Switching profile unloads idle models not in the new profile; acquiring a role outside the active
+               profile → ModelUnavailable.
+             - If a load cannot fit after evicting all idle models → `ModelUnavailable` (retryable=True). No silent overrun.
+             - One asyncio.Lock serialises load/evict; concurrent acquire of the same role loads once; blocking loads
+               run via `asyncio.to_thread`.
+             - est_rss_mb seeds: asr_a Parakeet 1240 [M S1], LLM runner 3860 [M S7], tts Kokoro 600 [E], asr_b
+               wav2vec2 1300 [E], vad 50 [E]. Label each in YAML comments. (So analysis cannot hold ASR-B + LLM at once:
+               the LLM acquire must evict an idle ASR-B — test this.)
+             - health(): per role loaded/refcount/est_rss_mb/last_used + profile, budget, charged total. No network
+               except the Ollama loopback call already allowed by the offline guard.
+Out of scope: subprocess workers (T-016b); real RSS measurement for eviction decisions; syncing `model_asset` DB rows
+             (bootstrap); REST exposure of health (T-018); fallback model switching (doc 10 §8, later).
+Validity:    unit tests use fakes with declared sizes and an httpx MockTransport for Ollama; no real models or network in CI.
+Verify:      `uv run pytest -q` (all 198 existing + new green); `uv run ruff check .`. Tests must cover: lazy load; ref-count;
+             LRU order; in-use never evicted; over-budget → ModelUnavailable; shared LLM entry across profiles;
+             profile switch evicts; concurrent acquire loads once; unload sends keep_alive=0 to 127.0.0.1 only;
+             shutdown unloads everything; offline guard stays installed. Optional manual smoke (not CI): acquire live
+             profile with real models and log process RSS so the [E] seeds can be replaced with [M].
+Depends on:  T-015     Risks: the LLM is not counted in the app's own RSS (it is in the Ollama runner) — accounting is by
+             estimate, so record the smoke numbers; lock held during long loads blocks other roles (acceptable in P1).
+Done:        `app.state.model_manager` is a working ModelManager; T-020 and T-023 can acquire roles through it.
+```
+
+### Brief — T-016b ASR-B subprocess worker
+```
+T-016b ASR-B subprocess worker
+What:        Run the wav2vec2 ASR-B provider (torch, analysis-only) in a subprocess worker owned by ModelManager, so its
+             memory is returned to the OS on release/evict and a crash cannot take down the server. Live roles stay
+             in-process (owner 2026-11-11).
+Requirements: NFR-005, NFR-006, NFR-001     Decisions/ADRs: ADR-005, ADR-001, D-13
+Docs to read: doc 08 §7, doc 10 §2 + §8, T-016 manager code, backend/app/providers/asr_wav2vec2.py
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); coach-verify; coach-docs-handoff
+Files:       backend/app/models_mgr/workers/{__init__,asr_worker,client}.py; models_mgr/registry.py (asr_b → worker
+             client implementing ASRProvider); backend/tests/unit/test_asr_worker.py
+Rules:       spawn start method (no fork of the asyncio server); worker installs the offline guard before importing
+             torch; PCM in / Transcript out over a pipe (no pickled torch objects); per-call timeout → ProviderTimeout;
+             worker death → ProviderUnavailable, one automatic respawn on next acquire; release/evict terminates the
+             process and waits for exit.
+Out of scope: workers for ASR-A/TTS/VAD; pronunciation model (D-13); analysis pipeline wiring (T-023).
+Validity:    tests use a fake ASR target inside the worker (no torch, no model files); real wav2vec2 only in optional smoke.
+Verify:      `uv run pytest -q`, `uv run ruff check .`; tests: round-trip transcript, evict → child pid gone, kill -9 child
+             → ProviderUnavailable then respawn, timeout path, offline guard active in child.
+Depends on:  T-016     Risks: spawn start-up cost (~seconds for torch) per analysis job — acceptable; log it.
+Done:        `acquire("asr_b")` returns a worker-backed provider; evicting it frees the child process.
+```
+
 ### Brief — T-023 Analysis stages 1–3 + S2 gating (D-13)
 ```
 T-023 Analysis divergence + false-candidate gate
@@ -312,4 +378,4 @@ Depends on:  T-032, T-033, owner week     Risks: AC-1 fail triggers D-04 re-plan
 Done:        ROADMAP P1 exit criteria met or gaps logged with owner approval
 ```
 
-*(Briefs for T-016–021, T-024–033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*
+*(Briefs for T-017–021, T-024–033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*

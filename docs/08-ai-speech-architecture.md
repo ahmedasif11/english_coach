@@ -103,6 +103,7 @@ per-phone results ──► aggregate across tokens/sessions ──► pronuncia
 
 ## 7. ModelManager
 Registry (`model_asset`): name, role, path, sha256, licence, est_RSS, load_time. API: `acquire(role) → handle` (loads if needed, evicts LRU respecting `budget_mb`), `release(handle)`, `health()`. Policies: *live profile* keeps ASR-A+LLM+TTS; *analysis profile* unloads TTS/ASR-A; phoneme model loaded alone with LLM unloaded if RSS > budget. Heavy ML runs in subprocess workers (crash-isolated, memory freed on exit). Ollama controlled via `keep_alive` (0 to unload).
+**P1 worker scope (owner 2026-11-11):** live roles (ASR-A, TTS, VAD) run **in-process** — P0 latency/RSS were measured that way `[M]`; only the analysis-only torch model (ASR-B wav2vec2) runs in a subprocess worker (T-016b). Both LLM roles resolve to one Ollama model and share one loaded entry. RAM accounting uses per-role `est_rss_mb` in `config/models.yaml`.
 
 ## 8. Prompts & versions
 Prompts live in `content/prompts/*.md|yaml` with `version`; each observation/review stores `prompt_version` + `model_name`. Changes require re-running the eval gold set (doc 12) before merge.
