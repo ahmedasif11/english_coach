@@ -135,7 +135,6 @@ class ModelRegistry:
 
 def _default_create(role: RoleName) -> Any:
     from backend.app.providers.asr_parakeet import ParakeetAsrProvider
-    from backend.app.providers.asr_wav2vec2 import Wav2Vec2AsrProvider
     from backend.app.providers.llm_ollama import OllamaLlmProvider
     from backend.app.providers.tts_kokoro import KokoroTtsProvider
     from backend.app.providers.vad_silero import SileroVadProvider
@@ -145,7 +144,9 @@ def _default_create(role: RoleName) -> Any:
     if role == "asr_a":
         return ParakeetAsrProvider()
     if role == "asr_b":
-        return Wav2Vec2AsrProvider()
+        from backend.app.models_mgr.workers.client import AsrWorkerClient
+
+        return AsrWorkerClient()
     if role == "tts_coach":
         return KokoroTtsProvider()
     if role == "vad":
