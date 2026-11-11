@@ -65,6 +65,9 @@ roles:
 
   vad:
     id: silero-vad-onnx
+    hangover_ms: 700
+    min_segment_ms: 400
+    threshold: 0.5
 
   pronunciation:
     status: deferred_s5_fail

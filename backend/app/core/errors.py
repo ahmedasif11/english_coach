@@ -35,6 +35,12 @@ class ProviderTimeout(CoachError):
     http_status = 504
 
 
+class ProviderUnavailable(CoachError):
+    code = "PROVIDER_UNAVAILABLE"
+    retryable = True
+    http_status = 503
+
+
 class OfflineViolation(CoachError):
     code = "OFFLINE_VIOLATION"
     http_status = 503

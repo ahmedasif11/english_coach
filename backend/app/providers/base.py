@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from typing import Literal, Protocol, runtime_checkable
+
+
+@dataclass(frozen=True)
+class Word:
+    """ASR word span. ``conf`` may be NaN when the engine exposes no per-word score."""
+
+    text: str
+    start_ms: int
+    end_ms: int
+    conf: float
+
+
+@dataclass(frozen=True)
+class Transcript:
+    """``avg_conf`` is NaN when no word carried a numeric confidence."""
+
+    text: str
+    words: list[Word]
+    avg_conf: float
+    model: str
+    verbatim: bool
+
+
+@dataclass(frozen=True)
+class Msg:
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class LLMOptions:
+    temperature: float = 0.0
+    num_predict: int | None = None
+    seed: int | None = None
+    num_ctx: int | None = None
+    keep_alive: str | int | None = None
+
+
+@dataclass(frozen=True)
+class VADEvent:
+    kind: Literal["speech_start", "speech_end"]
+    offset_ms: int = 0
+
+
+@runtime_checkable
+class ASRProvider(Protocol):
+    name: str
+
+    async def transcribe(
+        self,
+        pcm16: bytes,
+        sr: int = 16_000,
+        *,
+        hints: list[str] | None = None,
+    ) -> Transcript: ...
+
+
+@runtime_checkable
+class TTSProvider(Protocol):
+    async def synthesize(
+        self,
+        text: str,
+        *,
+        voice: str,
+        speed: float = 1.0,
+    ) -> AsyncIterator[bytes]: ...
+
+
+@runtime_checkable
+class LLMProvider(Protocol):
+    async def chat(
+        self,
+        messages: list[Msg],
+        *,
+        schema: dict | None = None,
+        stream: bool = False,
+        options: LLMOptions,
+    ) -> str | AsyncIterator[str]: ...
+
+    async def prewarm(self, messages: list[Msg]) -> None: ...
+
+
+@runtime_checkable
+class VADProvider(Protocol):
+    def feed(self, frame: bytes) -> VADEvent | None: ...
