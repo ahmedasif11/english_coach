@@ -55,6 +55,8 @@ class PronunciationProvider(Protocol):                       # P3
 ```
 All providers: async-safe, typed errors (`ProviderTimeout`, `ProviderUnavailable`), time-boxed, no network except Ollama on `127.0.0.1`.
 
+**As built (T-015, 2026-11-11):** `GECProvider` not implemented (grammar = LLM rewrite + code diff, T-024); `PronunciationProvider` omitted (D-13). `Word.conf`/`Transcript.avg_conf` are real model scores (sherpa `ys_log_probs`; wav2vec2 CTC posteriors) and **NaN** when an engine gives none — never constants. Kokoro chunks are 24 kHz PCM16. `VADEvent.speech_start` is deferred until `min_segment_ms`, so every start has exactly one end; VAD timings live in `config/models.yaml` `vad:`. Heavy deps import lazily; missing deps/models → `ProviderUnavailable` (`PROVIDER_UNAVAILABLE`, 503).
+
 ## 3. Learner Model service (`learner/service.py`) — single writer
 ```python
 class LearnerService:
