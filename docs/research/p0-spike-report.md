@@ -182,7 +182,7 @@ Reports: `S6-loop-latency-2026-11-08T16-56-23.146646+00-00.json`, `S7-loop-soak-
 
 ### P0 outcome (2026-11-11)
 
-**Owner approved conditional GO to Phase 1 (D-13).** Spikes complete. Do not ship wav2vec2 phoneme flags in MVP (S5 fail); tighten dual-pass candidate gating and filter false candidates before surfacing in P1 (S2 conditional); re-check turn latency on real voice. Open: recheck gold `gec_064`.
+**Owner approved conditional GO to Phase 1 (D-13).** Spikes complete. Do not ship wav2vec2 phoneme flags in MVP (S5 fail); tighten dual-pass candidate gating and filter false candidates before surfacing in P1 (S2 conditional); re-check turn latency on real voice. Gold `gec_064` rechecked 2026-11-11: correction kept (numbers above used the no-edit label).
 
 ---
 

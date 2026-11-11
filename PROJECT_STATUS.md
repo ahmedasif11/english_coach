@@ -7,7 +7,7 @@
 - **Code:** `spikes/` + `backend/app` skeleton (T-013 done: config, logging, errors, clock, offline guard, `/api/health`); 156 tests green `[M]`. Next **T-014** storage.
 - **P0 evidence (locked):** S6/S7 p50 4.3–4.7 s pipelined `[M]` · S2 surfacing 0.875–0.906, false-candidate 0.54–0.67 (conditional) · S3 conf. edit P .880 / R .760 on `owner_reviewed_v1` · S4 **qwen3:4b-instruct** (AI-assisted) · S5 **fail** → no phoneme flags in MVP · peak RSS 5.5 GB.
 - **Next (agent):** T-014 migration 001 + storage → T-015 providers → walking skeleton toward voice loop.
-- **Open (owner):** Recheck gold `gec_064` ("entered into the room" no-edit label doubtful).
+- **Open (owner):** none. (`gec_064` rechecked 2026-11-11: correction kept.)
 
 ## Document status
 | Doc | State | Doc | State |
@@ -25,8 +25,6 @@
 2. **S2 false-candidate rate** — must gate before surfacing (T-023); ASR confidence gate untested.
 3. **S4 weaker evidence** — AI-assisted ranks; monitor conversation quality in owner use.
 4. **Analysis time** — ~8 s/sentence × 3 samples vs NFR-006 (idle/2-sample fallback).
-5. **Gold `gec_064`** — label doubt; affects S3 regression trust until fixed.
-
 ## Verification
 - `uv run pytest -q` and `uv run ruff check .` — before code commits.
 - `python3 scripts/docs_check.py` — static doc/skill lint.

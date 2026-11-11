@@ -15,7 +15,7 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 - **D-13:** false divergence candidates **filtered before surfacing**; grammar from voice + dual-pass only; **no pronunciation stage 9** in P1.
 - **D-10:** code tasks → Composer (`composer-2.5` / `composer-2.5-fast`).
 - **Models:** conversation + analysis **qwen3:4b-instruct**; ASR-A Parakeet; ASR-B wav2vec2; TTS Kokoro.
-- **Open:** gold `gec_064` label doubtful — recheck before trusting S3 regression.
+- **Gold `gec_064`:** owner kept the correction (2026-11-11); row is `incorrect` again.
 
 ## Gotchas
 - `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"`; spikes: `uv run python -m spikes.<name>`.

@@ -13,7 +13,7 @@
 | gec_038 | I enjoy reading the books about history in free time. | I enjoy reading books about history in **my** free time. | OK |
 | gec_055 | I am looking forward for the holiday next month. | I am looking forward **to** the holiday next month. | OK |
 | gec_058 | We discussed about the plan for nearly an hour. | We discussed the plan for nearly an hour. | OK |
-| gec_064 | They entered into the room without knocking on the door. | They entered the room without knocking on the door. | WRONG: no error; "entered into the room" accepted (no-edit) |
+| gec_064 | They entered into the room without knocking on the door. | They entered the room without knocking on the door. | ~~WRONG: no error~~ → **OK** (owner recheck 2026-11-11: keep the correction) |
 | gec_070 | There were many furnitures in the empty old rented flat. | There **was a lot of furniture** in the empty old rented flat. | OK |
 | gec_071 | She gave me two useful informations for the job interview. | She gave me two useful **pieces of information** for the job interview. | OK |
 
@@ -48,3 +48,4 @@
 | gec_a19 | I already ate so I'm not hungry right now, thanks. | No error (American informal) | OK |
 
 **Applied 2026-11-11:** agent updated `evals/gold_gec.jsonl` (4 row label fixes: gec_032/033/064/065; 054/063/075 unchanged from prior pass), offline S3 recompute, 30-row `source: owner_reviewed_v1`.
+**Owner recheck 2026-11-11:** gec_064 restored to the correction ("They entered the room…"). S3 numbers in the P0 report were computed with the no-edit label and are not re-run.
