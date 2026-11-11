@@ -4,9 +4,9 @@
 
 ## Now
 - **Phase:** **P1 — Talk & Review** (in progress). **P0 closed** 2026-11-11 (**D-13** conditional GO).
-- **Code:** `backend/app` through **T-016**: ModelManager (`models_mgr/`) — `acquire`/`release`, live/analysis profiles, shared LLM entry, LRU eviction on `est_rss_mb`; lifespan wires `app.state.model_manager` (no loads at startup); provider `load()`/`unload()` incl. Ollama `keep_alive=0`. **214** tests green `[M]`. Next **T-016b** ASR-B subprocess worker.
+- **Code:** `backend/app` through **T-016b**: ModelManager (`models_mgr/`) — `acquire`/`release`, live/analysis profiles, shared LLM entry, LRU eviction on `est_rss_mb`; ASR-B wav2vec2 now runs in a spawn subprocess worker (`models_mgr/workers/`). **220** passed + 1 skipped smoke `[M]`.
 - **P0 evidence (locked):** S6/S7 p50 4.3–4.7 s pipelined `[M]` · S2 surfacing 0.875–0.906, false-candidate 0.54–0.67 (conditional) · S3 conf. edit P .880 / R .760 on `owner_reviewed_v1` · S4 **qwen3:4b-instruct** (AI-assisted) · S5 **fail** → no phoneme flags in MVP · peak RSS 5.5 GB.
-- **Next (agent):** **T-016b** ASR-B worker (T-023 depends on it); T-017 jobs / T-018 REST / T-019 learner unblocked for parallel prep after worker. Silero VAD ONNX not yet fetched by bootstrap.
+- **Next (agent):** **T-017** job runner (unblocks T-018 REST + T-023 analysis), then **T-019** learner. Silero VAD ONNX not yet fetched by bootstrap.
 - **Open (owner):** none.
 
 ## Document status
