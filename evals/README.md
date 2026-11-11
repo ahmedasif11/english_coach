@@ -6,7 +6,7 @@ Hand-labelled spoken-style learner sentences for GEC detector precision/recall a
 
 **Schema (one JSON object per line):** `id`, `text`, `source`, `label` (`incorrect` | `correct` | `acceptable`), `edits[]` (`start`, `end`, `original`, `replacement`, `category`), `corrected`, optional `notes`.
 
-**Provenance:** `source: agent_synthetic_v0` — original agent-written text for v0; not copied from restricted corpora. Owner-recorded rows may replace or augment later.
+**Provenance:** most rows `agent_synthetic_v0`; 30-row spot-check rows `owner_reviewed_v1` (2026-11-11, owner-approved AI-assisted external chatbot). Owner-recorded rows may replace or augment later.
 
 **Categories:** `gec_taxonomy.json` (ERRANT-style ids). Every edit `category` must appear there.
 
