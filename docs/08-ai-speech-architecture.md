@@ -61,7 +61,7 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 5. Surviving candidates and A-text go to grammar detection; a candidate whose B-form is ungrammatical in context can raise error confidence (+detector agreement).
 6. **ASR confidence gates:** if A and B both low-confidence at span → drop (likely ASR noise, not learner error). **⚠ Untested in spikes** — implement in P1; owner dispute "ASR wrong" feeds a per-word calibration table.
 **Fallbacks:** if ASR-B too slow/unavailable → analysis runs on A-text with reduced confidence (all findings `suspected` unless GEC+LLM agree *and* acoustic confidence high) and a banner explains reduced precision.
-**P0/S2 acceptance:** planted-error surfacing ≥70% with false candidate rate ≤15%.
+**P0/S2 acceptance:** planted-error surfacing ≥70% with false candidate rate ≤15%. Owner 2026-11-11: surfacing **0.875–0.906** ✓; false-candidate rate **0.54–0.67** ✗ — ship dual-pass with **extra gating** in P1.
 
 ## 4. Analysis pipeline (post-session job; each stage idempotent, resumable)
 | # | Stage | Input → Output | Tech | Notes |
@@ -89,7 +89,7 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 ## 5. Evaluation of open production in Practice (speak items)
 Order: (1) deterministic checks (target structure present via detector/regex-on-POS; GEC edits restricted to target category), (2) GEC result for correctness, (3) LLM rubric (structured: `target_attempted`, `target_correct`, `other_issues[]`) only for freer prompts; if (1) and (3) disagree → treat as `suspected` and prefer asking the learner to retry.
 
-## 6. Pronunciation architecture (P3, gated by spike S5)
+## 6. Pronunciation architecture (P3, gated by spike S5 — **deferred** after owner FAIL 2026-11-11)
 ```
 audio ──► VAD trim ──► wav2vec2 phone recogniser (espeak labels) ──► heard phones (+posteriors)
 text/target ──► g2p (CMUdict/espeak-ng) ──► expected phones

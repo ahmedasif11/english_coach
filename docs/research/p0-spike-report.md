@@ -1,8 +1,8 @@
 # P0 Spike Report (draft skeleton)
 
-> **Status:** T-011 in progress — measured tables from `spikes/reports/`; owner spikes marked **PENDING-OWNER**.  
+> **Status:** T-011 in progress — S2/S5 owner verdicts `[M]` 2026-11-11; S4 still pending.  
 > **Hardware:** i5-11320H, 14 GiB RAM, CPU only (Iris Xe; Vulkan/iGPU no gain for Ollama prefill in S1).  
-> **Updated:** 2026-11-09
+> **Updated:** 2026-11-11
 
 ## Latency thresholds (D-04)
 
@@ -51,8 +51,19 @@ Vulkan/iGPU: **no meaningful gain**; Ollama drops Iris Xe by default (`S1-vulkan
 
 | Item | Result |
 |---|---|
-| Owner planted read-aloud | **PENDING-OWNER** (T-006) |
+| Owner planted read-aloud `[M]` 2026-11-11 | **CONDITIONAL** — surfacing **pass**; false-candidate rate **fail** (T-006) |
+| Report | `S2-fidelity-owner-2026-11-11T11-50-47.948667+00-00.json` (aggregate only; 40/40 clips, QA clean) |
 | Synthetic dress rehearsal | `S2-fidelity-synthetic-2026-11-09T07-32-12.250481+00-00.json` — **not an acceptance verdict** |
+
+### Owner speech — filtered divergence (doc 08 §3; bar: surfacing ≥70%, false candidates ≤15%)
+
+| ASR-A engine | A/B surfacing `[M]` | False candidate rate `[M]` | Mean WER A / B `[M]` |
+|---|---|---|---|
+| faster-whisper base.en int8 | 0.875 | 0.667 | 0.063 / 0.264 |
+| sherpa Moonshine base en int8 | 0.875 | 0.600 | 0.081 / 0.264 |
+| sherpa Parakeet TDT 0.6B v2 int8 | **0.906** | **0.538** | 0.037 / 0.264 |
+
+**Verdict:** dual-pass **preserves most planted errors** (all engines ≥87.5% surfacing) but **too many spurious candidates** on real speech (54–67% of planted rows carry false filtered candidates; controls also noisy). **Adopt Parakeet as leading ASR-A candidate** for P1 (best surfacing + lowest false rate among three) with **stricter confidence / candidate gating** before production (P1 task). ASR-B mean WER 0.26 on owner clips vs 0.055 on TTS.
 
 ### Synthetic rehearsal (filtered divergence, TTS audio)
 
@@ -68,18 +79,19 @@ Vulkan/iGPU: **no meaningful gain**; Ollama drops Iris Xe by default (`S1-vulkan
 
 Model: **qwen3:4b-instruct**. Pipeline: corrector rewrite → `gec_diff` → code op + LLM type, ≥2/3 samples, dialect allow-list (**supersedes GECToR-primary plan**).
 
-Gold: `evals/gold_gec.jsonl` v0.1 (agent-reviewed; **provisional until T-007g owner spot-check**).  
-Report: `S3-gec-2026-11-09T05-52-15.625252+00-00.json` (offline recompute on T-007d checkpoint, 0 LLM calls).
+Gold: `evals/gold_gec.jsonl` v0.2 — 30-row spot-check done 2026-11-09 as **agent-suggested, owner-approved** (not an independent owner review; `gec_033` left unresolved). Fixes to gec_054/063/075; the 30 rows carry `source: owner_approved_agent_suggested_v1`.  
+Report: `S3-gec-2026-11-09T08-25-21.569498+00-00.json` (offline recompute on T-007d checkpoint, 0 LLM calls).
 
 | Metric (confirmed tier) | Value | Bar (NFR-007 / P0) |
 |---|---|---|
-| Edit precision | **0.871** | ≥ 0.85 |
-| Edit recall | **0.747** | ≥ 0.60 (report honestly) |
+| Edit precision (strict) | **0.894** | ≥ 0.85 |
+| Edit recall (strict) | **0.768** | ≥ 0.60 (report honestly) |
+| Edit P / R (lenient) | 0.847 / 0.727 | — |
 | Sentence precision / recall | 0.977 / 0.859 | — |
-| Category accuracy (matched edits) | **0.85** | ≥ 0.60 |
+| Category accuracy (matched edits) | **0.84** | ≥ 0.60 |
 | FPR correct / acceptable | 0 / 0.10 | precision-first |
 
-Verdict: **CONDITIONAL PASS** (design + metrics on agent gold). qwen3:1.7b **not viable** for analysis.
+Verdict: **PASS on agent-suggested/owner-approved gold**. Caveat: model outputs were not re-run after gold fixes (offline recompute only). qwen3:1.7b **not viable** for analysis.
 
 ---
 
@@ -96,8 +108,19 @@ Verdict: **CONDITIONAL PASS** (design + metrics on agent gold). qwen3:1.7b **not
 
 | Item | Result |
 |---|---|
-| Owner minimal pairs | **PENDING-OWNER** (T-010) |
+| Owner minimal pairs `[M]` 2026-11-11 | **FAIL** — downgrade / defer phoneme-level P3 feedback (T-010) |
+| Report | `S5-pron-owner-2026-11-11T11-51-37.675617+00-00.json` (aggregate only; 60/60 takes, QA clean) |
 | Synthetic rehearsal | `S5-pron-synthetic-2026-11-09T07-27-56.347512+00-00.json` — Kokoro TTS, not L2 speaker |
+
+### Owner speech (wav2vec2 phone recogniser; 30 contrasts × careful + planted)
+
+| Metric `[M]` | Value | Bar (doc 03 / spike) |
+|---|---|---|
+| Planted recall | **0.60** | ≥0.70 precision-style usability |
+| Careful false-alarm rate | **0.63** | low (synthetic 0.03) |
+| Flag precision | **0.49** | ≥0.70 (`acceptance_precision_ge_0_70`) |
+
+**Verdict:** **FAIL.** Model flags correct speech more often than it catches deliberate mispronunciations; unsuitable for automatic phoneme coaching on this stack without a different model or human-in-the-loop. **Recommendation:** keep fluency/duration metrics in MVP; **postpone** phoneme-flag Practice features to P3+ with new evidence (or owner judgement study per NFR-007).
 
 | Metric (synthetic) | Value |
 |---|---|
@@ -139,28 +162,28 @@ Reports: `S6-loop-latency-2026-11-08T16-56-23.146646+00-00.json`, `S7-loop-soak-
 |---|---|---|
 | p50 turn ≤ 6 s achievable | 4b pipelined p50 4.3–4.7 s `[M]` synthetic | **Go** (conditional on P1 re-check) |
 | p50 > 8 s re-plan | Not triggered | **Go** |
-| ASR planted surfacing ≥ 70% | Owner S2 | **PENDING-OWNER** |
+| ASR planted surfacing ≥ 70% | S2 owner filtered surfacing 0.875–0.906 `[M]` | **Go** (false-candidate noise **not** go — see S2) |
 | Peak RAM ≤ 6.5 GB | 5.5 GB soak `[M]` | **Go** |
-| GEC confirmed precision ≥ 85% | 0.871 on agent gold v0.1 `[M]` | **Conditional go** (T-007g) |
+| GEC confirmed precision ≥ 85% | 0.894 on owner-approved gold `[M]` T-007g | **Go** (provisional labels) |
 | Bootstrap / env | uv + Ollama + hooks `[M]` | **Go** |
 | Conversation model chosen | S4 | **PENDING-OWNER** |
-| Pronunciation spike | S5 owner | **PENDING-OWNER** |
+| Pronunciation spike | S5 owner precision 0.49 `[M]` | **No-go** for phoneme flags; fluency-only OK |
 
-### Recommended P0 outcome (pre-owner)
+### Recommended P0 outcome (2026-11-11)
 
-**Conditional GO to P1 planning (T-012)** for architecture and app skeleton **only after** owner completes S2/S4/S5/007g, or owner explicitly accepts proceeding with documented gaps.
+**Conditional GO to P1 planning (T-012)** after owner **S4 blind rating** (or explicit accept of gaps). S2 supports dual-pass grammar path with filter tuning; **do not** ship wav2vec2 phoneme flags in MVP. T-007g closed.
 
 ---
 
 ## Adopted configuration
 
-See `config/models.yaml`: analysis **qwen3:4b-instruct**, ASR-B **wav2vec2-base-960h**, TTS **Kokoro**, conversation + ASR-A **TBD**.
+See `config/models.yaml`: analysis **qwen3:4b-instruct**, ASR-B **wav2vec2-base-960h**, TTS **Kokoro**, ASR-A **Parakeet leading** (S2 owner), conversation LLM **TBD (S4)**, pronunciation phoneme path **deferred (S5 fail)**.
 
 ---
 
 ## Open risks
 
 1. Real voice + real coach replies may raise p50 above synthetic (ADR-013 min first chunk ~8 words).
-2. ASR-confidence gate in doc 05 §3.1(d) **untested**.
-3. S3 gold labels still agent-written; owner spot-check may shift edit precision.
+2. Dual-pass **false candidate rate** on owner speech (54–67%) — needs confidence gate + filter work in P1.
+3. ASR-confidence gate in doc 05 §3.1(d) **untested**.
 4. Post-session analysis ~8 s/sentence × 3 samples — 10-min session grammar pass may approach NFR-006 limit (consider 2 samples or idle-time analysis).

@@ -1,6 +1,6 @@
 # 03 — Local AI Feasibility & Technology Selection
 
-> **Status:** Draft v0.2 — P0 partial measurements below; S2/S4/S5 need owner data (see `docs/research/p0-spike-report.md`).
+> **Status:** Draft v0.2 — P0 partial measurements; S2/S5 owner `[M]` 2026-11-11; S4 pending (see `docs/research/p0-spike-report.md`).
 > **Researched:** 2026-11-08; **measured:** 2026-11-08/09. Labels: `[M]` measured on reference HW, `[S]` third-party benchmark/source (different hardware), `[E]` estimate, `[V]` verify later.
 > **Summary:** A fully local coach is **feasible but constrained**. The reference machine is CPU-only with 14 GB RAM, so we pick small, quantised models, run heavy models *sequentially*, and accept **5–8 s** turn latency (`[E]`). Conversation LLM ≈ 4B-class; ASR must be checked for error-preservation; coach voice = Kokoro; pronunciation = wav2vec2 phoneme recognition (practice signal only); voice cloning is possible on CPU but low-value and deferred.
 
@@ -39,7 +39,7 @@
 | **Parakeet TDT 0.6B v2** (sherpa-onnx) | RTF 0.113, punctuated | Unknown, transducer ≠ Whisper decoder `[V]` | CC-BY-4.0 `[V]`; ~660 MB |
 | **wav2vec2-large-960h (CTC)** | ~real-time-ish `[E]` | **High** (character CTC, no LM) | Verbatim second opinion; no punctuation |
 
-**Decision (P0): dual-pass ASR (ADR-003).** Pass A (**TBD** after S2; candidates Moonshine / Parakeet / faster-whisper base.en) for live readable text. Pass B **wav2vec2-base-960h** CTC after the turn. Filtered A/B divergence candidates (doc 08 §3) feed grammar detection with A-text. S2 **owner speech pending**; synthetic rehearsal only (see spike report).
+**Decision (P0): dual-pass ASR (ADR-003).** Pass A **leading: Parakeet** (S2 owner filtered surfacing 0.906; false-candidate rate still high — P1 gating). Pass B **wav2vec2-base-960h** CTC after the turn. Filtered A/B divergence candidates (doc 08 §3) feed grammar detection with A-text. S2 owner **conditional pass** (see spike report).
 
 ### 2.3 Voice activity detection / turn-taking
 Silero VAD (MIT `[V]`, ONNX, CPU-trivial) with ~700 ms hangover; push-to-talk fallback. **Headphones required in MVP** (avoids echo self-interruption; barge-in deferred — open-source projects show naive barge-in cuts itself off `[S]`).
@@ -59,7 +59,7 @@ GECToR ONNX (`kotoshu/grammar-en` etc.) remains a **fallback research option** i
 
 ### 2.6 Pronunciation assessment
 `facebook/wav2vec2-lv-60-espeak-cv-ft` (phoneme recogniser, ~1.2 GB fp32 `[V]`) + espeak-ng/CMUdict expected phones + CTC alignment/GOP. Reference implementations: **OpenPronounce** (CPU, IPA-level diffs) and a GOP-SF coach (phone-level r = 0.75 vs experts on speechocean762, ~6× real time on CPU, ~30% false alarms at default, trained on Mandarin-L1 mostly children) `[S]`.
-**Limits:** accent/L1 bias, read speech assumed, hard phones (V, L, TH, DH), prosody not covered. **Decision:** phoneme feedback as *practice signal* with confidence wording; stress/intonation via pitch/energy/duration heuristics in P3+ (research risk). Run **sequentially** (not concurrent with LLM) to protect RAM.
+**Limits:** accent/L1 bias, read speech assumed, hard phones (V, L, TH, DH), prosody not covered. **S5 owner `[M]` 2026-11-11:** precision 0.49, false alarm 0.63 ⇒ **phoneme flags deferred** from MVP; fluency/duration heuristics still planned. Run phone model **sequentially** if revisited in P3+.
 
 ### 2.7 Fluency & lexical metrics (deterministic, no ML risk)
 From word timestamps: speech rate, articulation rate, mean length of run, pause count/duration (clause-internal vs boundary), fillers, repetitions/self-repairs; lexical diversity (MTLD), word frequency profile (e.g. `wordfreq`/open lists — licence `[V]`), syntactic length measures. Most trustworthy part of the analysis.
