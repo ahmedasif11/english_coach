@@ -199,7 +199,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 
 | ID | Task | Req/Decision | Owner | Depends | Status |
 |---|---|---|---|---|---|
-| T-013 | Backend app skeleton: `backend/app/main.py`, `core/{config,logging,errors,clock}`, lifespan stub, `127.0.0.1` bind, offline egress guard hook | NFR-001, D-01, ADR-001 | agent (D-10) | T-012 | todo |
+| T-013 | Backend app skeleton: `backend/app/main.py`, `core/{config,logging,errors,clock}`, lifespan stub, `127.0.0.1` bind, offline egress guard hook | NFR-001, D-01, ADR-001, ADR-015 | agent (D-10) | T-012 | **done** 2026-11-11 — `create_app`, `/api/health` (REST under `/api` per doc 10 §5), guard in `core/offline.py`; 13 backend unit tests |
 | T-014 | Storage: Alembic migration **001** (doc 09 P1 tables), SQLAlchemy models, `audio_store.py`, data dir `~/.local/share/english_coach/` | FR-035, ADR-008 | agent (D-10) | T-013 | todo |
 | T-015 | Provider Protocols + adapters porting spikes ASR-A/B, TTS, LLM, VAD (fakes-first tests; no pron provider) | NFR-010, ADR-003/011, D-13 | agent (D-10) | T-014 | todo |
 | T-016 | ModelManager: registry, `acquire`/`release`, live vs analysis RAM profiles per `config/models.yaml` | NFR-005, ADR-005 | agent (D-10) | T-015 | todo |
