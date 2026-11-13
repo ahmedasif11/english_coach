@@ -118,6 +118,7 @@ CREATE TABLE lexicon_item(
   exports/…
 ```
 **As built (T-020, 2026-11-13):** P1 writes learner audio as 16 kHz mono 16-bit **WAV** at `audio/<session_id>/<turn_idx>.wav`. `turn.audio_path` holds that data-dir-relative path, which analysis stage 2 can decode. Opus waits for a decoder. Size is ≈1.9 MB per minute of learner speech `[E]`.
+**As built (T-022):** coach rows (`speaker='coach'`) are inserted with `text_display` NULL before the LLM call, then updated with the reply and `latency_json` {asr_ms, llm_first_ms, tts_first_ms, total_ms, prefix_reset, prompt_eval_count, eval_count, error?}. No coach audio is stored. `session.brief_json` {version, text, est_tokens}, `plan_json` {steer} and `model_info_json` {llm, tts_voice, prompt_version} are written once at the first live start.
 Retention: learner audio kept `audio_retention_days` (default 90; 0 = delete after analysis; "forever" allowed). Observations/metrics persist regardless; deleting audio sets `turn.audio_path=NULL` and flags replay unavailable.
 
 ## 4. Derived-state rebuild

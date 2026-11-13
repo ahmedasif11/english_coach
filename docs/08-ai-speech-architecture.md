@@ -35,6 +35,7 @@ sequenceDiagram
 - **History control:** keep last ~6 turns verbatim + rolling 100-token summary; never truncate the stable prefix (cache invalidation).
 - **Persistence:** each turn row + audio file written before LLM call (crash-safe).
 - **Latency telemetry:** timestamps at each boundary → `metrics.latency` event (shown in debug panel).
+- **As built (T-022, 2026-11-13):** greeting is a template from `content/prompts/coach_conversation.yaml` (`conv.v1`, persona = S4 prompt), no LLM call. Pre-warm uses the turn's `num_ctx`/`keep_alive` (a different `num_ctx` reloads the model). History is verbatim pairs truncated in blocks of 6 over a 900-token budget `[E]`, with a background pre-warm after a truncation; **the rolling summary is not built**. Brief is stored in `session.brief_json` and reused byte-for-byte on reconnect. The chunker merges sentences until ≥6 words `[E]`. Settings: `config/app.yaml` `conversation:`.
 
 ### 2.1 Coach Brief (≈300–500 tokens, built by code, not by LLM)
 ```
