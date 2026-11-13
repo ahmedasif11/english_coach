@@ -1,0 +1,76 @@
+# Review text + priority factors per grammar category (doc 05 §4). Agent-written, reviewed_by_owner: false.
+# impact: 1.0 global (blocks meaning) · 0.6 local. learnability: 1.0 rule-governed · 0.5 lexical/idiomatic.
+# `why` is one general line shown in Review; never an LLM-written rule (ADR-007).
+version: rcat.v1
+reviewed_by_owner: false
+categories:
+  R:VERB:TENSE:
+    label: Verb tense
+    why: The verb tense should match when the action happens (past, present or future).
+    impact: 1.0
+    learnability: 1.0
+  R:VERB:SVA:
+    label: Subject-verb agreement
+    why: The verb changes with the subject, for example "she walks" but "they walk".
+    impact: 0.6
+    learnability: 1.0
+  R:VERB:FORM:
+    label: Verb form
+    why: Some verbs and structures need a specific form, such as "to + verb", "-ing" or a past participle.
+    impact: 0.6
+    learnability: 1.0
+  M:VERB:
+    label: Missing verb
+    why: Every clause needs a verb; "-ing" forms and participles also need a helping verb like "is" or "has".
+    impact: 0.6
+    learnability: 1.0
+  M:DET:
+    label: Missing article
+    why: Singular countable nouns usually need "a", "an", "the" or another determiner.
+    impact: 0.6
+    learnability: 1.0
+  U:DET:
+    label: Extra article
+    why: General ideas, plural nouns in general, and many names do not take "the".
+    impact: 0.6
+    learnability: 1.0
+  R:DET:
+    label: Wrong article or determiner
+    why: The determiner should fit the noun, for example "an" before a vowel sound or "this" vs "these".
+    impact: 0.6
+    learnability: 1.0
+  R:PREP:
+    label: Wrong preposition
+    why: Many words take a fixed preposition (depend on, interested in); these are best learned in pairs.
+    impact: 0.6
+    learnability: 0.5
+  M:PREP:
+    label: Missing preposition
+    why: Some verbs need a preposition before their object, for example "listen to music".
+    impact: 0.6
+    learnability: 0.5
+  U:PREP:
+    label: Extra preposition
+    why: Some verbs take their object directly, for example "discuss the plan", not "discuss about".
+    impact: 0.6
+    learnability: 0.5
+  R:NOUN:NUM:
+    label: Singular and plural nouns
+    why: Countable nouns need a plural after numbers and words like "many"; uncountable nouns have no plural.
+    impact: 0.6
+    learnability: 1.0
+  R:WO:
+    label: Word order
+    why: English sentences follow a fixed order; changing it can change or blur the meaning.
+    impact: 1.0
+    learnability: 1.0
+  R:ADJ/ADV:
+    label: Adjective or adverb
+    why: Adjectives describe nouns; adverbs (often "-ly") describe how something is done.
+    impact: 0.6
+    learnability: 1.0
+  R:OTHER:
+    label: Other grammar
+    why: This part of the sentence needs a different word or structure.
+    impact: 0.6
+    learnability: 0.5

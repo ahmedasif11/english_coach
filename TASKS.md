@@ -212,7 +212,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-022 | Conversation engine: Brief builder, ADR-013 history/pre-warm, pipelined sentence→TTS | FR-020, ADR-013 | agent (D-10) | T-021 | **done** 2026-11-13 — `conversation/` (brief, plan stub, block-truncated history, engine) + `voice/chunker.py`; greeting + pre-warm at start; coach/audio/metrics frames; first-token retry; TTS → text-only degrade; composer-2.5; **368** passed + 1 skipped `[M]` |
 | T-023 | Analysis stages 1–3: segment, ASR-B, divergence + **false-candidate gate** (port `classify_divergence_candidate` + ASR conf gate doc 08 §3 item 6; **no stage-9 pron**) | FR-012, **D-13**, S2 | agent (D-10) | T-017, T-015, T-016b | **done** 2026-11-13 — stages 1–3 in `analysis/`; conf floor 0.40 `[E]`; opus skipped; stage 9 absent; **299** passed + 1 skipped `[M]` |
 | T-024 | Analysis stages 4–6: GEC corrector→`gec_diff`→type classifier + confirmed tier (reuse spikes) | FR-030, ADR-004 | agent (D-10) | T-023 | **done** 2026-11-13 — `analysis/{gec_diff,grammar}.py`; stage 6 checkpoint = findings {tier, category_id, concept_id, confirmed_by, demoted_by, span_conf, divergence_support, text_display offsets}; `gec` ok/partial/skipped; 6 catch-all concepts + `grammar_map.yaml`; prompts `gec.v1`. Composer-2.5; review fixed span-conf indexing, divergence mapping, partial-failure loss, M-edit offsets. 401 passed + 1 skipped. Not run on Ollama yet (T-033) |
-| T-025 | Analysis stages 7–8,10–11: fluency metrics, vocab basic, persist obs, Review builder (facts-constrained LLM prose) | FR-023, 025, 026 | agent (D-10) | T-024, T-019 | todo |
+| T-025 | Analysis stages 7–8,10–11: fluency metrics, vocab basic, persist obs, Review builder (facts-constrained LLM prose) | FR-023, 025, 026 | agent (D-10) | T-024, T-019 | **doing** 2026-11-13 — brief below; content `review/categories.yaml` (rcat.v1) + `prompts/review.yaml` (review.v1) by agent |
 | T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | todo |
 | T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10) | T-026 | todo |
 | T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-001, AC-1 | agent (D-10) | T-027, T-022 | todo |
@@ -1082,6 +1082,165 @@ Depends on:  T-023     Risks: NFR-006 — S3 measured ≈8.3 s/sentence with 3 s
              on normal turns). ASR-A repairs of learner grammar are invisible to this path (open gap).
 Done:        analyze_session stage "6" checkpoint has findings with tier, category_id, concept_id and
              confirmed_by; T-025 can persist them through the Learner service unchanged.
+```
+
+### Brief — T-025 Analysis stages 7–8, 10–11 (fluency, vocab basic, persist, Review)
+```
+T-025 Fluency, vocabulary, persistence, Review
+What:        Replace the stub stages "7","8","10","11" of analyze_session: deterministic fluency metrics and
+             basic vocabulary capture; persist stage-6 findings as observations through the Learner service
+             (+ recurrence promotion); build and store the Review, set session status "analyzed". Add
+             GET /api/audio/{turn_id} so Review can play the learner's own sentence.
+Requirements: FR-023, FR-025, FR-026, FR-031, FR-032 (basic), FR-035, AC-2, AC-3, NFR-006
+Decisions/ADRs: ADR-002, ADR-004, ADR-005, ADR-007, ADR-009, D-13, DECISIONS 2026-11-13 (T-024 and T-025 planning)
+Docs to read: doc 05 §3 + §3.1, §4, §9, §10 (plan disclosure); doc 08 §4 rows 7–11 + as-built notes; doc 09 §2
+             observation/review/session, §6; doc 10 §3 (LearnerService) + §5 (review, audio rows) + T-018 note;
+             doc 06 §3 item 5 (Review screen).
+Code to read: backend/app/jobs/analyze.py; backend/app/analysis/{pipeline,grammar,gec_diff}.py (stage-1 row,
+             stage-4 sentence record, stage-6 finding, apply_diff_edits); backend/app/learner/{service,schemas}.py;
+             backend/app/api/{rest,schemas,security}.py; backend/app/main.py; backend/app/core/config.py;
+             backend/app/providers/{base,llm_ollama,fakes}.py; backend/tests/unit/test_grammar_stages.py and
+             test_job_runner.py (fake LLM + fake registry pattern); single-writer static test.
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); reviewer runs coach-verify +
+             coach-docs-handoff. Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS/docs or the two
+             content files below (read them; report problems instead).
+Files:       NEW backend/app/analysis/{fluency,vocab,persist,review}.py; backend/app/jobs/analyze.py;
+             backend/app/learner/{service,schemas}.py; backend/app/api/{rest,schemas}.py; backend/app/main.py;
+             backend/app/core/config.py + config/app.yaml (`fluency`, `review` blocks only);
+             READ-ONLY content/review/categories.yaml (rcat.v1), content/prompts/review.yaml (review.v1);
+             NEW tests backend/tests/unit/test_{fluency,vocab,persist_observations,promotion,review_builder}.py,
+             test_audio_route.py; update existing tests only where stages 7–11 stopped being stubs.
+Rules:
+  Stage 7 — fluency (analysis/fluency.py, pure, no models)
+   - Input: learner turns' words_json (ASR-A [{w,start_ms,end_ms,conf}]) read from stage 1 rows; stage-1
+     filler_count and tokens. Typed turns (no words_json) and turns whose words lack numeric start/end are
+     excluded from timing metrics and counted as `untimed_turns`; their tokens still count for words/MTLD.
+   - Per timed turn: span = last.end − first.start; pause = gap between consecutive words ≥ pause_min_ms
+     (250 `[E]`); run = maximal word sequence without such a pause. Filler words (FILLER_TOKENS after
+     normalize) are not counted as words but do not break runs.
+   - Session metrics (round to 1 decimal; null when the denominator is 0): words (non-filler tokens, all
+     learner turns), timed_words, speaking_ms, speech_rate_wpm = timed_words / speaking min,
+     articulation_rate_wpm = timed_words / (speaking − pause time) min, pauses_per_min, mean_pause_ms,
+     long_pauses (≥ long_pause_ms 1000 `[E]`), mean_length_of_run (non-filler words per run), longest_run,
+     fillers_per_100w (stage-1 filler_count total), repetitions_per_100w (same normalized non-filler token
+     immediately repeated, e.g. "I I"), mtld (bidirectional MTLD, factor 0.72, on all non-filler tokens; null
+     if < mtld_min_tokens 50), untimed_turns, learner_turns.
+   - Checkpoint {"metrics": {...}, "version": "flu.v1"}. No observations from fluency in P1.
+  Stage 8 — vocabulary basic (analysis/vocab.py, code only, no LLM in P1)
+   - Tokens = stage-1 tokens. A small STOPWORDS frozenset (≈150 common function words) lives in the module.
+   - distinct_words; new_words: distinct alphabetic tokens, length ≥ 4, not stopwords, never seen in any
+     learner turn of an earlier session with status "analyzed" (read-only DB query, normalize() the earlier
+     text_display); cap new_words_max (20) in first-use order, each {word, turn_id}. If there is no earlier
+     analyzed session → new_words [] and first_session true.
+   - overused: non-stopword tokens (len ≥ 3) used ≥ max(5, 3 % of words) times; top 5 {word, count}.
+   - gaps: case-insensitive match on text_display of: "how do you say", "how to say", "what do you call",
+     "what's the word", "what is the word", "i don't know the word", "i forgot the word"; each {turn_id, phrase}.
+   - Checkpoint {distinct_words, new_words, first_session, overused, gaps, version "voc.v1"}. No observations.
+  Stage 10 — persist observations (analysis/persist.py → LearnerService only)
+   - AnalyzeDeps gains `learner: LearnerService` (main.py passes app.state.learner). No ORM Observation
+     construction outside backend/app/learner/ (static test must still pass).
+   - One NewObservation per stage-6 finding (both tiers): concept_id; kind "error"; context "baseline" if
+     session.mode == "baseline" else "conversation"; scaffold "S0"; status = tier; confidence = finding
+     confidence; session_id, turn_id; span_start/span_end = finding start/end (text_display offsets);
+     original_text = the stage-4 sentence; corrected_text = apply_diff_edits(sentence, [that one edit])
+     (edit located in the stage-4 sentence record by turn_id, sent_idx, original, replacement, op);
+     explanation null; detector "gec.corrector_vote"; prompt_version + model_name from stage 4;
+     detail = {confirmed_by, demoted_by, category_id, type, op, original, replacement, votes, n_samples,
+     classifier_conf, span_conf, divergence_support, sent_idx, gmap_version}.
+   - Idempotent: new read-only LearnerService.session_observation_ids(session_id, detector) → if any exist,
+     do not insert again (crash between commit and checkpoint); reuse those ids.
+   - Then LearnerService.promote_or_demote(session_id) → PromotionResult {promoted_ids}. Rules (doc 05 §3.1,
+     DECISIONS 2026-11-13 T-025): window = this session + the 2 most recent other sessions with status
+     "analyzed" (by started_at); eligible = kind "error", status "suspected", detail.demoted_by == ["votes"]
+     only (ASR, allow-list and reduced-confidence demotions never promote); group by detail.category_id; a
+     group with eligible observations in ≥ 2 distinct turn_ids is promoted: status "confirmed",
+     detail.confirmed_by = ["recurrence"], detail.recurrence = {category_id, turn_ids, session_ids},
+     detail.history += {ts, from "suspected", to "confirmed", by "recurrence"}. Demotion is a no-op in P1.
+     All in one transaction inside learner/service.py. Re-running is a no-op.
+   - Checkpoint {observation_ids, inserted (bool), confirmed, suspected, promoted_ids}.
+   - gec skipped or no findings → nothing inserted, promotion still runs. A group is promoted only if it
+     contains ≥ 1 eligible observation of THIS session.
+  Stage 11 — Review (analysis/review.py)
+   - Load content/review/categories.yaml once at startup (Pydantic; every GEC_CATEGORY_ID exactly once,
+     impact/learnability in (0, 1] → else ConfigError) and content/prompts/review.yaml (version + summary_user
+     containing "{facts_json}").
+   - Read this session's observations from the DB (status after promotion; read-only). Focus candidates =
+     confirmed error observations grouped by detail.category_id. priority = freq_norm × impact × learnability ×
+     recurrence_boost × stage_fit; freq_norm = count / max count in this session; recurrence_boost = 1 + 0.25 ×
+     min(4, other analyzed sessions within 14 days before this session's started_at that have ≥ 1 confirmed
+     observation of the category); stage_fit = 1.0 (concept levels are null in P1). Sort by priority desc, count
+     desc, category_id. Top 3 → focus; rest → also_noticed. Suspected and disputed are never shown as text;
+     only suspected_count.
+   - Focus item: {rank, category_id, concept_id, concept_title, label, why (from categories.yaml), count,
+     priority, examples ≤ 2 (confidence desc, then turn idx): {observation_id, turn_id, turn_idx, turn_text
+     (text_display), start, end, sentence (original_text), corrected (corrected_text), original, replacement,
+     audio (turn.audio_path is not null)}}.
+   - positives (≥ 1 always): clean_sentences (stage-4 sentences checked with zero findings, if gec ran and
+     > 0), longest_run (if ≥ 5), new_words count (if > 0), fluency metrics better than baseline by ≥ 10 %
+     (speech_rate_wpm, mean_length_of_run up; fillers_per_100w, pauses_per_min down), categories confirmed in
+     the previous analyzed session but absent now (only if words ≥ 100); fallback {kind "words", value words}.
+     Each {kind, value, text} with text built by code.
+   - fluency: {this: stage-7 metrics, baseline: per-metric median over the last ≤ 5 earlier analyzed sessions'
+     session.metrics_json.fluency (null if none), baseline_sessions: n}.
+   - vocab: stage-8 result. recommended: {concept_id, concept_title, reason "Most frequent confirmed pattern
+     today"} from focus 1, else null. plan_disclosure: session.plan_json.steer or null.
+   - notices (codes): "grammar_skipped" (stage-4 gec skipped), "grammar_partial", "reduced_precision" (any
+     stage-3 turn reduced_confidence), "no_learner_speech" (0 learner turns).
+   - summary: one analysis_llm call (same acquire/profile/restore pattern and LLMOptions as stage 4:
+     num_ctx = conversation num_ctx, keep_alive, temperature review.temperature 0.3, seed review.seed 7,
+     num_predict 200) with schema {"summary": string} and the prompt from review.yaml where facts_json =
+     compact JSON of {words, minutes, positives texts, focus labels+counts, new_words count}. Validator: non-
+     empty, ≤ 400 chars, ≤ 3 sentences, every digit sequence in the text appears in facts_json, no '"'
+     character. Fail → retry once (seed+1) → template. ModelUnavailable/ProviderUnavailable/timeout →
+     template, no retry loop. summary = {text, source "llm"|"template"}. Skip the LLM when 0 learner turns.
+   - content_json = {version "review.v1", session {id, mode, started_at, ended_at, duration_ms, learner_turns,
+     words}, notices, summary, focus, also_noticed, suspected_count, positives, fluency, vocab, recommended,
+     plan_disclosure, categories_version, model_name|null}.
+   - One DB transaction (helper in analysis/review.py, not api/): upsert review row by session_id
+     (content_json, generated_at, prompt_version "review.v1", model_name); session.metrics_json =
+     {"fluency": stage-7 metrics, "vocab": {distinct_words, new_words: count}}; session.status = "analyzed".
+     Re-running replaces the same row (resume-safe). Checkpoint {review: "ok", summary_source, focus: n}.
+   - Logs: ids, counts, ms, summary_source — never sentence text, words or LLM output.
+  REST
+   - GET /api/audio/{turn_id}: same Host/Origin/token middleware; learner turn with audio_path → FileResponse
+     (audio/wav, Starlette Range support); path resolved under data_dir and must stay inside data_dir/audio
+     (resolve() + is_relative_to) else 404; missing row/file/coach turn → 404 NOT_FOUND. Never logs the path.
+   - GET /sessions/{id}/review unchanged except it now returns real content (ReviewResponse.content).
+  Config: config/app.yaml `fluency: {pause_min_ms: 250, long_pause_ms: 1000, mtld_min_tokens: 50}` (`[E]`
+   comment) and `review: {temperature: 0.3, seed: 7, num_predict: 200, new_words_max: 20}`; typed models with
+   ints > 0, pause_min_ms < long_pause_ms, temperature in [0, 1].
+  Handler: stage order unchanged; ctx.progress after each stage as today; cancel/stop checks between stages.
+Out of scope: divergence-only findings (stay supporting evidence, DECISIONS 2026-11-13); flu/vocab/gap
+             observations and lexicon_item (P4); vocab LLM check and L1-insertion detection; detector-weight
+             lowering after ≥ 3 disputes (T-033/P2); mastery fold (P2); session status "failed" when the job
+             fails (runner untouched — T-029 reads /jobs/{id}); WS progress changes; UI (T-029); new migrations;
+             editing content files.
+Validity:    conftest temp data dir; settings via load_settings().model_copy(update=...); fake LLM that answers
+             the review prompt (scripted valid / invalid / unavailable); fake-registry ModelManager; no Ollama,
+             no models, no network; every await bounded.
+Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"` then
+             `timeout 180 uv run pytest -q -p no:cacheprovider` (401 + new green, 1 skipped) and
+             `uv run ruff check .`; `pgrep -af pytest` empty afterwards. Tests cover: fluency on synthetic word
+             times (rate, articulation, pauses, runs, fillers don't break runs, repetition, MTLD known value,
+             MTLD null < 50, typed/untimed turns); vocab new_words vs an earlier analyzed session, first_session,
+             stopwords, overused threshold, gap phrases; persist: both tiers inserted with confirmed_by detail,
+             corrected_text has exactly one edit applied, baseline context, idempotent re-run inserts nothing;
+             promotion: votes-only suspected in 2 turns → confirmed with recurrence detail + history, 1 turn →
+             unchanged, low_asr_conf / allowlist demotions never promote, window excludes a 4th-oldest session,
+             re-run no-op; review: priority order incl. impact/learnability and recurrence_boost, top-3 cut,
+             suspected never in focus, examples ≤ 2, positives never empty, baseline median, notices, summary
+             llm ok / invalid twice → template / number not in facts → rejected / unavailable → template,
+             review row upserted + session analyzed + metrics_json written, resume re-run keeps one row;
+             categories loader rejects a missing category; audio route 200 with Range, 404 for coach turn /
+             missing file / path outside data_dir, 401 without token; full job end-to-end with fakes reaches
+             status "analyzed" and GET review returns focus; single-writer static test still green.
+Depends on:  T-024, T-019     Risks: NFR-006 (one more LLM call; small); fluency thresholds `[E]`; ASR-A word
+             times from Parakeet may be coarse → pause metrics noisy (trend only, never a flag);
+             categories.yaml text is agent-written (owner review pending); session stuck "analyzing" if the
+             job fails permanently.
+Done:        A finished analyze_session job leaves observations (via Learner service), a Review row whose
+             content has ≤ 3 evidence-cited focus points + positives + fluency + vocab, session "analyzed",
+             and the learner audio for each example is fetchable.
 ```
 
 ### Brief — T-034 Phase 1 exit verification

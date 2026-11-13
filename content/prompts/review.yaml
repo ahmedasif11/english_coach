@@ -1,0 +1,11 @@
+version: review.v1
+# One user message, no system message. {facts_json} is replaced by code with the compact facts JSON.
+summary_user: |-
+  You write a short, warm summary of an English speaking practice session for the learner.
+  Use ONLY the facts in FACTS. Write 2 or 3 sentences, under 60 words, speaking to the learner as "you".
+  Mention one thing that went well and the first focus area by its label.
+  Do not explain grammar rules. Do not quote the learner. Do not use any number that is not in FACTS.
+  Return JSON with key "summary".
+
+  FACTS:
+  {facts_json}
