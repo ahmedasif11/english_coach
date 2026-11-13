@@ -210,7 +210,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-020 | Voice loop: VAD/PTT policy, turn state machine, persist turn+audio before LLM | FR-010–012, doc 08 §2 | agent (D-10) | T-015, T-016 | todo |
 | T-021 | WebSocket `/ws/session/{id}` frames per doc 10 §6; origin/host check | FR-001, doc 11 | agent (D-10) | T-018, T-020 | todo |
 | T-022 | Conversation engine: Brief builder, ADR-013 history/pre-warm, pipelined sentence→TTS | FR-020, ADR-013 | agent (D-10) | T-021 | todo |
-| T-023 | Analysis stages 1–3: segment, ASR-B, divergence + **false-candidate gate** (port `classify_divergence_filter` + ASR conf gate doc 08 §3.6; **no stage-9 pron**) | FR-012, **D-13**, S2 | agent (D-10) | T-017, T-015, T-016b | todo |
+| T-023 | Analysis stages 1–3: segment, ASR-B, divergence + **false-candidate gate** (port `classify_divergence_candidate` + ASR conf gate doc 08 §3 item 6; **no stage-9 pron**) | FR-012, **D-13**, S2 | agent (D-10) | T-017, T-015, T-016b | **done** 2026-11-13 — stages 1–3 in `analysis/`; conf floor 0.40 `[E]`; opus skipped; stage 9 absent; **299** passed + 1 skipped `[M]` |
 | T-024 | Analysis stages 4–6: GEC corrector→`gec_diff`→type classifier + confirmed tier (reuse spikes) | FR-030, ADR-004 | agent (D-10) | T-023 | todo |
 | T-025 | Analysis stages 7–8,10–11: fluency metrics, vocab basic, persist obs, Review builder (facts-constrained LLM prose) | FR-023, 025, 026 | agent (D-10) | T-024, T-019 | todo |
 | T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | todo |
@@ -527,17 +527,95 @@ Done:        app.state.learner is the only writer path; T-025 can persist observ
 
 ### Brief — T-023 Analysis stages 1–3 + S2 gating (D-13)
 ```
-T-023 Analysis divergence + false-candidate gate
-What:        Pipeline stages 1–3 with checkpoints: normalise turns, ASR-B pass, divergence candidates via ported `spikes/s2_metrics` + **filter false candidates before any grammar stage**; implement doc 08 §3.6 ASR confidence drop; stage 9 pron **stubbed disabled**.
-Requirements: FR-012, FR-030     Decisions/ADRs: **D-13**, ADR-003, S2 conditional
-Docs to read: doc 08 §3–4 stages 1–3, doc 05 §3.1(d), spikes/s2_metrics.py
-Workflow:    coach-implement; implementer = composer-2.5-fast (D-10)
-Files:       backend/app/analysis/{pipeline,stages/divergence.py,...}, backend/tests/unit/test_divergence_gate.py
-Out of scope: GEC stages (T-024), surfacing UI
-Validity:    run `evals/asr_fidelity` or owner set metrics: false-candidate rate must drop vs raw S2 before merge
-Verify:      unit tests on planted-error fixtures; checkpoint resume test; no phoneme stage imports
-Depends on:  T-017, T-015     Risks: over-filtering hurts planted recall — tune with measured table
-Done:        job payload records filtered vs raw candidate counts per turn
+T-023 Analysis stages 1–3 + false-candidate gate
+What:        Replace the stub bodies of analyze_session stages "1","2","3" with deterministic
+             segment/normalise, ASR-B verbatim pass, and divergence filtering. Port the S2
+             filter into backend/app/analysis (do not import spikes from app code). Add the
+             doc 08 §3 item 6 confidence drop on top of that filter. Stages 4–8 and 10–11 stay
+             empty stubs. Stage 9 stays absent (D-13). Job payload records raw vs kept counts.
+Requirements: FR-012, NFR-001, NFR-006     Decisions/ADRs: D-13, ADR-003, ADR-005
+Docs to read: doc 08 §3 and §4 rows 1–3 (not §4.1), doc 09 turn columns, doc 10 §1 analysis/
+             + §8 degrade line, spikes/s2_metrics.py (port source only), backend/app/jobs/analyze.py,
+             backend/app/providers/base.py (Word, Transcript), backend/app/models_mgr/manager.py
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); reviewer runs
+             coach-verify + coach-docs-handoff. Do not edit TASKS/STATUS/HANDOFF/DECISIONS/docs.
+Files:       backend/app/analysis/{__init__.py,divergence.py,audio_pcm.py,pipeline.py};
+             backend/app/jobs/analyze.py; backend/app/main.py (bind deps);
+             backend/app/models_mgr/manager.py (one public transcribe(handle, pcm, sr) that
+             delegates to the acquired ASRProvider — no other manager changes);
+             backend/app/core/config.py + config/app.yaml (asr_conf_floor only);
+             backend/tests/unit/test_divergence_gate.py;
+             backend/tests/unit/test_job_runner.py (update the no-stage-9 test).
+Rules:
+  Handler binding
+   - Keep JobContext's signature. Add build_analyze_handler(deps) -> async (ctx) -> None.
+     main lifespan registers that, closing over the app's session_factory, ModelManager,
+     and settings.asr_conf_floor. analyze_session payload stays {session_id, stages, progress}.
+  Stage 1 — segment & normalise (no models)
+   - Learner turns only (speaker=="learner"), ordered by idx. Missing session → CoachError
+     retryable=False. Zero learner turns → empty result, job still succeeds. Coach turns ignored.
+   - Normalise A-text with the ported normalize (lowercase, strip punctuation, contraction
+     expand, digits 0–20). Strip only whole-token fillers: um, uh, er, ah, hmm, mm, mhm.
+     Do not strip "like" / "you know". Record filler_count per turn. Do not write observations.
+  Stage 2 — ASR-B (one acquire for the stage, release in finally)
+   - Switch to profile "analysis", remember the previous profile from health(), restore it
+     after release. acquire("asr_b"); on ModelUnavailable / ProviderUnavailable, or
+     ProviderTimeout after one retry: do not fail the job. Mark every learner turn
+     asr_b="skipped", skip_reason set, reduced_confidence=true (doc 08 fallback). No B text.
+   - Audio: turn.audio_path null → skip_reason "no_audio", reduced_confidence=true.
+     Else read only a path under the configured data_dir (reject escape). Decode 16-bit mono
+     WAV (stdlib wave) or raw .pcm s16le. If the header says sr != 16000, skip_reason
+     "sample_rate_unsupported". Any other codec (including .opus) → skip_reason
+     "audio_codec_unsupported". No new dependency and no opus decoder.
+   - On success: persist Turn.text_verbatim (overwrite, idempotent). Do NOT overwrite
+     words_json (that is ASR-A, written later by T-020). Put B words only in the stage
+     checkpoint: [{w, start_ms, end_ms, conf}].
+  Stage 3 — divergence + gates (no models)
+   - Read stage 1 and 2 results from ctx.payload (resume must work when those stages are
+     already done). If asr_b was skipped: raw=0, kept=0, reduced_confidence=true, no candidates.
+   - Else port: divergence_candidates then classify_divergence_candidate. Copy the pure
+     helpers (align, function-word/inflection keep, compound/near-spelling drop, plausible-B
+     vocab). Vocab = /usr/share/dict/american-english when that file exists, plus the same
+     extra list as spikes; tests pass an explicit vocab and must not depend on the OS file.
+   - Confidence gate runs only on candidates the filter KEPT. Span conf = mean of numeric
+     (non-NaN) word confs. A side from words_json [{w,start_ms,end_ms,conf}] aligned by
+     index to the normalised A tokens; B side from the stage-2 B words in the candidate span.
+     Drop reason "drop:low_conf" only when BOTH means exist and both < asr_conf_floor.
+     Missing/NaN on either side, or words_json length != normalised A token count → do not
+     drop (set conf_gate "unaligned" or "no_conf" on that turn). Floor default 0.40, labelled
+     [E] in app.yaml comment — untested in S2; T-033 measures it. Do not retune from owner audio.
+  Checkpoint result (stage "3"), counts required:
+   - per turn: turn_id, idx, raw_candidates, kept_after_filter, kept_after_conf,
+     reduced_confidence, skip_reason|null, filler_count, conf_gate.
+   - session totals: raw_total, kept_total.
+   - kept candidates may store a_words/b_words/reason in the DB payload (data dir only).
+     Logs: ids, counts, skip reasons only — never transcript text, word strings, or audio bytes.
+  Resume / cancel: existing runner skips stages with done=true and checks cancel between
+   stages. Do not re-checkpoint a done stage. Stages 4–8, 10, 11 still checkpoint {}.
+  Single writer: this task UPDATEs Turn.text_verbatim only. No Observation / Dispute /
+   ProfileFact construction. Do not change session status (stays "analyzing"; T-025 sets analyzed).
+Out of scope: GEC (T-024); observations and review (T-025); WebSocket progress (T-021);
+             owner-audio S2 re-measure and false-candidate rate on the owner set (T-033 —
+             personal data, not a unit-test gate); opus/resample; pronunciation imports;
+             new migrations; changing JobContext or the job table.
+Validity:    conftest temp data dir; settings via load_settings().model_copy(update=...);
+             fake ASR only (no torch, no models, no network, no ~/.local/share/english_coach).
+Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"`
+             then `timeout 180 uv run pytest -q -p no:cacheprovider` and `uv run ruff check .`
+             green; `pgrep -af pytest` empty afterwards.
+             Tests: port matches spikes.classify_divergence_candidate on a fixed (a,b) table
+             (import spikes only from the test); filter keeps a function-word swap and drops
+             compound/spacing, near-spelling, b-nonword, and content-word noise; conf gate
+             drops a kept candidate when both confs are below the floor and keeps it when
+             either side is high or missing; stage 2 skip reasons (no audio, bad codec,
+             ASR-B unavailable) set reduced_confidence and produce zero candidates; success
+             path writes text_verbatim and does not change words_json; checkpoint resume
+             skips a done stage 2 (fake ASR not called again); no stage "9" in the payload;
+             static scan: analysis/ and jobs/ do not construct Observation, Dispute, ProfileFact.
+Depends on:  T-017, T-015, T-016b
+Risks:       Floor 0.40 is [E]; over-filtering is T-033's problem, do not "fix" recall here.
+             Opus audio cannot be decoded until a later task adds a decoder — skipped honestly.
+Done:        analyze_session checkpoint for stage 3 has raw_total and kept_total; stage 9 absent.
 ```
 
 ### Brief — T-022 Conversation engine (walking skeleton milestone)

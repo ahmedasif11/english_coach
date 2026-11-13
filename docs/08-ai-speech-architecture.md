@@ -1,6 +1,6 @@
 # 08 — AI & Speech-Processing Architecture
 
-> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004).
+> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13).
 > **Summary:** Live path is minimal (VAD → ASR-A → LLM → TTS). All judgement happens **after** the turn/session in a staged, idempotent pipeline that converts audio into *observations*. The LLM is used only for conversation, constrained classification/explanation, and prose — every output is schema-validated and cross-checked by deterministic code.
 
 ## 1. Guardrail principles
@@ -59,7 +59,7 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
    - **Drop** if B tokens fail a plausible-vocab check (non-words).
    - Otherwise **drop** as `not_function_or_inflection` (content-word ASR noise).
 5. Surviving candidates and A-text go to grammar detection; a candidate whose B-form is ungrammatical in context can raise error confidence (+detector agreement).
-6. **ASR confidence gates:** if A and B both low-confidence at span → drop (likely ASR noise, not learner error). **⚠ Untested in spikes** — implement in P1; owner dispute "ASR wrong" feeds a per-word calibration table.
+6. **ASR confidence gates:** if A and B both low-confidence at span → drop (likely ASR noise, not learner error). **As built (T-023):** drop a filter-kept candidate only when both span means exist and both are < `asr_conf_floor` **0.40 `[E]`** (`config/app.yaml`). Missing/NaN or an empty side does not drop. Owner-set false-candidate rate is **not** remeasured (T-033). Owner dispute "ASR wrong" still feeds a per-word calibration table (not built).
 **Fallbacks:** if ASR-B too slow/unavailable → analysis runs on A-text with reduced confidence (all findings `suspected` unless GEC+LLM agree *and* acoustic confidence high) and a banner explains reduced precision.
 **P0/S2 acceptance:** planted-error surfacing ≥70% with false candidate rate ≤15%. Owner 2026-11-11: surfacing **0.875–0.906** ✓; false-candidate rate **0.54–0.67** ✗ — ship dual-pass with **extra gating** in P1.
 
@@ -78,6 +78,8 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 | 10 | Persist observations | validated findings → Learner Model API | code | sole write path |
 | 11 | Review build | observations (+ metrics + positives) → Review JSON | code select + LLM prose | prioritisation score doc 05 §4; fact-checked |
 **Runtime:** ordered stages with checkpoints in `job.payload`; sequential model loading via ModelManager (§7). Target ≤10 min for 10-min session (NFR-006).
+
+**As built (T-023, 2026-11-13):** stages 1–3 in `backend/app/analysis/`. Stage 1 keeps learner turns only and strips whole-token fillers `um uh er ah hmm mm mhm`. Stage 2 acquires `asr_b` on the analysis profile, writes `turn.text_verbatim`, and accepts 16 kHz mono WAV or raw `.pcm` only (`.opus` and other codecs are skipped, `reduced_confidence`). If ASR-B cannot be acquired, the job continues with zero candidates. Stage 3 checkpoints `raw_total` / `kept_total`. Stages 4–8 and 10–11 are still empty stubs. Stage 9 is absent (D-13).
 
 ### 4.1 Grammar detection contract (S3-adopted)
 **Stage A — corrector (LLM):** input `sentence`; output `{"corrected":"<sentence>"}` only. Rules: minimal edits; keep British/American/informal contractions; do not rephrase for style; unchanged if acceptable.

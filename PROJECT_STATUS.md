@@ -4,9 +4,9 @@
 
 ## Now
 - **Phase:** **P1 — Talk & Review** (in progress). **P0 closed** 2026-11-11 (**D-13** conditional GO).
-- **Code:** `backend/app` through **T-019**: learner service v1 (`learner/`: single writer for observations, disputes, profile facts; 30-concept P1 seed synced at startup; `/profile/facts` + dispute routes). REST P1 (`api/`: health, profile, sessions, review, jobs; Host/Origin/token checks; export/delete = 501 until T-035); ModelManager (`models_mgr/`) — `acquire`/`release`, live/analysis profiles, shared LLM entry, LRU eviction on `est_rss_mb`; ASR-B wav2vec2 in a spawn subprocess worker (`models_mgr/workers/`); **job runner** (`jobs/`) — SQLite queue, one job at a time, 3 attempts, crash recovery, cancel, `analyze_session` with stub stages + checkpoints. **285** passed + 1 skipped smoke `[M]`.
+- **Code:** `backend/app` through **T-023**: analysis stages 1–3 (`analysis/`: filler strip, ASR-B verbatim into `turn.text_verbatim`, ported S2 divergence filter + confidence gate at `asr_conf_floor` 0.40 `[E]`; WAV/PCM 16 kHz only, opus skipped; stages 4–8/10–11 still stubs; no stage 9). Learner service v1 (`learner/`: single writer; 30-concept seed; `/profile/facts` + dispute). REST P1 (`api/`: health, profile, sessions, review, jobs; Host/Origin/token; export/delete = 501 until T-035). ModelManager + ASR-B subprocess worker. Job runner (`analyze_session` checkpoints). **299** passed + 1 skipped `[M]`.
 - **P0 evidence (locked):** S6/S7 p50 4.3–4.7 s pipelined `[M]` · S2 surfacing 0.875–0.906, false-candidate 0.54–0.67 (conditional) · S3 conf. edit P .880 / R .760 on `owner_reviewed_v1` · S4 **qwen3:4b-instruct** (AI-assisted) · S5 **fail** → no phoneme flags in MVP · peak RSS 5.5 GB.
-- **Next (agent):** **T-023** analysis 1–3 (brief exists), then T-020/T-021; **T-035** export/delete backend. Silero VAD ONNX not yet fetched by bootstrap.
+- **Next (agent):** **T-020** voice loop (brief is still short — expand it before coding), then T-021; **T-024** grammar stages (unblocked, brief also short); **T-035** export/delete. Silero VAD ONNX not yet fetched. Owner-set false-candidate rate not remeasured (T-033).
 - **Open (owner):** none.
 
 ## Document status

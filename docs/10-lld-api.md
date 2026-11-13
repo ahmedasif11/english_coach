@@ -28,6 +28,8 @@ evals/  scripts/  spikes/  docs/
 ```
 Dependency rule: `api → engines → learner/providers/storage`; **engines never import each other's internals** (only via service interfaces); `learner` imports nothing from engines.
 
+**As built (T-023, 2026-11-13):** `analysis/{divergence,audio_pcm,pipeline}.py` plus `jobs/analyze.py` `build_analyze_handler`. Divergence filter is a port of `spikes/s2_metrics.classify_divergence_candidate` (app code does not import `spikes`). `ModelManager` exposes module-level `transcribe(handle, pcm, sr)`. Stage 2 is the only writer of `turn.text_verbatim`; it does not write observations.
+
 ## 2. Provider interfaces (`providers/base.py`)
 ```python
 class ASRProvider(Protocol):
