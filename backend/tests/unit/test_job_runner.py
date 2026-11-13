@@ -12,10 +12,12 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.app.core.clock import FixedClock
 from backend.app.core.config import load_settings
 from backend.app.core.errors import CoachError, NotFound
-from backend.app.jobs.analyze import ANALYZE_STAGE_ORDER, analyze_session_handler
+from backend.app.jobs.analyze import ANALYZE_STAGE_ORDER, AnalyzeDeps, build_analyze_handler
 from backend.app.jobs.runner import MAX_ATTEMPTS, JobContext, JobRunner
 from backend.app.main import create_app
 from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.models import Session as SessionRow
+from backend.tests.unit.test_divergence_gate import _manager_no_asr_b
 
 
 @pytest.fixture
@@ -280,11 +282,25 @@ def test_cancel_running_between_stages(session_factory: sessionmaker[Session]) -
 
 
 def test_analyze_session_no_stage_nine(session_factory: sessionmaker[Session]) -> None:
+    settings = load_settings()
+    with session_factory() as db:
+        row = SessionRow(mode="conversation", status="analyzing")
+        db.add(row)
+        db.commit()
+        session_id = row.id
+
+    deps = AnalyzeDeps(
+        session_factory=session_factory,
+        model_manager=_manager_no_asr_b(),
+        data_dir=settings.data_dir,
+        asr_conf_floor=settings.asr_conf_floor,
+    )
+
     async def _run() -> None:
         runner = JobRunner(session_factory)
-        runner.register("analyze_session", analyze_session_handler)
+        runner.register("analyze_session", build_analyze_handler(deps))
         await runner.start()
-        payload = {"session_id": 42, "stages": {}, "progress": 0.0}
+        payload = {"session_id": session_id, "stages": {}, "progress": 0.0}
         job_id = runner.enqueue("analyze_session", payload)
         await _wait_until(lambda: runner.get(job_id).status == "done")
         await runner.stop()
@@ -292,6 +308,8 @@ def test_analyze_session_no_stage_nine(session_factory: sessionmaker[Session]) -
         assert "9" not in payload.get("stages", {})
         assert set(payload["stages"].keys()) == set(ANALYZE_STAGE_ORDER)
         assert runner.get(job_id).payload.get("progress") == 1.0
+        stage3 = payload["stages"]["3"]["result"]
+        assert "raw_total" in stage3 and "kept_total" in stage3
 
     asyncio.run(_run())
 

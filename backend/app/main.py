@@ -15,7 +15,7 @@ from backend.app.core.config import Settings, load_settings
 from backend.app.core.errors import CoachError
 from backend.app.core.logging import setup_logging
 from backend.app.core.offline import install_offline_guard, uninstall_offline_guard
-from backend.app.jobs.analyze import analyze_session_handler
+from backend.app.jobs.analyze import AnalyzeDeps, build_analyze_handler
 from backend.app.jobs.runner import JobRunner
 from backend.app.learner.concepts import default_concepts_path, load_concepts, sync_concepts
 from backend.app.learner.service import LearnerService
@@ -41,12 +41,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with session_factory() as db:
             sync_concepts(db, concept_entries)
         app.state.learner = LearnerService(session_factory, clock)
-        job_runner = JobRunner(session_factory)
-        job_runner.register("analyze_session", analyze_session_handler)
-        await job_runner.start()
-        app.state.job_runner = job_runner
         model_manager = ModelManager()
         app.state.model_manager = model_manager
+        job_runner = JobRunner(session_factory)
+        analyze_deps = AnalyzeDeps(
+            session_factory=session_factory,
+            model_manager=model_manager,
+            data_dir=resolved.data_dir,
+            asr_conf_floor=resolved.asr_conf_floor,
+        )
+        job_runner.register("analyze_session", build_analyze_handler(analyze_deps))
+        await job_runner.start()
+        app.state.job_runner = job_runner
         if resolved.offline_guard:
             install_offline_guard()
         try:

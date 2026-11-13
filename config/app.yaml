@@ -3,3 +3,5 @@ port: 8765
 data_dir: ~/.local/share/english_coach
 log_level: INFO
 offline_guard: true
+# [E] ASR confidence floor for analysis stage-3 gate (T-033 may remeasure).
+asr_conf_floor: 0.40

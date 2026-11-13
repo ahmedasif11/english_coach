@@ -14,6 +14,7 @@ from backend.app.models_mgr.registry import (
     default_registry,
     load_manager_yaml,
 )
+from backend.app.providers.base import Transcript
 
 _HANDLE_ID_GEN = itertools.count(1)
 _HANDLE_OWNERS: dict[int, ModelManager] = {}
@@ -40,6 +41,11 @@ class _EntryState:
     loaded: bool = False
     refcount: int = 0
     last_used: float = 0.0
+
+
+async def transcribe(handle: ModelHandle, pcm16: bytes, sr: int = 16_000) -> Transcript:
+    provider = handle.provider
+    return await provider.transcribe(pcm16, sr)
 
 
 class ModelManager:

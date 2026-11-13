@@ -31,6 +31,7 @@ class Settings(BaseModel):
     data_dir: Path = Field(default=Path("~/.local/share/english_coach"))
     log_level: str = "INFO"
     offline_guard: bool = True
+    asr_conf_floor: float = 0.40
 
     @field_validator("host")
     @classmethod
