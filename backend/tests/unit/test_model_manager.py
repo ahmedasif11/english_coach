@@ -9,7 +9,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.core.config import Settings
+from backend.app.core.config import load_settings
 from backend.app.core.errors import ModelUnavailable
 from backend.app.main import create_app
 from backend.app.models_mgr.manager import ModelManager
@@ -354,9 +354,9 @@ def test_ollama_unload_keep_alive_zero() -> None:
 
 
 def test_main_lifespan_wires_model_manager_without_loading() -> None:
-    settings = Settings(offline_guard=True)
+    settings = load_settings().model_copy(update={"offline_guard": True})
     app = create_app(settings)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
         assert client.app.state.model_manager is not None
         assert isinstance(client.app.state.model_manager, ModelManager)
         h = client.app.state.model_manager.health()
@@ -370,7 +370,7 @@ def test_main_lifespan_wires_model_manager_without_loading() -> None:
 def test_offline_guard_stays_installed_with_model_manager() -> None:
     from backend.app.core.offline import offline_guard_active
 
-    settings = Settings(offline_guard=True)
+    settings = load_settings().model_copy(update={"offline_guard": True})
     app = create_app(settings)
     with TestClient(app):
         assert offline_guard_active()

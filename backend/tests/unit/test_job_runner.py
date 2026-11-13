@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.core.clock import FixedClock
-from backend.app.core.config import Settings, load_settings
+from backend.app.core.config import load_settings
 from backend.app.core.errors import CoachError, NotFound
 from backend.app.jobs.analyze import ANALYZE_STAGE_ORDER, analyze_session_handler
 from backend.app.jobs.runner import MAX_ATTEMPTS, JobContext, JobRunner
@@ -379,9 +379,9 @@ def test_cancel_then_raise_marks_cancelled_not_retry(
 
 
 def test_lifespan_db_and_job_runner() -> None:
-    settings = Settings(offline_guard=False)
+    settings = load_settings().model_copy(update={"offline_guard": False})
     app = create_app(settings)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
         assert client.app.state.db is not None
         assert client.app.state.job_runner is not None
         resp = client.get("/api/health")

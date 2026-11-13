@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import secrets
 from contextlib import asynccontextmanager
-from importlib.metadata import PackageNotFoundError, version
 from typing import TYPE_CHECKING
 
 import uvicorn
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from backend.app.api.rest import router as api_router
+from backend.app.api.security import ApiSecurityMiddleware
+from backend.app.core.clock import SystemClock
 from backend.app.core.config import Settings, load_settings
 from backend.app.core.errors import CoachError
 from backend.app.core.logging import setup_logging
@@ -21,13 +24,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
 
-def _app_version() -> str:
-    try:
-        return version("english-coach")
-    except PackageNotFoundError:
-        return "0.0.0"
-
-
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings or load_settings()
     setup_logging(resolved.log_level)
@@ -35,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = resolved
+        app.state.clock = SystemClock()
         engine, session_factory = open_database(resolved)
         app.state.db = session_factory
         job_runner = JobRunner(session_factory)
@@ -56,6 +53,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     app.state.settings = resolved
+    app.state.api_token = secrets.token_urlsafe(32)
+    app.add_middleware(ApiSecurityMiddleware)
+    app.include_router(api_router)
 
     @app.exception_handler(CoachError)
     async def coach_error_handler(_request: object, exc: CoachError) -> JSONResponse:
@@ -69,14 +69,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 }
             },
         )
-
-    @app.get("/api/health")
-    async def health() -> dict[str, object]:
-        return {
-            "status": "ok",
-            "offline": True,
-            "version": _app_version(),
-        }
 
     return app
 

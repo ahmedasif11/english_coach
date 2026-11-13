@@ -1,0 +1,372 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from typing import Any
+
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from backend.app.api import schemas
+from backend.app.api.security import Conflict, NotImplementedYet
+from backend.app.core.clock import Clock
+from backend.app.core.errors import NotFound
+from backend.app.jobs.runner import JobRunner, JobView
+from backend.app.models_mgr.manager import ModelManager
+from backend.app.storage.models import Job, Profile, Review
+from backend.app.storage.models import Session as SessionRow
+
+_LOG = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api", tags=["api"])
+
+_REVIEW_NOT_READY = "REVIEW_NOT_READY"
+
+
+def _json_list(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    data = json.loads(raw)
+    if not isinstance(data, list):
+        return []
+    return [str(x) for x in data if isinstance(x, str)]
+
+
+def _json_dict(raw: str | None) -> dict[str, Any]:
+    if not raw:
+        return {}
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        return {}
+    return data
+
+
+def _profile_row_to_response(row: Profile | None) -> schemas.ProfileResponse:
+    if row is None:
+        return schemas.ProfileResponse()
+    return schemas.ProfileResponse(
+        display_name=row.display_name,
+        l1=row.l1,
+        target_accent=row.target_accent,
+        goals=_json_list(row.goals_json),
+        interests=_json_list(row.interests_json),
+        self_level=row.self_level,
+        level_estimate=row.level_estimate,
+        available_min_per_day=row.available_min_per_day,
+        settings=_json_dict(row.settings_json),
+        updated_at=row.updated_at,
+    )
+
+
+def _get_profile_sync(session_factory: sessionmaker[Session]) -> schemas.ProfileResponse:
+    with session_factory() as db:
+        row = db.get(Profile, 1)
+        return _profile_row_to_response(row)
+
+
+def _upsert_profile_sync(
+    session_factory: sessionmaker[Session],
+    clock: Clock,
+    body: schemas.ProfileUpdateRequest,
+) -> schemas.ProfileResponse:
+    now = clock.now().isoformat().replace("+00:00", "Z")
+    data = body.model_dump(exclude_unset=True)
+    with session_factory() as db:
+        row = db.get(Profile, 1)
+        if row is None:
+            row = Profile(id=1, created_at=now)
+            db.add(row)
+        for key, value in data.items():
+            if key == "goals":
+                row.goals_json = json.dumps(value, separators=(",", ":"))
+            elif key == "interests":
+                row.interests_json = json.dumps(value, separators=(",", ":"))
+            elif key == "settings":
+                row.settings_json = json.dumps(value, separators=(",", ":"))
+            else:
+                setattr(row, key, value)
+        row.updated_at = now
+        db.commit()
+        db.refresh(row)
+        return _profile_row_to_response(row)
+
+
+def _job_health_sync(session_factory: sessionmaker[Session]) -> dict[str, int | None]:
+    with session_factory() as db:
+        queued = (
+            db.scalar(select(func.count()).select_from(Job).where(Job.status == "queued")) or 0
+        )
+        running_id = db.scalars(
+            select(Job.id).where(Job.status == "running").order_by(Job.id).limit(1)
+        ).first()
+        return {
+            "queued": int(queued),
+            "running": int(running_id) if running_id is not None else None,
+        }
+
+
+def _create_session_sync(
+    session_factory: sessionmaker[Session],
+    clock: Clock,
+    body: schemas.SessionCreateRequest,
+) -> schemas.SessionCreatedResponse:
+    now = clock.now().isoformat().replace("+00:00", "Z")
+    with session_factory() as db:
+        row = SessionRow(
+            mode=body.mode,
+            scenario=body.scenario,
+            concept_id=body.concept_id,
+            status="active",
+            started_at=now,
+        )
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+        return schemas.SessionCreatedResponse(id=row.id, ws_url=f"/ws/session/{row.id}")
+
+
+def _session_to_summary(row: SessionRow) -> schemas.SessionSummary:
+    return schemas.SessionSummary(
+        id=row.id,
+        mode=row.mode,
+        scenario=row.scenario,
+        concept_id=row.concept_id,
+        started_at=row.started_at,
+        ended_at=row.ended_at,
+        status=row.status,
+    )
+
+
+def _list_sessions_sync(
+    session_factory: sessionmaker[Session],
+    limit: int,
+    offset: int,
+) -> schemas.SessionListResponse:
+    with session_factory() as db:
+        rows = db.scalars(
+            select(SessionRow).order_by(SessionRow.id.desc()).limit(limit).offset(offset)
+        ).all()
+        return schemas.SessionListResponse(
+            sessions=[_session_to_summary(r) for r in rows],
+            limit=limit,
+            offset=offset,
+        )
+
+
+def _get_session_sync(
+    session_factory: sessionmaker[Session],
+    session_id: int,
+) -> schemas.SessionSummary:
+    with session_factory() as db:
+        row = db.get(SessionRow, session_id)
+        if row is None:
+            raise NotFound(f"session not found: {session_id}")
+        return _session_to_summary(row)
+
+
+def _end_session_begin_sync(
+    session_factory: sessionmaker[Session],
+    clock: Clock,
+    session_id: int,
+) -> None:
+    now = clock.now().isoformat().replace("+00:00", "Z")
+    with session_factory() as db:
+        result = db.execute(
+            update(SessionRow)
+            .where(SessionRow.id == session_id, SessionRow.status == "active")
+            .values(status="analyzing", ended_at=now)
+        )
+        if result.rowcount == 0:
+            exists = db.get(SessionRow, session_id) is not None
+            if exists:
+                raise Conflict("session is not active")
+            raise NotFound(f"session not found: {session_id}")
+        db.commit()
+
+
+def _end_session_rollback_sync(session_factory: sessionmaker[Session], session_id: int) -> None:
+    with session_factory() as db:
+        row = db.get(SessionRow, session_id)
+        if row is not None:
+            row.status = "ended"
+            db.commit()
+
+
+def _get_review_sync(
+    session_factory: sessionmaker[Session],
+    session_id: int,
+) -> schemas.ReviewResponse | tuple[str, str | None]:
+    with session_factory() as db:
+        session_row = db.get(SessionRow, session_id)
+        if session_row is None:
+            raise NotFound(f"session not found: {session_id}")
+        review = db.scalars(select(Review).where(Review.session_id == session_id)).first()
+        if review is None:
+            return _REVIEW_NOT_READY, session_row.status
+        content = _json_dict(review.content_json)
+        return schemas.ReviewResponse(
+            session_id=session_id,
+            status=session_row.status,
+            content=content,
+            generated_at=review.generated_at,
+        )
+
+
+def _insert_review_sync(
+    session_factory: sessionmaker[Session],
+    session_id: int,
+    content: dict[str, Any],
+    generated_at: str,
+) -> None:
+    with session_factory() as db:
+        db.add(
+            Review(
+                session_id=session_id,
+                content_json=json.dumps(content, separators=(",", ":")),
+                generated_at=generated_at,
+            )
+        )
+        db.commit()
+
+
+def _app_version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("english-coach")
+    except PackageNotFoundError:
+        return "0.0.0"
+
+
+@router.get("/health", response_model=schemas.HealthResponse)
+async def get_health(request: Request) -> schemas.HealthResponse:
+    session_factory: sessionmaker[Session] = request.app.state.db
+    model_manager: ModelManager = request.app.state.model_manager
+    jobs = await asyncio.to_thread(_job_health_sync, session_factory)
+    return schemas.HealthResponse(
+        status="ok",
+        offline=True,
+        version=_app_version(),
+        models=model_manager.health(),
+        jobs=jobs,
+    )
+
+
+@router.get("/profile", response_model=schemas.ProfileResponse)
+async def get_profile(request: Request) -> schemas.ProfileResponse:
+    return await asyncio.to_thread(_get_profile_sync, request.app.state.db)
+
+
+@router.put("/profile", response_model=schemas.ProfileResponse)
+async def put_profile(
+    request: Request,
+    body: schemas.ProfileUpdateRequest,
+) -> schemas.ProfileResponse:
+    return await asyncio.to_thread(
+        _upsert_profile_sync,
+        request.app.state.db,
+        request.app.state.clock,
+        body,
+    )
+
+
+@router.post("/sessions", status_code=201, response_model=schemas.SessionCreatedResponse)
+async def create_session(
+    request: Request,
+    body: schemas.SessionCreateRequest,
+) -> schemas.SessionCreatedResponse:
+    created = await asyncio.to_thread(
+        _create_session_sync,
+        request.app.state.db,
+        request.app.state.clock,
+        body,
+    )
+    _LOG.info("POST /api/sessions status=201 id=%s", created.id)
+    return created
+
+
+@router.get("/sessions", response_model=schemas.SessionListResponse)
+async def list_sessions(
+    request: Request,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> schemas.SessionListResponse:
+    return await asyncio.to_thread(_list_sessions_sync, request.app.state.db, limit, offset)
+
+
+@router.get("/sessions/{session_id}", response_model=schemas.SessionSummary)
+async def get_session(request: Request, session_id: int) -> schemas.SessionSummary:
+    return await asyncio.to_thread(_get_session_sync, request.app.state.db, session_id)
+
+
+@router.post(
+    "/sessions/{session_id}/end",
+    status_code=202,
+    response_model=schemas.SessionEndResponse,
+)
+async def end_session(request: Request, session_id: int) -> schemas.SessionEndResponse:
+    session_factory = request.app.state.db
+    clock = request.app.state.clock
+    runner: JobRunner = request.app.state.job_runner
+
+    await asyncio.to_thread(_end_session_begin_sync, session_factory, clock, session_id)
+
+    payload = {"session_id": session_id, "stages": {}, "progress": 0.0}
+    try:
+        job_id = await asyncio.to_thread(runner.enqueue, "analyze_session", payload)
+    except Exception:
+        await asyncio.to_thread(_end_session_rollback_sync, session_factory, session_id)
+        raise
+
+    _LOG.info("POST /api/sessions/%s/end status=202 job_id=%s", session_id, job_id)
+    return schemas.SessionEndResponse(session_id=session_id, status="analyzing", job_id=job_id)
+
+
+@router.get("/sessions/{session_id}/review", response_model=None)
+async def get_review(request: Request, session_id: int) -> schemas.ReviewResponse | JSONResponse:
+    result = await asyncio.to_thread(_get_review_sync, request.app.state.db, session_id)
+    if isinstance(result, tuple):
+        code, status = result
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": {
+                    "code": code,
+                    "message": "review not ready",
+                    "retryable": True,
+                },
+                "status": status,
+            },
+        )
+    return result
+
+
+@router.get("/jobs/{job_id}", response_model=JobView)
+async def get_job(request: Request, job_id: int) -> JobView:
+    runner: JobRunner = request.app.state.job_runner
+
+    def _get() -> JobView:
+        try:
+            return runner.get(job_id)
+        except KeyError as exc:
+            raise NotFound(f"job not found: {job_id}") from exc
+
+    return await asyncio.to_thread(_get)
+
+
+@router.get("/export")
+async def export_data() -> None:
+    raise NotImplementedYet("export not implemented")
+
+
+@router.delete("/data")
+async def delete_all_data(body: schemas.DeleteDataRequest) -> None:
+    raise NotImplementedYet("delete all data not implemented")
+
+
+@router.delete("/sessions/{session_id}")
+async def delete_session(session_id: int) -> None:
+    raise NotImplementedYet("session delete not implemented")

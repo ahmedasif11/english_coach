@@ -2,15 +2,17 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from backend.app.core.config import Settings
+from backend.app.core.config import load_settings
 from backend.app.core.errors import ModelUnavailable, NotFound
 from backend.app.main import create_app
 
+_API_BASE = "http://127.0.0.1:8765"
+
 
 def test_health_offline_flag() -> None:
-    settings = Settings(offline_guard=False)
+    settings = load_settings().model_copy(update={"offline_guard": False})
     app = create_app(settings)
-    with TestClient(app) as client:
+    with TestClient(app, base_url=_API_BASE) as client:
         resp = client.get("/api/health")
     assert resp.status_code == 200
     body = resp.json()
@@ -20,7 +22,7 @@ def test_health_offline_flag() -> None:
 
 
 def test_coach_error_envelope() -> None:
-    settings = Settings(offline_guard=False)
+    settings = load_settings().model_copy(update={"offline_guard": False})
     app = create_app(settings)
 
     @app.get("/api/_test/not-found")
@@ -31,9 +33,11 @@ def test_coach_error_envelope() -> None:
     def _model() -> None:
         raise ModelUnavailable("model down")
 
-    with TestClient(app) as client:
-        nf = client.get("/api/_test/not-found")
-        mo = client.get("/api/_test/model")
+    token = app.state.api_token
+    headers = {"X-Coach-Token": token}
+    with TestClient(app, base_url=_API_BASE) as client:
+        nf = client.get("/api/_test/not-found", headers=headers)
+        mo = client.get("/api/_test/model", headers=headers)
 
     assert nf.status_code == 404
     assert nf.json() == {

@@ -83,6 +83,7 @@ class JobRunner:
         self._cancel_flags: set[int] = set()
         self._stopping = False
         self._payload_lock = threading.Lock()
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def register(self, job_type: str, handler: Handler) -> None:
         self._handlers[job_type] = handler
@@ -110,7 +111,7 @@ class JobRunner:
             _STATUS_QUEUED,
             0,
         )
-        self._wake.set()
+        self._signal_wake()
         return job_id
 
     def get(self, job_id: int) -> JobView:
@@ -144,7 +145,22 @@ class JobRunner:
             if status == _STATUS_RUNNING:
                 self._cancel_flags.add(job_id)
 
+    def _signal_wake(self) -> None:
+        loop = self._loop
+        if loop is None:
+            self._wake.set()
+            return
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            self._wake.set()
+        else:
+            loop.call_soon_threadsafe(self._wake.set)
+
     async def start(self) -> None:
+        self._loop = asyncio.get_running_loop()
         self._stopping = False
         await asyncio.to_thread(self._recover_interrupted)
         if self._worker_task is None or self._worker_task.done():
