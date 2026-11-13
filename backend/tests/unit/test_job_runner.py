@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -291,6 +292,88 @@ def test_analyze_session_no_stage_nine(session_factory: sessionmaker[Session]) -
         assert "9" not in payload.get("stages", {})
         assert set(payload["stages"].keys()) == set(ANALYZE_STAGE_ORDER)
         assert runner.get(job_id).payload.get("progress") == 1.0
+
+    asyncio.run(_run())
+
+
+def test_worker_stop_wakeup_not_lost_during_empty_claim(
+    session_factory: sessionmaker[Session],
+) -> None:
+    async def _run() -> None:
+        runner = JobRunner(session_factory)
+        async def noop(_ctx: JobContext) -> None:
+            pass
+
+        runner.register("noop", noop)
+        await runner.start()
+
+        def claim_sets_stop_during_empty() -> None:
+            time.sleep(0.1)
+            runner._stopping = True
+            runner._wake.set()
+            return None
+
+        runner._claim_next = claim_sets_stop_during_empty  # type: ignore[method-assign]
+        runner._wake.set()
+        assert runner._worker_task is not None
+        await asyncio.wait_for(runner._worker_task, timeout=2.0)
+        assert runner._worker_task.done()
+
+    asyncio.run(_run())
+
+
+def test_worker_enqueue_wakeup_not_lost_during_empty_claim(
+    session_factory: sessionmaker[Session],
+) -> None:
+    done = asyncio.Event()
+
+    async def handler(_ctx: JobContext) -> None:
+        done.set()
+
+    async def _run() -> None:
+        runner = JobRunner(session_factory)
+        runner.register("noop", handler)
+        await runner.start()
+
+        original_claim = runner._claim_next
+
+        def claim_enqueues_during_empty() -> tuple[int, str, dict[str, Any], int] | None:
+            time.sleep(0.1)
+            runner.enqueue("noop", {})
+            runner._claim_next = original_claim
+            return None
+
+        runner._claim_next = claim_enqueues_during_empty  # type: ignore[method-assign]
+        runner._wake.set()
+        await asyncio.wait_for(done.wait(), timeout=2.0)
+        await asyncio.wait_for(runner.stop(), timeout=2.0)
+
+    asyncio.run(_run())
+
+
+def test_cancel_then_raise_marks_cancelled_not_retry(
+    session_factory: sessionmaker[Session],
+) -> None:
+    entered = asyncio.Event()
+
+    async def handler(ctx: JobContext) -> None:
+        entered.set()
+        while not ctx.is_cancelled():
+            await asyncio.sleep(0.01)
+        raise RuntimeError("after cancel")
+
+    async def _run() -> None:
+        runner = JobRunner(session_factory)
+        runner.register("fragile", handler)
+        await runner.start()
+        job_id = runner.enqueue("fragile", {})
+        await asyncio.wait_for(entered.wait(), timeout=2.0)
+        runner.cancel(job_id)
+        await _wait_until(lambda: runner.get(job_id).status == "cancelled", timeout=2.0)
+        await runner.stop()
+        view = runner.get(job_id)
+        assert view.status == "cancelled"
+        assert view.attempts == 1
 
     asyncio.run(_run())
 

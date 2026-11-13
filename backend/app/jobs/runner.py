@@ -254,15 +254,11 @@ class JobRunner:
             return job_id, job_type, payload, attempts
 
     async def _worker_loop(self) -> None:
-        while True:
-            if self._stopping:
-                break
+        while not self._stopping:
+            self._wake.clear()
             claimed = await asyncio.to_thread(self._claim_next)
             if claimed is None:
-                self._wake.clear()
                 await self._wake.wait()
-                if self._stopping:
-                    break
                 continue
             await self._run_job(*claimed)
         self._stopping = False
@@ -274,26 +270,31 @@ class JobRunner:
         payload: dict[str, Any],
         attempts: int,
     ) -> None:
-        if job_type not in self._handlers:
-            await asyncio.to_thread(self._mark_failed, job_id, "unknown handler")
-            return
-        ctx = JobContext(self, job_id, job_type, payload)
         try:
-            await self._handlers[job_type](ctx)
-        except Exception as exc:
-            if not self._stopping:
-                await asyncio.to_thread(self._handle_failure, job_id, attempts, exc)
-            return
+            if job_type not in self._handlers:
+                await asyncio.to_thread(self._mark_failed, job_id, "unknown handler")
+                return
+            ctx = JobContext(self, job_id, job_type, payload)
+            try:
+                await self._handlers[job_type](ctx)
+            except Exception as exc:
+                if job_id in self._cancel_flags:
+                    await asyncio.to_thread(self._mark_cancelled, job_id)
+                    return
+                if not self._stopping:
+                    await asyncio.to_thread(self._handle_failure, job_id, attempts, exc)
+                return
 
-        if self._stopping:
-            return
+            if self._stopping:
+                return
 
-        if job_id in self._cancel_flags:
+            if job_id in self._cancel_flags:
+                await asyncio.to_thread(self._mark_cancelled, job_id)
+                return
+
+            await asyncio.to_thread(self._mark_done, job_id)
+        finally:
             self._cancel_flags.discard(job_id)
-            await asyncio.to_thread(self._mark_cancelled, job_id)
-            return
-
-        await asyncio.to_thread(self._mark_done, job_id)
 
     def _handle_failure(self, job_id: int, attempts: int, exc: Exception) -> None:
         err_msg = exc.message if isinstance(exc, CoachError) else str(exc)
