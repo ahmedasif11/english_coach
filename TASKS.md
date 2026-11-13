@@ -206,7 +206,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-016b | ModelManager subprocess worker for ASR-B (wav2vec2/torch, analysis-only); crash/timeout handling | NFR-005, NFR-006, ADR-005 | agent (D-10) | T-016 | **done** 2026-11-11 — `models_mgr/workers/` spawn worker, dict pipe IPC, timeout/death/respawn; 6 tests + optional real smoke |
 | T-017 | Job runner: SQLite queue, retry, resume, `analyze_session` payload checkpoints | doc 08 §4, FR-028, NFR-006 | agent (D-10) | T-014 | done |
 | T-018 | REST P1: `GET /health`, profile CRUD, session start/end/list, review 404-until-ready, jobs, export/delete scaffolds | doc 10 §5, FR-080–082 | agent (D-10) | T-016, T-017 | **done** 2026-11-13 — `api/{schemas,security,rest}.py`; Host/Origin/`X-Coach-Token` middleware (health token-exempt); end → `analyze_session`; export/delete 501 (T-035); thread-safe runner wake; tests no longer touch the real data dir (+ conftest guard); 257 passed ×5 |
-| T-019 | Learner service v1: `add_observations`, `dispute`, concept mirror load, profile facts; REST `/profile/facts` + `POST /observations/{id}/dispute` via the service; **no** mastery_state writes (P2) | FR-031, FR-045, ADR-002 | agent (D-10) | T-014, T-018 | todo |
+| T-019 | Learner service v1: `add_observations`, `dispute`, concept mirror load, profile facts; REST `/profile/facts` + `POST /observations/{id}/dispute` via the service; **no** mastery_state writes (P2) | FR-035, FR-045, AC-3, ADR-002 | agent (D-10) | T-014, T-018 | doing |
 | T-020 | Voice loop: VAD/PTT policy, turn state machine, persist turn+audio before LLM | FR-010–012, doc 08 §2 | agent (D-10) | T-015, T-016 | todo |
 | T-021 | WebSocket `/ws/session/{id}` frames per doc 10 §6; origin/host check | FR-001, doc 11 | agent (D-10) | T-018, T-020 | todo |
 | T-022 | Conversation engine: Brief builder, ADR-013 history/pre-warm, pipelined sentence→TTS | FR-020, ADR-013 | agent (D-10) | T-021 | todo |
@@ -458,6 +458,71 @@ Verify:      `timeout 120 uv run pytest -q -p no:cacheprovider` 5× green (236 +
 Depends on:  T-016, T-017     Risks: end→enqueue is two transactions (crash between leaves "analyzing" with no job;
              T-023 adds a startup sweep if seen); token unusable by a browser until T-026 bootstrap.
 Done:        P1 REST contract callable from tests; T-019/T-021/T-026 build on api/.
+```
+
+### Brief — T-019 Learner service v1
+```
+T-019 Learner service v1
+What:        `backend/app/learner/` = the single writer (ADR-002) for observations, disputes, profile facts and the
+             concept mirror. REST `/profile/facts` CRUD + `POST /observations/{id}/dispute` go through it.
+             No mastery_state / mastery_history writes (P2); no recurrence promotion (T-025 adds `promote_or_demote`).
+Requirements: FR-035, FR-045, AC-3, NFR-001     Decisions/ADRs: ADR-002, ADR-004, ADR-008, D-10, D-13
+Docs to read: doc 10 §3 (service API) + §5; doc 09 §2 (profile_fact, concept, observation, dispute) + §6;
+             doc 05 §2 (concept IDs) + §3/§3.1; backend/app/api/{rest,schemas,security}.py; backend/app/main.py;
+             backend/app/storage/models.py; backend/tests/unit/test_api_rest.py (client/token fixtures)
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); coach-verify by reviewer; coach-docs-handoff
+Files:       NEW backend/app/learner/{__init__,service,schemas,concepts}.py; NEW content/concepts/index.yaml;
+             backend/app/api/{rest,schemas}.py (new routes only); backend/app/main.py (lifespan: load concepts,
+             app.state.learner); NEW backend/tests/unit/test_learner_*.py, test_api_learner.py
+Rules:
+  Concept mirror (P1 seed; curated cards stay P2)
+   - content/concepts/index.yaml: list of {id, domain, title, level: null} for doc 05 §2 v0 IDs in domains gram,
+     vocab (collocation, phrasal_verbs, word_choice, register; no topic.<x>), flu. IDs are `domain.` + doc 05 name
+     (e.g. `gram.verb.past_simple`, `flu.pausing`). No pron/comm/listen in P1 (D-13; P2+). Title = readable English.
+   - concepts.load_concepts(path) validates (id regex `^(gram|vocab|flu)(\.[a-z_]+){1,2}$`, domain = id prefix,
+     no duplicates) → ConfigError on bad/missing file. sync_concepts(session) upserts by id (insert new; update
+     domain/title/level); never deletes rows. Called in lifespan after open_database, before the runner starts.
+  Service (sync; DB via injected session_factory + Clock; API calls it through asyncio.to_thread)
+   - add_observations(list[NewObservation]) -> list[int]: one transaction, all-or-nothing. Validate: concept_id
+     exists in `concept`; kind/context/scaffold/status in the doc 09 enums; confidence in [0,1] or None;
+     weight = doc 05 §3 default for (context, scaffold) when None (S0 conv 1.0 · S0 delayed_probe 1.5 · S1 0.8 ·
+     S2 0.5 · S3 0.25; constants in learner/, not config yet); status "confirmed" requires detail.confirmed_by =
+     non-empty list of rule names (doc 09 §6 evidence; e.g. ["samples_2of3","classifier_valid"]); "disputed" not
+     accepted on insert. ts/created_at from Clock when None. Violations → `LearnerValidationError` (CoachError,
+     422, LEARNER_VALIDATION) and nothing is written.
+   - dispute(observation_id, reason, note) -> DisputeResult: reason in not_an_error|did_not_say|asr_wrong|other;
+     unknown id → NotFound; status already disputed/rejected → Conflict (409). Same transaction: insert `dispute`
+     row; set status "disputed"; append {ts, from, to:"disputed", by:"owner", reason} to detail_json.history
+     (create list if absent; never touch other observation columns).
+   - Profile facts: list_facts() (deleted=0, pinned first then updated_at desc), add_fact(key, value, pinned,
+     source_turn_id=None, confidence=1.0), update_fact(id, partial: key/value/pinned), delete_fact(id).
+     Delete = tombstone: deleted=1 and value=NULL (content gone; key kept so a future extractor does not re-add
+     it). Unknown or already-deleted id → NotFound. key ≤ 60 chars, value ≤ 300 chars, both non-empty after strip.
+  Single writer (doc 09 §6 "enforced by module API + test")
+   - Static test: no module under backend/app outside learner/ and storage/ constructs or updates Observation,
+     Dispute or ProfileFact (scan source for `Observation(`, `Dispute(`, `ProfileFact(`, `update(Observation`,
+     `update(ProfileFact`). Reads are allowed elsewhere.
+  REST (under /api; same middleware, token required; Pydantic extra="forbid")
+   - GET /profile/facts → {facts:[{id,key,value,pinned,source_turn_id,confidence,updated_at}]};
+     POST → 201 fact; PATCH /profile/facts/{id} (exclude_unset) → fact; DELETE → 204.
+   - POST /observations/{id}/dispute {reason, note? ≤ 500} → 200 {observation_id, dispute_id, status:"disputed"}.
+  Logging / privacy: ids, counts and reason codes only; never fact keys/values, notes or observation text.
+Out of scope: mastery fold/recompute/mastery_map/evidence (P2); recurrence promotion (T-025); fact extraction
+             from conversation (T-022/T-025); ASR per-word calibration table from `asr_wrong` (T-023 follow-up);
+             ERRANT type → concept map (T-024; may need a catch-all id — decide there); export/delete (T-035);
+             new migrations (schema is enough).
+Validity:    conftest temp data dir; settings via load_settings().model_copy(update=...); TestClient as in T-018;
+             no models, no network.
+Verify:      `timeout 120 uv run pytest -q -p no:cacheprovider` 5× green (257 + new, 1 skipped); `uv run ruff check .`;
+             `pgrep -af pytest` empty. Tests cover: concept file validation + idempotent sync (second run = no
+             dupes, edits applied); add_observations ok + default weights + each rejection (unknown concept, bad
+             enum, confidence range, confirmed without confirmed_by, disputed on insert) and no partial write;
+             dispute → row + status + history entry, 404, 409 second dispute; facts CRUD order, partial PATCH,
+             tombstone hides fact and clears value, 404 after delete, length limits 422; routes need token;
+             single-writer static test.
+Depends on:  T-014, T-018     Risks: seed concept list may not cover every ERRANT type (T-024 decides catch-all);
+             tombstone keeps fact keys (privacy) — T-035 export must skip deleted facts.
+Done:        app.state.learner is the only writer path; T-025 can persist observations and T-029 can dispute them.
 ```
 
 ### Brief — T-023 Analysis stages 1–3 + S2 gating (D-13)
