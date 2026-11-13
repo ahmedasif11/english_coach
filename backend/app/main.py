@@ -12,7 +12,10 @@ from backend.app.core.config import Settings, load_settings
 from backend.app.core.errors import CoachError
 from backend.app.core.logging import setup_logging
 from backend.app.core.offline import install_offline_guard, uninstall_offline_guard
+from backend.app.jobs.analyze import analyze_session_handler
+from backend.app.jobs.runner import JobRunner
 from backend.app.models_mgr import ModelManager
+from backend.app.storage.db import open_database
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -32,8 +35,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = resolved
-        app.state.db = None
-        app.state.job_runner = None
+        engine, session_factory = open_database(resolved)
+        app.state.db = session_factory
+        job_runner = JobRunner(session_factory)
+        job_runner.register("analyze_session", analyze_session_handler)
+        await job_runner.start()
+        app.state.job_runner = job_runner
         model_manager = ModelManager()
         app.state.model_manager = model_manager
         if resolved.offline_guard:
@@ -41,7 +48,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            await job_runner.stop()
             await model_manager.shutdown()
+            engine.dispose()
             if resolved.offline_guard:
                 uninstall_offline_guard()
 
