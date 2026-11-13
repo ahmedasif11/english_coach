@@ -18,7 +18,7 @@ from backend.app.core.errors import Conflict, ProviderTimeout, ProviderUnavailab
 from backend.app.models_mgr.manager import ModelManager
 from backend.app.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
 from backend.app.providers.base import Transcript, Word
-from backend.app.providers.fakes import FakeVAD
+from backend.app.providers.fakes import FakeLLM, FakeTTS, FakeVAD
 from backend.app.storage.audio_store import AudioStore
 from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
 from backend.app.storage.models import Session as SessionRow
@@ -158,7 +158,12 @@ class VoiceHarness:
 def _manager(
     vad: FakeVAD,
     asr: SpyASR,
+    *,
+    llm: FakeLLM | None = None,
+    tts: FakeTTS | None = None,
 ) -> ModelManager:
+    llm = llm or FakeLLM()
+    tts = tts or FakeTTS()
     roles = ("conversation_llm", "analysis_llm", "asr_a", "asr_b", "tts_coach", "vad")
     est = {r: 100 for r in roles}
     cfg = ManagerYamlConfig(
@@ -184,6 +189,10 @@ def _manager(
             return vad
         if role == "asr_a":
             return asr
+        if role == "conversation_llm":
+            return llm
+        if role == "tts_coach":
+            return tts
         return SpyASR(name=f"fake-{role}")
 
     async def unload(_p: Any, _r: RoleName) -> None:

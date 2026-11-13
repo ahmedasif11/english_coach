@@ -23,4 +23,38 @@ class ErrorEvent(BaseModel):
     message: str
 
 
-VoiceEvent = StateEvent | AsrEvent | ErrorEvent
+class CoachEvent(BaseModel):
+    t: Literal["coach"] = "coach"
+    delta: str
+    turn: int
+
+
+class CoachDoneEvent(BaseModel):
+    t: Literal["coach_done"] = "coach_done"
+    turn: int
+
+
+class AudioEvent(BaseModel):
+    t: Literal["audio"] = "audio"
+    turn: int
+    sr: int
+
+
+class MetricsEvent(BaseModel):
+    t: Literal["metrics"] = "metrics"
+    turn: int
+    asr_ms: int | None
+    llm_first_ms: int | None
+    tts_first_ms: int | None
+    total_ms: int
+
+
+VoiceEvent = (
+    StateEvent
+    | AsrEvent
+    | ErrorEvent
+    | CoachEvent
+    | CoachDoneEvent
+    | AudioEvent
+    | MetricsEvent
+)

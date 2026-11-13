@@ -154,6 +154,30 @@ def test_ollama_read_timeout_stream() -> None:
     asyncio.run(_run())
 
 
+def test_ollama_stream_resets_stats_without_done_chunk() -> None:
+    async def _run() -> None:
+        payload = json.dumps({"message": {"content": "tok"}, "done": False}) + "\n"
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, content=payload.encode())
+
+        transport = httpx.MockTransport(handler)
+        base = "http://127.0.0.1:11434"
+        async with httpx.AsyncClient(transport=transport, base_url=base) as client:
+            llm = OllamaLlmProvider(client=client, model="m", timeout_s=5.0)
+            llm.last_stream_stats = {"prompt_eval_count": 99, "eval_count": 99}
+            stream = await llm.chat(
+                [Msg(role="user", content="x")],
+                stream=True,
+                options=LLMOptions(),
+            )
+            parts = [p async for p in stream]  # type: ignore[union-attr]
+        assert parts == ["tok"]
+        assert llm.last_stream_stats is None
+
+    asyncio.run(_run())
+
+
 def test_run_with_timeout_raises_provider_timeout() -> None:
     async def _run() -> None:
         from backend.app.providers.util import run_with_timeout

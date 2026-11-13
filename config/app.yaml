@@ -10,3 +10,15 @@ turn_policy:
   min_utterance_ms: 400
   max_utterance_ms: 30000
   preroll_ms: 300
+conversation:
+  temperature: 0.7
+  num_predict: 90
+  keep_alive: "30m"
+  history_token_budget: 900
+  truncate_block_turns: 6
+  brief_token_cap: 500
+  min_chunk_words: 6
+  max_chunk_chars: 220
+  first_token_timeout_s: 20
+  reply_timeout_s: 60
+  tts_speed: 1.0

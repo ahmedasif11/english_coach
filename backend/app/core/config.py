@@ -25,6 +25,20 @@ def _is_loopback_host(host: str) -> bool:
         return False
 
 
+class ConversationSettings(BaseModel):
+    temperature: float = Field(default=0.7, gt=0)
+    num_predict: int = Field(default=90, gt=0)
+    keep_alive: str = "30m"
+    history_token_budget: int = Field(default=900, gt=0)
+    truncate_block_turns: int = Field(default=6, gt=0)
+    brief_token_cap: int = Field(default=500, gt=0)
+    min_chunk_words: int = Field(default=6, gt=0)
+    max_chunk_chars: int = Field(default=220, gt=0)
+    first_token_timeout_s: float = Field(default=20.0, gt=0)
+    reply_timeout_s: float = Field(default=60.0, gt=0)
+    tts_speed: float = Field(default=1.0, gt=0)
+
+
 class TurnPolicySettings(BaseModel):
     default_handsfree: bool = True
     min_utterance_ms: int = Field(default=400, gt=0)
@@ -47,6 +61,7 @@ class Settings(BaseModel):
     offline_guard: bool = True
     asr_conf_floor: float = 0.40
     turn_policy: TurnPolicySettings = Field(default_factory=TurnPolicySettings)
+    conversation: ConversationSettings = Field(default_factory=ConversationSettings)
 
     @field_validator("host")
     @classmethod

@@ -70,6 +70,7 @@ class OllamaLlmProvider:
             base_url=self._base_url,
             timeout=httpx.Timeout(self._timeout_s),
         )
+        self.last_stream_stats: dict[str, int] | None = None
 
     async def aclose(self) -> None:
         if self._owns_client:
@@ -108,6 +109,7 @@ class OllamaLlmProvider:
         if stream:
 
             async def _stream() -> AsyncIterator[str]:
+                self.last_stream_stats = None
                 try:
                     async with self._client.stream("POST", "/api/chat", json=body) as resp:
                         resp.raise_for_status()
@@ -119,6 +121,12 @@ class OllamaLlmProvider:
                             if delta:
                                 yield delta
                             if chunk.get("done"):
+                                self.last_stream_stats = {
+                                    "prompt_eval_count": int(
+                                        chunk.get("prompt_eval_count") or 0
+                                    ),
+                                    "eval_count": int(chunk.get("eval_count") or 0),
+                                }
                                 break
                 except httpx.TimeoutException as exc:
                     raise ProviderTimeout("Ollama chat stream timed out") from exc
@@ -159,8 +167,20 @@ class OllamaLlmProvider:
         if self._owns_client and not self._client.is_closed:
             await self._client.aclose()
 
-    async def prewarm(self, messages: list[Msg]) -> None:
-        opts = LLMOptions(num_predict=1, temperature=0.0)
+    async def prewarm(
+        self,
+        messages: list[Msg],
+        *,
+        options: LLMOptions | None = None,
+    ) -> None:
+        base = options or LLMOptions(temperature=0.0)
+        opts = LLMOptions(
+            temperature=base.temperature,
+            num_predict=1,
+            seed=base.seed,
+            num_ctx=base.num_ctx,
+            keep_alive=base.keep_alive,
+        )
         await self.chat(messages, stream=False, options=opts)
 
 

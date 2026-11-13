@@ -4,6 +4,7 @@ import re
 import struct
 from collections.abc import AsyncIterator, Iterator
 
+from backend.app.core.errors import ProviderUnavailable
 from backend.app.providers.base import LLMOptions, Msg, Transcript, VADEvent, Word
 from backend.app.providers.vad_segment import VadSegmentTracker
 
@@ -39,6 +40,12 @@ class FakeASR:
 
 
 class FakeTTS:
+    sample_rate: int = 24_000
+
+    def __init__(self, *, fail: bool = False, runtime_fail: bool = False) -> None:
+        self.fail = fail
+        self.runtime_fail = runtime_fail
+
     async def synthesize(
         self,
         text: str,
@@ -46,6 +53,10 @@ class FakeTTS:
         voice: str,
         speed: float = 1.0,
     ) -> AsyncIterator[bytes]:
+        if self.runtime_fail:
+            raise RuntimeError("tts runtime failure")
+        if self.fail:
+            raise ProviderUnavailable("tts failed")
         sentences = [s.strip() for s in re.split(r"[.!?]+", text) if s.strip()]
         if not sentences:
             sentences = [text or " "]
@@ -61,6 +72,9 @@ class FakeLLM:
         self.last_messages: list[Msg] | None = None
         self.last_schema: dict | None = None
         self.last_options: LLMOptions | None = None
+        self.last_stream_stats: dict[str, int] | None = None
+        self.prewarm_calls: int = 0
+        self.last_prewarm_options: LLMOptions | None = None
 
     async def chat(
         self,
@@ -82,11 +96,128 @@ class FakeLLM:
                 for part in content.split():
                     yield part + " "
 
+            self.last_stream_stats = {"prompt_eval_count": 1, "eval_count": len(content.split())}
             return _gen()
         return content
 
-    async def prewarm(self, messages: list[Msg]) -> None:
+    async def prewarm(
+        self,
+        messages: list[Msg],
+        *,
+        options: LLMOptions | None = None,
+    ) -> None:
         self.last_messages = list(messages)
+        self.last_prewarm_options = options
+        self.prewarm_calls += 1
+
+
+class ScriptedFakeLLM(FakeLLM):
+    """Deterministic streamed LLM for conversation unit tests."""
+
+    def __init__(
+        self,
+        *,
+        reply_text: str = "That sounds interesting. What happened next?",
+        deltas: list[str] | None = None,
+        stream_delays_s: list[float] | None = None,
+        fail_calls_before_delta: int = 0,
+        fail_after_partial: bool = False,
+        fail_kind: str = "unavailable",
+    ) -> None:
+        super().__init__()
+        self.reply_text = reply_text
+        self._deltas = deltas
+        self._delays = stream_delays_s or []
+        self._fail_before = fail_calls_before_delta
+        self._fail_after_partial = fail_after_partial
+        self._fail_kind = fail_kind
+        self._chat_calls = 0
+
+    async def chat(
+        self,
+        messages: list[Msg],
+        *,
+        schema: dict | None = None,
+        stream: bool = False,
+        options: LLMOptions,
+    ) -> str | AsyncIterator[str]:
+        import asyncio
+
+        from backend.app.core.errors import ProviderTimeout
+
+        self._chat_calls += 1
+        self.last_messages = list(messages)
+        self.last_schema = schema
+        self.last_options = options
+        if self._chat_calls <= self._fail_before:
+            if self._fail_kind == "timeout":
+                raise ProviderTimeout("slow")
+            raise ProviderUnavailable("down")
+
+        if not stream:
+            return self.reply_text
+
+        parts = self._deltas
+        if parts is None:
+            parts = [w + " " for w in self.reply_text.split()]
+
+        async def _gen() -> AsyncIterator[str]:
+            emitted = 0
+            for i, part in enumerate(parts):
+                if i < len(self._delays):
+                    await asyncio.sleep(self._delays[i])
+                if self._fail_after_partial and emitted > 0:
+                    raise ProviderUnavailable("mid stream")
+                if part:
+                    emitted += 1
+                    yield part
+            self.last_stream_stats = {
+                "prompt_eval_count": 12,
+                "eval_count": max(1, emitted),
+            }
+
+        return _gen()
+
+    async def prewarm(
+        self,
+        messages: list[Msg],
+        *,
+        options: LLMOptions | None = None,
+    ) -> None:
+        import asyncio
+
+        await asyncio.sleep(0)
+        await super().prewarm(messages, options=options)
+
+
+class HangingStreamLLM(FakeLLM):
+    """Stream that blocks until closed — for first-token timeout tests."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.chat_calls = 0
+
+    async def chat(
+        self,
+        messages: list[Msg],
+        *,
+        schema: dict | None = None,
+        stream: bool = False,
+        options: LLMOptions,
+    ) -> str | AsyncIterator[str]:
+        import asyncio
+
+        self.chat_calls += 1
+        self.last_messages = list(messages)
+        self.last_options = options
+        if not stream:
+            return "ok"
+
+        async def _gen() -> AsyncIterator[str]:
+            await asyncio.Event().wait()
+            yield "never"  # pragma: no cover
+
+        return _gen()
 
 
 class FakeVAD:

@@ -26,7 +26,7 @@ from backend.app.api.ws_schemas import (
 )
 from backend.app.core.errors import CoachError, Conflict, ModelUnavailable, NotFound
 from backend.app.jobs.runner import JobRunner
-from backend.app.voice.events import ErrorEvent, VoiceEvent
+from backend.app.voice.events import AudioEvent, ErrorEvent, VoiceEvent
 from backend.app.voice.loop import VoiceLoop
 
 if TYPE_CHECKING:
@@ -40,7 +40,10 @@ _MAX_INCOMING_TEXT = 16 * 1024
 _ANALYSIS_POLL_S = 0.5
 _CLIENT_FRAME = TypeAdapter(ClientFrame)
 
-VoiceLoopFactory = Callable[[int, Callable[[VoiceEvent], Awaitable[None]]], VoiceLoop]
+VoiceLoopFactory = Callable[
+    [int, Callable[[VoiceEvent], Awaitable[None]], Callable[[AudioEvent, bytes], Awaitable[None]]],
+    VoiceLoop,
+]
 
 
 class WsSender:
@@ -83,6 +86,22 @@ class WsSender:
                 return True
             except Exception:
                 _LOG.debug("ws binary send failed session transport closed")
+                self._gone = True
+                return False
+
+    async def send_tagged_bytes(self, payload: dict[str, Any], data: bytes) -> bool:
+        if self._gone or self._websocket.client_state != WebSocketState.CONNECTED:
+            self._gone = True
+            return False
+        async with self._lock:
+            if self._gone:
+                return False
+            try:
+                await self._websocket.send_json(payload)
+                await self._websocket.send_bytes(data)
+                return True
+            except Exception:
+                _LOG.debug("ws tagged binary send failed session transport closed")
                 self._gone = True
                 return False
 
@@ -194,9 +213,12 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
     async def emit(ev: VoiceEvent) -> None:
         await sender.send_json(ev.model_dump())
 
+    async def emit_audio(ev: AudioEvent, data: bytes) -> None:
+        await sender.send_tagged_bytes(ev.model_dump(), data)
+
     factory: VoiceLoopFactory = app.state.voice_loop_factory
     try:
-        loop = factory(session_id, emit)
+        loop = factory(session_id, emit, emit_audio)
         try:
             await loop.start()
         except CoachError as exc:

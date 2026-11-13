@@ -12,10 +12,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.websockets import WebSocketDisconnect
 
+from backend.app.conversation.engine import ConversationEngine
 from backend.app.core.config import Settings, TurnPolicySettings, load_settings
 from backend.app.core.errors import ModelUnavailable
 from backend.app.main import create_app
-from backend.app.providers.fakes import FakeVAD
+from backend.app.providers.fakes import FakeTTS, FakeVAD, ScriptedFakeLLM
 from backend.app.storage.audio_store import AudioStore
 from backend.app.storage.models import Session as SessionRow
 from backend.app.storage.models import Turn
@@ -85,7 +86,11 @@ def _install_fake_factory(
     mgr = manager or _manager(vad, asr)
     settings = app.state.settings
 
-    def factory(session_id: int, emit: Callable[[VoiceEvent], Any]) -> VoiceLoop:
+    def factory(
+        session_id: int,
+        emit: Callable[[VoiceEvent], Any],
+        _emit_audio: Any = None,
+    ) -> VoiceLoop:
         return VoiceLoop(
             session_id,
             session_factory=session_factory,
@@ -99,6 +104,85 @@ def _install_fake_factory(
 
     app.state.voice_loop_factory = factory
     return vad, asr
+
+
+def _install_conversation_factory(
+    app: Any,
+    *,
+    tmp_path: Path,
+    llm: ScriptedFakeLLM | None = None,
+    tts: FakeTTS | None = None,
+) -> tuple[FakeVAD, SpyASR, ScriptedFakeLLM]:
+    session_factory: sessionmaker[Session] = app.state.db
+    vad = FakeVAD(min_segment_ms=400)
+    asr = SpyASR(session_factory=session_factory, data_dir=tmp_path)
+    asr.session_factory = session_factory
+    asr.data_dir = tmp_path
+    llm = llm or ScriptedFakeLLM()
+    tts = tts or FakeTTS()
+    mgr = _manager(vad, asr, llm=llm, tts=tts)
+    settings = app.state.settings
+    clock = app.state.clock
+
+    def factory(
+        session_id: int,
+        emit: Callable[[VoiceEvent], Any],
+        emit_audio: Any,
+    ) -> VoiceLoop:
+        conv_engine = ConversationEngine(
+            session_id,
+            session_factory=session_factory,
+            model_manager=mgr,
+            settings=settings,
+            emit=emit,
+            emit_audio=emit_audio,
+            clock=clock,
+        )
+        return VoiceLoop(
+            session_id,
+            session_factory=session_factory,
+            model_manager=mgr,
+            audio_store=AudioStore(tmp_path),
+            settings=settings,
+            emit=emit,
+            reply=conv_engine.reply,
+            on_start=conv_engine.start,
+            on_close=conv_engine.close,
+            clock=clock,
+        )
+
+    app.state.voice_loop_factory = factory
+    return vad, asr, llm
+
+
+def _until_listening(ws: Any, *, timeout: float = 15.0) -> list[dict[str, Any] | str]:
+    frames: list[dict[str, Any] | str] = []
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        msg = ws.receive_json()
+        frames.append(msg)
+        if msg.get("t") == "audio":
+            data = ws.receive_bytes()
+            frames.append("bytes")
+            assert data
+        if msg.get("t") == "state" and msg.get("v") == "listening":
+            return frames
+    raise AssertionError(f"timed out waiting for listening; saw {frames!r}")
+
+
+def _turn_until_listening(ws: Any, *, timeout: float = 12.0) -> list[dict[str, Any] | str]:
+    frames: list[dict[str, Any] | str] = []
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        msg = ws.receive_json()
+        frames.append(msg)
+        if msg.get("t") == "audio":
+            pcm = ws.receive_bytes()
+            frames.append("bytes")
+            assert pcm
+        if msg.get("t") == "state" and msg.get("v") == "listening":
+            return frames
+    raise AssertionError(f"turn did not finish; frames={frames!r}")
 
 
 def _create_session(client: TestClient, token: str) -> int:
@@ -492,6 +576,63 @@ def test_ws_disconnect_mid_turn_keeps_session_active(tmp_path: Path) -> None:
             assert row is not None
             assert row.status == "active"
         assert client.app.state.live_ws_session_id is None
+
+
+def test_ws_conversation_greeting_and_three_turns(tmp_path: Path) -> None:
+    settings = _voice_settings(tmp_path)
+    app = create_app(settings)
+    token = app.state.api_token
+    with TestClient(app, base_url=_API_BASE) as client:
+        _install_conversation_factory(client.app, tmp_path=tmp_path)
+        sid = _create_session(client, token)
+        with client.websocket_connect(
+            f"/ws/session/{sid}",
+            headers=_ws_headers(),
+            subprotocols=_ws_subprotocols(token),
+        ) as ws:
+            greet = _until_listening(ws)
+            assert any(m.get("t") == "coach" for m in greet if isinstance(m, dict))
+            assert any(m.get("t") == "coach_done" for m in greet if isinstance(m, dict))
+            assert any(m.get("t") == "metrics" for m in greet if isinstance(m, dict))
+            assert "bytes" in greet
+            ws.send_json({"t": "text", "text": "typed one"})
+            t1 = _turn_until_listening(ws)
+            assert any(m.get("t") == "asr" for m in t1 if isinstance(m, dict))
+            assert any(m.get("v") == "thinking" for m in t1 if isinstance(m, dict))
+            assert any(m.get("t") == "coach" for m in t1 if isinstance(m, dict))
+            assert "bytes" in t1
+            ws.send_json({"t": "ptt", "on": True})
+            for _ in range(25):
+                ws.send_bytes(_frame_20ms(loud=True))
+            ws.send_json({"t": "ptt", "on": False})
+            t2 = _turn_until_listening(ws)
+            assert any(m.get("t") == "metrics" for m in t2 if isinstance(m, dict))
+            ws.send_json({"t": "text", "text": "typed three"})
+            t3 = _turn_until_listening(ws)
+            assert any(m.get("t") == "coach_done" for m in t3 if isinstance(m, dict))
+            ws.send_json({"t": "end"})
+            deadline = time.monotonic() + 30.0
+            while time.monotonic() < deadline:
+                msg = ws.receive_json()
+                if msg.get("t") == "analysis" and msg.get("progress") == 1.0:
+                    break
+        factory = client.app.state.db
+        with factory() as db:
+            turns = db.scalars(
+                select(Turn).where(Turn.session_id == sid).order_by(Turn.idx.asc())
+            ).all()
+        assert len(turns) == 7
+        speakers = [t.speaker for t in turns]
+        assert speakers == [
+            "coach",
+            "learner",
+            "coach",
+            "learner",
+            "coach",
+            "learner",
+            "coach",
+        ]
+        assert [t.idx for t in turns] == list(range(7))
 
 
 def test_rest_security_still_green() -> None:

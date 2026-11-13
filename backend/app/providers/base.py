@@ -62,6 +62,8 @@ class ASRProvider(Protocol):
 
 @runtime_checkable
 class TTSProvider(Protocol):
+    sample_rate: int
+
     async def synthesize(
         self,
         text: str,
@@ -82,7 +84,12 @@ class LLMProvider(Protocol):
         options: LLMOptions,
     ) -> str | AsyncIterator[str]: ...
 
-    async def prewarm(self, messages: list[Msg]) -> None: ...
+    async def prewarm(
+        self,
+        messages: list[Msg],
+        *,
+        options: LLMOptions | None = None,
+    ) -> None: ...
 
 
 @runtime_checkable

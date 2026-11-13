@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from backend.app.api.rest import router as api_router
 from backend.app.api.security import ApiSecurityMiddleware
 from backend.app.api.ws import router as ws_router
+from backend.app.conversation.engine import ConversationEngine
 from backend.app.core.clock import SystemClock
 from backend.app.core.config import Settings, load_settings
 from backend.app.core.errors import CoachError
@@ -23,7 +24,7 @@ from backend.app.learner.service import LearnerService
 from backend.app.models_mgr import ModelManager
 from backend.app.storage.audio_store import AudioStore
 from backend.app.storage.db import open_database
-from backend.app.voice.events import VoiceEvent
+from backend.app.voice.events import AudioEvent, VoiceEvent
 from backend.app.voice.loop import VoiceLoop
 
 if TYPE_CHECKING:
@@ -63,7 +64,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         def _voice_loop_factory(
             session_id: int,
             emit: Callable[[VoiceEvent], Awaitable[None]],
+            emit_audio: Callable[[AudioEvent, bytes], Awaitable[None]],
         ) -> VoiceLoop:
+            engine = ConversationEngine(
+                session_id,
+                session_factory=session_factory,
+                model_manager=model_manager,
+                settings=resolved,
+                emit=emit,
+                emit_audio=emit_audio,
+                clock=clock,
+            )
             return VoiceLoop(
                 session_id,
                 session_factory=session_factory,
@@ -71,7 +82,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 audio_store=app.state.audio_store,
                 settings=resolved,
                 emit=emit,
-                reply=None,
+                reply=engine.reply,
+                on_start=engine.start,
+                on_close=engine.close,
                 clock=clock,
             )
 

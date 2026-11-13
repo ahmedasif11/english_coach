@@ -27,7 +27,7 @@ from backend.app.voice.turn_policy import CompletedUtterance, TurnPolicy
 
 _LOG = logging.getLogger(__name__)
 _PERSIST_TIMEOUT_S = 5.0
-_CLOSE_TASK_WAIT_S = 5.0
+_CLOSE_TASK_WAIT_S = 70.0
 _MIN_TYPED_LEN = 1
 _MAX_TYPED_LEN = 2000
 
@@ -44,10 +44,13 @@ class LearnerTurn:
     idx: int
     text: str
     utterance_end_monotonic: float
+    asr_ms: int | None = None
 
 
 EmitFn = Callable[[VoiceEvent], Awaitable[None]]
 ReplyFn = Callable[[LearnerTurn], Awaitable[None]]
+StartHook = Callable[[], Awaitable[None]]
+CloseHook = Callable[[], Awaitable[None]]
 
 
 class VoiceLoop:
@@ -61,6 +64,8 @@ class VoiceLoop:
         settings: Settings,
         emit: EmitFn,
         reply: ReplyFn | None = None,
+        on_start: StartHook | None = None,
+        on_close: CloseHook | None = None,
         clock: Clock | None = None,
     ) -> None:
         self._session_id = session_id
@@ -70,6 +75,8 @@ class VoiceLoop:
         self._settings = settings
         self._emit = emit
         self._reply = reply
+        self._on_start = on_start
+        self._on_close = on_close
         self._clock = clock or SystemClock()
 
         tp = settings.turn_policy
@@ -113,6 +120,8 @@ class VoiceLoop:
         self._policy.reset_stream()
         self._accepting = True
         self._closed = False
+        if self._on_start is not None:
+            await self._on_start()
         self._state = "listening"
         await self._emit(StateEvent(v="listening"))
 
@@ -136,15 +145,19 @@ class VoiceLoop:
                     await task
         self._process_task = None
         try:
-            if self._vad_handle is not None:
-                await self._model_manager.release(self._vad_handle)
+            if self._on_close is not None:
+                await self._on_close()
         finally:
-            self._vad_handle = None
-        try:
-            if self._asr_handle is not None:
-                await self._model_manager.release(self._asr_handle)
-        finally:
-            self._asr_handle = None
+            try:
+                if self._vad_handle is not None:
+                    await self._model_manager.release(self._vad_handle)
+            finally:
+                self._vad_handle = None
+            try:
+                if self._asr_handle is not None:
+                    await self._model_manager.release(self._asr_handle)
+            finally:
+                self._asr_handle = None
         self._state = "idle"
         await self._emit(StateEvent(v="idle"))
 
@@ -353,6 +366,7 @@ class VoiceLoop:
                 idx=idx,
                 text=transcript.text,
                 end_mono=end_mono,
+                asr_ms=asr_ms,
             )
         except Exception as exc:
             _LOG.warning(
@@ -386,6 +400,7 @@ class VoiceLoop:
                 idx=idx,
                 text=text,
                 end_mono=end_mono,
+                asr_ms=None,
             )
         except Exception as exc:
             _LOG.warning(
@@ -407,6 +422,7 @@ class VoiceLoop:
         idx: int,
         text: str,
         end_mono: float,
+        asr_ms: int | None,
     ) -> None:
         await self._emit(StateEvent(v="thinking"))
         self._state = "thinking"
@@ -420,6 +436,7 @@ class VoiceLoop:
                     idx=idx,
                     text=text,
                     utterance_end_monotonic=end_mono,
+                    asr_ms=asr_ms,
                 )
             )
         except Exception as exc:

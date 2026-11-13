@@ -15,6 +15,8 @@ from backend.app.providers.util import (
 
 
 class KokoroTtsProvider:
+    sample_rate: int = 24_000
+
     def __init__(
         self,
         *,
