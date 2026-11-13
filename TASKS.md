@@ -1243,6 +1243,84 @@ Done:        A finished analyze_session job leaves observations (via Learner ser
              and the learner audio for each example is fetchable.
 ```
 
+### Brief — T-035 Data ownership backend (export, delete, retention)
+```
+T-035 Data ownership backend
+What:        Replace the three 501 scaffolds: GET /api/export (zip of JSON + learner audio), DELETE /api/sessions/{id}
+             (session + its evidence + audio + its job rows), DELETE /api/data (typed confirm; wipe all personal
+             rows + audio + exports). Add an audio retention sweep (`audio_retention_days`). No UI (T-030).
+Requirements: FR-081, AC-7, NFR-001     Decisions/ADRs: ADR-002, D-10; doc 09 §3 retention + §5; doc 11 §2
+Docs to read: doc 09 §2–3 + §5; doc 11 §2; doc 10 §5 T-018 as-built; backend/app/api/{rest,schemas,security}.py;
+             backend/app/learner/service.py (delete_fact tombstone); backend/app/jobs/runner.py (start/stop);
+             backend/app/main.py lifespan; backend/app/storage/{db,audio_store,models}.py;
+             backend/tests/unit/test_api_rest.py (client/token helpers, scaffold test to replace)
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); reviewer runs coach-verify +
+             coach-docs-handoff. Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS/docs.
+Files:       NEW backend/app/storage/{export,retention}.py; backend/app/learner/service.py (new delete methods
+             only); backend/app/api/{rest,schemas}.py; backend/app/main.py (startup sweep, post-analysis sweep);
+             backend/app/core/config.py + config/app.yaml (`audio_retention_days` only);
+             NEW backend/tests/unit/test_data_ownership.py; test_api_rest.py (drop the 501 test only)
+Rules:
+  Export — GET /api/export → 200 application/zip (FileResponse), built in asyncio.to_thread
+   - Zip at <data_dir>/exports/english_coach_export_<UTC yyyymmddThhmmssZ>.zip; delete older export zips in
+     exports/ first (only one personal copy kept). Members: `data.json` + `audio/<session_id>/<file>` for every
+     learner turn whose audio_path resolves to an existing file under <data_dir>/audio (reuse the rest.py
+     escape check; missing file → skipped, counted). ZIP_STORED for audio, DEFLATED for data.json.
+   - data.json = {format:"english_coach.export.v1", exported_at, profile (all columns, *_json parsed),
+     profile_facts (deleted=0 ONLY; tombstoned keys never exported), sessions:[{session columns (json parsed),
+     turns:[...], observations:[... incl. detail parsed], disputes:[...], review: content parsed|null}],
+     audio_files_missing:int}. Not exported: job, concept, model_asset, app_setting, alembic_version.
+   - Read-only (reads outside learner/ are allowed). Logs: counts + byte size only.
+  Session delete — DELETE /api/sessions/{id} → 204
+   - Unknown → 404. 409 Conflict if status "active", or app.state.live_ws_session_id == id, or a job of type
+     analyze_session with payload.session_id == id is queued/running. Status "analyzing" with no live job
+     (permanently failed job) IS deletable — otherwise it is stuck forever.
+   - One transaction: LearnerService.delete_session_evidence(session_id) -> int (new; deletes dispute rows then
+     observation rows where observation.session_id == id — observation has no FK cascade); delete job rows of
+     type analyze_session whose payload.session_id == id (payload holds transcript snippets); delete the session
+     row (turn + review cascade via FK; PRAGMA foreign_keys is on). Keep turn_fts consistent if the table exists
+     (external-content FTS5: issue the 'delete' command for each turn row before deleting it, or rebuild).
+   - After commit: shutil.rmtree(<data_dir>/audio/<id>) if it exists (path must stay under data_dir).
+  Delete all — DELETE /api/data {"confirm":"DELETE"} → 204 (existing 422 validation stays)
+   - 409 if a live WS session is open. Else: await job_runner.stop(); one transaction deleting all rows of
+     dispute, observation, review, turn, session, job, profile_fact, profile, app_setting (+ turn_fts 'delete-all'
+     if present) — personal-row deletes for observation/dispute/profile_fact go through a new
+     LearnerService.delete_all_personal(); keep concept, model_asset, alembic_version. Then `VACUUM` (outside the
+     transaction) so deleted content leaves the file; rmtree contents of <data_dir>/audio and <data_dir>/exports
+     (keep the dirs); finally restart the runner (start() again, or a fresh JobRunner with the same handlers
+     re-registered and app.state.job_runner replaced — choose and test). Runner restarts even if a step fails.
+   - This replaces the "wipe DB file + re-migrate" wording in the task row: same effect without closing the live
+     engine / WAL file.
+  Retention — config `audio_retention_days: int | null` in app.yaml (default 90; 0 = delete after analysis;
+   null = forever; ge=0)
+   - storage/retention.py `sweep_audio(session_factory, data_dir, days, now) -> int`: for sessions with status
+     "analyzed" and ended_at ≤ now − days (days=0 → every analyzed session), delete each learner turn's audio file
+     (under data_dir only) and set turn.audio_path = NULL; remove the empty audio/<sid> dir. Idempotent. Never
+     touches active/analyzing sessions, observations or metrics. days null → no-op.
+   - Run once at startup (after migrations, in to_thread) and after each successful analyze_session job (wrap the
+     handler in main; sweep failure logs and never fails the job). GET /api/audio for a NULL path stays 404.
+  Single writer: observation/dispute/profile_fact deletes live in learner/service.py only; extend the static
+   single-writer scan with `delete(Observation`, `delete(Dispute`, `delete(ProfileFact`.
+  Privacy/logging: ids, counts, sizes only. Never fact values, transcript text, file names of exports in logs.
+Out of scope: UI (T-030); retention setting in profile/settings UI; `scripts/backup`; opus; new migrations;
+             deleting coach audio (none stored); log-file wiping.
+Validity:    conftest temp data dir only; settings via load_settings().model_copy(update=...); TestClient as in
+             T-018; no models, no network; every wait bounded.
+Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"` then
+             `timeout 180 uv run pytest -q -p no:cacheprovider` (436 + new green, 1 skipped) and
+             `uv run ruff check .`; `pgrep -af pytest` empty. Tests cover: export zip has data.json with
+             format/profile/sessions/turns/observations/review, tombstoned fact absent, live fact present, audio
+             member bytes equal the WAV, missing file counted, older export removed; session delete removes turns,
+             review, observations, disputes, its analyze job row and audio dir, leaves another session intact;
+             404; 409 active / live WS / queued job; stuck "analyzing" without live job deletable; delete-all wipes
+             personal tables + audio + exports, keeps concepts, runner works afterwards (enqueue → done), 409 with
+             live WS, 422 wrong confirm; retention: days=0 clears analyzed audio + nulls audio_path, days=90 keeps
+             recent, null no-op, active session untouched; single-writer scan incl. deletes.
+Depends on:  T-018, T-019, T-025     Risks: large exports block a worker thread (owner data small in P1);
+             VACUUM needs free disk ≈ DB size; WAL may hold old pages until checkpoint (VACUUM rewrites).
+Done:        Export, per-session delete and delete-all work end-to-end from tests; AC-7 data part testable.
+```
+
 ### Brief — T-034 Phase 1 exit verification
 ```
 T-034 P1 exit verification
