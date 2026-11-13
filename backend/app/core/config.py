@@ -97,6 +97,7 @@ class Settings(BaseModel):
     host: str = "127.0.0.1"
     port: int = 8765
     data_dir: Path = Field(default=Path("~/.local/share/english_coach"))
+    frontend_dir: Path = Field(default_factory=lambda: _REPO_ROOT / "frontend" / "out")
     log_level: str = "INFO"
     offline_guard: bool = True
     audio_retention_days: int | None = 90
@@ -131,6 +132,21 @@ class Settings(BaseModel):
         if isinstance(value, Path):
             return value.expanduser()
         return Path(value)
+
+    @field_validator("frontend_dir", mode="before")
+    @classmethod
+    def expand_frontend_dir(cls, value: Any) -> Path:
+        if value is None:
+            return _REPO_ROOT / "frontend" / "out"
+        if isinstance(value, str):
+            path = Path(value).expanduser()
+        elif isinstance(value, Path):
+            path = value.expanduser()
+        else:
+            path = Path(value)
+        if not path.is_absolute():
+            return (_REPO_ROOT / path).resolve()
+        return path.resolve()
 
 
 def load_settings(

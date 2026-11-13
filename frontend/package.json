@@ -1,0 +1,25 @@
+{
+  "name": "english-coach-ui",
+  "private": true,
+  "scripts": {
+    "dev": "NEXT_TELEMETRY_DISABLED=1 next dev -H 127.0.0.1",
+    "build": "NEXT_TELEMETRY_DISABLED=1 next build",
+    "typecheck": "NEXT_TELEMETRY_DISABLED=1 tsc --noEmit",
+    "test": "NEXT_TELEMETRY_DISABLED=1 vitest run"
+  },
+  "dependencies": {
+    "next": "15.5.29",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.0",
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "jsdom": "27.1.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

@@ -20,6 +20,7 @@ from backend.app.analysis.grammar import (
 from backend.app.analysis.review import load_review_categories, load_review_prompts
 from backend.app.api.rest import router as api_router
 from backend.app.api.security import ApiSecurityMiddleware
+from backend.app.api.static_ui import router as static_ui_router
 from backend.app.api.ws import router as ws_router
 from backend.app.conversation.engine import ConversationEngine
 from backend.app.core.clock import Clock, SystemClock
@@ -203,6 +204,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(ApiSecurityMiddleware)
     app.include_router(api_router)
     app.include_router(ws_router)
+    app.include_router(static_ui_router)
 
     @app.exception_handler(CoachError)
     async def coach_error_handler(_request: object, exc: CoachError) -> JSONResponse:

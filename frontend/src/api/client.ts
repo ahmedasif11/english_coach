@@ -1,0 +1,117 @@
+import { readToken } from "@/api/token";
+import type { HealthResponse, ProfileResponse } from "@/api/types";
+
+export class ApiError extends Error {
+  override readonly name = "ApiError";
+
+  readonly status: number;
+  readonly code: string;
+  readonly retryable: boolean;
+
+  constructor(status: number, code: string, message: string, retryable: boolean) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.retryable = retryable;
+  }
+}
+
+function healthPathWithoutToken(method: string, path: string): boolean {
+  return method === "GET" && path === "/api/health";
+}
+
+function parseApiError(status: number, body: unknown): ApiError {
+  if (
+    typeof body === "object" &&
+    body !== null &&
+    "error" in body &&
+    typeof (body as { error: unknown }).error === "object" &&
+    (body as { error: unknown }).error !== null
+  ) {
+    const err = (body as { error: { code?: string; message?: string; retryable?: boolean } }).error;
+    return new ApiError(
+      status,
+      err.code ?? `HTTP_${status}`,
+      err.message ?? "Request failed",
+      Boolean(err.retryable),
+    );
+  }
+  return new ApiError(status, `HTTP_${status}`, "Request failed", false);
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const headers = new Headers(init.headers);
+  if (!healthPathWithoutToken(method, path)) {
+    headers.set("X-Coach-Token", readToken());
+  }
+  if (!headers.has("Accept")) {
+    headers.set("Accept", "application/json");
+  }
+  if (
+    init.body &&
+    typeof init.body === "string" &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(path, { ...init, method, headers });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Network request failed", true);
+  }
+
+  const body = await readJson(response);
+  if (!response.ok) {
+    throw parseApiError(response.status, body);
+  }
+  return body as T;
+}
+
+export function apiGet<T>(path: string): Promise<T> {
+  return request<T>(path, { method: "GET" });
+}
+
+export function apiPost<T>(path: string, json: unknown): Promise<T> {
+  return request<T>(path, {
+    method: "POST",
+    body: JSON.stringify(json),
+  });
+}
+
+export function apiPatch<T>(path: string, json: unknown): Promise<T> {
+  return request<T>(path, {
+    method: "PATCH",
+    body: JSON.stringify(json),
+  });
+}
+
+export function apiDelete<T>(path: string): Promise<T> {
+  return request<T>(path, { method: "DELETE" });
+}
+
+export function getHealth(): Promise<HealthResponse> {
+  return apiGet<HealthResponse>("/api/health");
+}
+
+export function getProfile(): Promise<ProfileResponse> {
+  return apiGet<ProfileResponse>("/api/profile");
+}
+
+export function wsProtocols(token: string): string[] {
+  return ["coach.v1", `coach.token.${token}`];
+}
