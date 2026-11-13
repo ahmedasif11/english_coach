@@ -70,6 +70,7 @@ class LearnerService:
     def due_probes(self, now) -> list[ProbeDue]: ...
     def profile_facts(self) -> list[Fact]: ...  # + add/edit/delete
 ```
+**As built (T-019, 2026-11-13):** `backend/app/learner/` implements `add_observations` (all-or-nothing; unknown concept / bad enum / confidence ∉ [0,1] / `confirmed` without `detail.confirmed_by` / `disputed` on insert → 422 `LEARNER_VALIDATION`; default weight from doc 05 §3), `dispute` (dispute row + status `disputed` + `detail_json.history` entry; 409 if already disputed/rejected) and profile facts (`list_facts`/`add_fact`/`update_fact`/`delete_fact`; delete = tombstone `deleted=1`, `value=NULL`). Concept mirror: P1 seed `content/concepts/index.yaml` (30 IDs, gram/vocab/flu, `level` null) upserted at startup, never deleted. Single writer enforced by a static test. Not yet: `promote_or_demote` (T-025), mastery/evidence/probes (P2).
 ### 3.1 Mastery fold (`learner/mastery.py`) — pure function
 ```
 inputs: observations(confirmed, ts asc), concept(level), learner_level, cfg(config/mastery.yaml), now
@@ -106,7 +107,7 @@ Unit tests: monotonic sanity, AC-6 (S2/S3 only never > Improving), regression, d
 | `GET /export` `DELETE /data` (typed confirm) | data ownership | P1 |
 Errors: `{ "error": {"code": "MODEL_UNAVAILABLE", "message": "...", "retryable": true } }`; HTTP 4xx/5xx mapped from `core.errors`.
 
-**As built (T-018, 2026-11-13):** every `/api` request passes Host (loopback names, no port or the configured port) → 403 `FORBIDDEN_HOST`; `Origin` if present must be `http://127.0.0.1|localhost:{port}` → 403 `FORBIDDEN_ORIGIN`; header `X-Coach-Token` = per-launch `secrets.token_urlsafe(32)` → 401 `UNAUTHORIZED` (`GET /health` exempt; token delivered to the UI in T-026). `/health` adds `models` (ModelManager.health) and `jobs {queued, running: job id|null}`. Sessions: modes `conversation|baseline` (practice = P2); end only from `active` (else 409) → `analyzing` + job; responses never include plan/brief/metrics JSON. Review not ready → 404 `REVIEW_NOT_READY` with top-level `status`. `/profile/facts` + dispute → T-019; `GET /export`, `DELETE /data` (`{"confirm":"DELETE"}`), `DELETE /sessions/{id}` → 501 until T-035; `/models`, `/audio` not yet built.
+**As built (T-018, 2026-11-13):** every `/api` request passes Host (loopback names, no port or the configured port) → 403 `FORBIDDEN_HOST`; `Origin` if present must be `http://127.0.0.1|localhost:{port}` → 403 `FORBIDDEN_ORIGIN`; header `X-Coach-Token` = per-launch `secrets.token_urlsafe(32)` → 401 `UNAUTHORIZED` (`GET /health` exempt; token delivered to the UI in T-026). `/health` adds `models` (ModelManager.health) and `jobs {queued, running: job id|null}`. Sessions: modes `conversation|baseline` (practice = P2); end only from `active` (else 409) → `analyzing` + job; responses never include plan/brief/metrics JSON. Review not ready → 404 `REVIEW_NOT_READY` with top-level `status`. `/profile/facts` (GET list, POST 201, PATCH partial, DELETE 204) + `POST /observations/{id}/dispute` → 200 `{observation_id, dispute_id, status}` added in T-019; `GET /export`, `DELETE /data` (`{"confirm":"DELETE"}`), `DELETE /sessions/{id}` → 501 until T-035; `/models`, `/audio` not yet built.
 
 ## 6. WebSocket `/ws/session/{id}` (JSON text frames + binary audio)
 **Client → server**
