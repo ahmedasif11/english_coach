@@ -799,16 +799,144 @@ Done:        A test client completes connect → turn → end → analysis progr
 ### Brief — T-022 Conversation engine (walking skeleton milestone)
 ```
 T-022 Conversation engine
-What:        End-to-end live turn: Brief from profile/plan stub, Ollama stream with stable prefix, sentence chunker, pipelined TTS; wire into voice loop + WS.
-Requirements: FR-020, NFR-004     Decisions/ADRs: ADR-013, D-13 (model qwen3:4b-instruct)
-Docs to read: doc 08 §2, doc 10 §6, spikes/loop.py (reference only)
-Workflow:    coach-implement; implementer = composer-2.5-fast (D-10)
-Files:       backend/app/conversation/{engine,brief,plan}.py, backend/app/voice/{loop,chunker,turn_policy}.py, tests
-Out of scope: real planner, probe injection (P2), analysis
-Validity:    integration test with fakes hits state machine; optional owner smoke records p50
-Verify:      pytest integration fakes; WS test client receives asr+coach+audio sequence
-Depends on:  T-021     Risks: latency regression vs spikes — log metrics per turn
-Done:        simulated session completes ≥3 turns in test harness
+What:        The coach replies. Per session: code-built Brief (profile + facts + plan stub) as a byte-stable system
+             prefix, pre-warmed at start while a template greeting is spoken; per learner turn: coach row, Ollama
+             stream → `coach` deltas → sentence chunker → pipelined TTS → `audio` tag + binary → `coach_done` →
+             `metrics`. Plugs into VoiceLoop (reply + start/close hooks) and WsSender (atomic audio send).
+Requirements: FR-020, NFR-004, AC-1 (measurement hooks only)   Decisions/ADRs: ADR-005, ADR-013, D-10, D-13
+Docs to read: doc 08 §2 + §2.1 + §8; doc 10 §2, §6 (+ T-021 as-built), §8; doc 09 §2 `session`/`turn`;
+             backend/app/voice/{loop,events,persist}.py; backend/app/api/ws.py (WsSender, factory);
+             backend/app/main.py (_voice_loop_factory); backend/app/providers/{base,llm_ollama,tts_kokoro,fakes}.py;
+             backend/app/models_mgr/{manager,registry}.py; backend/app/api/rest.py (profile JSON helpers);
+             spikes/loop.py (ConversationState block truncation, prewarm_next_turn_if_reset) + spikes/s4_common.py
+             (SYSTEM_PROMPT, GENERATION_OPTIONS) — reference only, never import spikes/ from backend/app;
+             backend/tests/unit/{test_voice_loop,test_api_ws}.py (fake-registry manager, WS fixtures)
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); reviewer runs coach-verify +
+             coach-docs-handoff. Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS/docs.
+Files:       NEW backend/app/conversation/{__init__,engine,brief,plan,history,persist}.py; NEW backend/app/voice/chunker.py;
+             backend/app/voice/{loop,events}.py; backend/app/api/ws.py; backend/app/main.py;
+             backend/app/providers/{base,llm_ollama,tts_kokoro,fakes}.py (only the changes listed below);
+             backend/app/core/config.py + config/app.yaml (`conversation` block only);
+             NEW content/prompts/coach_conversation.yaml;
+             NEW backend/tests/unit/test_conversation_{brief,history,chunker,engine}.py; backend/tests/unit/test_api_ws.py
+Rules:
+  Prompt file (content/prompts/coach_conversation.yaml, doc 08 §8)
+   - `version: "conv.v1"`, `role:` = the S4 SYSTEM_PROMPT text verbatim (the evaluated persona; D-13 no live
+     correction), `style:` one line (warm, contractions, no lists/emojis/markdown), `greeting:` template with
+     `{name}` ("Hi {name}! …one open question") and `greeting_no_name:`. Loaded once, validated by a Pydantic model.
+  Brief (brief.py, pure + one DB read; doc 08 §2.1)
+   - `build_brief(profile, facts, plan, prompt) -> Brief{version, text, est_tokens}`. Lines in fixed order:
+     ROLE, STYLE, LEVEL (level_estimate or self_level, else "intermediate"), LEARNER (display_name, interests,
+     goals), FACTS (non-deleted profile_fact key: value, pinned first then id asc), PLAN (hidden steer line from
+     plan.py). Empty sections are omitted. est_tokens = len(text)//4 `[E]`; if > `conversation.brief_token_cap`
+     (500) drop facts from the end, then truncate interests/goals; ROLE/STYLE never cut.
+   - No concept IDs, grammar terms or observation data in the Brief (topics only, doc 08 §2.1).
+   - Built once per session and saved to `session.brief_json` {version, text, est_tokens}; if brief_json is
+     already set (reconnect), reuse its text byte-for-byte. plan_json and model_info_json {llm, tts_voice,
+     prompt_version} saved the same way. Never logged.
+  Plan stub (plan.py, pure): `plan_stub(session.scenario, interests) -> {steer: str|None}`: scenario if set, else
+   first interest, else None. No probes (P2).
+  History (history.py, pure; ADR-013)
+   - Messages = [system(brief.text)] + verbatim (user, assistant) pairs. Token estimate len//4. Before a turn, if
+     history > `history_token_budget` (900) drop the oldest `truncate_block_turns` (6) pairs, repeating until under
+     budget (block truncation keeps the prefix stable between drops; never a sliding window). Rolling summary is
+     out of scope.
+   - `rebuild_from_rows(turns)`: from DB rows in idx order, text_display not null; learner → user, coach →
+     assistant (greeting = leading assistant message). Used on every engine start (handles reconnect).
+  Engine (engine.py) — `ConversationEngine(session_id, *, session_factory, model_manager, settings, emit,
+   emit_audio, clock)`; `emit: async (VoiceEvent)`, `emit_audio: async (AudioEvent, bytes) -> None`.
+   - start(): load session/profile/facts/turns; build or reuse Brief; acquire `conversation_llm` and `tts_coach`
+     (no use_profile; ModelUnavailable propagates); start a background pre-warm task: llm.prewarm([system],
+     options=<turn options with num_predict=1>). If the session has no turns: insert greeting coach row (idx 0),
+     emit coach delta + coach_done for it, speak it (same TTS path as a reply, state "speaking"); greeting
+     failure (TTS) → TTS_FAILED error event, text kept, start still succeeds.
+   - reply(turn: LearnerTurn): (1) await the pre-warm task if still running (bounded by first_token_timeout_s; a
+     failed pre-warm is logged and ignored); (2) apply history truncation; if it dropped pairs, note
+     prefix_reset=true; (3) insert coach row {speaker:"coach", idx = next, text_display NULL} — its idx is `n` in
+     every coach/audio/metrics frame of this reply; (4) stream llm.chat(messages+user, stream=True, options);
+     each non-empty delta → CoachEvent; deltas also feed the chunker; (5) a TTS consumer task takes chunks from an
+     asyncio.Queue in order, synthesises (sanitised text), splits PCM into ≤48 000-byte pieces, sends each via
+     emit_audio(AudioEvent{turn:n, sr}, piece); first piece → StateEvent "speaking"; (6) after the stream ends:
+     flush chunker, await TTS consumer, emit CoachDoneEvent, UPDATE the coach row (text_display = full reply
+     stripped, latency_json = metrics + {prefix_reset, prompt_eval_count, eval_count} when known), emit
+     MetricsEvent, append the pair to history; (7) if the next turn would truncate, truncate now and start a
+     background pre-warm of the new prefix (spikes prewarm_next_turn_if_reset).
+   - Options (from config): temperature 0.7, num_predict 90, num_ctx from models.yaml runtime
+     (4096), keep_alive "30m". Pre-warm and turns MUST use the same num_ctx (a different num_ctx makes Ollama
+     reload the model and drops the cache).
+   - Timeouts / errors (doc 10 §8): no first delta within first_token_timeout_s (20) or ProviderTimeout/
+     ProviderUnavailable before the first delta → retry once; second failure → ErrorEvent LLM_FAILED, coach row
+     kept with latency_json {error}, no history append. Failure after some text → keep partial text, error
+     LLM_FAILED, coach_done still sent. Whole reply bounded by reply_timeout_s (60). TTS failure → ErrorEvent
+     TTS_FAILED once per reply, captions/coach_done/metrics continue (text-only degrade; no Piper).
+     CancelledError (VoiceLoop.close): best-effort shielded update of the coach row with partial text and
+     {error:"cancelled"}, cancel the TTS task, re-raise. reply() never raises other exceptions.
+   - close(): cancel pre-warm and any TTS task, release both handles in finally. Idempotent.
+  Chunker (voice/chunker.py, pure): feed(delta) -> list[str]; flush() -> list[str]. A boundary is [.!?] (plus
+   closing quotes/brackets) followed by whitespace; not after common abbreviations (Mr Mrs Ms Dr St e.g. i.e.
+   etc. vs) or single capital letters. Emit at a boundary only once the pending chunk has ≥ min_chunk_words (6)
+   `[E]` words (short sentences such as "Sure!" merge into the next one, per the D-04 caveat); force-split at the
+   last comma/space past max_chunk_chars (220). sanitise_for_tts(text): drop markdown chars [*_#`], links,
+   <think> blocks, emoji/non-BMP; collapse whitespace; empty after sanitise → skip.
+  Metrics (all ms from LearnerTurn.utterance_end_monotonic, monotonic clock): asr_ms (new LearnerTurn field,
+   null for typed), llm_first_ms (first delta), tts_first_ms (first audio piece sent — the AC-1 number, null if
+   no audio), total_ms (last audio piece sent or coach_done). One INFO log line per turn with numbers only.
+  Events (voice/events.py, Pydantic, added to the VoiceEvent union): CoachEvent {t:"coach", delta, turn},
+   CoachDoneEvent {t:"coach_done", turn}, AudioEvent {t:"audio", turn, sr}, MetricsEvent {t:"metrics", turn,
+   asr_ms|null, llm_first_ms|null, tts_first_ms|null, total_ms}.
+  VoiceLoop (minimal changes): optional `on_start` / `on_close` async hooks. start(): after acquiring vad/asr and
+   reset, `await on_start()` BEFORE emitting "listening" (state stays non-listening so frames are dropped during
+   the greeting); if it raises, the error propagates as today (caller still calls close()). close(): `await
+   on_close()` in the finally that releases handles. LearnerTurn gains `asr_ms: int | None`. Raise
+   _CLOSE_TASK_WAIT_S to cover reply_timeout_s. No other behaviour change.
+  WS / main: WsSender gains `send_tagged_bytes(payload, data)` that holds the lock across both sends (no frame may
+   interleave between an `audio` tag and its binary). VoiceLoopFactory becomes `(session_id, emit, emit_audio)`;
+   ws.py passes emit_audio → sender.send_tagged_bytes. main.py default factory builds ConversationEngine and
+   passes reply=engine.reply, on_start=engine.start, on_close=engine.close.
+  Providers (only these): `LLMProvider.prewarm(messages, *, options: LLMOptions | None = None)` — Ollama uses the
+   given options (num_predict forced to 1) incl. num_ctx/keep_alive; Ollama stream records
+   `last_stream_stats` {prompt_eval_count, prompt_eval_duration_ns, eval_count} from the done chunk; TTS providers
+   expose `sample_rate: int` (Kokoro 24000, FakeTTS 24000) and the Protocol gains it; FakeLLM prewarm accepts
+   options. No other provider changes.
+  Config: config/app.yaml `conversation: {temperature: 0.7, num_predict: 90, keep_alive: "30m",
+   history_token_budget: 900, truncate_block_turns: 6, brief_token_cap: 500, min_chunk_words: 6,
+   max_chunk_chars: 220, first_token_timeout_s: 20, reply_timeout_s: 60, tts_speed: 1.0}` + typed model (all > 0).
+   Voice stays models.yaml tts_default_voice.
+  Single writer / privacy: conversation/ writes coach Turn rows and session brief/plan/model_info JSON only; no
+   Observation/Dispute/ProfileFact/Profile writes. Logs: ids, idx, ms, token counts, error codes — never learner
+   text, reply text, brief, facts or audio.
+Out of scope: real planner and probe injection (P2); rolling history summary; LLM fallback model and Piper TTS
+             fallback; coach audio files on disk; barge-in/AEC (P5); session.metrics_json aggregation (T-034
+             computes p50 from turn.latency_json); frontend playback (T-028); changes to analysis/ or jobs/;
+             new migrations.
+Validity:    conftest temp data dir; settings via load_settings().model_copy(update=...); scripted fake LLM (deltas,
+             delays ≤0.05 s, failure injection) and FakeTTS through a fake-registry ModelManager that adds
+             conversation_llm + tts_coach to the test_voice_loop `_manager` pattern; no Ollama, no models, no
+             network; every await bounded with asyncio.wait_for.
+Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"` then
+             `timeout 180 uv run pytest -q -p no:cacheprovider` (340 + new green, 1 skipped) and `uv run ruff check .`;
+             `pgrep -af pytest` empty afterwards. Tests cover: brief — fixed line order, identical bytes on rebuild
+             and on reuse from brief_json, deleted facts excluded, pinned first, cap drops facts first, no concept
+             IDs; history — block truncation drops 6 pairs and reports reset, rebuild from rows (greeting first,
+             NULL text skipped); chunker — "Sure! That sounds great, tell me more." is one chunk, abbreviations and
+             "3.5" not split, force-split at max chars, flush returns the tail, sanitise strips markdown/emoji/think;
+             engine — greeting row idx 0 + audio on a fresh session and none on reconnect; prewarm called once at
+             start with the turn num_ctx; reply awaits a running prewarm; frame order per reply: thinking → coach
+             deltas → audio tag+binary (speaking on first piece) → coach_done → metrics; coach row idx/text/
+             latency_json; metrics fields present and monotonic; LLM failure before first delta retried once then
+             LLM_FAILED with row kept; partial-text failure keeps text; TTS failure → TTS_FAILED and text still
+             completes; cancel during reply leaves row and releases handles; history truncation triggers background
+             prewarm; WS — fresh session over the socket: greeting frames, then 3 turns (typed and PTT audio) each
+             produce asr → coach* → audio(+binary) → coach_done → metrics → listening; `turn` rows alternate
+             coach/learner with idx 0..6; no JSON frame arrives between an audio tag and its binary; end → analysis
+             frames still work; existing T-020/T-021 tests green (default hooks None); static scan: conversation/
+             constructs no Observation/Dispute/ProfileFact.
+Depends on:  T-021     Risks: real p50 vs AC-1 (≤6 s) unknown until the owner smoke — metrics frame + latency_json
+             are the instrument; server returns to "listening" while the client may still be playing audio
+             (T-028 must hold capture until playback ends; headphones assumed); greeting TTS competes with pre-warm
+             for CPU (doc 08 accepts this); min_chunk_words 6 is `[E]`.
+Done:        A WS test client completes greeting + ≥3 turns with coach captions, tagged audio and metrics, coach
+             rows persisted; main.py wires the real engine so the owner smoke (Ollama + Kokoro) can run.
 ```
 
 ### Brief — T-034 Phase 1 exit verification
