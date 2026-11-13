@@ -134,6 +134,8 @@ Errors: `{ "error": {"code": "MODEL_UNAVAILABLE", "message": "...", "retryable":
 | `{"t":"analysis","job":id,"progress":0-1}` | post-session progress |
 Origin and Host validated on upgrade (DNS-rebinding defence). One active session per socket.
 
+**As built (T-021, 2026-11-13):** Host/Origin are checked with the same rules as REST, **before** accept; failure → close 1008 (HTTP 403). Browsers can't set headers on a WebSocket, so the token is sent as a subprotocol: the client offers `["coach.v1", "coach.token.<api_token>"]` and the server accepts `coach.v1` only (the token is never echoed or logged). **One live socket per app** (shared VAD entry) → second socket gets `error SESSION_BUSY` + close 4409. Start errors → `error {code}` + close: NotFound 4404 · Conflict 4409 · ModelUnavailable 1013 · other 1011. Bad/oversized (>16 KiB) text frames → `error BAD_MESSAGE`, socket stays open. `{"t":"end"}` closes the voice loop, then runs the REST end path (→ `analyzing` + job), then sends `analysis` frames (0.5 s poll) until done (1.0, close 1000) or failed/cancelled (`ANALYSIS_FAILED`, 1011). Disconnecting without `end` leaves the session `active`. Not yet: `coach`/`audio`/`metrics` frames (T-022).
+
 ## 7. Configuration files
 `config/models.yaml` (roles→provider, model name, quantisation, RSS estimate, budget_mb) · `config/mastery.yaml` (weights, half-life, thresholds, probe schedule; `config_version`) · `config/app.yaml` (ports, data dir, retention, VAD params, turn policy, feature flags).
 
