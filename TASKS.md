@@ -204,7 +204,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-015 | Provider Protocols + adapters porting spikes ASR-A/B, TTS, LLM, VAD (fakes-first tests; no pron provider) | NFR-010, ADR-003/011, D-13 | agent (D-10) | T-014 | done |
 | T-016 | ModelManager: registry, `acquire`/`release`, live vs analysis RAM profiles per `config/models.yaml` (in-process models) | NFR-005, ADR-005 | agent (D-10) | T-015 | **done** 2026-11-11 — in-process registry/manager, shared LLM entry, LRU eviction, 16 unit tests |
 | T-016b | ModelManager subprocess worker for ASR-B (wav2vec2/torch, analysis-only); crash/timeout handling | NFR-005, NFR-006, ADR-005 | agent (D-10) | T-016 | **done** 2026-11-11 — `models_mgr/workers/` spawn worker, dict pipe IPC, timeout/death/respawn; 6 tests + optional real smoke |
-| T-017 | Job runner: SQLite queue, retry, resume, `analyze_session` payload checkpoints | doc 08 §4, FR-028, NFR-006 | agent (D-10) | T-014 | doing |
+| T-017 | Job runner: SQLite queue, retry, resume, `analyze_session` payload checkpoints | doc 08 §4, FR-028, NFR-006 | agent (D-10) | T-014 | done |
 | T-018 | REST P1: `GET /health`, profile CRUD, session start/end/list, review 404-until-ready, jobs, export/delete scaffolds | doc 10 §5, FR-080–082 | agent (D-10) | T-016, T-017 | todo |
 | T-019 | Learner service v1: `add_observations`, `dispute`, concept mirror load; **no** mastery_state writes (P2) | FR-031, ADR-002 | agent (D-10) | T-014 | todo |
 | T-020 | Voice loop: VAD/PTT policy, turn state machine, persist turn+audio before LLM | FR-010–012, doc 08 §2 | agent (D-10) | T-015, T-016 | todo |
