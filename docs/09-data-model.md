@@ -117,6 +117,7 @@ CREATE TABLE lexicon_item(
   logs/…
   exports/…
 ```
+**As built (T-020, 2026-11-13):** P1 writes learner audio as 16 kHz mono 16-bit **WAV** at `audio/<session_id>/<turn_idx>.wav`. `turn.audio_path` holds that data-dir-relative path, which analysis stage 2 can decode. Opus waits for a decoder. Size is ≈1.9 MB per minute of learner speech `[E]`.
 Retention: learner audio kept `audio_retention_days` (default 90; 0 = delete after analysis; "forever" allowed). Observations/metrics persist regardless; deleting audio sets `turn.audio_path=NULL` and flags replay unavailable.
 
 ## 4. Derived-state rebuild

@@ -6,16 +6,16 @@
 Offline, free, voice-first English coach. **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, SQLite, FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**P0 done (D-13).** **T-013…T-023 done.** Latest: analysis stages 1–3 (`backend/app/analysis/`, `build_analyze_handler`). Stage 1 strips fillers (`um uh er ah hmm mm mhm`). Stage 2 acquires `asr_b` on the analysis profile, writes `turn.text_verbatim` (not `words_json`); 16 kHz mono WAV or raw `.pcm` only — `.opus` is skipped with `reduced_confidence`. Stage 3 ports the S2 filter and drops a kept candidate only when both span means are < `asr_conf_floor` **0.40 `[E]`**. Stages 4–8 and 10–11 are still `{}`. Stage 9 is absent. Session status stays `analyzing` (T-025 sets `analyzed`). **299** passed + 1 skipped, ruff clean.
+**P0 done (D-13).** **T-013…T-020 and T-023 done.** Latest: T-020 voice loop (`backend/app/voice/`). `VoiceLoop` does not know about the transport. Inputs are `on_audio/on_ptt/on_mode/on_text`; outputs go through an injected `emit` (doc 10 §6 `state`/`asr`/`error`) and an injected `reply(LearnerTurn)`, which is a no-op until T-022. A learner turn writes the 16 kHz WAV (`audio/<sid>/<idx>.wav`, data-dir-relative) and the `turn` row **before** ASR-A, then fills in `text_display`/`words_json`. ASR failure keeps the row and the audio and skips reply. Reply has no timeout; `close()` cancels a stuck turn before it releases the handles. `VADProvider.reset()` exists because the manager shares one VAD entry. **324** passed + 1 skipped, ruff clean.
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table + the brief you pick → 4. doc 08 §2 (live loop) for T-020 → 5. doc 10 §6 when you reach WebSocket.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table + T-020 brief (pattern for T-021) → 4. doc 10 §6 (WS frames) + doc 11 §1/§4 for T-021 → 5. `backend/app/voice/loop.py`, `backend/app/api/security.py`.
 
 ## Decisions that matter now
-- **D-13:** filter false divergence before surfacing; no pronunciation stage 9 in P1. Owner-set false-candidate rate is still the S2 number (0.54–0.67); T-033 remeasures.
-- **D-10:** code tasks → Composer family.
-- **ADR-005:** live models in-process; only ASR-B in a subprocess; one job at a time. Analysis switches to the `analysis` profile for stage 2 and restores the previous profile.
-- **Models:** qwen3:4b-instruct (one loaded entry for both LLM roles); Parakeet ASR-A; wav2vec2 ASR-B; Kokoro TTS.
+- **D-13:** filter false divergence before surfacing; no pronunciation stage 9 in P1. T-033 remeasures the false-candidate rate on the owner set.
+- **D-10:** code tasks → Composer family (T-020 was implemented by composer-2.5 and reviewed here).
+- **ADR-005:** live models in-process; only ASR-B in a subprocess. VoiceLoop never calls `use_profile`. If analysis holds the profile, `start()` raises ModelUnavailable, and T-021 must turn that into an error frame.
+- **Models:** qwen3:4b-instruct (one loaded entry for both LLM roles); Parakeet ASR-A; wav2vec2 ASR-B; Kokoro TTS; Silero VAD.
 
 ## Gotchas
 - `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"`; pytest under `timeout 180`, then `pgrep -af pytest`.
@@ -23,10 +23,12 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 - API tests: `TestClient(app, base_url="http://127.0.0.1:8765")` + header `X-Coach-Token: app.state.api_token`.
 - From a worker thread, `JobRunner.enqueue` must use `call_soon_threadsafe`.
 - Session end is two transactions. A crash between them leaves `analyzing` with no job.
-- Confidence gate does not drop a candidate when either side has no numeric conf (insertions/deletions with an empty side stay). Floor 0.40 is `[E]`, not a measured S2 result.
-- `silero_vad.onnx` is not in the fetch script yet — before T-020.
+- VoiceLoop drops frames and PTT presses whenever its state isn't `listening` (barge-in is off). The enqueue step sets `transcribing` synchronously.
+- Hands-free VAD runs on the event loop for every 20 ms frame. Real Silero cost hasn't been measured yet; move it to a thread if the owner smoke test shows it's slow.
+- Silero model is not downloaded yet: `scripts/fetch_speech_models --only silero` (sanctioned network step).
+- AudioStore still defaults to `.opus`; the voice loop passes `suffix="wav"` explicitly.
 
 ## Immediate next steps
-1. **T-020** voice loop. The brief is still the short template — expand it to T-023 detail before any code.
-2. **T-021** WebSocket (Host/Origin/token on upgrade) after T-020.
-3. **T-024** grammar stages 4–6 (unblocked; brief also short). **T-035** export/delete before T-030; export must skip tombstoned facts.
+1. **T-021** WebSocket `/ws/session/{id}`: expand the brief to T-020 detail first. Bind frames to VoiceLoop; check Host/Origin/token on upgrade; one session per socket; map start errors to `error` frames.
+2. **T-022** conversation engine as the `reply` (coach rows, LLM stream, chunker, TTS, metrics frame).
+3. **T-024** grammar stages 4–6 (unblocked; brief short). **T-035** export/delete before T-030; export must skip tombstoned facts.

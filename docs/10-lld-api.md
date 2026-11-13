@@ -30,6 +30,8 @@ Dependency rule: `api → engines → learner/providers/storage`; **engines neve
 
 **As built (T-023, 2026-11-13):** `analysis/{divergence,audio_pcm,pipeline}.py` plus `jobs/analyze.py` `build_analyze_handler`. Divergence filter is a port of `spikes/s2_metrics.classify_divergence_candidate` (app code does not import `spikes`). `ModelManager` exposes module-level `transcribe(handle, pcm, sr)`. Stage 2 is the only writer of `turn.text_verbatim`; it does not write observations.
 
+**As built (T-020, 2026-11-13):** `voice/{events,turn_policy,persist,loop}.py`; `chunker.py` belongs to T-022. `VoiceLoop` does not know about the transport. It has `start/on_audio/on_ptt/on_mode/on_text/close`, an injected `emit` (§6 `state`/`asr`/`error`, final captions only) and an injected `reply(LearnerTurn)` (T-022). It holds `vad` + `asr_a` handles for the session and never switches profile. Learner turn order: write WAV + `turn` row → ASR-A → update `text_display`/`words_json`/`asr_info_json`/`latency_json` → reply. ASR failure keeps the row and the audio and skips reply. Error codes: `BAD_FRAME`, `BAD_TEXT`, `ASR_FAILED`, `REPLY_FAILED`, `TURN_FAILED`. Config: `config/app.yaml` `turn_policy`.
+
 ## 2. Provider interfaces (`providers/base.py`)
 ```python
 class ASRProvider(Protocol):
@@ -57,7 +59,7 @@ class PronunciationProvider(Protocol):                       # P3
 ```
 All providers: async-safe, typed errors (`ProviderTimeout`, `ProviderUnavailable`), time-boxed, no network except Ollama on `127.0.0.1`.
 
-**As built (T-015, 2026-11-11):** `GECProvider` not implemented (grammar = LLM rewrite + code diff, T-024); `PronunciationProvider` omitted (D-13). `Word.conf`/`Transcript.avg_conf` are real model scores (sherpa `ys_log_probs`; wav2vec2 CTC posteriors) and **NaN** when an engine gives none — never constants. Kokoro chunks are 24 kHz PCM16. `VADEvent.speech_start` is deferred until `min_segment_ms`, so every start has exactly one end; VAD timings live in `config/models.yaml` `vad:`. Heavy deps import lazily; missing deps/models → `ProviderUnavailable` (`PROVIDER_UNAVAILABLE`, 503).
+**As built (T-015, 2026-11-11):** `GECProvider` not implemented (grammar = LLM rewrite + code diff, T-024); `PronunciationProvider` omitted (D-13). `Word.conf`/`Transcript.avg_conf` are real model scores (sherpa `ys_log_probs`; wav2vec2 CTC posteriors) and **NaN** when an engine gives none — never constants. Kokoro chunks are 24 kHz PCM16. `VADEvent.speech_start` is deferred until `min_segment_ms`, so every start has exactly one end; `VADProvider.reset()` (T-020) clears segment state between turns/sessions because ModelManager shares one VAD entry; VAD timings live in `config/models.yaml` `vad:`. Heavy deps import lazily; missing deps/models → `ProviderUnavailable` (`PROVIDER_UNAVAILABLE`, 503).
 
 ## 3. Learner Model service (`learner/service.py`) — single writer
 ```python
