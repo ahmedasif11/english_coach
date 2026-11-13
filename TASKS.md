@@ -204,7 +204,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-015 | Provider Protocols + adapters porting spikes ASR-A/B, TTS, LLM, VAD (fakes-first tests; no pron provider) | NFR-010, ADR-003/011, D-13 | agent (D-10) | T-014 | done |
 | T-016 | ModelManager: registry, `acquire`/`release`, live vs analysis RAM profiles per `config/models.yaml` (in-process models) | NFR-005, ADR-005 | agent (D-10) | T-015 | **done** 2026-11-11 — in-process registry/manager, shared LLM entry, LRU eviction, 16 unit tests |
 | T-016b | ModelManager subprocess worker for ASR-B (wav2vec2/torch, analysis-only); crash/timeout handling | NFR-005, NFR-006, ADR-005 | agent (D-10) | T-016 | **done** 2026-11-11 — `models_mgr/workers/` spawn worker, dict pipe IPC, timeout/death/respawn; 6 tests + optional real smoke |
-| T-017 | Job runner: SQLite queue, retry, resume, `analyze_session` payload checkpoints | doc 08 §4, FR-028 | agent (D-10) | T-014 | todo |
+| T-017 | Job runner: SQLite queue, retry, resume, `analyze_session` payload checkpoints | doc 08 §4, FR-028, NFR-006 | agent (D-10) | T-014 | doing |
 | T-018 | REST P1: `GET /health`, profile CRUD, session start/end/list, review 404-until-ready, jobs, export/delete scaffolds | doc 10 §5, FR-080–082 | agent (D-10) | T-016, T-017 | todo |
 | T-019 | Learner service v1: `add_observations`, `dispute`, concept mirror load; **no** mastery_state writes (P2) | FR-031, ADR-002 | agent (D-10) | T-014 | todo |
 | T-020 | Voice loop: VAD/PTT policy, turn state machine, persist turn+audio before LLM | FR-010–012, doc 08 §2 | agent (D-10) | T-015, T-016 | todo |
@@ -333,6 +333,52 @@ Depends on:  T-016     Risks: spawn start-up cost (~seconds for torch) per analy
 Done:        `acquire("asr_b")` returns a worker-backed provider; evicting it frees the child process.
 ```
 
+### Brief — T-017 Job runner
+```
+T-017 Job runner
+What:        In-process background runner over the existing SQLite `job` table: enqueue, claim, run one job at a time,
+             retry, resume after crash, cancel. Generic handler registry plus an `analyze_session` handler that runs an
+             ordered list of stages with a checkpoint after each stage. Stages are stubs here; real ones are T-023+.
+Requirements: FR-028, NFR-006, NFR-001     Decisions/ADRs: ADR-005 (one heavy model family at a time)
+Docs to read: doc 08 §4 (stage list, "Runtime" line), doc 10 §1 (`jobs/runner.py`) + §8 (max 3 attempts),
+             doc 09 `job` table, backend/app/storage/{db,models}.py, backend/app/main.py, backend/app/core/{clock,errors}.py
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); coach-verify; coach-docs-handoff
+Files:       backend/app/jobs/{__init__,runner,analyze}.py; backend/app/main.py (lifespan: open DB → app.state.db,
+             start runner → app.state.job_runner, stop on exit); backend/tests/unit/test_job_runner.py
+Rules:       - Use the existing `job` table and statuses (queued/running/done/failed/cancelled). No new migration.
+               Timestamps are ISO-8601 UTC strings from an injected `Clock`.
+             - API (Pydantic v2 `JobView` out): `enqueue(type, payload) -> id`, `get(id) -> JobView`, `cancel(id)`,
+               `register(type, handler)`, `start()`, `stop()`. Unknown `type` at enqueue → ValueError.
+             - One asyncio worker task; strictly one job running at a time (ADR-005). Woken by an asyncio.Event on
+               enqueue (no busy polling). Claim = single UPDATE queued→running, attempts += 1, started_at set.
+               Sync SQLAlchemy calls run via `asyncio.to_thread`; each status change is its own committed transaction.
+             - Handler signature: `async (ctx) -> None`, where ctx exposes job id, payload, `checkpoint(stage, result)`
+               (merges into payload_json and commits), `is_cancelled()`, and a `progress` callback hook (0–1) for later WS
+               use (T-021). No REST/WS here.
+             - analyze_session payload: `{"session_id": int, "stages": {name: {"done": true, "result": {...}}},
+               "progress": float}`. Stages with done=true are skipped on resume. Stage names from doc 08 §4 (1–8, 10, 11);
+               stage 9 (pronunciation) is absent per D-13. Stub stages return `{}`. Each stage must be idempotent.
+             - Retry: exception in handler → record `error`; if `CoachError` with retryable=False → failed now; else
+               if attempts < 3 → back to queued; else failed. finished_at set on done/failed/cancelled.
+             - Crash recovery at start(): every `running` row → `queued` (the interrupted run already counted as an
+               attempt); if attempts ≥ 3 → failed with error "interrupted". Checkpoints survive, so resume skips done stages.
+             - Cancel: queued → cancelled immediately; running → flag checked between stages, then cancelled.
+               done/failed/cancelled → no-op.
+             - stop(): finishes the current stage, leaves the job `running` (recovered on next start), awaits the task.
+             - Logs carry job id/type/status/attempt only — never payload contents (may hold learner text).
+Out of scope: real analysis stages (T-023–025); `GET /jobs/{id}` (T-018); WS `analysis` frame (T-021); session-end
+             trigger (T-018); multiple workers; job priorities; scheduled retries/backoff.
+Validity:    tests use a temp data_dir (conftest) and fake handlers; no models, no network.
+Verify:      `uv run pytest -q` (220 existing + new green, 1 skipped), `uv run ruff check .`. Tests must cover: enqueue →
+             done; one-at-a-time ordering (FIFO by id); retryable failure retries then succeeds; 3 failures → failed;
+             non-retryable → failed after 1 attempt; crash mid-stage (simulate by stopping runner / fresh runner on same
+             DB) resumes and skips checkpointed stages; recovery marks attempts≥3 as failed; cancel queued and running;
+             analyze_session has no stage 9; app lifespan sets app.state.db and app.state.job_runner and shuts down cleanly.
+Depends on:  T-014     Risks: SQLite write contention with the live path (WAL + busy_timeout already set); long sync DB
+             calls on the event loop (hence to_thread).
+Done:        `app.state.job_runner` accepts `analyze_session` jobs and survives restart; T-018 and T-023 can build on it.
+```
+
 ### Brief — T-023 Analysis stages 1–3 + S2 gating (D-13)
 ```
 T-023 Analysis divergence + false-candidate gate
@@ -378,4 +424,4 @@ Depends on:  T-032, T-033, owner week     Risks: AC-1 fail triggers D-04 re-plan
 Done:        ROADMAP P1 exit criteria met or gaps logged with owner approval
 ```
 
-*(Briefs for T-017–021, T-024–033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*
+*(Briefs for T-018–021, T-024–033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*
