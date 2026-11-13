@@ -274,19 +274,15 @@ def test_get_job_and_404() -> None:
         assert missing.status_code == 404
 
 
-def test_scaffolds_501_and_delete_data_422() -> None:
+def test_delete_data_422_without_valid_confirm() -> None:
     app = create_app(_test_settings(offline_guard=False))
     token = app.state.api_token
     h = _auth_headers(token)
     with TestClient(app, base_url=_API_BASE) as client:
-        assert client.get("/api/export", headers=h).status_code == 501
-        assert client.delete("/api/sessions/1", headers=h).status_code == 501
         bad = client.request("DELETE", "/api/data", headers=h, json={"confirm": "NOPE"})
         assert bad.status_code == 422
         no_body = client.delete("/api/data", headers=h)
         assert no_body.status_code == 422
-        ok_confirm = client.request("DELETE", "/api/data", headers=h, json={"confirm": "DELETE"})
-        assert ok_confirm.status_code == 501
 
 
 def test_enqueue_from_worker_thread_wakes_runner() -> None:

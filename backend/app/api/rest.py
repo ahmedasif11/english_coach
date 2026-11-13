@@ -3,24 +3,27 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import shutil
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.api import schemas
-from backend.app.api.security import Conflict, NotImplementedYet
+from backend.app.api.security import Conflict
 from backend.app.core.clock import Clock
 from backend.app.core.errors import NotFound
-from backend.app.jobs.runner import JobRunner, JobView
+from backend.app.jobs.runner import JobRunner, JobView, _parse_payload
 from backend.app.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
 from backend.app.learner.service import LearnerService
 from backend.app.models_mgr.manager import ModelManager
-from backend.app.storage.models import Job, Profile, Review, Turn
+from backend.app.storage.export import build_export_zip, clear_exports_dir
+from backend.app.storage.models import AppSetting, Job, Profile, Review, Turn
 from backend.app.storage.models import Session as SessionRow
+from backend.app.storage.retention import delete_all_turn_fts, turn_fts_exists
 
 _LOG = logging.getLogger(__name__)
 
@@ -516,16 +519,161 @@ async def dispute_observation(
     )
 
 
+def _analyze_jobs_blocking(
+    session_factory: sessionmaker[Session],
+    session_id: int,
+) -> bool:
+    with session_factory() as db:
+        rows = db.scalars(
+            select(Job).where(
+                Job.type == "analyze_session",
+                Job.status.in_(("queued", "running")),
+            )
+        ).all()
+        for row in rows:
+            payload = _parse_payload(row.payload_json)
+            if int(payload.get("session_id", -1)) == session_id:
+                return True
+    return False
+
+
+def _delete_session_sync(
+    session_factory: sessionmaker[Session],
+    learner: LearnerService,
+    data_dir: Path,
+    session_id: int,
+) -> None:
+    with session_factory() as db:
+        row = db.get(SessionRow, session_id)
+        if row is None:
+            raise NotFound(f"session not found: {session_id}")
+        if row.status == "active":
+            raise Conflict("session is active")
+
+        evidence = learner.delete_session_evidence(db, session_id)
+
+        job_rows = db.scalars(select(Job).where(Job.type == "analyze_session")).all()
+        for job in job_rows:
+            payload = _parse_payload(job.payload_json)
+            if int(payload.get("session_id", -1)) == session_id:
+                db.delete(job)
+        db.delete(row)
+        engine = db.get_bind()
+        if turn_fts_exists(engine):
+            db.execute(text("INSERT INTO turn_fts(turn_fts) VALUES ('rebuild')"))
+        db.commit()
+        _LOG.info("delete_session_evidence session_id=%s observations=%s", session_id, evidence)
+
+    audio_dir = (data_dir / "audio" / str(session_id)).resolve()
+    audio_root = (data_dir / "audio").resolve()
+    if audio_dir.is_dir() and audio_dir.is_relative_to(audio_root):
+        shutil.rmtree(audio_dir)
+    _LOG.info(
+        "session deleted id=%s observations_removed=%s",
+        session_id,
+        evidence,
+    )
+
+
+def _vacuum_sync(session_factory: sessionmaker[Session]) -> None:
+    with session_factory() as db:
+        engine = db.get_bind()
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("VACUUM"))
+
+
+def _clear_audio_tree(data_dir: Path) -> None:
+    audio_root = data_dir / "audio"
+    audio_root.mkdir(parents=True, exist_ok=True)
+    for child in audio_root.iterdir():
+        if child.is_dir():
+            shutil.rmtree(child)
+        elif child.is_file():
+            child.unlink()
+
+
+def _delete_all_db_sync(
+    session_factory: sessionmaker[Session],
+    learner: LearnerService,
+) -> None:
+    with session_factory() as db:
+        learner.delete_all_personal(db)
+        engine = db.get_bind()
+        if turn_fts_exists(engine):
+            delete_all_turn_fts(db)
+        db.execute(delete(Review))
+        db.execute(delete(Turn))
+        db.execute(delete(SessionRow))
+        db.execute(delete(Job))
+        db.execute(delete(Profile))
+        db.execute(delete(AppSetting))
+        db.commit()
+    _LOG.info("delete_all_personal committed")
+
+
 @router.get("/export")
-async def export_data() -> None:
-    raise NotImplementedYet("export not implemented")
+async def export_data(request: Request) -> FileResponse:
+    settings = request.app.state.settings
+    clock = request.app.state.clock
+    zip_path, sessions, byte_size = await asyncio.to_thread(
+        build_export_zip,
+        request.app.state.db,
+        settings.data_dir,
+        now=clock.now(),
+    )
+    _LOG.info("GET /api/export status=200 sessions=%s bytes=%s", sessions, byte_size)
+    return FileResponse(
+        zip_path,
+        media_type="application/zip",
+        filename=zip_path.name,
+    )
 
 
-@router.delete("/data")
-async def delete_all_data(body: schemas.DeleteDataRequest) -> None:
-    raise NotImplementedYet("delete all data not implemented")
+@router.delete("/data", status_code=204, response_class=Response)
+async def delete_all_data(request: Request, body: schemas.DeleteDataRequest) -> Response:
+    if request.app.state.live_ws_session_id is not None:
+        raise Conflict("live session in progress")
+    session_factory: sessionmaker[Session] = request.app.state.db
+    learner: LearnerService = request.app.state.learner
+    settings = request.app.state.settings
+    runner: JobRunner = request.app.state.job_runner
+
+    await runner.stop()
+    try:
+        await asyncio.to_thread(_delete_all_db_sync, session_factory, learner)
+        await asyncio.to_thread(_vacuum_sync, session_factory)
+        await asyncio.to_thread(_clear_audio_tree, settings.data_dir)
+        await asyncio.to_thread(clear_exports_dir, settings.data_dir)
+    finally:
+        from backend.app.main import restart_job_runner
+
+        await restart_job_runner(request.app)
+
+    _LOG.info("DELETE /api/data status=204")
+    return Response(status_code=204)
 
 
-@router.delete("/sessions/{session_id}")
-async def delete_session(session_id: int) -> None:
-    raise NotImplementedYet("session delete not implemented")
+@router.delete("/sessions/{session_id}", status_code=204, response_class=Response)
+async def delete_session(request: Request, session_id: int) -> Response:
+    if request.app.state.live_ws_session_id == session_id:
+        raise Conflict("session has live websocket")
+    if _analyze_jobs_blocking(request.app.state.db, session_id):
+        raise Conflict("analyze job in progress")
+
+    session_factory = request.app.state.db
+    with session_factory() as db:
+        row = db.get(SessionRow, session_id)
+        if row is None:
+            raise NotFound(f"session not found: {session_id}")
+        if row.status == "active":
+            raise Conflict("session is active")
+
+    await asyncio.to_thread(
+        _delete_session_sync,
+        session_factory,
+        request.app.state.learner,
+        request.app.state.settings.data_dir,
+        session_id,
+    )
+    _LOG.info("DELETE /api/sessions/%s status=204", session_id)
+    return Response(status_code=204)

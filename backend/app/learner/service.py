@@ -4,7 +4,7 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.analysis.gec_diff import DiffEdit, apply_diff_edits
@@ -383,6 +383,20 @@ class LearnerService:
             row.updated_at = now
             db.commit()
         _LOG.info("delete_fact id=%s", fact_id)
+
+    def delete_session_evidence(self, db: Session, session_id: int) -> int:
+        obs_ids = list(
+            db.scalars(select(Observation.id).where(Observation.session_id == session_id)).all()
+        )
+        if obs_ids:
+            db.execute(delete(Dispute).where(Dispute.observation_id.in_(obs_ids)))
+        result = db.execute(delete(Observation).where(Observation.session_id == session_id))
+        return int(result.rowcount or 0)
+
+    def delete_all_personal(self, db: Session) -> None:
+        db.execute(delete(Dispute))
+        db.execute(delete(Observation))
+        db.execute(delete(ProfileFact))
 
 
 def _edit_key_from_parts(

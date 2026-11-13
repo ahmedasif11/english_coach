@@ -99,12 +99,21 @@ class Settings(BaseModel):
     data_dir: Path = Field(default=Path("~/.local/share/english_coach"))
     log_level: str = "INFO"
     offline_guard: bool = True
+    audio_retention_days: int | None = 90
     asr_conf_floor: float = 0.40
     turn_policy: TurnPolicySettings = Field(default_factory=TurnPolicySettings)
     grammar: GrammarSettings = Field(default_factory=GrammarSettings)
     fluency: FluencySettings = Field(default_factory=FluencySettings)
     review: ReviewSettings = Field(default_factory=ReviewSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
+
+    @field_validator("audio_retention_days")
+    @classmethod
+    def audio_retention_non_negative(cls, value: int | None) -> int | None:
+        if value is not None and value < 0:
+            msg = "audio_retention_days must be >= 0 or null"
+            raise ValueError(msg)
+        return value
 
     @field_validator("host")
     @classmethod
