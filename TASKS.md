@@ -207,7 +207,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-017 | Job runner: SQLite queue, retry, resume, `analyze_session` payload checkpoints | doc 08 §4, FR-028, NFR-006 | agent (D-10) | T-014 | done |
 | T-018 | REST P1: `GET /health`, profile CRUD, session start/end/list, review 404-until-ready, jobs, export/delete scaffolds | doc 10 §5, FR-080–082 | agent (D-10) | T-016, T-017 | **done** 2026-11-13 — `api/{schemas,security,rest}.py`; Host/Origin/`X-Coach-Token` middleware (health token-exempt); end → `analyze_session`; export/delete 501 (T-035); thread-safe runner wake; tests no longer touch the real data dir (+ conftest guard); 257 passed ×5 |
 | T-019 | Learner service v1: `add_observations`, `dispute`, concept mirror load, profile facts; REST `/profile/facts` + `POST /observations/{id}/dispute` via the service; **no** mastery_state writes (P2) | FR-035, FR-045, AC-3, ADR-002 | agent (D-10) | T-014, T-018 | **done** 2026-11-13 — `learner/{service,schemas,concepts}.py`; 30-concept seed `content/concepts/index.yaml` synced at startup; facts CRUD (tombstone delete) + dispute routes; static single-writer test; `Conflict` moved to `core/errors`; 285 passed ×5 |
-| T-020 | Voice loop: VAD/PTT policy, turn state machine, persist turn+audio before LLM | FR-010–012, doc 08 §2 | agent (D-10) | T-015, T-016 | todo |
+| T-020 | Voice loop: VAD/PTT policy, turn state machine, persist turn+audio before LLM | FR-010–012, doc 08 §2 | agent (D-10) | T-015, T-016 | doing — brief 2026-11-13 |
 | T-021 | WebSocket `/ws/session/{id}` frames per doc 10 §6; origin/host check | FR-001, doc 11 | agent (D-10) | T-018, T-020 | todo |
 | T-022 | Conversation engine: Brief builder, ADR-013 history/pre-warm, pipelined sentence→TTS | FR-020, ADR-013 | agent (D-10) | T-021 | todo |
 | T-023 | Analysis stages 1–3: segment, ASR-B, divergence + **false-candidate gate** (port `classify_divergence_candidate` + ASR conf gate doc 08 §3 item 6; **no stage-9 pron**) | FR-012, **D-13**, S2 | agent (D-10) | T-017, T-015, T-016b | **done** 2026-11-13 — stages 1–3 in `analysis/`; conf floor 0.40 `[E]`; opus skipped; stage 9 absent; **299** passed + 1 skipped `[M]` |
@@ -616,6 +616,103 @@ Depends on:  T-017, T-015, T-016b
 Risks:       Floor 0.40 is [E]; over-filtering is T-033's problem, do not "fix" recall here.
              Opus audio cannot be decoded until a later task adds a decoder — skipped honestly.
 Done:        analyze_session checkpoint for stage 3 has raw_total and kept_total; stage 9 absent.
+```
+
+### Brief — T-020 Voice loop (turn policy, state machine, crash-safe persistence)
+```
+T-020 Voice loop
+What:        Transport-agnostic `voice/` session loop: takes 16 kHz PCM16 frames + PTT/mode/text inputs, endpoints
+             utterances (Silero VAD hands-free or push-to-talk), saves learner audio + turn row BEFORE ASR/LLM, runs
+             ASR-A, emits doc 10 §6 `state`/`asr`/`error` events through an injected emitter, then hands the turn to an
+             injected reply handler (T-022 plugs the conversation engine in; default no-op). No WebSocket (T-021).
+Requirements: FR-010, FR-011, FR-012 (A-pass + audio kept for B-pass), NFR-001, NFR-004, NFR-008
+             Decisions/ADRs: ADR-005 (live profile, in-process), ADR-013, D-10, D-13
+Docs to read: doc 08 §2 (turn policy, persistence), doc 10 §2 (+ T-015 as-built) + §6 (frame shapes) + §7, doc 09 §2
+             `turn` + §5 (audio layout), backend/app/providers/{base,vad_silero,vad_segment,fakes}.py,
+             backend/app/models_mgr/manager.py (acquire/release, module `transcribe`), backend/app/storage/audio_store.py,
+             backend/app/jobs/analyze.py `_resolve_audio_path` + analysis/audio_pcm.py (what stage 2 can read)
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); reviewer runs coach-verify +
+             coach-docs-handoff. Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS/docs.
+Files:       NEW backend/app/voice/{__init__,events,turn_policy,persist,loop}.py;
+             backend/app/providers/{base,vad_silero,fakes}.py (VAD `reset()` only);
+             backend/app/core/config.py + config/app.yaml (`turn_policy` block only);
+             scripts/fetch_speech_models (add `silero` step);
+             NEW backend/tests/unit/test_voice_{turn_policy,loop}.py
+Rules:
+  Shape
+   - `VoiceLoop(session_id, *, session_factory, model_manager, audio_store, settings, emit, reply=None, clock)`.
+     `emit: async (VoiceEvent) -> None`; `reply: async (LearnerTurn) -> None`, LearnerTurn = {session_id, turn_id,
+     idx, text, utterance_end_monotonic}. Inputs: `await start()`, `await on_audio(bytes)`, `await on_ptt(bool)`,
+     `await on_mode(handsfree: bool)`, `await on_text(str)`, `await close()`.
+   - events.py: Pydantic v2 models matching doc 10 §6 exactly: StateEvent {t:"state", v: listening|transcribing|
+     thinking|speaking|idle}, AsrEvent {t:"asr", text, final:true, turn: idx}, ErrorEvent {t:"error", code, message}.
+     No partial captions in P1. T-022 emits coach/audio/metrics events itself through the same `emit`.
+  Start / close
+   - start(): session must exist with status "active" (else NotFound / Conflict). Acquire `vad` and `asr_a` once
+     for the session; do NOT call use_profile (if analysis holds the profile, acquire raises ModelUnavailable →
+     propagate; T-021 maps it to an error frame). Call vad `reset()`. Emit state "listening".
+   - close(): stop accepting input; if a turn is being processed, await it (its audio and row must land);
+     discard a partial un-ended utterance; release both handles in finally; emit state "idle". Idempotent.
+  Turn policy (turn_policy.py: pure, no I/O, unit-tested on synthetic frames)
+   - Frames: even byte length, 1–3200 bytes (≤100 ms); else ErrorEvent BAD_FRAME, frame ignored. Stream clock =
+     ms of audio received since start() (all frames, including dropped ones); turn started_ms/ended_ms use it.
+   - Hands-free (default from `turn_policy.default_handsfree`): feed every frame to VAD while listening. Keep a
+     pre-roll ring of the last `preroll_ms` + vad min_segment_ms of audio so the utterance starts at the
+     speech_start `offset_ms` (start is deferred by min_segment_ms). speech_end closes the utterance.
+   - PTT: on_ptt(true) while listening starts capture; on_ptt(false) ends it. VAD not consulted while in PTT mode.
+     on_mode switch while capturing discards the partial utterance.
+   - Utterances shorter than `min_utterance_ms` (400) are discarded silently (doc 08 §2). Reaching
+     `max_utterance_ms` (30000) force-ends the utterance (processed normally).
+   - Barge-in off: frames and PTT presses while not "listening" are dropped (counted, debug log); never buffered.
+  Turn processing (one at a time; runs as a task so on_audio never blocks on ASR)
+   1. State "transcribing". In ONE to_thread transaction (persist.py): idx = max(idx)+1 for the session (0 if
+      none), save audio via AudioStore as 16-bit mono 16 kHz WAV (stdlib `wave`, suffix "wav"), insert Turn
+      {speaker:"learner", idx, started_ms, ended_ms, audio_path:"audio/<sid>/<idx>.wav" (relative to data_dir —
+      what analysis `_resolve_audio_path` expects)}, commit. If the insert fails, delete the just-written file.
+   2. ASR-A via manager module `transcribe(handle, pcm, 16000)`. ProviderTimeout → retry once. Success → UPDATE
+      the same row: text_display = transcript.text, words_json = [{w,start_ms,end_ms,conf}] (NaN conf → null),
+      asr_info_json {model, avg_conf|null, verbatim:false}, latency_json {audio_ms, asr_ms}. Then emit AsrEvent.
+      Failure (ProviderUnavailable / second timeout / empty text) → row keeps audio, asr_info_json {error: code},
+      ErrorEvent ASR_FAILED (or no event for empty text), back to "listening"; reply NOT called.
+   3. State "thinking", await reply(LearnerTurn) if set; reply exception → ErrorEvent REPLY_FAILED (turn kept).
+      Then state "listening" (vad reset()).
+   - on_text(text): typed fallback, 1–2000 chars after strip (else BAD_TEXT). Same path minus audio/ASR: row with
+     text_display, no audio_path/words_json, asr_info_json {source:"typed"}; emit AsrEvent; reply. Only while
+     "listening".
+  VAD reset (providers, minimal)
+   - Add `reset()` to the VADProvider Protocol, SileroVadProvider (new VadSegmentTracker; backend `reset()` if
+     sherpa exposes it, else recreate the detector) and FakeVAD. The manager shares one VAD entry, so state must
+     not leak between sessions/turns. No other provider changes.
+  Config: config/app.yaml `turn_policy: {default_handsfree: true, min_utterance_ms: 400, max_utterance_ms: 30000,
+   preroll_ms: 300}` + typed model in core/config.py (all > 0, min < max). VAD timings stay in models.yaml.
+  Fetch: scripts/fetch_speech_models gains `--only silero` (and in "all"): download sherpa-onnx
+   `asr-models/silero_vad.onnx` to `spikes/out/models/silero/silero_vad.onnx` (the path `silero_vad_path` checks).
+   Do not run it in tests.
+  Single writer / privacy: voice/ writes Turn rows only (no Observation/Dispute/ProfileFact). Coach turn rows are
+   T-022's. Logs: session id, turn idx, durations, sizes, error codes — never transcript text or audio bytes.
+Out of scope: WebSocket + frame (de)serialisation + Host/Origin/token (T-021); LLM/TTS/brief/chunker/coach rows/
+             metrics frame (T-022); partial captions; opus encoding; resampling (client sends 16 kHz); barge-in/AEC
+             (P5); GET /audio; session-end trigger (REST already has it); retention sweep (T-035); new migrations.
+Validity:    conftest temp data dir; settings via load_settings().model_copy(update=...); FakeASR/FakeVAD (scripted)
+             through a ModelManager built on a fake registry as in test_model_manager.py; no models, no network,
+             no sleeps > 0.05 s, every await bounded with asyncio.wait_for.
+Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"` then
+             `timeout 180 uv run pytest -q -p no:cacheprovider` (299 + new green, 1 skipped) and `uv run ruff check .`;
+             `pgrep -af pytest` empty afterwards. Tests cover: turn policy — hands-free start/end with pre-roll
+             (utterance begins at offset_ms), <400 ms discarded, 30 s force-end, PTT on/off, mode switch discards,
+             bad frame sizes; loop — event order listening→transcribing→asr→thinking→listening; turn row + WAV file
+             exist BEFORE the fake ASR is called (assert inside the fake); WAV is 16 kHz mono s16 and analysis
+             `load_pcm16_mono` reads it back; audio_path relative; idx increments 0,1,2; NaN conf → null in
+             words_json; ASR timeout retried once; ASR unavailable keeps row+audio, no reply, error event; reply
+             exception → REPLY_FAILED and loop keeps listening; frames during thinking are dropped; typed turn;
+             start on non-active session → Conflict; close() during processing awaits the turn and releases
+             handles (manager health refcount 0); VAD reset called on start and after each turn; static scan:
+             voice/ constructs no Observation/Dispute/ProfileFact.
+Depends on:  T-015, T-016     Risks: VAD runs on the event loop per 20 ms frame (sherpa is sub-ms; measure in the
+             owner smoke, move to a thread if not); WAV ≈ 1.9 MB/min of learner speech `[E]` (retention T-035);
+             live session started during an analysis job fails with ModelUnavailable (T-021 surfaces it).
+Done:        A test drives VoiceLoop with synthetic frames and gets a persisted, transcribed learner turn plus a
+             reply call; T-021 can bind WS frames to it and T-022 can pass the conversation engine as `reply`.
 ```
 
 ### Brief — T-022 Conversation engine (walking skeleton milestone)
