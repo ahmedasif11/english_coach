@@ -106,6 +106,8 @@ Unit tests: monotonic sanity, AC-6 (S2/S3 only never > Improving), regression, d
 | `GET /export` `DELETE /data` (typed confirm) | data ownership | P1 |
 Errors: `{ "error": {"code": "MODEL_UNAVAILABLE", "message": "...", "retryable": true } }`; HTTP 4xx/5xx mapped from `core.errors`.
 
+**As built (T-018, 2026-11-13):** every `/api` request passes Host (loopback names, no port or the configured port) → 403 `FORBIDDEN_HOST`; `Origin` if present must be `http://127.0.0.1|localhost:{port}` → 403 `FORBIDDEN_ORIGIN`; header `X-Coach-Token` = per-launch `secrets.token_urlsafe(32)` → 401 `UNAUTHORIZED` (`GET /health` exempt; token delivered to the UI in T-026). `/health` adds `models` (ModelManager.health) and `jobs {queued, running: job id|null}`. Sessions: modes `conversation|baseline` (practice = P2); end only from `active` (else 409) → `analyzing` + job; responses never include plan/brief/metrics JSON. Review not ready → 404 `REVIEW_NOT_READY` with top-level `status`. `/profile/facts` + dispute → T-019; `GET /export`, `DELETE /data` (`{"confirm":"DELETE"}`), `DELETE /sessions/{id}` → 501 until T-035; `/models`, `/audio` not yet built.
+
 ## 6. WebSocket `/ws/session/{id}` (JSON text frames + binary audio)
 **Client → server**
 | Frame | Payload |
