@@ -5,6 +5,7 @@ import math
 import time
 import wave
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,10 +24,14 @@ from backend.app.analysis.divergence import (
 )
 from backend.app.analysis.grammar import load_gec_prompts, load_grammar_map, load_grammar_runtime
 from backend.app.analysis.pipeline import stage3_process_turn
+from backend.app.analysis.review import load_review_categories, load_review_prompts
+from backend.app.core.clock import FixedClock
 from backend.app.core.config import load_settings
 from backend.app.core.errors import ModelUnavailable, ProviderTimeout
 from backend.app.jobs.analyze import AnalyzeDeps, build_analyze_handler
 from backend.app.jobs.runner import JobRunner
+from backend.app.learner.concepts import default_concepts_path, load_concepts, sync_concepts
+from backend.app.learner.service import LearnerService
 from backend.app.models_mgr.manager import ModelManager
 from backend.app.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
 from backend.app.providers.base import Transcript, Word
@@ -399,15 +404,36 @@ def _enqueue_analyze(runner: JobRunner, session_id: int) -> int:
     return runner.enqueue("analyze_session", payload)
 
 
-def _default_grammar_deps(settings: Any | None = None, **kwargs: Any) -> dict[str, Any]:
+def _default_grammar_deps(
+    settings: Any | None = None,
+    *,
+    session_factory: sessionmaker[Session] | None = None,
+    **kwargs: Any,
+) -> dict[str, Any]:
     resolved = settings or load_settings()
+    clock = FixedClock(datetime.fromisoformat("2026-06-01T12:00:00+00:00"))
+    if session_factory is not None:
+        with session_factory() as db:
+            sync_concepts(db, load_concepts(default_concepts_path()))
+    learner = (
+        LearnerService(session_factory, clock)
+        if session_factory is not None
+        else kwargs.get("learner")
+    )
     base = {
         "asr_conf_floor": resolved.asr_conf_floor,
         "gec_prompts": load_gec_prompts(),
         "grammar_map": load_grammar_map(),
         "grammar": resolved.grammar,
         "grammar_runtime": load_grammar_runtime(grammar_seeds=resolved.grammar.seeds),
+        "settings": resolved,
+        "review_categories": load_review_categories(),
+        "review_prompts": load_review_prompts(),
+        "gmap_version": "gmap.v1",
+        "clock": clock,
     }
+    if learner is not None:
+        base["learner"] = learner
     base.update(kwargs)
     return base
 
@@ -533,7 +559,7 @@ def test_analyze_skip_reasons_and_verbatim(
         session_factory=session_factory,
         model_manager=mgr,
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:
@@ -568,7 +594,7 @@ def test_analyze_no_audio_and_codec_skip(
         session_factory=session_factory,
         model_manager=mgr,
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings, asr_conf_floor=0.40),
+        **_default_grammar_deps(settings, session_factory=session_factory, asr_conf_floor=0.40),
     )
 
     async def _run() -> None:
@@ -644,7 +670,7 @@ def test_analyze_asr_b_unavailable(session_factory: sessionmaker[Session]) -> No
         session_factory=session_factory,
         model_manager=mgr,
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings, asr_conf_floor=0.40),
+        **_default_grammar_deps(settings, session_factory=session_factory, asr_conf_floor=0.40),
     )
 
     async def _run() -> None:
@@ -672,7 +698,7 @@ def test_analyze_resume_skips_done_stage2(
         session_factory=session_factory,
         model_manager=mgr,
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings, asr_conf_floor=0.40),
+        **_default_grammar_deps(settings, session_factory=session_factory, asr_conf_floor=0.40),
     )
     pre_done = {
         "1": {
@@ -760,7 +786,7 @@ def test_stage1_filler_count_via_handler(session_factory: sessionmaker[Session])
         session_factory=session_factory,
         model_manager=_manager_with_asr(FakeAsrB()),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings, asr_conf_floor=0.40),
+        **_default_grammar_deps(settings, session_factory=session_factory, asr_conf_floor=0.40),
     )
 
     async def _run() -> None:

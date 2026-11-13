@@ -521,7 +521,7 @@ def test_ws_end_persists_and_analysis_progress(tmp_path: Path) -> None:
             assert progress_frames
             assert progress_frames[-1]["progress"] == 1.0
         row = client.get(f"/api/sessions/{sid}", headers=_auth_headers(token)).json()
-        assert row["status"] == "analyzing"
+        assert row["status"] == "analyzed"
         factory = client.app.state.db
         with factory() as db:
             turns = db.scalars(select(Turn).where(Turn.session_id == sid)).all()

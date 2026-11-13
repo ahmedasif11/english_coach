@@ -45,6 +45,26 @@ class GrammarSettings(BaseModel):
         return self
 
 
+class FluencySettings(BaseModel):
+    pause_min_ms: int = Field(default=250, gt=0)
+    long_pause_ms: int = Field(default=1000, gt=0)
+    mtld_min_tokens: int = Field(default=50, gt=0)
+
+    @model_validator(mode="after")
+    def pause_order(self) -> FluencySettings:
+        if self.pause_min_ms >= self.long_pause_ms:
+            msg = "fluency.pause_min_ms must be less than fluency.long_pause_ms"
+            raise ValueError(msg)
+        return self
+
+
+class ReviewSettings(BaseModel):
+    temperature: float = Field(default=0.3, ge=0.0, le=1.0)
+    seed: int = Field(default=7)
+    num_predict: int = Field(default=200, gt=0)
+    new_words_max: int = Field(default=20, gt=0)
+
+
 class ConversationSettings(BaseModel):
     temperature: float = Field(default=0.7, gt=0)
     num_predict: int = Field(default=90, gt=0)
@@ -82,6 +102,8 @@ class Settings(BaseModel):
     asr_conf_floor: float = 0.40
     turn_policy: TurnPolicySettings = Field(default_factory=TurnPolicySettings)
     grammar: GrammarSettings = Field(default_factory=GrammarSettings)
+    fluency: FluencySettings = Field(default_factory=FluencySettings)
+    review: ReviewSettings = Field(default_factory=ReviewSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
 
     @field_validator("host")

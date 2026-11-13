@@ -149,7 +149,7 @@ def _enqueue_analyze(runner: JobRunner, session_id: int, **payload_extra: Any) -
     return runner.enqueue("analyze_session", payload)
 
 
-async def _wait_until(predicate, *, timeout: float = 8.0) -> None:
+async def _wait_until(predicate, *, timeout: float = 30.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if predicate():
@@ -371,7 +371,7 @@ def test_acquire_unavailable_skips_gec(session_factory: sessionmaker[Session]) -
         session_factory=session_factory,
         model_manager=_manager_with_gec_llm(llm),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:
@@ -396,7 +396,7 @@ def test_resume_skips_done_stage4(session_factory: sessionmaker[Session]) -> Non
         session_factory=session_factory,
         model_manager=_manager_with_gec_llm(llm),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
     turn_stub = {"turn_id": turn_id, "idx": 0}
     pre = {
@@ -448,6 +448,34 @@ def test_resume_skips_done_stage4(session_factory: sessionmaker[Session]) -> Non
                 "prompt_version": "gec.v1",
             },
         },
+        "5": {"done": True, "result": {"edits": [], "totals": {}, "skip_reason": None}},
+        "6": {"done": True, "result": {"findings": [], "totals": {}}},
+        "7": {
+            "done": True,
+            "result": {"metrics": {"words": 4, "learner_turns": 1}, "version": "flu.v1"},
+        },
+        "8": {
+            "done": True,
+            "result": {
+                "distinct_words": 4,
+                "new_words": [],
+                "first_session": True,
+                "overused": [],
+                "gaps": [],
+                "version": "voc.v1",
+            },
+        },
+        "10": {
+            "done": True,
+            "result": {
+                "observation_ids": [],
+                "inserted": False,
+                "confirmed": 0,
+                "suspected": 0,
+                "promoted_ids": [],
+            },
+        },
+        "11": {"done": True, "result": {"review": "ok", "summary_source": "template", "focus": 0}},
     }
 
     async def _run() -> None:
@@ -470,7 +498,7 @@ def test_corrector_timeout_retried_once(session_factory: sessionmaker[Session]) 
         session_factory=session_factory,
         model_manager=_manager_with_gec_llm(llm),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:
@@ -501,7 +529,7 @@ def test_analyze_stage_six_has_findings_shape(session_factory: sessionmaker[Sess
         session_factory=session_factory,
         model_manager=_manager_with_gec_llm(llm),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:
@@ -742,7 +770,7 @@ def test_fillers_stripped_from_corrector_prompt(session_factory: sessionmaker[Se
         session_factory=session_factory,
         model_manager=_manager_with_gec_llm(llm),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:
@@ -768,7 +796,7 @@ def test_too_short_and_too_long_counted(session_factory: sessionmaker[Session]) 
         session_factory=session_factory,
         model_manager=_manager_with_gec_llm(llm),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:
@@ -845,7 +873,7 @@ def test_partial_gec_consecutive_failures(session_factory: sessionmaker[Session]
         session_factory=session_factory,
         model_manager=_manager_with_gec_llm(llm),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:
@@ -884,7 +912,7 @@ def test_classifier_invalid_twice_drops_edit(session_factory: sessionmaker[Sessi
         session_factory=session_factory,
         model_manager=_manager_with_gec_llm(llm),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:
@@ -922,7 +950,7 @@ def test_classifier_timeout_retried_once(session_factory: sessionmaker[Session])
         session_factory=session_factory,
         model_manager=_manager_with_gec_llm(llm),
         data_dir=settings.data_dir,
-        **_default_grammar_deps(settings),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:

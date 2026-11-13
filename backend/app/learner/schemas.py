@@ -80,6 +80,10 @@ class DisputeResult(BaseModel):
     status: Literal["disputed"] = "disputed"
 
 
+class PromotionResult(BaseModel):
+    promoted_ids: list[int]
+
+
 class ProfileFactView(BaseModel):
     id: int
     key: str

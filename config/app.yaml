@@ -19,6 +19,16 @@ grammar:
   # [E] ASR span confidence floor for grammar confirm (doc 05 §3.1 (d)).
   span_conf_min: 0.7
   max_consecutive_failures: 3
+# [E] Fluency pause / MTLD thresholds (doc 05 §9; trend vs own baseline only).
+fluency:
+  pause_min_ms: 250
+  long_pause_ms: 1000
+  mtld_min_tokens: 50
+review:
+  temperature: 0.3
+  seed: 7
+  num_predict: 200
+  new_words_max: 20
 conversation:
   temperature: 0.7
   num_predict: 90

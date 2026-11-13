@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import uvicorn
+import yaml
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
@@ -13,6 +15,7 @@ from backend.app.analysis.grammar import (
     load_grammar_map,
     load_grammar_runtime,
 )
+from backend.app.analysis.review import load_review_categories, load_review_prompts
 from backend.app.api.rest import router as api_router
 from backend.app.api.security import ApiSecurityMiddleware
 from backend.app.api.ws import router as ws_router
@@ -55,6 +58,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.model_manager = model_manager
         job_runner = JobRunner(session_factory)
         concept_ids = frozenset(e.id for e in concept_entries)
+        repo = Path(__file__).resolve().parents[2]
+        gmap_path = repo / "content" / "concepts" / "grammar_map.yaml"
+        gmap_raw = yaml.safe_load(gmap_path.read_text(encoding="utf-8")) or {}
+        gmap_version = str(gmap_raw.get("version", "gmap.v1"))
         analyze_deps = AnalyzeDeps(
             session_factory=session_factory,
             model_manager=model_manager,
@@ -64,6 +71,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             grammar_map=load_grammar_map(concept_ids=concept_ids),
             grammar=resolved.grammar,
             grammar_runtime=load_grammar_runtime(grammar_seeds=resolved.grammar.seeds),
+            learner=app.state.learner,
+            settings=resolved,
+            review_categories=load_review_categories(),
+            review_prompts=load_review_prompts(),
+            gmap_version=gmap_version,
+            clock=clock,
         )
         job_runner.register("analyze_session", build_analyze_handler(analyze_deps))
         await job_runner.start()

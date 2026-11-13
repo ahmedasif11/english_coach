@@ -17,7 +17,7 @@ from backend.app.jobs.runner import MAX_ATTEMPTS, JobContext, JobRunner
 from backend.app.main import create_app
 from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
 from backend.app.storage.models import Session as SessionRow
-from backend.tests.unit.test_divergence_gate import _manager_no_asr_b
+from backend.tests.unit.test_divergence_gate import _default_grammar_deps, _manager_no_asr_b
 
 
 @pytest.fixture
@@ -289,21 +289,11 @@ def test_analyze_session_no_stage_nine(session_factory: sessionmaker[Session]) -
         db.commit()
         session_id = row.id
 
-    from backend.app.analysis.grammar import (
-        load_gec_prompts,
-        load_grammar_map,
-        load_grammar_runtime,
-    )
-
     deps = AnalyzeDeps(
         session_factory=session_factory,
         model_manager=_manager_no_asr_b(),
         data_dir=settings.data_dir,
-        asr_conf_floor=settings.asr_conf_floor,
-        gec_prompts=load_gec_prompts(),
-        grammar_map=load_grammar_map(),
-        grammar=settings.grammar,
-        grammar_runtime=load_grammar_runtime(grammar_seeds=settings.grammar.seeds),
+        **_default_grammar_deps(settings, session_factory=session_factory),
     )
 
     async def _run() -> None:

@@ -10,10 +10,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.analysis.audio_pcm import load_pcm16_mono
+from backend.app.analysis.fluency import run_fluency_stage
 from backend.app.analysis.grammar import run_grammar_stage4, run_grammar_stage5, run_grammar_stage6
+from backend.app.analysis.persist import run_persist_stage
 from backend.app.analysis.pipeline import stage1_turn_row, stage3_process_turn
+from backend.app.analysis.review import ReviewCategoriesBundle, ReviewPromptBundle, run_review_stage
+from backend.app.analysis.vocab import run_vocab_stage
+from backend.app.core.clock import Clock
+from backend.app.core.config import Settings
 from backend.app.core.errors import ModelUnavailable, NotFound, ProviderTimeout, ProviderUnavailable
 from backend.app.jobs.runner import Handler, JobContext  # Handler = async (ctx) -> None
+from backend.app.learner.service import LearnerService
 from backend.app.models_mgr.manager import ModelManager, transcribe
 from backend.app.providers.base import Transcript, Word
 from backend.app.storage.models import Session as SessionRow
@@ -35,9 +42,6 @@ ANALYZE_STAGE_ORDER: tuple[str, ...] = (
     "11",
 )
 
-_STUB_STAGES: frozenset[str] = frozenset({"7", "8", "10", "11"})
-
-
 @dataclass(frozen=True)
 class AnalyzeDeps:
     session_factory: sessionmaker[Session]
@@ -48,6 +52,12 @@ class AnalyzeDeps:
     grammar_map: dict[str, str]
     grammar: Any
     grammar_runtime: Any
+    learner: LearnerService
+    settings: Settings
+    review_categories: ReviewCategoriesBundle
+    review_prompts: ReviewPromptBundle
+    gmap_version: str
+    clock: Clock
 
 
 def _word_to_checkpoint(w: Word) -> dict[str, Any]:
@@ -327,6 +337,7 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
         stage3_result: dict[str, Any] | None = None
         stage4_result: dict[str, Any] | None = None
         stage5_result: dict[str, Any] | None = None
+        stage6_result: dict[str, Any] | None = None
 
         def _stage_fraction(stage: str) -> tuple[float, float]:
             idx = ANALYZE_STAGE_ORDER.index(stage)
@@ -349,6 +360,8 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                     stage4_result = cached
                 if stage == "5" and cached is not None:
                     stage5_result = cached
+                if stage == "6" and cached is not None:
+                    stage6_result = cached
                 continue
 
             if stage == "1":
@@ -420,8 +433,84 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                     stage4=stage4_result,
                     stage5=stage5_result,
                 )
-            elif stage in _STUB_STAGES:
-                result = {}
+                stage6_result = result
+            elif stage == "7":
+                if stage1_result is None:
+                    stage1_result = _stage_result_from_payload(ctx.payload, "1") or {"turns": []}
+                result = await asyncio.to_thread(
+                    run_fluency_stage,
+                    stage1_result,
+                    settings=deps.settings.fluency,
+                )
+            elif stage == "8":
+                if stage1_result is None:
+                    stage1_result = _stage_result_from_payload(ctx.payload, "1") or {"turns": []}
+                result = await asyncio.to_thread(
+                    run_vocab_stage,
+                    stage1_result,
+                    session_factory=deps.session_factory,
+                    session_id=session_id,
+                    new_words_max=deps.settings.review.new_words_max,
+                )
+            elif stage == "10":
+                if stage4_result is None:
+                    stage4_result = _stage_result_from_payload(ctx.payload, "4") or {}
+                if stage5_result is None:
+                    stage5_result = _stage_result_from_payload(ctx.payload, "5") or {}
+                if stage6_result is None:
+                    stage6_result = _stage_result_from_payload(ctx.payload, "6") or {}
+                result = await asyncio.to_thread(
+                    run_persist_stage,
+                    session_factory=deps.session_factory,
+                    learner=deps.learner,
+                    session_id=session_id,
+                    stage4=stage4_result,
+                    stage5=stage5_result,
+                    stage6=stage6_result,
+                    grammar=deps.settings.grammar,
+                    gmap_version=deps.gmap_version,
+                )
+            elif stage == "11":
+                if stage1_result is None:
+                    stage1_result = _stage_result_from_payload(ctx.payload, "1") or {"turns": []}
+                if stage3_result is None:
+                    stage3_result = _stage_result_from_payload(ctx.payload, "3") or {"turns": []}
+                if stage4_result is None:
+                    stage4_result = _stage_result_from_payload(ctx.payload, "4") or {}
+                if stage6_result is None:
+                    stage6_result = _stage_result_from_payload(ctx.payload, "6") or {}
+                s7 = _stage_result_from_payload(ctx.payload, "7") or {}
+                s8 = _stage_result_from_payload(ctx.payload, "8") or {}
+                if not s7:
+                    s7 = await asyncio.to_thread(
+                        run_fluency_stage,
+                        stage1_result,
+                        settings=deps.settings.fluency,
+                    )
+                if not s8:
+                    s8 = await asyncio.to_thread(
+                        run_vocab_stage,
+                        stage1_result,
+                        session_factory=deps.session_factory,
+                        session_id=session_id,
+                        new_words_max=deps.settings.review.new_words_max,
+                    )
+                result = await run_review_stage(
+                    ctx,
+                    session_factory=deps.session_factory,
+                    model_manager=deps.model_manager,
+                    settings=deps.settings,
+                    categories=deps.review_categories,
+                    prompts=deps.review_prompts,
+                    session_id=session_id,
+                    stage1=stage1_result,
+                    stage3=stage3_result,
+                    stage4=stage4_result,
+                    stage6=stage6_result,
+                    stage7=s7,
+                    stage8=s8,
+                    clock=deps.clock,
+                )
             else:
                 result = {}
 

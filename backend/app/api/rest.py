@@ -3,10 +3,11 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -18,7 +19,7 @@ from backend.app.jobs.runner import JobRunner, JobView
 from backend.app.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
 from backend.app.learner.service import LearnerService
 from backend.app.models_mgr.manager import ModelManager
-from backend.app.storage.models import Job, Profile, Review
+from backend.app.storage.models import Job, Profile, Review, Turn
 from backend.app.storage.models import Session as SessionRow
 
 _LOG = logging.getLogger(__name__)
@@ -258,6 +259,51 @@ def _app_version() -> str:
         return version("english-coach")
     except PackageNotFoundError:
         return "0.0.0"
+
+
+def _resolve_audio_file(data_dir: Path, audio_path: str) -> Path | None:
+    raw = Path(audio_path)
+    candidate = raw if raw.is_absolute() else data_dir / raw
+    try:
+        resolved = candidate.resolve()
+    except OSError:
+        return None
+    audio_root = (data_dir / "audio").resolve()
+    if not resolved.is_file():
+        return None
+    try:
+        resolved.relative_to(audio_root)
+    except ValueError:
+        return None
+    return resolved
+
+
+def _get_turn_audio_sync(
+    session_factory: sessionmaker[Session],
+    turn_id: int,
+    data_dir: Path,
+) -> Path:
+    with session_factory() as db:
+        turn = db.get(Turn, turn_id)
+        if turn is None or turn.speaker != "learner" or not turn.audio_path:
+            raise NotFound(f"audio not found: {turn_id}")
+        resolved = _resolve_audio_file(data_dir, turn.audio_path)
+        if resolved is None:
+            raise NotFound(f"audio not found: {turn_id}")
+        return resolved
+
+
+@router.get("/audio/{turn_id}")
+async def get_turn_audio(request: Request, turn_id: int) -> FileResponse:
+    settings = request.app.state.settings
+    path = await asyncio.to_thread(
+        _get_turn_audio_sync,
+        request.app.state.db,
+        turn_id,
+        settings.data_dir,
+    )
+    _LOG.info("GET /api/audio/%s status=200", turn_id)
+    return FileResponse(path, media_type="audio/wav")
 
 
 @router.get("/health", response_model=schemas.HealthResponse)
