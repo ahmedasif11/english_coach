@@ -29,6 +29,6 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 - AudioStore still defaults to `.opus`; the voice loop passes `suffix="wav"` explicitly.
 
 ## Immediate next steps
-1. **T-021** WebSocket `/ws/session/{id}`: expand the brief to T-020 detail first. Bind frames to VoiceLoop; check Host/Origin/token on upgrade; one session per socket; map start errors to `error` frames.
+1. **T-021** WebSocket `/ws/session/{id}`: full brief is in `TASKS.md`. Hand it to composer-2.5 (D-10). Token goes in the `Sec-WebSocket-Protocol` header (`coach.v1` + `coach.token.<t>`), because browsers can't set headers on a WebSocket. Record this in doc 10 §6 as-built at review.
 2. **T-022** conversation engine as the `reply` (coach rows, LLM stream, chunker, TTS, metrics frame).
 3. **T-024** grammar stages 4–6 (unblocked; brief short). **T-035** export/delete before T-030; export must skip tombstoned facts.

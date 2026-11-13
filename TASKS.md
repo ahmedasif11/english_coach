@@ -715,6 +715,87 @@ Done:        A test drives VoiceLoop with synthetic frames and gets a persisted,
              reply call; T-021 can bind WS frames to it and T-022 can pass the conversation engine as `reply`.
 ```
 
+### Brief — T-021 WebSocket `/ws/session/{id}` (transport + upgrade security)
+```
+T-021 WebSocket session transport
+What:        `/ws/session/{id}` binds doc 10 §6 client frames to one VoiceLoop and sends its events back as JSON text
+             frames. Host, Origin and token are checked before the upgrade is accepted. One live socket per app.
+             `{"t":"end"}` ends the session through the same code path as REST and streams `analysis` progress.
+             No conversation reply yet (T-022 passes `reply`).
+Requirements: FR-001, FR-010, FR-011, NFR-001, NFR-003, AC-7 (WS part of doc 11 §4)
+             Decisions/ADRs: ADR-001, ADR-005, D-10, D-13
+Docs to read: doc 10 §6 (frames) + §5 as-built (REST security) + §8; doc 11 §1 row 2 + §4; backend/app/api/
+             {security,rest,schemas}.py; backend/app/voice/{loop,events}.py; backend/app/main.py;
+             backend/app/jobs/runner.py (JobView, statuses); backend/tests/unit/test_voice_loop.py (`_manager` fake
+             registry) + test_api_rest.py (client/token fixtures)
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); reviewer runs coach-verify +
+             coach-docs-handoff. Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS/docs.
+Files:       NEW backend/app/api/ws.py; NEW backend/app/api/ws_schemas.py; backend/app/api/security.py (make the
+             Host/Origin/token checks reusable; REST behaviour unchanged); backend/app/api/rest.py (move the end
+             logic into one shared async helper; route behaviour unchanged); backend/app/main.py (include ws router,
+             app.state.audio_store, live-socket slot); NEW backend/tests/unit/test_api_ws.py
+Rules:
+  Upgrade security (before accept; ApiSecurityMiddleware is BaseHTTPMiddleware and does NOT see websocket scope)
+   - Same rules as REST, applied in the endpoint, in this order: Host (loopback names or settings.host; no port or
+     settings.port) → Origin if present must be exactly `http://{127.0.0.1|localhost}:{port}` → token. Any
+     failure → `await websocket.close(code=1008)` without accept (client sees HTTP 403). Reuse the security.py
+     helpers; no second copy of the rules.
+   - Token transport: browsers cannot set headers on a WebSocket, and a query string lands in access logs. The
+     client offers subprotocols `["coach.v1", "coach.token.<api_token>"]`. Server requires "coach.v1" and exactly
+     one `coach.token.` entry equal to app.state.api_token (secrets.compare_digest), then
+     `accept(subprotocol="coach.v1")` — never echo the token entry. Token never logged.
+  Session binding (after accept)
+   - One live socket per app (single user; the manager shares one VAD entry). app.state holds the live session id
+     or None; check-and-set with no await between. Busy → error frame SESSION_BUSY, close 4409.
+   - Build the loop through `app.state.voice_loop_factory(session_id, emit)` (default builds VoiceLoop from
+     app.state db/model_manager/audio_store/settings/clock, reply=None) so tests inject a fake-registry manager.
+   - `await loop.start()`. CoachError → error frame {code: exc.code, message: exc.message}, then close with
+     NotFound 4404 · Conflict 4409 · ModelUnavailable 1013 · other 1011. Unexpected exception → INTERNAL, 1011.
+     start() can fail after acquiring vad: `loop.close()` must still run (it releases whatever was acquired).
+  Frames
+   - ws_schemas.py: Pydantic v2 discriminated union on `t` — PttFrame {on:bool}, ModeFrame {handsfree:bool},
+     TextFrame {text:str max 4000}, EndFrame; extra="forbid". AnalysisEvent {t:"analysis", job:int,
+     progress:float 0–1} for the server side.
+   - Receive loop on `websocket.receive()`: bytes → loop.on_audio (size checks stay in the loop: BAD_FRAME);
+     text > 16 KiB, bad JSON or failed validation → error frame BAD_MESSAGE (never echo the content), socket stays
+     open; ptt/mode/text → loop.on_ptt/on_mode/on_text; disconnect → exit.
+   - Sender: one object with an asyncio.Lock that serialises `send_json(event.model_dump())` and `send_bytes`
+     (T-022 pairs `audio` tag + binary under that lock). Sending after the client left is swallowed (debug log)
+     and marks the socket gone; emit never raises into VoiceLoop.
+  End
+   - `{"t":"end"}`: `await loop.close()` first (in-flight turn lands), then the shared end helper (active →
+     analyzing + enqueue analyze_session; same rollback as REST). Conflict/NotFound → error frame, close 4409/4404.
+   - Then send AnalysisEvent at once and whenever payload.progress changes, polling runner.get via to_thread
+     every 0.5 s; stop at status done (send progress 1.0) / failed / cancelled (error frame ANALYSIS_FAILED),
+     then close 1000. Stop polling if a send fails (client gone). Client frames after end are ignored.
+  Disconnect without end: finally → loop.close(), clear the live slot. Session stays "active" (reconnect allowed;
+   ending is explicit via end frame or REST).
+  Logging / privacy: session id, close codes, error codes, frame counts only. Never text, audio, token or headers.
+Out of scope: conversation engine / coach / audio / metrics frames (T-022); token delivery to the UI (T-026);
+             frontend; per-message rate limiting; reconnect resume of a partial utterance; auto-ending sessions
+             on disconnect or idle timeout; barge-in; GET /audio; new migrations; any VoiceLoop behaviour change
+             (if one is needed, stop and report).
+Validity:    conftest temp data dir; settings via load_settings().model_copy(update=...); Starlette TestClient
+             (base_url "http://127.0.0.1:8765") inside `with`; FakeVAD/fake ASR via a fake-registry ModelManager
+             swapped in through voice_loop_factory; no models, no network, every wait bounded.
+Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"` then
+             `timeout 180 uv run pytest -q -p no:cacheprovider` (324 + new green, 1 skipped) and `uv run ruff check .`;
+             `pgrep -af pytest` empty afterwards. Tests cover: bad Host, bad Origin, missing token, wrong token,
+             token without "coach.v1" → rejected (1008) and no loop built; good Origin + no Origin accepted, chosen
+             subprotocol is "coach.v1"; first frame state listening; PTT + audio frames → transcribing, asr,
+             thinking, listening; typed text → asr frame; bad JSON / unknown t / extra field → BAD_MESSAGE and the
+             socket still works; second socket → SESSION_BUSY 4409; unknown session 4404; non-active session 4409;
+             ModelUnavailable on start → error frame + 1013 and manager refcounts back to 0; end → turn row
+             persisted, session "analyzing", job exists, analysis frames end at 1.0, close 1000; disconnect
+             mid-turn → turn row + WAV exist, handles released, live slot cleared, session still "active"; REST
+             security tests unchanged and green.
+Depends on:  T-018, T-020     Risks: Starlette TestClient + asyncio task timing (keep waits bounded, no sleeps
+             > 0.05 s); subprotocol token is an implementation choice under doc 11 (reviewer records it in doc 10
+             §6 as-built); an analysis job holding the profile blocks live start with 1013 (expected in P1).
+Done:        A test client completes connect → turn → end → analysis progress over the socket; T-022 plugs
+             `reply` and audio frames into the same loop and sender.
+```
+
 ### Brief — T-022 Conversation engine (walking skeleton milestone)
 ```
 T-022 Conversation engine
