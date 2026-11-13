@@ -197,6 +197,23 @@ def _end_session_rollback_sync(session_factory: sessionmaker[Session], session_i
             db.commit()
 
 
+async def end_session_and_enqueue(
+    session_factory: sessionmaker[Session],
+    clock: Clock,
+    runner: JobRunner,
+    session_id: int,
+) -> int:
+    """Mark session analyzing and enqueue analyze_session. Returns job id."""
+    await asyncio.to_thread(_end_session_begin_sync, session_factory, clock, session_id)
+    payload = {"session_id": session_id, "stages": {}, "progress": 0.0}
+    try:
+        job_id = await asyncio.to_thread(runner.enqueue, "analyze_session", payload)
+    except Exception:
+        await asyncio.to_thread(_end_session_rollback_sync, session_factory, session_id)
+        raise
+    return job_id
+
+
 def _get_review_sync(
     session_factory: sessionmaker[Session],
     session_id: int,
@@ -314,14 +331,7 @@ async def end_session(request: Request, session_id: int) -> schemas.SessionEndRe
     clock = request.app.state.clock
     runner: JobRunner = request.app.state.job_runner
 
-    await asyncio.to_thread(_end_session_begin_sync, session_factory, clock, session_id)
-
-    payload = {"session_id": session_id, "stages": {}, "progress": 0.0}
-    try:
-        job_id = await asyncio.to_thread(runner.enqueue, "analyze_session", payload)
-    except Exception:
-        await asyncio.to_thread(_end_session_rollback_sync, session_factory, session_id)
-        raise
+    job_id = await end_session_and_enqueue(session_factory, clock, runner, session_id)
 
     _LOG.info("POST /api/sessions/%s/end status=202 job_id=%s", session_id, job_id)
     return schemas.SessionEndResponse(session_id=session_id, status="analyzing", job_id=job_id)

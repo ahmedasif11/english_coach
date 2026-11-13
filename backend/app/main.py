@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from backend.app.api.rest import router as api_router
 from backend.app.api.security import ApiSecurityMiddleware
+from backend.app.api.ws import router as ws_router
 from backend.app.core.clock import SystemClock
 from backend.app.core.config import Settings, load_settings
 from backend.app.core.errors import CoachError
@@ -20,10 +21,13 @@ from backend.app.jobs.runner import JobRunner
 from backend.app.learner.concepts import default_concepts_path, load_concepts, sync_concepts
 from backend.app.learner.service import LearnerService
 from backend.app.models_mgr import ModelManager
+from backend.app.storage.audio_store import AudioStore
 from backend.app.storage.db import open_database
+from backend.app.voice.events import VoiceEvent
+from backend.app.voice.loop import VoiceLoop
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Awaitable, Callable
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -53,6 +57,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         job_runner.register("analyze_session", build_analyze_handler(analyze_deps))
         await job_runner.start()
         app.state.job_runner = job_runner
+        app.state.audio_store = AudioStore(resolved.data_dir)
+        app.state.live_ws_session_id = None
+
+        def _voice_loop_factory(
+            session_id: int,
+            emit: Callable[[VoiceEvent], Awaitable[None]],
+        ) -> VoiceLoop:
+            return VoiceLoop(
+                session_id,
+                session_factory=session_factory,
+                model_manager=model_manager,
+                audio_store=app.state.audio_store,
+                settings=resolved,
+                emit=emit,
+                reply=None,
+                clock=clock,
+            )
+
+        app.state.voice_loop_factory = _voice_loop_factory
         if resolved.offline_guard:
             install_offline_guard()
         try:
@@ -69,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.api_token = secrets.token_urlsafe(32)
     app.add_middleware(ApiSecurityMiddleware)
     app.include_router(api_router)
+    app.include_router(ws_router)
 
     @app.exception_handler(CoachError)
     async def coach_error_handler(_request: object, exc: CoachError) -> JSONResponse:
