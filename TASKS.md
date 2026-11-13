@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-11-11 · **Current phase:** P1 (T-013+)
+> **Updated:** 2026-11-13 · **Current phase:** P1 (T-013+)
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -205,8 +205,8 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-016 | ModelManager: registry, `acquire`/`release`, live vs analysis RAM profiles per `config/models.yaml` (in-process models) | NFR-005, ADR-005 | agent (D-10) | T-015 | **done** 2026-11-11 — in-process registry/manager, shared LLM entry, LRU eviction, 16 unit tests |
 | T-016b | ModelManager subprocess worker for ASR-B (wav2vec2/torch, analysis-only); crash/timeout handling | NFR-005, NFR-006, ADR-005 | agent (D-10) | T-016 | **done** 2026-11-11 — `models_mgr/workers/` spawn worker, dict pipe IPC, timeout/death/respawn; 6 tests + optional real smoke |
 | T-017 | Job runner: SQLite queue, retry, resume, `analyze_session` payload checkpoints | doc 08 §4, FR-028, NFR-006 | agent (D-10) | T-014 | done |
-| T-018 | REST P1: `GET /health`, profile CRUD, session start/end/list, review 404-until-ready, jobs, export/delete scaffolds | doc 10 §5, FR-080–082 | agent (D-10) | T-016, T-017 | todo |
-| T-019 | Learner service v1: `add_observations`, `dispute`, concept mirror load; **no** mastery_state writes (P2) | FR-031, ADR-002 | agent (D-10) | T-014 | todo |
+| T-018 | REST P1: `GET /health`, profile CRUD, session start/end/list, review 404-until-ready, jobs, export/delete scaffolds | doc 10 §5, FR-080–082 | agent (D-10) | T-016, T-017 | doing |
+| T-019 | Learner service v1: `add_observations`, `dispute`, concept mirror load, profile facts; REST `/profile/facts` + `POST /observations/{id}/dispute` via the service; **no** mastery_state writes (P2) | FR-031, FR-045, ADR-002 | agent (D-10) | T-014, T-018 | todo |
 | T-020 | Voice loop: VAD/PTT policy, turn state machine, persist turn+audio before LLM | FR-010–012, doc 08 §2 | agent (D-10) | T-015, T-016 | todo |
 | T-021 | WebSocket `/ws/session/{id}` frames per doc 10 §6; origin/host check | FR-001, doc 11 | agent (D-10) | T-018, T-020 | todo |
 | T-022 | Conversation engine: Brief builder, ADR-013 history/pre-warm, pipelined sentence→TTS | FR-020, ADR-013 | agent (D-10) | T-021 | todo |
@@ -217,11 +217,12 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10) | T-026 | todo |
 | T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-001, AC-1 | agent (D-10) | T-027, T-022 | todo |
 | T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10) | T-028, T-025 | todo |
-| T-030 | UI Settings/Data: voices, retention, export/delete | FR-045, 082 | agent (D-10) | T-029 | todo |
+| T-030 | UI Settings/Data: voices, retention, export/delete | FR-045, 082 | agent (D-10) | T-029, T-035 | todo |
 | T-031 | `scripts/run` one-command start; wire `scripts/bootstrap`; README run path | NFR-011 | agent (D-10) | T-030 | todo |
 | T-032 | Integration tests: offline socket guard, loopback-only, no repo personal data in tests | NFR-001, doc 11 §4 | agent (D-10) | T-031 | todo |
 | T-033 | P1 eval harness: `scripts/run_evals` — GEC on `owner_reviewed_v1`, S2 fidelity regression gates | NFR-007, doc 12 | agent (D-10) | T-025 | todo |
-| T-034 | P1 exit verify: AC-1/2/3/7 measured; owner-audit checklist; `coach-verify` + docs handoff | AC-1…3,7 | agent+owner | T-032, T-033 | todo |
+| T-035 | Data ownership backend: `GET /export` (JSON + audio zip under data dir `exports/`), `DELETE /data` typed confirm (stop runner, wipe DB + audio, re-migrate), `DELETE /sessions/{id}` (cascade + session observations + audio dir; 409 while active/analyzing); retention sweep | FR-081, AC-7, doc 09 §5, doc 11 §2 | agent (D-10) | T-018, T-019 | todo |
+| T-034 | P1 exit verify: AC-1/2/3/7 measured; owner-audit checklist; `coach-verify` + docs handoff | AC-1…3,7 | agent+owner | T-032, T-033, T-035 | todo |
 
 ### Brief — T-013 Backend app skeleton
 ```
@@ -377,6 +378,86 @@ Verify:      `uv run pytest -q` (220 existing + new green, 1 skipped), `uv run r
 Depends on:  T-014     Risks: SQLite write contention with the live path (WAL + busy_timeout already set); long sync DB
              calls on the event loop (hence to_thread).
 Done:        `app.state.job_runner` accepts `analyze_session` jobs and survives restart; T-018 and T-023 can build on it.
+```
+
+### Brief — T-018 REST P1
+```
+T-018 REST P1
+What:        `/api` REST surface for P1 over the existing DB, ModelManager and JobRunner: health, profile row, session
+             start/end/list/get, review (404 until ready), job status, and 501 scaffolds for export / delete-all /
+             per-session delete. Session end enqueues `analyze_session`. Loopback Host/Origin checks + per-launch token.
+Requirements: FR-080, FR-081 (scaffold only), FR-082 (settings blob), FR-001 (profile), FR-028, NFR-001, NFR-003
+             Decisions/ADRs: ADR-001, ADR-002, ADR-005, D-10, D-13
+Docs to read: doc 10 §5 + §8, doc 11 §1 + §4, doc 09 §2 (profile/session/review/job), backend/app/main.py,
+             backend/app/jobs/runner.py, backend/app/models_mgr/manager.py (`health()`), backend/app/core/errors.py
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); coach-verify by reviewer; coach-docs-handoff
+Files:       NEW backend/app/api/{__init__,schemas,security,rest}.py; backend/app/main.py (include router, middleware,
+             token on app.state); backend/app/jobs/runner.py (ONLY the thread-safe wake below);
+             NEW backend/tests/unit/test_api_*.py; existing tests that call `/api/health` (base_url change only).
+Rules:
+  Async / blocking
+   - Route handlers are `async def`. Every SQLAlchemy call and every JobRunner `enqueue/get/cancel` runs through
+     `asyncio.to_thread` (one small sync helper per operation, each opening its own `app.state.db()` session).
+     `ModelManager.health()` is in-memory → call directly. No sync DB call on the event loop.
+   - runner.py: `asyncio.Event.set()` is not thread-safe, so `enqueue` from a worker thread could lose the wake
+     (the T-017 hang class). `start()` stores the running loop; enqueue wakes via `self._wake.set()` when called on
+     that loop's thread, else `loop.call_soon_threadsafe(self._wake.set)`; no loop yet → plain set(). No other
+     runner changes; all existing runner tests stay green unchanged.
+  Errors
+   - Pydantic v2 request/response models in api/schemas.py (`extra="forbid"` on requests; strings max_length 200,
+     lists ≤ 20 items). Domain errors raise `CoachError` subclasses → existing envelope
+     `{"error":{code,message,retryable}}`. Unknown id → `NotFound`; `runner.get` KeyError → `NotFound`.
+     Add in api/ (not core/): `Conflict` (409, CONFLICT) and `NotImplementedYet` (501, NOT_IMPLEMENTED), both
+     subclasses of CoachError. FastAPI 422 validation errors stay as FastAPI default.
+  Security (doc 11) — lands HERE for REST
+   - Middleware on paths starting `/api`: (1) Host must be one of 127.0.0.1 / localhost / [::1] / settings.host,
+     with no port or settings.port → else 403 `FORBIDDEN_HOST`. (2) If an `Origin` header is present it must be
+     exactly `http://{127.0.0.1|localhost}:{settings.port}` → else 403 `FORBIDDEN_ORIGIN`; absent Origin is allowed
+     (non-browser clients; browsers always send it cross-site). (3) Header `X-Coach-Token` must equal
+     `app.state.api_token` (secrets.compare_digest) → else 401 `UNAUTHORIZED`. `GET /api/health` is exempt from (3)
+     only (no personal data; needed for readiness checks). Same error envelope.
+   - Token: `secrets.token_urlsafe(32)` generated in create_app, stored on `app.state.api_token`, never logged,
+     never returned by any endpoint. No CORS middleware.
+   - Later: WS Host/Origin/token on upgrade = T-021; delivering the token to the UI (static bootstrap) = T-026;
+     loopback-only start / file modes / egress test = T-032.
+  Endpoints (all under /api)
+   - GET /health → {status:"ok", offline:true, version, models: ModelManager.health(), jobs:{queued:int,
+     running:int|null}} (counts from `job` table). No Ollama network probe.
+   - GET /profile → singleton row (id=1) fields: display_name, l1, target_accent, goals[list], interests[list],
+     self_level, level_estimate (read-only), available_min_per_day, settings{dict}, updated_at. No row → same shape
+     all null/empty, 200. PUT /profile → upsert; only fields present in the body change (exclude_unset);
+     level_estimate not accepted; JSON fields stored in *_json columns; created_at/updated_at from injected Clock.
+   - /profile/facts routes: NOT here → T-019 (ADR-002: profile memory goes through LearnerService).
+   - POST /sessions {mode:"conversation"|"baseline", scenario?, concept_id?} → 201 {id, ws_url:"/ws/session/{id}"};
+     status "active", started_at now. "practice" → 422 (P2).
+   - POST /sessions/{id}/end → conditional UPDATE status active→analyzing + ended_at (rowcount 0 → 409 if the
+     session exists, 404 if not), then enqueue `analyze_session` {"session_id":id,"stages":{},"progress":0.0};
+     if enqueue raises, set status back to "ended" and re-raise. → 202 {session_id, status:"analyzing", job_id}.
+   - GET /sessions?limit=50&offset=0 (limit 1–200) → newest first; GET /sessions/{id}. Fields: id, mode, scenario,
+     concept_id, started_at, ended_at, status. Never plan/brief/metrics/model_info JSON.
+   - GET /sessions/{id}/review → review row exists: 200 {session_id, status, content (parsed content_json),
+     generated_at}. Session exists, no row: 404 body {"error":{code:"REVIEW_NOT_READY",message,retryable:true},
+     "status": session.status}. Session missing: plain NotFound.
+   - GET /jobs/{id} → JobView (existing model).
+   - Scaffolds → 501 NOT_IMPLEMENTED, no reads/writes: GET /export; DELETE /data (body {"confirm":"DELETE"} validated
+     first: wrong/missing → 422); DELETE /sessions/{id}. Owned by T-035.
+  Logging / privacy
+   - Log method, route template, status, ids only. Never profile values, scenario text, payloads, token or headers.
+Out of scope: WebSocket (T-021); real analysis stages + session → analyzed transition (T-023–025); profile facts
+             and dispute routes (T-019); GET /audio (T-020+); GET /models, POST /models/{role}/warm (T-027 if needed);
+             export/delete implementation (T-035); frontend (T-026); new migrations.
+Validity:    tests use the conftest temp data dir, TestClient(app, base_url="http://127.0.0.1:8765") inside `with`,
+             the token from app.state.api_token; no models, no network, no sleeps > 0.05 s, every wait bounded.
+Verify:      `timeout 120 uv run pytest -q -p no:cacheprovider` 5× green (236 + new, 1 skipped); `uv run ruff check .`;
+             `pgrep -af pytest` empty afterwards. Tests must cover: health shape + no token needed; bad Host 403; bad Origin
+             403; good Origin ok; missing/wrong token 401; profile GET empty → PUT partial → GET; level_estimate rejected;
+             session create/list/get/404; end → 202 + job exists and reaches "done" with the real runner; second end
+             409; end unknown 404; review 404 REVIEW_NOT_READY with status "analyzing", then 200 after inserting a
+             review row; GET /jobs/{id} + 404; scaffolds 501 (and DELETE /data 422 without confirm); enqueue from a
+             worker thread wakes an idle runner within 2 s (thread-safe wake regression).
+Depends on:  T-016, T-017     Risks: end→enqueue is two transactions (crash between leaves "analyzing" with no job;
+             T-023 adds a startup sweep if seen); token unusable by a browser until T-026 bootstrap.
+Done:        P1 REST contract callable from tests; T-019/T-021/T-026 build on api/.
 ```
 
 ### Brief — T-023 Analysis stages 1–3 + S2 gating (D-13)
