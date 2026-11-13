@@ -213,7 +213,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-023 | Analysis stages 1–3: segment, ASR-B, divergence + **false-candidate gate** (port `classify_divergence_candidate` + ASR conf gate doc 08 §3 item 6; **no stage-9 pron**) | FR-012, **D-13**, S2 | agent (D-10) | T-017, T-015, T-016b | **done** 2026-11-13 — stages 1–3 in `analysis/`; conf floor 0.40 `[E]`; opus skipped; stage 9 absent; **299** passed + 1 skipped `[M]` |
 | T-024 | Analysis stages 4–6: GEC corrector→`gec_diff`→type classifier + confirmed tier (reuse spikes) | FR-030, ADR-004 | agent (D-10) | T-023 | **done** 2026-11-13 — `analysis/{gec_diff,grammar}.py`; stage 6 checkpoint = findings {tier, category_id, concept_id, confirmed_by, demoted_by, span_conf, divergence_support, text_display offsets}; `gec` ok/partial/skipped; 6 catch-all concepts + `grammar_map.yaml`; prompts `gec.v1`. Composer-2.5; review fixed span-conf indexing, divergence mapping, partial-failure loss, M-edit offsets. 401 passed + 1 skipped. Not run on Ollama yet (T-033) |
 | T-025 | Analysis stages 7–8,10–11: fluency metrics, vocab basic, persist obs, Review builder (facts-constrained LLM prose) | FR-023, 025, 026 | agent (D-10) | T-024, T-019 | **done** 2026-11-13 — `analysis/{fluency,vocab,persist,review}.py`; `LearnerService.insert_gec_findings` / `promote_or_demote`; Review `review.v1` + session `analyzed`; `GET /api/audio/{turn_id}`. Content `review/categories.yaml` + `prompts/review.yaml` by agent (owner review pending). Composer-2.5; review fixed filler-split runs, MTLD, summary number check, unguarded profile switch, edit fallback, +23 tests. 436 passed + 1 skipped. Not run on real models yet |
-| T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | todo |
+| T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | doing — brief below; token via HTML injection (DECISIONS 2026-11-13 T-026) |
 | T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10) | T-026 | todo |
 | T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-001, AC-1 | agent (D-10) | T-027, T-022 | todo |
 | T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10) | T-028, T-025 | todo |
@@ -1319,6 +1319,86 @@ Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/p
 Depends on:  T-018, T-019, T-025     Risks: large exports block a worker thread (owner data small in P1);
              VACUUM needs free disk ≈ DB size; WAL may hold old pages until checkpoint (VACUUM rewrites).
 Done:        Export, per-session delete and delete-all work end-to-end from tests; AC-7 data part testable.
+```
+
+### Brief — T-026 Frontend scaffold (static export, FastAPI serve, token, API client)
+```
+T-026 Frontend scaffold
+What:        A Next.js static export in frontend/ that FastAPI serves on the same loopback port, with the per-launch
+             token injected into HTML, and a typed REST client. One home page proves the path: it shows GET /api/health
+             (no token) and GET /api/profile (token) results. No real screens (T-027+).
+Requirements: NFR-001, NFR-011, doc 11 §1 (token, Host)     Decisions/ADRs: D-11, ADR-014, ADR-001, D-10,
+             DECISIONS 2026-11-13 T-026 planning
+Docs to read: DECISIONS ADR-014 + 2026-11-13 T-026 entry; .cursor/rules/frontend-nextjs.mdc; doc 10 §5 T-018 as-built
+             (error envelope, X-Coach-Token, Host/Origin); backend/app/main.py; backend/app/api/{security,schemas}.py;
+             backend/app/core/config.py; backend/tests/unit/test_api_rest.py (client/settings helpers)
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); reviewer runs coach-verify +
+             coach-docs-handoff. Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS/docs.
+Files:       NEW frontend/{package.json, pnpm-lock.yaml, next.config.ts, tsconfig.json, vitest.config.ts,
+             .npmrc (optional), src/app/{layout.tsx,page.tsx,globals.css}, src/api/{client.ts,types.ts,token.ts},
+             src/api/client.test.ts}; NEW backend/app/api/static_ui.py; backend/app/main.py (register last);
+             backend/app/core/config.py + config/app.yaml (`frontend_dir` only); NEW backend/tests/unit/test_static_ui.py;
+             .gitignore (only if a new build artefact needs it, e.g. frontend/next-env.d.ts is fine to commit)
+Rules:
+  Frontend
+   - pnpm; exact versions in package.json (no ^/~); commit pnpm-lock.yaml. Next.js App Router, React, TypeScript
+     strict, Vitest + Testing Library + jsdom. No other runtime deps (no state lib, no UI kit, no CSS framework).
+   - next.config.ts: output 'export', trailingSlash true, images.unoptimized true, no rewrites/headers/redirects.
+     Scripts: "build" = next build (out/ is the export), "test" = vitest run, "typecheck" = tsc --noEmit,
+     "lint" only if it needs no extra network config. All scripts run with NEXT_TELEMETRY_DISABLED=1 (set it in
+     the script or via .npmrc/env; document how in package.json "scripts").
+   - No next/font/google, no remote fonts/images/CDN, no analytics. System font stack in globals.css.
+   - layout.tsx <head> has exactly `<meta name="coach-token" content="__COACH_TOKEN__" />`, lang="en".
+   - src/api/token.ts: readToken(doc = document) → string; throws a typed error if the meta is missing or still
+     "__COACH_TOKEN__" (UI not served by the backend).
+   - src/api/client.ts: same-origin relative URLs only ("/api/..."); `apiGet/apiPost/apiPatch/apiDelete` (or one
+     `request`) adding `X-Coach-Token` on every call except GET /api/health; JSON in/out; non-2xx → `ApiError`
+     {status, code, message, retryable} parsed from the backend envelope {"error":{code,message,retryable}},
+     falling back to code "HTTP_<status>" if the body is not that shape; network failure → ApiError code
+     "NETWORK". Typed helpers getHealth() and getProfile() only (others come with their screens).
+     Export a `wsProtocols(token)` → ["coach.v1", `coach.token.${token}`] helper for T-028 (no socket code here).
+   - src/api/types.ts: HealthResponse and ProfileResponse mirroring backend/app/api/schemas.py field-for-field.
+   - page.tsx ('use client'): on mount calls getHealth then getProfile; renders status text for each (loading /
+     ok with a few fields / error code + message). Plain, labelled, keyboard-accessible; no colour-only status.
+  Backend
+   - Settings.frontend_dir: Path, default <repo>/frontend/out, expanduser; app.yaml documents it.
+   - backend/app/api/static_ui.py: a router/handler registered AFTER api and ws routers, GET only, for "/" and
+     "/{path:path}" not starting with "api/" or "ws/" (those must keep their own 404/405 behaviour).
+     * Host check with security.check_host_header (same rules as /api) → 403 JSON envelope on failure.
+       Apply to every static response (HTML and assets).
+     * Resolve the file under frontend_dir: "" → index.html; "x/" → x/index.html; "x" → x if it is a file,
+       else x/index.html, else x.html; then 404.html with status 404 if present, else plain 404. Reject anything
+       that resolves outside frontend_dir (resolve() + is_relative_to) and any path with NUL → 404.
+     * .html responses: read text, replace every "__COACH_TOKEN__" with html.escape(app.state.api_token,
+       quote=True), Content-Type text/html; charset=utf-8, Cache-Control: no-store. Never log the token or HTML.
+     * Other files: FileResponse with a correct media type (mimetypes; ensure .js → text/javascript, .css,
+       .json, .svg, .woff2, .txt). /_next/static/ files may get Cache-Control: public, max-age=31536000,
+       immutable; everything else no-cache.
+     * frontend_dir/index.html missing → 503 text/html "UI not built: run `cd frontend && pnpm install &&
+       pnpm build`" (no token in it). /api/* unaffected.
+     * Security headers on HTML: X-Content-Type-Options: nosniff, Referrer-Policy: no-referrer,
+       X-Frame-Options: DENY. (CSP is out of scope — Next inline scripts need nonces/hashes; log as follow-up.)
+   - No change to ApiSecurityMiddleware semantics for /api. No CORS middleware.
+Out of scope: real screens and navigation (T-027–T-030); WebSocket/audio code (T-028); `next dev` against the
+             backend; CSP; scripts/run and bootstrap wiring of pnpm (T-031); serving the UI on another port.
+Validity:    backend tests use a tmp frontend_dir with hand-written index.html / asset files (never the real build);
+             settings via load_settings().model_copy(update=...); TestClient as in test_api_rest.py; no network.
+Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"` then
+             `timeout 180 uv run pytest -q -p no:cacheprovider` (442 + new green, 1 skipped), `uv run ruff check .`,
+             `pgrep -af pytest` empty. In frontend/: `pnpm install --frozen-lockfile` (after first install),
+             `pnpm typecheck`, `pnpm test`, `pnpm build` → out/index.html contains `__COACH_TOKEN__` exactly once
+             and no `fonts.googleapis`/`fonts.gstatic` string. Backend tests cover: GET / injects the app token
+             (escaped) with no-store + nosniff; nested route x/ → x/index.html; asset served with right type and
+             no injection; traversal (../, encoded %2e%2e, absolute) → 404; bad Host → 403 for HTML and asset;
+             missing build → 503 without token; /api/health and /api/profile unchanged (token still required);
+             unknown /api/x stays the API 404; /ws path not swallowed. Frontend tests cover: token read ok /
+             missing / placeholder; token header present on getProfile, absent on getHealth; error envelope
+             → ApiError fields; non-envelope 500 → HTTP_500; fetch rejection → NETWORK; wsProtocols shape.
+             Manual (reviewer): build, run the app, open http://127.0.0.1:8765/ → both statuses ok.
+Depends on:  T-018     Risks: pnpm install needs network once (dev-time, same as bootstrap; never at runtime);
+             Next version drift — pin exact; lockfile size must stay < 1 MB (pre-commit hook).
+Done:        Browser at http://127.0.0.1:8765/ loads the static UI, which calls an authenticated endpoint with the
+             injected token; T-027 can add screens on top.
 ```
 
 ### Brief — T-034 Phase 1 exit verification
