@@ -1,0 +1,121 @@
+# P1 concept mirror seed (doc 05 §2; pron/comm/listen deferred to P2+)
+- id: gram.verb.past_simple
+  domain: gram
+  title: Past simple
+  level: null
+- id: gram.verb.present_perfect
+  domain: gram
+  title: Present perfect
+  level: null
+- id: gram.verb.sv_agreement
+  domain: gram
+  title: Subject-verb agreement
+  level: null
+- id: gram.verb.progressive
+  domain: gram
+  title: Progressive aspects
+  level: null
+- id: gram.verb.future_forms
+  domain: gram
+  title: Future forms
+  level: null
+- id: gram.verb.modals
+  domain: gram
+  title: Modal verbs
+  level: null
+- id: gram.verb.conditionals
+  domain: gram
+  title: Conditionals
+  level: null
+- id: gram.verb.passive
+  domain: gram
+  title: Passive voice
+  level: null
+- id: gram.verb.gerund_infinitive
+  domain: gram
+  title: Gerund and infinitive
+  level: null
+- id: gram.noun.articles
+  domain: gram
+  title: Articles
+  level: null
+- id: gram.noun.plural_countable
+  domain: gram
+  title: Countable plurals
+  level: null
+- id: gram.prep.time_place
+  domain: gram
+  title: Prepositions of time and place
+  level: null
+- id: gram.prep.dependent
+  domain: gram
+  title: Dependent prepositions
+  level: null
+- id: gram.order.questions
+  domain: gram
+  title: Question order
+  level: null
+- id: gram.order.negation
+  domain: gram
+  title: Negation
+  level: null
+- id: gram.clause.relative
+  domain: gram
+  title: Relative clauses
+  level: null
+- id: gram.clause.reported
+  domain: gram
+  title: Reported speech
+  level: null
+- id: gram.clause.connectors
+  domain: gram
+  title: Clause connectors
+  level: null
+- id: gram.pron.reference
+  domain: gram
+  title: Pronoun reference
+  level: null
+- id: gram.adj.comparatives
+  domain: gram
+  title: Comparatives and superlatives
+  level: null
+- id: gram.sentence.fragments_runons
+  domain: gram
+  title: Fragments and run-ons
+  level: null
+- id: vocab.collocation
+  domain: vocab
+  title: Collocations
+  level: null
+- id: vocab.phrasal_verbs
+  domain: vocab
+  title: Phrasal verbs
+  level: null
+- id: vocab.word_choice
+  domain: vocab
+  title: Word choice
+  level: null
+- id: vocab.register
+  domain: vocab
+  title: Register
+  level: null
+- id: flu.pausing
+  domain: flu
+  title: Pausing
+  level: null
+- id: flu.fillers
+  domain: flu
+  title: Fillers
+  level: null
+- id: flu.self_repair
+  domain: flu
+  title: Self-repair
+  level: null
+- id: flu.rate
+  domain: flu
+  title: Speech rate
+  level: null
+- id: flu.chunking
+  domain: flu
+  title: Chunking
+  level: null

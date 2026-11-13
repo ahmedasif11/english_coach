@@ -8,6 +8,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from backend.app.core.errors import CoachError
+from backend.app.core.errors import Conflict as Conflict  # noqa: F401 — re-export
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -28,11 +29,6 @@ class ForbiddenHost(CoachError):
 class ForbiddenOrigin(CoachError):
     code = "FORBIDDEN_ORIGIN"
     http_status = 403
-
-
-class Conflict(CoachError):
-    code = "CONFLICT"
-    http_status = 409
 
 
 class NotImplementedYet(CoachError):

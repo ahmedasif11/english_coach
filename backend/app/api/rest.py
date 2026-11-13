@@ -15,6 +15,8 @@ from backend.app.api.security import Conflict, NotImplementedYet
 from backend.app.core.clock import Clock
 from backend.app.core.errors import NotFound
 from backend.app.jobs.runner import JobRunner, JobView
+from backend.app.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
+from backend.app.learner.service import LearnerService
 from backend.app.models_mgr.manager import ModelManager
 from backend.app.storage.models import Job, Profile, Review
 from backend.app.storage.models import Session as SessionRow
@@ -355,6 +357,107 @@ async def get_job(request: Request, job_id: int) -> JobView:
             raise NotFound(f"job not found: {job_id}") from exc
 
     return await asyncio.to_thread(_get)
+
+
+def _fact_to_schema(fact: ProfileFactView) -> schemas.ProfileFactResponse:
+    return schemas.ProfileFactResponse(
+        id=fact.id,
+        key=fact.key,
+        value=fact.value,
+        pinned=fact.pinned,
+        source_turn_id=fact.source_turn_id,
+        confidence=fact.confidence,
+        updated_at=fact.updated_at,
+    )
+
+
+@router.get("/profile/facts", response_model=schemas.ProfileFactListResponse)
+async def list_profile_facts(request: Request) -> schemas.ProfileFactListResponse:
+    learner: LearnerService = request.app.state.learner
+    facts = await asyncio.to_thread(learner.list_facts)
+    return schemas.ProfileFactListResponse(facts=[_fact_to_schema(f) for f in facts])
+
+
+@router.post(
+    "/profile/facts",
+    status_code=201,
+    response_model=schemas.ProfileFactResponse,
+)
+async def create_profile_fact(
+    request: Request,
+    body: schemas.ProfileFactCreateRequest,
+) -> schemas.ProfileFactResponse:
+    learner: LearnerService = request.app.state.learner
+    created = await asyncio.to_thread(
+        learner.add_fact,
+        AddFactInput(
+            key=body.key,
+            value=body.value,
+            pinned=body.pinned,
+            source_turn_id=body.source_turn_id,
+            confidence=body.confidence,
+        ),
+    )
+    _LOG.info("POST /api/profile/facts status=201 id=%s", created.id)
+    return _fact_to_schema(created)
+
+
+@router.patch(
+    "/profile/facts/{fact_id}",
+    response_model=schemas.ProfileFactResponse,
+)
+async def patch_profile_fact(
+    request: Request,
+    fact_id: int,
+    body: schemas.ProfileFactPatchRequest,
+) -> schemas.ProfileFactResponse:
+    learner: LearnerService = request.app.state.learner
+    updated = await asyncio.to_thread(
+        learner.update_fact,
+        fact_id,
+        UpdateFactInput(
+            key=body.key,
+            value=body.value,
+            pinned=body.pinned,
+        ),
+    )
+    _LOG.info("PATCH /api/profile/facts/%s status=200", fact_id)
+    return _fact_to_schema(updated)
+
+
+@router.delete("/profile/facts/{fact_id}", status_code=204)
+async def delete_profile_fact(request: Request, fact_id: int) -> None:
+    learner: LearnerService = request.app.state.learner
+    await asyncio.to_thread(learner.delete_fact, fact_id)
+    _LOG.info("DELETE /api/profile/facts/%s status=204", fact_id)
+
+
+@router.post(
+    "/observations/{observation_id}/dispute",
+    response_model=schemas.ObservationDisputeResponse,
+)
+async def dispute_observation(
+    request: Request,
+    observation_id: int,
+    body: schemas.ObservationDisputeRequest,
+) -> schemas.ObservationDisputeResponse:
+    learner: LearnerService = request.app.state.learner
+    result = await asyncio.to_thread(
+        learner.dispute,
+        observation_id,
+        body.reason,
+        body.note,
+    )
+    _LOG.info(
+        "POST /api/observations/%s/dispute status=200 dispute_id=%s",
+        observation_id,
+        result.dispute_id,
+    )
+    return schemas.ObservationDisputeResponse(
+        observation_id=result.observation_id,
+        dispute_id=result.dispute_id,
+        status=result.status,
+    )
 
 
 @router.get("/export")

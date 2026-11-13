@@ -17,6 +17,8 @@ from backend.app.core.logging import setup_logging
 from backend.app.core.offline import install_offline_guard, uninstall_offline_guard
 from backend.app.jobs.analyze import analyze_session_handler
 from backend.app.jobs.runner import JobRunner
+from backend.app.learner.concepts import default_concepts_path, load_concepts, sync_concepts
+from backend.app.learner.service import LearnerService
 from backend.app.models_mgr import ModelManager
 from backend.app.storage.db import open_database
 
@@ -34,6 +36,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.clock = SystemClock()
         engine, session_factory = open_database(resolved)
         app.state.db = session_factory
+        clock = app.state.clock
+        concept_entries = load_concepts(default_concepts_path())
+        with session_factory() as db:
+            sync_concepts(db, concept_entries)
+        app.state.learner = LearnerService(session_factory, clock)
         job_runner = JobRunner(session_factory)
         job_runner.register("analyze_session", analyze_session_handler)
         await job_runner.start()

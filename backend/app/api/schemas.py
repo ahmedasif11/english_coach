@@ -103,3 +103,48 @@ class DeleteDataRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     confirm: Literal["DELETE"]
+
+
+class ProfileFactResponse(BaseModel):
+    id: int
+    key: str
+    value: str
+    pinned: bool
+    source_turn_id: int | None = None
+    confidence: float
+    updated_at: str
+
+
+class ProfileFactListResponse(BaseModel):
+    facts: list[ProfileFactResponse]
+
+
+class ProfileFactCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str
+    value: str
+    pinned: bool = False
+    source_turn_id: int | None = None
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class ProfileFactPatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str | None = None
+    value: str | None = None
+    pinned: bool | None = None
+
+
+class ObservationDisputeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: Literal["not_an_error", "did_not_say", "asr_wrong", "other"]
+    note: str | None = Field(default=None, max_length=500)
+
+
+class ObservationDisputeResponse(BaseModel):
+    observation_id: int
+    dispute_id: int
+    status: Literal["disputed"] = "disputed"

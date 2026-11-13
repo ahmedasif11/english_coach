@@ -23,6 +23,11 @@ class NotFound(CoachError):
     http_status = 404
 
 
+class Conflict(CoachError):
+    code = "CONFLICT"
+    http_status = 409
+
+
 class ModelUnavailable(CoachError):
     code = "MODEL_UNAVAILABLE"
     retryable = True
