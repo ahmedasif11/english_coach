@@ -83,6 +83,30 @@
   domain: gram
   title: Fragments and run-ons
   level: null
+- id: gram.verb.tense
+  domain: gram
+  title: Verb tense (general)
+  level: null
+- id: gram.verb.form
+  domain: gram
+  title: Verb forms and auxiliaries
+  level: null
+- id: gram.prep.general
+  domain: gram
+  title: Prepositions (general)
+  level: null
+- id: gram.order.general
+  domain: gram
+  title: Word order (general)
+  level: null
+- id: gram.adj.form
+  domain: gram
+  title: Adjective and adverb forms
+  level: null
+- id: gram.other.general
+  domain: gram
+  title: Other grammar
+  level: null
 - id: vocab.collocation
   domain: vocab
   title: Collocations

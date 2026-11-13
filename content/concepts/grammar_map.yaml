@@ -1,0 +1,16 @@
+version: gmap.v1
+map:
+  R:VERB:TENSE: gram.verb.tense
+  R:VERB:SVA: gram.verb.sv_agreement
+  R:VERB:FORM: gram.verb.form
+  M:VERB: gram.verb.form
+  M:DET: gram.noun.articles
+  U:DET: gram.noun.articles
+  R:DET: gram.noun.articles
+  R:PREP: gram.prep.general
+  M:PREP: gram.prep.general
+  U:PREP: gram.prep.general
+  R:NOUN:NUM: gram.noun.plural_countable
+  R:WO: gram.order.general
+  R:ADJ/ADV: gram.adj.form
+  R:OTHER: gram.other.general

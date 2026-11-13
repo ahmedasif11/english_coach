@@ -28,7 +28,7 @@ def concepts_db(tmp_path, monkeypatch):
 
 def test_load_concepts_validates_and_counts() -> None:
     entries = load_concepts()
-    assert len(entries) == 30
+    assert len(entries) == 36
     assert entries[0].id.startswith("gram.")
 
 
@@ -46,9 +46,9 @@ def test_sync_concepts_idempotent(concepts_db) -> None:
         count_after_first = db.scalar(select(func.count()).select_from(Concept)) or 0
         written_second = sync_concepts(db, entries)
         count_after_second = db.scalar(select(func.count()).select_from(Concept)) or 0
-    assert count_after_first == 30
-    assert count_after_second == 30
-    assert written_first == 30
+    assert count_after_first == 36
+    assert count_after_second == 36
+    assert written_first == 36
     assert written_second == 0
 
 

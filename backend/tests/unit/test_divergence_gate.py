@@ -21,6 +21,7 @@ from backend.app.analysis.divergence import (
     filter_divergence_candidates,
     normalize,
 )
+from backend.app.analysis.grammar import load_gec_prompts, load_grammar_map, load_grammar_runtime
 from backend.app.analysis.pipeline import stage3_process_turn
 from backend.app.core.config import load_settings
 from backend.app.core.errors import ModelUnavailable, ProviderTimeout
@@ -29,6 +30,7 @@ from backend.app.jobs.runner import JobRunner
 from backend.app.models_mgr.manager import ModelManager
 from backend.app.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
 from backend.app.providers.base import Transcript, Word
+from backend.app.providers.fakes import FakeLLM
 from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
 from backend.app.storage.models import Session as SessionRow
 from backend.app.storage.models import Turn
@@ -397,6 +399,19 @@ def _enqueue_analyze(runner: JobRunner, session_id: int) -> int:
     return runner.enqueue("analyze_session", payload)
 
 
+def _default_grammar_deps(settings: Any | None = None, **kwargs: Any) -> dict[str, Any]:
+    resolved = settings or load_settings()
+    base = {
+        "asr_conf_floor": resolved.asr_conf_floor,
+        "gec_prompts": load_gec_prompts(),
+        "grammar_map": load_grammar_map(),
+        "grammar": resolved.grammar,
+        "grammar_runtime": load_grammar_runtime(grammar_seeds=resolved.grammar.seeds),
+    }
+    base.update(kwargs)
+    return base
+
+
 def _manager_with_asr(fake: FakeAsrB) -> ModelManager:
     est = {r: 100 for r in _ALL_ROLE_NAMES}
     cfg = ManagerYamlConfig(
@@ -417,9 +432,11 @@ def _manager_with_asr(fake: FakeAsrB) -> ModelManager:
         },
     )
 
-    def create(role: RoleName) -> FakeAsrB:
+    def create(role: RoleName) -> Any:
         if role == "asr_b":
             return fake
+        if role == "analysis_llm":
+            return FakeLLM()
         return FakeAsrB(name=f"fake_{role}")
 
     def load(provider: Any, _role: RoleName) -> None:
@@ -516,7 +533,7 @@ def test_analyze_skip_reasons_and_verbatim(
         session_factory=session_factory,
         model_manager=mgr,
         data_dir=settings.data_dir,
-        asr_conf_floor=settings.asr_conf_floor,
+        **_default_grammar_deps(settings),
     )
 
     async def _run() -> None:
@@ -551,7 +568,7 @@ def test_analyze_no_audio_and_codec_skip(
         session_factory=session_factory,
         model_manager=mgr,
         data_dir=settings.data_dir,
-        asr_conf_floor=0.40,
+        **_default_grammar_deps(settings, asr_conf_floor=0.40),
     )
 
     async def _run() -> None:
@@ -607,7 +624,9 @@ def _manager_no_asr_b() -> ModelManager:
         },
     )
 
-    def create(role: RoleName) -> FakeAsrB:
+    def create(role: RoleName) -> Any:
+        if role == "analysis_llm":
+            return FakeLLM()
         return FakeAsrB(name=f"fake_{role}")
 
     async def unload(_provider: Any, _role: RoleName) -> None:
@@ -625,7 +644,7 @@ def test_analyze_asr_b_unavailable(session_factory: sessionmaker[Session]) -> No
         session_factory=session_factory,
         model_manager=mgr,
         data_dir=settings.data_dir,
-        asr_conf_floor=0.40,
+        **_default_grammar_deps(settings, asr_conf_floor=0.40),
     )
 
     async def _run() -> None:
@@ -653,7 +672,7 @@ def test_analyze_resume_skips_done_stage2(
         session_factory=session_factory,
         model_manager=mgr,
         data_dir=settings.data_dir,
-        asr_conf_floor=0.40,
+        **_default_grammar_deps(settings, asr_conf_floor=0.40),
     )
     pre_done = {
         "1": {
@@ -741,7 +760,7 @@ def test_stage1_filler_count_via_handler(session_factory: sessionmaker[Session])
         session_factory=session_factory,
         model_manager=_manager_with_asr(FakeAsrB()),
         data_dir=settings.data_dir,
-        asr_conf_floor=0.40,
+        **_default_grammar_deps(settings, asr_conf_floor=0.40),
     )
 
     async def _run() -> None:

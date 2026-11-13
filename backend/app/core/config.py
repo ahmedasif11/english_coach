@@ -25,6 +25,26 @@ def _is_loopback_host(host: str) -> bool:
         return False
 
 
+class GrammarSettings(BaseModel):
+    seeds: list[int] = Field(default_factory=lambda: [42, 43, 44])
+    min_votes: int = Field(default=2, gt=0)
+    num_predict: int = Field(default=512, gt=0)
+    min_words: int = Field(default=3, gt=0)
+    max_words: int = Field(default=60, gt=0)
+    span_conf_min: float = Field(default=0.7, ge=0.0, le=1.0)
+    max_consecutive_failures: int = Field(default=3, gt=0)
+
+    @model_validator(mode="after")
+    def grammar_settings_consistent(self) -> GrammarSettings:
+        if self.min_words >= self.max_words:
+            msg = "grammar.min_words must be less than grammar.max_words"
+            raise ValueError(msg)
+        if self.min_votes > len(self.seeds):
+            msg = "grammar.min_votes must be <= len(grammar.seeds)"
+            raise ValueError(msg)
+        return self
+
+
 class ConversationSettings(BaseModel):
     temperature: float = Field(default=0.7, gt=0)
     num_predict: int = Field(default=90, gt=0)
@@ -61,6 +81,7 @@ class Settings(BaseModel):
     offline_guard: bool = True
     asr_conf_floor: float = 0.40
     turn_policy: TurnPolicySettings = Field(default_factory=TurnPolicySettings)
+    grammar: GrammarSettings = Field(default_factory=GrammarSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
 
     @field_validator("host")

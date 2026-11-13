@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.analysis.audio_pcm import load_pcm16_mono
+from backend.app.analysis.grammar import run_grammar_stage4, run_grammar_stage5, run_grammar_stage6
 from backend.app.analysis.pipeline import stage1_turn_row, stage3_process_turn
 from backend.app.core.errors import ModelUnavailable, NotFound, ProviderTimeout, ProviderUnavailable
 from backend.app.jobs.runner import Handler, JobContext  # Handler = async (ctx) -> None
@@ -34,7 +35,7 @@ ANALYZE_STAGE_ORDER: tuple[str, ...] = (
     "11",
 )
 
-_STUB_STAGES: frozenset[str] = frozenset({"4", "5", "6", "7", "8", "10", "11"})
+_STUB_STAGES: frozenset[str] = frozenset({"7", "8", "10", "11"})
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,10 @@ class AnalyzeDeps:
     model_manager: ModelManager
     data_dir: Path
     asr_conf_floor: float
+    gec_prompts: Any
+    grammar_map: dict[str, str]
+    grammar: Any
+    grammar_runtime: Any
 
 
 def _word_to_checkpoint(w: Word) -> dict[str, Any]:
@@ -319,6 +324,13 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
         total = len(ANALYZE_STAGE_ORDER)
         stage1_result: dict[str, Any] | None = None
         stage2_result: dict[str, Any] | None = None
+        stage3_result: dict[str, Any] | None = None
+        stage4_result: dict[str, Any] | None = None
+        stage5_result: dict[str, Any] | None = None
+
+        def _stage_fraction(stage: str) -> tuple[float, float]:
+            idx = ANALYZE_STAGE_ORDER.index(stage)
+            return idx / total, (idx + 1) / total
 
         for index, stage in enumerate(ANALYZE_STAGE_ORDER):
             if ctx.is_cancelled() or ctx.is_stopping():
@@ -331,6 +343,12 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                     stage1_result = cached
                 if stage == "2" and cached is not None:
                     stage2_result = cached
+                if stage == "3" and cached is not None:
+                    stage3_result = cached
+                if stage == "4" and cached is not None:
+                    stage4_result = cached
+                if stage == "5" and cached is not None:
+                    stage5_result = cached
                 continue
 
             if stage == "1":
@@ -352,6 +370,56 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                 if stage2_result is None:
                     stage2_result = _stage_result_from_payload(ctx.payload, "2") or {"turns": []}
                 result = _run_stage3(deps, stage1_result, stage2_result)
+                stage3_result = result
+            elif stage == "4":
+                if stage1_result is None:
+                    stage1_result = _stage_result_from_payload(ctx.payload, "1") or {"turns": []}
+                if stage3_result is None:
+                    stage3_result = _stage_result_from_payload(ctx.payload, "3") or {"turns": []}
+                p0, p1 = _stage_fraction("4")
+                result = await run_grammar_stage4(
+                    ctx,
+                    session_factory=deps.session_factory,
+                    model_manager=deps.model_manager,
+                    prompts=deps.gec_prompts,
+                    grammar=deps.grammar,
+                    runtime=deps.grammar_runtime,
+                    stage1=stage1_result,
+                    stage3=stage3_result,
+                    progress_start=p0,
+                    progress_end=p1,
+                )
+                if not result:
+                    return
+                stage4_result = result
+            elif stage == "5":
+                if stage4_result is None:
+                    stage4_result = _stage_result_from_payload(ctx.payload, "4") or {}
+                p0, p1 = _stage_fraction("5")
+                result = await run_grammar_stage5(
+                    ctx,
+                    model_manager=deps.model_manager,
+                    prompts=deps.gec_prompts,
+                    grammar=deps.grammar,
+                    runtime=deps.grammar_runtime,
+                    stage4=stage4_result,
+                    progress_start=p0,
+                    progress_end=p1,
+                )
+                if not result:
+                    return
+                stage5_result = result
+            elif stage == "6":
+                if stage4_result is None:
+                    stage4_result = _stage_result_from_payload(ctx.payload, "4") or {}
+                if stage5_result is None:
+                    stage5_result = _stage_result_from_payload(ctx.payload, "5") or {}
+                result = run_grammar_stage6(
+                    grammar=deps.grammar,
+                    grammar_map=deps.grammar_map,
+                    stage4=stage4_result,
+                    stage5=stage5_result,
+                )
             elif stage in _STUB_STAGES:
                 result = {}
             else:
