@@ -25,6 +25,8 @@ class _VadBackend(Protocol):
 
     def accept_waveform(self, samples: object) -> None: ...
 
+    def reset(self) -> None: ...
+
 
 class SileroVadProvider:
     def __init__(
@@ -89,3 +91,17 @@ class SileroVadProvider:
         vad.accept_waveform(audio)
         detected = vad.is_speech_detected()
         return self._tracker.feed(speech=detected, frame_ms=frame_ms)
+
+    def reset(self) -> None:
+        self._tracker = VadSegmentTracker(
+            hangover_ms=self._config.hangover_ms,
+            min_segment_ms=self._config.min_segment_ms,
+        )
+        backend = self._backend
+        if backend is None:
+            return
+        if hasattr(backend, "reset"):
+            backend.reset()
+            return
+        if not self._backend_injected:
+            self._backend = None

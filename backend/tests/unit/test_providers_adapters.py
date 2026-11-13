@@ -228,6 +228,30 @@ def test_vad_min_segment_with_injected_backend() -> None:
     assert end is not None and end.kind == "speech_end"
 
 
+def test_silero_reset_keeps_injected_backend() -> None:
+    class BackendWithReset:
+        def __init__(self) -> None:
+            self.reset_calls = 0
+            self._speech = False
+
+        def accept_waveform(self, samples: object) -> None:
+            self._speech = True
+
+        def is_speech_detected(self) -> bool:
+            return self._speech
+
+        def reset(self) -> None:
+            self.reset_calls += 1
+            self._speech = False
+
+    backend = BackendWithReset()
+    vad = SileroVadProvider(config=VadConfig(hangover_ms=10, min_segment_ms=20), backend=backend)
+    assert vad._backend is backend
+    vad.reset()
+    assert backend.reset_calls == 1
+    assert vad._backend is backend
+
+
 def test_silero_missing_model_unavailable(tmp_path: Path) -> None:
     vad = SileroVadProvider(models_root=tmp_path)
     frame = struct.pack("<" + "h" * 320, *([0] * 320))

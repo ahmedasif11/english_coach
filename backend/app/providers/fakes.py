@@ -101,10 +101,22 @@ class FakeVAD:
         hangover_ms: int = 700,
     ) -> None:
         self._threshold = energy_threshold
+        self._script_source = script
         self._script = script
+        self._hangover_ms = hangover_ms
+        self._min_segment_ms = min_segment_ms
+        self.reset_calls = 0
         self._tracker = VadSegmentTracker(
             hangover_ms=hangover_ms,
             min_segment_ms=min_segment_ms,
+        )
+
+    def reset(self) -> None:
+        self.reset_calls += 1
+        self._script = self._script_source
+        self._tracker = VadSegmentTracker(
+            hangover_ms=self._hangover_ms,
+            min_segment_ms=self._min_segment_ms,
         )
 
     def feed(self, frame: bytes) -> VADEvent | None:

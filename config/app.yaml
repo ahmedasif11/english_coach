@@ -5,3 +5,8 @@ log_level: INFO
 offline_guard: true
 # [E] ASR confidence floor for analysis stage-3 gate (T-033 may remeasure).
 asr_conf_floor: 0.40
+turn_policy:
+  default_handsfree: true
+  min_utterance_ms: 400
+  max_utterance_ms: 30000
+  preroll_ms: 300

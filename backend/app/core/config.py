@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from backend.app.core.errors import ConfigError
 
@@ -25,6 +25,20 @@ def _is_loopback_host(host: str) -> bool:
         return False
 
 
+class TurnPolicySettings(BaseModel):
+    default_handsfree: bool = True
+    min_utterance_ms: int = Field(default=400, gt=0)
+    max_utterance_ms: int = Field(default=30_000, gt=0)
+    preroll_ms: int = Field(default=300, gt=0)
+
+    @model_validator(mode="after")
+    def min_below_max(self) -> TurnPolicySettings:
+        if self.min_utterance_ms >= self.max_utterance_ms:
+            msg = "turn_policy.min_utterance_ms must be less than max_utterance_ms"
+            raise ValueError(msg)
+        return self
+
+
 class Settings(BaseModel):
     host: str = "127.0.0.1"
     port: int = 8765
@@ -32,6 +46,7 @@ class Settings(BaseModel):
     log_level: str = "INFO"
     offline_guard: bool = True
     asr_conf_floor: float = 0.40
+    turn_policy: TurnPolicySettings = Field(default_factory=TurnPolicySettings)
 
     @field_validator("host")
     @classmethod

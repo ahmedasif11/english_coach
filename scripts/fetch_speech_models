@@ -32,6 +32,9 @@ PARAKEET_TGZ = (
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
     "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
 )
+SILERO_VAD_URL = (
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
+)
 W2V_ASR_REPO = "facebook/wav2vec2-base-960h"
 W2V_PHONE_REPO = "facebook/wav2vec2-lv-60-espeak-cv-ft"
 W2V_LARGE_REPO = "facebook/wav2vec2-large-960h-lv60-self"
@@ -124,6 +127,12 @@ def fetch_parakeet() -> None:
     _extract_tgz(PARAKEET_TGZ, OUT_ROOT / "parakeet", label="parakeet")
 
 
+def fetch_silero() -> None:
+    dest = OUT_ROOT / "silero" / "silero_vad.onnx"
+    _download(SILERO_VAD_URL, dest)
+    print(f"silero VAD at {dest} ({_human_mb(dest)})")
+
+
 def _hf_snapshot(repo_id: str, dest: Path, *, label: str) -> None:
     try:
         from huggingface_hub import snapshot_download
@@ -167,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
             "wav2vec-asr",
             "wav2vec-phone",
             "wav2vec-large",
+            "silero",
             "all",
         ],
         default="all",
@@ -181,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
         "wav2vec-asr": fetch_wav2vec_asr,
         "wav2vec-phone": fetch_wav2vec_phone,
         "wav2vec-large": fetch_wav2vec_large_optional,
+        "silero": fetch_silero,
     }
     order = [
         "whisper",
@@ -188,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         "piper",
         "moonshine",
         "parakeet",
+        "silero",
         "wav2vec-asr",
         "wav2vec-phone",
         "wav2vec-large",
