@@ -6,30 +6,29 @@
 Offline, free, voice-first English coach. **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, SQLite, FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**P0 done (D-13).** **T-013…T-023 done.** Latest: T-022 conversation engine (`backend/app/conversation/`, `voice/chunker.py`). The backend live path is now complete: speech → ASR-A → coach reply streamed as captions + TTS audio over the WebSocket. `ConversationEngine` plugs into `VoiceLoop` through `reply` + `on_start`/`on_close` hooks; `main.py` wires it. Start: Brief built once (stored in `session.brief_json`, reused byte-for-byte on reconnect), acquire `conversation_llm` + `tts_coach`, background pre-warm, template greeting on a fresh session (coach idx 0). Reply: coach row inserted before the LLM call, deltas → chunker (≥6 words) → TTS consumer → `audio` tag + binary under one lock → `coach_done` → `metrics`. Frame `turn` = coach idx. **368** passed + 1 skipped. Implemented by composer-2.5; review added a first-token timeout with one retry, catch-all TTS degrade, and an Ollama stats reset.
+**P0 done (D-13).** **T-013…T-024 done.** Latest: T-024 grammar stages 4–6 (`backend/app/analysis/grammar.py` + ported `gec_diff.py`). Per learner sentence (filler-stripped `text_display`, 3–60 words): 3 corrector samples (temps 0/0.5/0.5, seeds 42–44, conversation `num_ctx` 4096) → code diff → style/spelling-variant drop → pair voting → one type-classifier call per edit → stage 6 confirm (≥2/3 votes, valid type, allow-list, ASR span conf ≥0.7 `[E]`; typed turns exempt; ASR-B-skipped turns need known conf). Stage-6 checkpoint holds findings with `tier`, `category_id`, `concept_id`, `confirmed_by`/`demoted_by`, `confidence = votes/3` `[E]`, `span_conf`, `divergence_support`, offsets into `text_display`. **No DB writes**: T-025 persists them. `gec` = ok / partial / skipped. **401** passed + 1 skipped. Implemented by composer-2.5; review fixed span-conf indexing, divergence mapping, partial-failure loss and M-edit offsets. **Never run on real Ollama yet.**
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table + the brief for the next task → 4. doc 10 §6 as-built (T-021/T-022 frames), doc 08 §2 as-built → 5. `backend/app/conversation/engine.py`, `backend/app/voice/loop.py`.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table + T-024 brief (shape of the stage-6 findings) → 4. doc 08 §4 as-built, doc 05 §3.1, doc 09 `observation` → 5. `backend/app/analysis/grammar.py` (`run_grammar_stage6`), `backend/app/learner/service.py` (`add_observations`), `backend/app/jobs/analyze.py`.
 
 ## Decisions that matter now
-- **D-13:** filter false divergence before surfacing; no pronunciation stage 9 in P1. T-033 remeasures the false-candidate rate on the owner set.
-- **D-10:** code tasks → Composer family (T-020…T-022 by composer-2.5, reviewed here).
-- **ADR-013:** pre-warm and turns must share `num_ctx` (else Ollama reloads and drops the cache); block truncation, never a sliding window. Rolling summary not built.
-- **ADR-005:** live models in-process; only ASR-B in a subprocess. Neither VoiceLoop nor the engine calls `use_profile`; analysis holding the profile → ModelUnavailable → WS 1013.
-- **Models:** qwen3:4b-instruct (one loaded entry for both LLM roles); Parakeet ASR-A; wav2vec2 ASR-B; Kokoro TTS (24 kHz); Silero VAD.
+- **DECISIONS 2026-11-13:** coarse category → concept map (`content/concepts/grammar_map.yaml`) with 6 catch-all concepts; US/UK spelling = style; analysis shares `num_ctx` with live; Ollama down → grammar skipped, job continues. Divergence-only errors (ASR-A repaired, only ASR-B shows) are **not** findings yet — open gap for T-025/T-033.
+- **D-13:** filter false divergence before surfacing; no pronunciation stage 9 in P1.
+- **D-10:** code tasks → Composer family (T-020…T-024 by composer-2.5, reviewed here).
+- **ADR-013:** pre-warm and turns share `num_ctx`; block truncation, never a sliding window.
+- **ADR-005:** live models in-process; only ASR-B in a subprocess. Analysis holding the profile → live start gets ModelUnavailable → WS 1013.
 
 ## Gotchas
 - `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"`; pytest under `timeout 180`, then `pgrep -af pytest`.
 - Tests build settings with `load_settings().model_copy(update=...)`, never bare `Settings()`. Session-scoped guard in `backend/tests/conftest.py` fails the suite if the real data dir changes.
-- API tests: `TestClient(app, base_url="http://127.0.0.1:8765")` + header `X-Coach-Token: app.state.api_token`. VoiceLoopFactory is now `(session_id, emit, emit_audio)`.
-- Conversation fakes: `ScriptedFakeLLM`, `HangingStreamLLM`, `FakeTTS(fail=…, runtime_fail=…)` in `providers/fakes.py`.
-- The server returns to `listening` as soon as audio is sent; the client must hold capture until playback ends (T-028). `_CLOSE_TASK_WAIT_S` is 70 s, so `end` during a reply can wait that long in the worst case.
-- Session end is two transactions. A crash between them leaves `analyzing` with no job.
-- Hands-free VAD runs on the event loop per 20 ms frame; real Silero cost unmeasured. Silero not downloaded yet: `scripts/fetch_speech_models --only silero`.
-- AudioStore still defaults to `.opus`; the voice loop passes `suffix="wav"` explicitly.
+- `AnalyzeDeps` now needs `gec_prompts`, `grammar_map`, `grammar`, `grammar_runtime` (see `test_job_runner.py` helper). `load_grammar_runtime(grammar_seeds=…)` raises ConfigError if temps/seeds lengths differ or `num_ctx` is missing.
+- Stage 4 checkpoints once at the end; a crash re-runs the whole stage. Progress moves per sentence.
+- NFR-006 risk: S3 measured ≈8.3 s/sentence for 3 samples `[M]`, plus classifier calls → a 10-min session may exceed 10 min. Measure in T-033.
+- Unit test for the backend diff is `test_analysis_gec_diff.py` (name `test_gec_diff` is taken by `tests/spikes/`).
+- Server returns to `listening` as soon as audio is sent; the client must hold capture until playback ends (T-028).
+- Silero not downloaded yet: `scripts/fetch_speech_models --only silero`.
 
 ## Immediate next steps
-1. **T-024** grammar stages 4–6: expand the brief first (doc 08 §4–4.1, S3 contract), then delegate to composer.
+1. **T-025** stages 7–8, 10–11: expand the brief first (fluency metrics, vocab basic, persist stage-6 findings through `learner.add_observations` with `detail.confirmed_by`, recurrence promotion, Review builder), then delegate to composer.
 2. **T-035** export/delete before T-030; export must skip tombstoned facts.
-3. **Owner smoke (optional now, required by T-034):** run the live loop with Ollama + Kokoro and read `tts_first_ms` p50 from `turn.latency_json` (AC-1 ≤ 6 s).
-4. Known gap (T-021): during post-`end` analysis streaming the socket still holds the live slot (SESSION_BUSY instead of MODEL_UNAVAILABLE). Harmless in P1.
+3. **Owner smoke (optional now):** one real session with Ollama running, to see the first real grammar findings and analysis time in the job payload (`stages.4.result.totals.llm_ms`).
