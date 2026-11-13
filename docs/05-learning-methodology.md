@@ -27,6 +27,7 @@ Concept ID = `domain.group.name`. Curated in `content/concepts/*.yaml` (P2+).
 | `comm` | `structure` (point-reason-example), `clarify`, `hedging`, `openers_closers`, `storytelling`, `opinion` |
 | `listen` | `dictation`, `shadowing`, `gist`, `detail`, `connected_speech_decode` |
 Each concept: level (A2–C1), prerequisites, contrasts-with, L1-notes, card path, opportunity detector (how "obligatory contexts" are recognised).
+**P1 grammar mapping (DECISIONS 2026-11-13):** conversation analysis maps each error category to one coarse concept (`content/concepts/grammar_map.yaml`), using catch-alls `gram.verb.tense`, `gram.verb.form`, `gram.prep.general`, `gram.order.general`, `gram.adj.form`, `gram.other.general` where no single v0 concept fits. P2 refines them with opportunity detectors.
 
 ## 3. Evidence model (the Learner Model's currency)
 An **observation** = one piece of evidence about a concept.

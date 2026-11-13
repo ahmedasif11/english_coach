@@ -211,7 +211,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-021 | WebSocket `/ws/session/{id}` frames per doc 10 §6; origin/host check | FR-001, doc 11 | agent (D-10) | T-018, T-020 | **done** 2026-11-13 — `api/ws.py` (pre-accept Host/Origin + subprotocol token, one live socket, start-error close codes, end → analysis frames); composer-2.5; **340** passed + 1 skipped `[M]` |
 | T-022 | Conversation engine: Brief builder, ADR-013 history/pre-warm, pipelined sentence→TTS | FR-020, ADR-013 | agent (D-10) | T-021 | **done** 2026-11-13 — `conversation/` (brief, plan stub, block-truncated history, engine) + `voice/chunker.py`; greeting + pre-warm at start; coach/audio/metrics frames; first-token retry; TTS → text-only degrade; composer-2.5; **368** passed + 1 skipped `[M]` |
 | T-023 | Analysis stages 1–3: segment, ASR-B, divergence + **false-candidate gate** (port `classify_divergence_candidate` + ASR conf gate doc 08 §3 item 6; **no stage-9 pron**) | FR-012, **D-13**, S2 | agent (D-10) | T-017, T-015, T-016b | **done** 2026-11-13 — stages 1–3 in `analysis/`; conf floor 0.40 `[E]`; opus skipped; stage 9 absent; **299** passed + 1 skipped `[M]` |
-| T-024 | Analysis stages 4–6: GEC corrector→`gec_diff`→type classifier + confirmed tier (reuse spikes) | FR-030, ADR-004 | agent (D-10) | T-023 | todo |
+| T-024 | Analysis stages 4–6: GEC corrector→`gec_diff`→type classifier + confirmed tier (reuse spikes) | FR-030, ADR-004 | agent (D-10) | T-023 | doing — brief expanded 2026-11-13; delegated to composer-2.5 |
 | T-025 | Analysis stages 7–8,10–11: fluency metrics, vocab basic, persist obs, Review builder (facts-constrained LLM prose) | FR-023, 025, 026 | agent (D-10) | T-024, T-019 | todo |
 | T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | todo |
 | T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10) | T-026 | todo |
@@ -937,6 +937,151 @@ Depends on:  T-021     Risks: real p50 vs AC-1 (≤6 s) unknown until the owner 
              for CPU (doc 08 accepts this); min_chunk_words 6 is `[E]`.
 Done:        A WS test client completes greeting + ≥3 turns with coach captions, tagged audio and metrics, coach
              rows persisted; main.py wires the real engine so the owner smoke (Ollama + Kokoro) can run.
+```
+
+### Brief — T-024 Analysis stages 4–6 (grammar detect, classify, confirm)
+```
+T-024 Grammar stages 4–6
+What:        Replace the stub bodies of analyze_session stages "4","5","6" with the S3-adopted grammar path:
+             LLM corrector (3 samples) → code diff into minimal edits → LLM picks error TYPE only → code
+             confirms (≥2/3 votes + valid type + allow-list + ASR span confidence) and maps category → concept.
+             Output is checkpointed findings; nothing is written to observation (T-025 persists).
+Requirements: FR-030, NFR-006, NFR-007     Decisions/ADRs: ADR-002, ADR-004, ADR-005, ADR-013, D-13,
+             DECISIONS 2026-11-13 (T-024 planning: coarse concept map, spelling variants, num_ctx, degrade)
+Docs to read: doc 08 §3 items 5–6, §4 rows 4–6 + §4.1, §8; doc 05 §2 (P1 mapping note) + §3.1;
+             spikes/gec_diff.py, spikes/run_gec_eval.py (CORRECTOR_SYSTEM, CLASSIFIER_V2_*, build_*_prompt,
+             corrector/type schemas, sample_specs_for_model, _classify_edits_v2, make_ollama_llm_fn),
+             spikes/gec_metrics.py tier_from_samples(vote_by="pair") — port sources only, never import spikes
+             from backend/app; backend/app/jobs/analyze.py; backend/app/analysis/{pipeline,divergence}.py;
+             backend/app/providers/{base,llm_ollama,fakes}.py; backend/app/learner/concepts.py;
+             evals/gec_taxonomy.json; config/models.yaml (conversation_llm/analysis_llm runtime)
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10); reviewer runs coach-verify +
+             coach-docs-handoff. Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS/docs.
+Files:       NEW backend/app/analysis/gec_diff.py (pure port); NEW backend/app/analysis/grammar.py (stages 4–6);
+             NEW content/prompts/gec.yaml; NEW content/concepts/grammar_map.yaml;
+             content/concepts/index.yaml (+6 concepts below); backend/app/jobs/analyze.py; backend/app/main.py;
+             backend/app/core/config.py + config/app.yaml (`grammar` block only);
+             NEW backend/tests/unit/test_gec_diff.py, test_grammar_stages.py; update existing tests only where
+             stages 4–6 stopped being stubs.
+Rules:
+  Port (analysis/gec_diff.py, pure)
+   - Copy derive_edits (difflib on whitespace tokens, _merge_ops, M/R/U op, zero-width M anchor), DiffEdit,
+     is_style_change, DIALECT_ACCEPTABLE_PHRASES + edit_overlaps_allowlist (word-boundary regex, T-007e fix),
+     canonical_edit_key, ERROR_TYPE_IDS, category_id_from_op_type, and pair voting from tier_from_samples.
+     GEC_CATEGORY_IDS = the 14 keys of evals/gec_taxonomy.json as a constant.
+   - Add: US/UK spelling-variant style drop. An R edit of one token → one token is style when the two words
+     are equal after case-folding and one of: our↔or, ise↔ize, yse↔yze, isation↔ization, tre↔ter, ogue↔og,
+     doubled l before -ed/-ing/-er (travelled↔traveled), or the pair is in {grey/gray, programme/program,
+     cheque/check, tyre/tire, practise/practice, licence/license, defence/defense, aluminium/aluminum}.
+  Prompt file (content/prompts/gec.yaml, doc 08 §8)
+   - version "gec.v1", corrector_system = spikes CORRECTOR_SYSTEM verbatim, classifier_fewshot and
+     classifier_system = CLASSIFIER_V2_FEWSHOT / CLASSIFIER_V2_SYSTEM verbatim. Loaded once, Pydantic-validated.
+   - Build each call as ONE user message whose text is byte-identical to spikes build_corrector_prompt /
+     build_classifier_v2_prompt output (that is what S3 measured). No system message.
+  LLM calls
+   - analysis_llm via ModelManager: remember previous profile from health(), use_profile("analysis"),
+     acquire("analysis_llm"), release + restore profile in finally (same pattern as stage 2). Stages 4 and 5
+     each acquire once.
+   - chat(schema=…, stream=False, options=LLMOptions(temperature, seed, num_predict=grammar.num_predict (512),
+     num_ctx = conversation_llm runtime num_ctx from models.yaml (4096), keep_alive = conversation.keep_alive)).
+     Same num_ctx as live turns, else Ollama reloads the shared model (ADR-013). think:false is already set by
+     the provider.
+   - Corrector schema {"corrected": string} (required). Type schema {"type": enum ERROR_TYPE_IDS,
+     "confidence": number, "why": string}, required type+confidence. Parse with Pydantic; invalid JSON / schema
+     / empty corrected → that sample is invalid (counted). Classifier invalid → retry once → drop the edit.
+   - ProviderTimeout → retry the call once. ModelUnavailable / ProviderUnavailable at acquire → the stage
+     records gec "skipped", skip_reason "llm_unavailable"; stages 5–6 then produce empty results with the same
+     reason; the job still succeeds. After `max_consecutive_failures` (3) sentences in a row fail on provider
+     errors, stop calling the LLM; remaining sentences get skip_reason "llm_unavailable".
+  Stage 4 — corrector + diff
+   - Inputs: learner turns from stage 1 (turn_id, idx, tokens) and stage 3 (kept_candidates, reduced_confidence)
+     from ctx.payload (resume-safe), plus turn.text_display, words_json and asr_info_json read from the DB.
+   - Clean text: drop whitespace tokens of text_display whose normalize() is a filler (FILLER_TOKENS, incl.
+     attached punctuation, e.g. "Um,"). Split into sentences at [.!?] + whitespace. Skip a sentence with
+     < min_words (3) words ("too_short") or > max_words (60) ("too_long"); count skips by reason.
+   - Samples: temperatures from models.yaml analysis_llm.runtime.temperature ([0.0, 0.5, 0.5]); seeds from
+     app.yaml grammar.seeds ([42, 43, 44]); lengths must match (config validation).
+   - Per valid sample: corrected == sentence → no edits; else derive_edits, drop style edits (incl. spelling
+     variants), count drops. Vote by canonical (original, replacement) pair across samples; votes = number of
+     samples containing it. Keep, per voted edit, the corrected sentence and DiffEdit of the FIRST sample that
+     produced it (op and span come from that diff — fixes the spike fallback to op "R").
+   - Checkpoint: per sentence {turn_id, idx, sent_idx, char_offset, text, skip_reason|null, n_valid_samples,
+     edits:[{start,end,original,replacement,op,votes,corrected}]}; totals {sentences, skipped_by_reason,
+     llm_calls, invalid_samples, style_dropped, llm_ms}; gec "ok"|"skipped"; skip_reason; model; prompt_version.
+  Stage 5 — type classifier
+   - One classifier call (temperature 0, no seed) per voted edit, any vote count. type → category_id via
+     category_id_from_op_type(op, type, GEC_CATEGORY_IDS). Checkpoint per edit {…, type, category_id,
+     classifier_conf} or dropped with reason "classifier_invalid"; totals.
+  Stage 6 — confirm + concept (no models)
+   - confirmed iff ALL: votes ≥ min_votes (2) of 3 → "samples_2of3"; valid type → "classifier_valid";
+     not edit_overlaps_allowlist → "allowlist_clear"; ASR rule passes → "asr_conf_ok" | "typed_input".
+     Otherwise suspected, with demoted_by listing each failed rule ("votes", "allowlist", "low_asr_conf",
+     "reduced_confidence"). Edits with votes 1 are suspected (not dropped).
+   - ASR rule (doc 05 §3.1 (d), doc 08 §3 fallback). Typed turn (asr_info_json.source == "typed") → passes.
+     Else span_conf = mean of numeric conf of words_json entries for the edit's tokens (M edit: the tokens
+     either side of the anchor). Align filler-stripped words_json to filler-stripped display tokens by index;
+     count mismatch → span_conf null. If span_conf known and < span_conf_min (0.7 `[E]`) → fail
+     "low_asr_conf". If the turn is reduced_confidence (ASR-B skipped) → pass only when span_conf is known and
+     ≥ span_conf_min, else fail "reduced_confidence". span_conf null on a normal turn → pass.
+   - divergence_support: true if the edit's display tokens map (normalize() per token, concatenation must
+     equal stage-1 tokens, else null) onto a stage-3 kept candidate [ref_start, ref_end) (empty ranges:
+     adjacent counts); false otherwise. Recorded only; never changes the tier.
+   - concept_id from content/concepts/grammar_map.yaml (map below). confidence = votes / n_samples `[E]`.
+   - Checkpoint findings [{turn_id, idx, sent_idx, start, end (turn-text char offsets), original,
+     replacement, op, type, category_id, concept_id, tier, confirmed_by[], demoted_by[], votes, confidence,
+     classifier_conf, span_conf|null, divergence_support|null}] + totals by tier and category_id.
+     confirmed_by is the doc 09 §6 evidence T-019 requires for status "confirmed".
+  Concept map (content/concepts/grammar_map.yaml, version "gmap.v1"; loaded + validated at startup:
+   every GEC_CATEGORY_ID mapped exactly once, every target exists in the concept seed → else ConfigError)
+   R:VERB:TENSE→gram.verb.tense · R:VERB:SVA→gram.verb.sv_agreement · R:VERB:FORM, M:VERB→gram.verb.form ·
+   M:DET, U:DET, R:DET→gram.noun.articles · R:PREP, M:PREP, U:PREP→gram.prep.general ·
+   R:NOUN:NUM→gram.noun.plural_countable · R:WO→gram.order.general · R:ADJ/ADV→gram.adj.form ·
+   R:OTHER→gram.other.general. New seed concepts (index.yaml, level null): gram.verb.tense "Verb tense
+   (general)", gram.verb.form "Verb forms and auxiliaries", gram.prep.general "Prepositions (general)",
+   gram.order.general "Word order (general)", gram.adj.form "Adjective and adverb forms",
+   gram.other.general "Other grammar".
+  Config: config/app.yaml `grammar: {seeds: [42, 43, 44], min_votes: 2, num_predict: 512, min_words: 3,
+   max_words: 60, span_conf_min: 0.7, max_consecutive_failures: 3}` + typed model (span_conf_min in [0,1],
+   ints > 0, min_words < max_words, min_votes ≤ len(seeds)); `[E]` comment on span_conf_min.
+  Handler: AnalyzeDeps gains the loaded gec prompt, grammar map, grammar settings, num_ctx and keep_alive
+   (main.py binds them). Stage order and JobContext unchanged. Progress: inside stages 4 and 5 call
+   ctx.progress per sentence, interpolated between that stage's start and end fraction. Check
+   is_cancelled()/is_stopping() between sentences; if set, return without checkpointing the stage.
+   Stages 7, 8, 10, 11 still checkpoint {}.
+  Single writer / privacy: no Observation/Dispute/ProfileFact construction; no DB writes at all in stages 4–6.
+   Sentence text, corrections and words stay in the job payload (data dir only). Logs: ids, counts, ms,
+   skip reasons, category ids — never sentence text, edits or LLM output.
+Out of scope: persisting observations, recurrence promotion and Review (T-025); findings from divergence-only
+             candidates (errors ASR-A repaired that only ASR-B shows — open gap, DECISIONS 2026-11-13);
+             running GEC on ASR-B text; gold-set eval runner and live timing (T-033); intra-stage resume
+             (a crash re-runs the whole stage); fewer samples / idle-time scheduling for NFR-006; new migrations;
+             JobContext or runner changes.
+Validity:    conftest temp data dir; settings via load_settings().model_copy(update=...); a scripted fake LLM
+             that answers by prompt kind (corrector vs classifier) and sample seed, through a fake-registry
+             ModelManager with analysis_llm (test_job_runner / test_voice_loop pattern); no Ollama, no models,
+             no network; every await bounded.
+Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"` then
+             `timeout 180 uv run pytest -q -p no:cacheprovider` (368 + new green, 1 skipped) and
+             `uv run ruff check .`; `pgrep -af pytest` empty afterwards. Tests cover: port parity — for every
+             evals/gold_gec.jsonl row, backend derive_edits(text, corrected) equals spikes derive_edits (import
+             spikes only in tests); prompt text equals spikes build_corrector_prompt / build_classifier_v2_prompt;
+             style + spelling-variant drops (colour→color, organise→organize, gray→grey dropped; go→went kept);
+             allow-list overlap demotes "different to" but not a bare "to"; voting 2/3 → confirmed, 1/3 →
+             suspected with demoted_by ["votes"]; op/span taken from the producing sample; classifier invalid
+             twice → edit dropped; unknown type impossible (enum) but category fallback R:OTHER covered;
+             corrector timeout retried once; acquire ModelUnavailable → gec skipped, job done, no findings;
+             3 consecutive provider failures stop LLM calls; fillers removed before the corrector sees text;
+             too_short / too_long skips; low span conf demotes; reduced_confidence turn with unknown conf →
+             suspected; typed turn → "typed_input" confirmed; divergence_support true/false/null; grammar_map
+             loader rejects a missing category and an unknown concept; concept seed sync adds the 6 concepts;
+             LLMOptions.num_ctx == conversation num_ctx; resume skips a done stage 4 (corrector not called again);
+             static scan: analysis/ and jobs/ construct no Observation/Dispute/ProfileFact.
+Depends on:  T-023     Risks: NFR-006 — S3 measured ≈8.3 s/sentence with 3 samples `[M]`, so a 10-min session
+             (~60 sentences) ≈ 8–10 min before classifier calls; T-033 measures it on the owner set. span
+             0.7 floor and confidence = votes/3 are `[E]`. Parakeet may give NaN confs (then the ASR rule passes
+             on normal turns). ASR-A repairs of learner grammar are invisible to this path (open gap).
+Done:        analyze_session stage "6" checkpoint has findings with tier, category_id, concept_id and
+             confirmed_by; T-025 can persist them through the Learner service unchanged.
 ```
 
 ### Brief — T-034 Phase 1 exit verification
