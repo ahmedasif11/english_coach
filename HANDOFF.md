@@ -22,7 +22,8 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 
 ## Gotchas
 - `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"`; pytest under `timeout 180`, then `pgrep -af pytest`.
-- Start path: `ollama serve` first, then `./scripts/bootstrap` (needs `pnpm`), then `./scripts/run`. `--check` does not start the server.
+- Start path: `ollama serve` first, then `./scripts/bootstrap` (needs `pnpm`), then `./scripts/run` (`uv run --group speech`). `--check` does not start the server. Reload `/talk/` after a restart; the page token is per launch. A missing `websockets` install makes Uvicorn return 404 on `/ws/session/` and the page shows `closed (1006)`.
+- Speech files are read from `~/.local/share/english_coach/models/`. Bootstrap still writes `spikes/out/models/`. On this machine those four dirs are symlinks (kokoro, parakeet, silero, wav2vec2 ASR-B). Silero was absent until fetched 2026-11-19.
 - Frontend: `cd frontend && pnpm install && pnpm build`. Token placeholder appears twice in each HTML file; `readToken()` caches the first good value.
 - Tests: `frontend/src/test-setup.ts` calls Testing Library `cleanup()` (Vitest does not). Conftest fails the suite if `~/.local/share/english_coach/` changes.
 - `.gitignore` `audio/` ignores any directory with that name. `frontend/src/audio/` is un-ignored. Do not commit wav/opus.

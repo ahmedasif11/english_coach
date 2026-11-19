@@ -37,7 +37,7 @@ case "${1:-}" in
   "")
     preflight
     echo "$APP_URL"
-    exec uv run python -m backend.app.main
+    exec uv run --group speech python -m backend.app.main
     ;;
   *)
     usage
