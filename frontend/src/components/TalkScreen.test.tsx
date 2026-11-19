@@ -1,0 +1,205 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createSession, wsProtocols } from "@/api/client";
+import { readToken, resetTokenCacheForTests } from "@/api/token";
+import { TalkScreen } from "@/components/TalkScreen";
+
+vi.mock("@/api/client", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/api/client")>();
+  return {
+    ...mod,
+    createSession: vi.fn(),
+  };
+});
+
+class FakeWebSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
+  static instances: FakeWebSocket[] = [];
+
+  url: string;
+  protocols: string[];
+  readyState = FakeWebSocket.CONNECTING;
+  binaryType = "blob";
+  onopen: ((ev: Event) => void) | null = null;
+  onmessage: ((ev: MessageEvent) => void) | null = null;
+  onclose: ((ev: CloseEvent) => void) | null = null;
+  onerror: ((ev: Event) => void) | null = null;
+  readonly sent: (string | ArrayBuffer)[] = [];
+
+  constructor(url: string, protocols?: string | string[]) {
+    this.url = url;
+    if (Array.isArray(protocols)) {
+      this.protocols = protocols;
+    } else if (protocols) {
+      this.protocols = [protocols];
+    } else {
+      this.protocols = [];
+    }
+    FakeWebSocket.instances.push(this);
+  }
+
+  send(data: string | ArrayBuffer) {
+    if (this.readyState !== FakeWebSocket.OPEN) {
+      throw new Error("not open");
+    }
+    this.sent.push(data);
+  }
+
+  close(code = 1000) {
+    this.readyState = FakeWebSocket.CLOSED;
+    this.onclose?.({ code } as CloseEvent);
+  }
+
+  simulateOpen() {
+    this.readyState = FakeWebSocket.OPEN;
+    this.onopen?.(new Event("open"));
+  }
+
+  simulateMessageText(data: string) {
+    this.onmessage?.({ data } as MessageEvent);
+  }
+}
+
+function setCoachTokenMeta(content: string) {
+  document.head.innerHTML = `<meta name="coach-token" content="${content}" />`;
+}
+
+async function startLiveSession(): Promise<FakeWebSocket> {
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
+  const ws = FakeWebSocket.instances[0]!;
+  ws.simulateOpen();
+  await screen.findByRole("button", { name: "End" });
+  return ws;
+}
+
+describe("TalkScreen", () => {
+  beforeEach(() => {
+    FakeWebSocket.instances = [];
+    setCoachTokenMeta("test-token");
+    vi.mocked(createSession).mockResolvedValue({
+      id: "s1",
+      ws_url: "/ws/session/s1",
+    });
+    const WebSocketMock = vi.fn(
+      (url: string, protocols?: string | string[]) => new FakeWebSocket(url, protocols),
+    ) as unknown as typeof WebSocket;
+    WebSocketMock.CONNECTING = FakeWebSocket.CONNECTING;
+    WebSocketMock.OPEN = FakeWebSocket.OPEN;
+    WebSocketMock.CLOSING = FakeWebSocket.CLOSING;
+    WebSocketMock.CLOSED = FakeWebSocket.CLOSED;
+    vi.stubGlobal("WebSocket", WebSocketMock);
+    vi.stubGlobal("navigator", {
+      mediaDevices: {
+        getUserMedia: vi.fn().mockRejectedValue(new Error("Mic blocked for test")),
+      },
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.head.innerHTML = "";
+    resetTokenCacheForTests();
+  });
+
+  it("Start posts session and connects with coach protocols", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+    expect(createSession).toHaveBeenCalled();
+    expect(ws.protocols).toEqual(wsProtocols(readToken()));
+    expect(ws.url).toContain("/ws/session/s1");
+    expect(ws.sent.some((s) => s === JSON.stringify({ t: "mode", handsfree: true }))).toBe(true);
+  });
+
+  it("renders asr and coach captions", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+
+    ws.simulateMessageText(JSON.stringify({ t: "state", v: "listening" }));
+    ws.simulateMessageText(JSON.stringify({ t: "asr", text: "Hello", final: true, turn: 0 }));
+    ws.simulateMessageText(JSON.stringify({ t: "coach", delta: "Hi ", turn: 0 }));
+    ws.simulateMessageText(JSON.stringify({ t: "coach", delta: "there", turn: 0 }));
+
+    expect(await screen.findByText(/Hello/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Hi there/).length).toBeGreaterThan(0);
+  });
+
+  it("mode toggle sends mode frames", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+
+    fireEvent.click(screen.getByRole("button", { name: /Hands-free \(on\)/ }));
+
+    expect(ws.sent).toContainEqual(JSON.stringify({ t: "mode", handsfree: false }));
+  });
+
+  it("PTT press and release send ptt frames", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+
+    fireEvent.click(screen.getByRole("button", { name: /Hands-free \(on\)/ }));
+    const ptt = screen.getByRole("button", { name: "Hold to talk" });
+    fireEvent.pointerDown(ptt);
+    fireEvent.pointerUp(ptt);
+
+    expect(ws.sent).toContainEqual(JSON.stringify({ t: "ptt", on: true }));
+    expect(ws.sent).toContainEqual(JSON.stringify({ t: "ptt", on: false }));
+  });
+
+  it("typed send sends text frame", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+
+    fireEvent.change(screen.getByLabelText("Typed message"), { target: { value: "typed hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send text" }));
+
+    expect(ws.sent).toContainEqual(JSON.stringify({ t: "text", text: "typed hello" }));
+  });
+
+  it("end sends end frame", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    expect(ws.sent).toContainEqual(JSON.stringify({ t: "end" }));
+  });
+
+  it("analysis progress renders", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+
+    ws.simulateMessageText(JSON.stringify({ t: "analysis", job: 1, progress: 0.42 }));
+    expect(await screen.findByText("42%")).toBeInTheDocument();
+  });
+
+  it("latency toggle reveals tts_first_ms", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+
+    fireEvent.click(screen.getByLabelText(/Show latest metrics/));
+    ws.simulateMessageText(
+      JSON.stringify({
+        t: "metrics",
+        turn: 1,
+        asr_ms: 100,
+        llm_first_ms: 200,
+        tts_first_ms: 450,
+        total_ms: 900,
+      }),
+    );
+
+    expect(await screen.findByText("450")).toBeInTheDocument();
+  });
+
+  it("has no grammar, correction, or mastery UI", async () => {
+    const { container } = render(<TalkScreen />);
+    await startLiveSession();
+
+    expect(container.textContent).not.toMatch(/grammar|correction|mastery/i);
+  });
+});

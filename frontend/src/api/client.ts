@@ -1,5 +1,10 @@
 import { readToken } from "@/api/token";
-import type { HealthResponse, ProfileResponse, ProfileUpdate } from "@/api/types";
+import type {
+  HealthResponse,
+  ProfileResponse,
+  ProfileUpdate,
+  SessionCreateResponse,
+} from "@/api/types";
 
 export class ApiError extends Error {
   override readonly name = "ApiError";
@@ -121,6 +126,10 @@ export function getProfile(): Promise<ProfileResponse> {
 
 export function putProfile(body: ProfileUpdate): Promise<ProfileResponse> {
   return apiPut<ProfileResponse>("/api/profile", body);
+}
+
+export function createSession(): Promise<SessionCreateResponse> {
+  return apiPost<SessionCreateResponse>("/api/sessions", { mode: "conversation" });
 }
 
 export function wsProtocols(token: string): string[] {

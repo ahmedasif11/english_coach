@@ -75,3 +75,38 @@ select {
   outline: 2px solid Highlight;
   outline-offset: 2px;
 }
+
+.talk-state {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.headphones-notice {
+  border: 1px solid CanvasText;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.25rem;
+}
+
+.caption-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.talk-live-caption {
+  font-weight: 600;
+}
+
+.metrics-dl {
+  display: grid;
+  gap: 0.25rem 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.metrics-dl dt {
+  font-weight: 600;
+}
+
+.metrics-dl dd {
+  margin: 0;
+}

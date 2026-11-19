@@ -107,9 +107,15 @@ export function SetupScreen() {
           </p>
         )}
         {profile.kind === "ok" && profileReady && (
-          <p>
-            <span className="status-label">Saved:</span> {profile.data.l1}; goal {profile.data.goals[0]}
-          </p>
+          <>
+            <p>
+              <span className="status-label">Saved:</span> {profile.data.l1}; goal{" "}
+              {profile.data.goals[0]}
+            </p>
+            <p>
+              <a href="/talk/">Start conversation</a>
+            </p>
+          </>
         )}
         {profile.kind === "ok" && !profileReady && <p>L1 and goal are still needed.</p>}
         <p>

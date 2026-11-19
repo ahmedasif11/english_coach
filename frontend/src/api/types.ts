@@ -42,3 +42,19 @@ export type ProfileUpdate = {
   self_level?: string | null;
   available_min_per_day?: number | null;
 };
+
+export type SessionCreateResponse = {
+  id: string;
+  ws_url: string;
+};
+
+export type VoiceState = "listening" | "transcribing" | "thinking" | "speaking" | "idle";
+
+export type MetricsFrame = {
+  t: "metrics";
+  turn: number;
+  asr_ms: number | null;
+  llm_first_ms: number | null;
+  tts_first_ms: number | null;
+  total_ms: number;
+};

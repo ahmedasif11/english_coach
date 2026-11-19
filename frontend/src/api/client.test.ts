@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, getHealth, getProfile, putProfile, wsProtocols } from "@/api/client";
+import {
+  ApiError,
+  createSession,
+  getHealth,
+  getProfile,
+  putProfile,
+  wsProtocols,
+} from "@/api/client";
 import { CoachTokenError, readToken, resetTokenCacheForTests } from "@/api/token";
 
 function setCoachTokenMeta(content: string) {
@@ -184,5 +191,23 @@ describe("api client", () => {
 
   it("wsProtocols shape", () => {
     expect(wsProtocols("tok")).toEqual(["coach.v1", "coach.token.tok"]);
+  });
+
+  it("createSession posts conversation mode", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ id: "sess-1", ws_url: "/ws/session/sess-1" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const session = await createSession();
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/sessions");
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(JSON.stringify({ mode: "conversation" }));
+    expect(session).toEqual({ id: "sess-1", ws_url: "/ws/session/sess-1" });
   });
 });

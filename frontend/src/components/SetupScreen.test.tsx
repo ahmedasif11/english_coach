@@ -47,6 +47,22 @@ describe("SetupScreen", () => {
     vi.mocked(getProfile).mockReset();
   });
 
+  it("shows Start conversation when profile is ready", async () => {
+    vi.mocked(getHealth).mockResolvedValue(healthOk);
+    vi.mocked(getProfile).mockResolvedValue({
+      ...emptyProfile,
+      l1: "Urdu",
+      goals: ["Speak clearly"],
+    });
+
+    render(<SetupScreen />);
+
+    expect(await screen.findByRole("link", { name: "Start conversation" })).toHaveAttribute(
+      "href",
+      "/talk/",
+    );
+  });
+
   it("shows the offline badge, model roles, and a profile link", async () => {
     vi.mocked(getHealth).mockResolvedValue(healthOk);
     vi.mocked(getProfile).mockResolvedValue(emptyProfile);
