@@ -31,6 +31,7 @@ class VadSegmentTracker:
                 self.offset_ms += frame_ms
                 if self._bout_ms >= self.min_segment_ms:
                     self._start_emitted = True
+                    self._hangover_ms = self.hangover_ms
                     return VADEvent(kind="speech_start", offset_ms=self._bout_start_ms)
                 return None
             self._bout_ms += frame_ms

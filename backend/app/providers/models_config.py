@@ -17,7 +17,7 @@ def parse_ollama_model(ref: str) -> str:
 
 @dataclass(frozen=True)
 class VadRoleConfig:
-    hangover_ms: int = 700
+    hangover_ms: int = 2000
     min_segment_ms: int = 400
     threshold: float = 0.5
 
@@ -51,7 +51,7 @@ def load_models_roles(path: Path | None = None) -> ModelsRoleConfig:
     if not conv_primary:
         raise ConfigError("conversation_llm.primary missing in models.yaml")
     vad_cfg = VadRoleConfig(
-        hangover_ms=int(vad.get("hangover_ms") or 700),
+        hangover_ms=int(vad.get("hangover_ms") or 2000),
         min_segment_ms=int(vad.get("min_segment_ms") or 400),
         threshold=float(vad.get("threshold") or 0.5),
     )

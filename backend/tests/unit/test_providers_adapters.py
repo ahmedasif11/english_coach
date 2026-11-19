@@ -31,7 +31,7 @@ def test_models_config_parses_ollama_ref() -> None:
     assert roles.conversation_llm == "qwen3:4b-instruct"
     assert roles.tts_default_voice == "af_sarah"
     assert parse_ollama_model("ollama:qwen3:4b-instruct") == "qwen3:4b-instruct"
-    assert roles.vad.hangover_ms == 700
+    assert roles.vad.hangover_ms == 2000
     assert roles.vad.min_segment_ms == 400
     assert roles.vad.threshold == 0.5
 

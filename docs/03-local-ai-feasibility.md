@@ -42,7 +42,7 @@
 **Decision (P0): dual-pass ASR (ADR-003).** Pass A **leading: Parakeet** (S2 owner filtered surfacing 0.906; false-candidate rate still high — P1 gating). Pass B **wav2vec2-base-960h** CTC after the turn. Filtered A/B divergence candidates (doc 08 §3) feed grammar detection with A-text. S2 owner **conditional pass** (see spike report).
 
 ### 2.3 Voice activity detection / turn-taking
-Silero VAD (MIT `[V]`, ONNX, CPU-trivial) with ~700 ms hangover; push-to-talk fallback. **Headphones required in MVP** (avoids echo self-interruption; barge-in deferred — open-source projects show naive barge-in cuts itself off `[S]`).
+Silero VAD (MIT `[V]`, ONNX, CPU-trivial) with a single 2000 ms `[E]` end-of-speech hangover in `VadSegmentTracker` (sherpa `min_silence_duration` is only a short flag, not a second timer). The previous ~700 ms setting—and passing hangover through sherpa as well—effectively doubled the wait and ended turns during thinking pauses. Push-to-talk fallback. **Headphones required in MVP** (avoids echo self-interruption; barge-in deferred — open-source projects show naive barge-in cuts itself off `[S]`).
 
 ### 2.4 Text-to-speech (coach voice)
 | Candidate | Speed (CPU, `[S]`) | Quality | Licence |
@@ -81,7 +81,7 @@ FSRS (py-fsrs, MIT `[V]`) for vocabulary/phrase items; Beta-Bernoulli with time 
 ## 4. Latency budget — one conversation turn `[E]` (to be measured)
 | Stage | Target | Notes |
 |---|---|---|
-| End-of-speech detection | 0.6–0.8 s | VAD hangover |
+| End-of-speech detection | ~2.0 s `[E]` | VAD hangover (one timer; thinking pauses stay in-turn) |
 | ASR-A final (≈8 s utterance) | 0.5–1.5 s | Moonshine/Parakeet/base; `small.en` 3–5 s ✗ |
 | LLM prefill (new tokens only) | 1–3 s | cache reuse; first-turn pre-warmed |
 | LLM first sentence (≈20 tok @ 8–12 tok/s) | 2–3 s | non-thinking, short replies |

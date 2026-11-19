@@ -20,7 +20,7 @@ sequenceDiagram
   participant L as LLM
   participant T as TTS
   B->>V: PCM16 16k frames (WS)
-  V->>V: Silero VAD (hangover ~700ms) / PTT
+  V->>V: Silero VAD (hangover 2000ms [E], one timer) / PTT
   V->>A: utterance audio
   A-->>V: text + word times + conf
   V->>B: asr.final (caption)

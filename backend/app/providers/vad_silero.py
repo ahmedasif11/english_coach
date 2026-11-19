@@ -14,7 +14,7 @@ from backend.app.providers.vad_segment import VadSegmentTracker
 
 @dataclass(frozen=True)
 class VadConfig:
-    hangover_ms: int = 700
+    hangover_ms: int = 2000
     min_segment_ms: int = 400
     sample_rate: int = 16_000
     threshold: float = 0.5
@@ -68,7 +68,7 @@ class SileroVadProvider:
         silero = sherpa_onnx.SileroVadModelConfig(
             model=str(model_path),
             threshold=self._config.threshold,
-            min_silence_duration=self._config.hangover_ms / 1000.0,
+            min_silence_duration=0.1,
             min_speech_duration=0.25,
         )
         vad_cfg = sherpa_onnx.VadModelConfig(

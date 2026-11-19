@@ -223,6 +223,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-033 | P1 eval harness: `scripts/run_evals` — GEC on `owner_reviewed_v1`, S2 fidelity regression gates | NFR-007, doc 12 | agent (D-10, implementer `composer-2.5`) | T-025 | **done** 2026-11-19 — `evals/harness.py` + `scripts/run_evals`; locked gates pass (GEC precision 0.8795, S2 surfacing 0.875/0.875/0.906 `[M]` 2026-11-11); false-candidate printed only; `--live` is a spike-scorer smoke, not the product grammar path and not a gate; confidence floor still unmeasured; **467** passed + 1 skipped `[M]` |
 | T-035 | Data ownership backend: `GET /export` (JSON + audio zip under data dir `exports/`), `DELETE /data` typed confirm (stop runner, wipe DB + audio, re-migrate), `DELETE /sessions/{id}` (cascade + session observations + audio dir; 409 while active/analyzing); retention sweep | FR-081, AC-7, doc 09 §5, doc 11 §2 | agent (D-10) | T-018, T-019 | **done** 2026-11-13 — `storage/{export,retention}.py`; export zip (tombstoned facts skipped); session delete one transaction (evidence via Learner, analyze job rows, FTS rebuild, audio dir); delete-all = table wipe + VACUUM + fresh runner (not file re-migrate); `audio_retention_days` 90 sweep at startup + after analysis; composer-2.5; review made session delete atomic; 442 passed |
 | T-034 | P1 exit verify: AC-1/2/3/7 measured; owner-audit checklist; `coach-verify` + docs handoff | AC-1…3,7 | agent+owner | T-032, T-033, T-035 | todo |
+| T-036 | Hands-free endpoint: one silence timer, 2000 ms hangover, so a thinking pause does not steal the turn | FR-010, doc 06 §4, doc 08 §2 | agent (D-10, implementer `composer-2.5`) | T-020 | **done** 2026-11-19 — 473 passed, 1 failed (env: `test_real_wav2vec2_worker_smoke`) |
 
 ### Brief — T-013 Backend app skeleton
 ```
@@ -1940,4 +1941,53 @@ Done:        `scripts/run_evals` exits 0 on the locked gates, exits 1 on a
              planted-error or precision miss, and writes evals/reports without
              personal data. Live scoring exists behind --live and is tested
              with a fake LLM only.
+```
+
+### Brief — T-036 Hands-free thinking pause
+
+```
+T-036 Hands-free endpoint: one silence timer, longer hangover
+Status: done
+Goal: A pause while the learner is still composing must not end the hands-free
+      turn. Today a short silence commits the utterance, the loop leaves
+      "listening", and the mic stays closed until the coach finishes (D-04,
+      no barge-in). Owner Talk 2026-11-19: fragments ("So I just", "Yeah, I
+      get so.") became full coach replies.
+Cause: vad.hangover_ms is 700. SileroVadProvider passes that same value to
+       sherpa min_silence_duration AND to VadSegmentTracker. Sherpa's
+       is_speech_detected() stays true until its own silence timer, then the
+       tracker waits another full hangover, so the real wait is about twice
+       the config [E]. The tracker also leaves _hangover_ms at 0 on the
+       speech_start frame, so the next silence frame can end the segment
+       immediately.
+Fix:
+  1. hangover_ms is the only end-of-speech silence. Set it to 2000 in
+     config/models.yaml, VadConfig default, VadRoleConfig default, and the
+     models.yaml fallback in models_config.py. Comment: [E] 2026-11-19 owner
+     session; above fluency long_pause_ms 1000 so a one-second pause stays
+     inside the turn. Do not claim this was measured.
+  2. Sherpa min_silence_duration = 0.1 s (a short flag, not a second timer).
+     min_speech_duration stays 0.25. Tracker hangover stays config.hangover_ms.
+  3. Arm _hangover_ms = hangover_ms on the frame that emits speech_start,
+     before returning, so the first silence frame cannot end the turn.
+  4. Tests: speech_start then silence shorter than hangover does not emit
+     speech_end; silence that covers hangover does; a speech frame in
+     between resets the full hangover. Update the roles assertion that
+     expects hangover_ms == 700. Existing tests that already add an extra
+     speech frame after start must still pass.
+Out of scope: barge-in, AEC, uplink-gate changes, coach prompt changes,
+              PTT behaviour, latency measurements, PROJECT_STATUS.md, HANDOFF.md.
+Docs: docs/03 §2.3 and §4 end-of-speech row, docs/08 §2 mermaid hangover note:
+      one timer, 2000 ms [E]. Say the old ~700 ms figure (and the doubled
+      wait) cut off thinking pauses. DECISIONS.md section C: one
+      ACCEPTED-AGENT bullet dated 2026-11-19, owner may veto. Mark this task
+      done in the P1 table with the pytest count.
+Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"
+        timeout 180 uv run pytest -q -p no:cacheprovider
+        uv run ruff check backend/app/providers/vad_silero.py backend/app/providers/vad_segment.py backend/app/providers/models_config.py
+        pgrep -af pytest empty afterwards.
+        Commit (D-12) after tests pass:
+        fix(voice): keep listening through a thinking pause (T-036)
+        Body: why (one silence timer, 2000 ms [E], no barge-in).
+        Never --no-verify. Explicit paths only. No personal data.
 ```
