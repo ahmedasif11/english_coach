@@ -2,15 +2,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ApiError,
+  createFact,
   createSession,
+  deleteAllData,
+  deleteFact,
+  deleteSession,
   disputeObservation,
+  downloadExport,
   fetchReview,
   fetchTurnAudio,
   getHealth,
   getJob,
   getProfile,
   getReview,
+  listFacts,
   listSessions,
+  patchFact,
   putProfile,
   wsProtocols,
 } from "@/api/client";
@@ -326,5 +333,139 @@ describe("api client", () => {
     const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
     expect(headers.get("X-Coach-Token")).toBe("abc");
     expect(result).toBe(blob);
+  });
+
+  it("listFacts hits profile facts path with token", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ facts: [] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await listFacts();
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile/facts");
+    const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
+    expect(headers.get("X-Coach-Token")).toBe("abc");
+  });
+
+  it("createFact posts key value pinned", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      text: async () =>
+        JSON.stringify({
+          id: 1,
+          key: "city",
+          value: "Lahore",
+          pinned: true,
+          source_turn_id: null,
+          confidence: 1,
+          updated_at: "2025-01-01",
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createFact({ key: "city", value: "Lahore", pinned: true });
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile/facts");
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(JSON.stringify({ key: "city", value: "Lahore", pinned: true }));
+  });
+
+  it("patchFact sends value and pinned", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          id: 2,
+          key: "city",
+          value: "Karachi",
+          pinned: false,
+          source_turn_id: null,
+          confidence: 1,
+          updated_at: "2025-01-02",
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await patchFact(2, { value: "Karachi", pinned: false });
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile/facts/2");
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.method).toBe("PATCH");
+    expect(init.body).toBe(JSON.stringify({ value: "Karachi", pinned: false }));
+  });
+
+  it("deleteFact hits delete path", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      text: async () => "",
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await deleteFact(3);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile/facts/3");
+    expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe("DELETE");
+    expect(result).toBeNull();
+  });
+
+  it("deleteSession hits session delete path", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      text: async () => "",
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await deleteSession(9);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/sessions/9");
+    expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe("DELETE");
+  });
+
+  it("deleteAllData sends confirm DELETE and accepts 204", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      text: async () => "",
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await deleteAllData({ confirm: "DELETE" });
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/data");
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.method).toBe("DELETE");
+    expect(init.body).toBe(JSON.stringify({ confirm: "DELETE" }));
+    expect(result).toBeNull();
+  });
+
+  it("downloadExport sends token header and returns blob without JSON parse", async () => {
+    setCoachTokenMeta("abc");
+    const blob = new Blob(["zip"], { type: "application/zip" });
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        "Content-Disposition": 'attachment; filename="english_coach_export_20250101.zip"',
+      }),
+      blob: async () => blob,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await downloadExport();
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/export");
+    const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
+    expect(headers.get("X-Coach-Token")).toBe("abc");
+    expect(result.blob).toBe(blob);
+    expect(result.filename).toBe("english_coach_export_20250101.zip");
   });
 });

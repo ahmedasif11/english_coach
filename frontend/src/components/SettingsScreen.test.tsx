@@ -1,0 +1,168 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  createFact,
+  deleteAllData,
+  deleteSession,
+  downloadExport,
+  getHealth,
+  listFacts,
+  listSessions,
+} from "@/api/client";
+import type { HealthResponse, ProfileFact, SessionSummary } from "@/api/types";
+import { SettingsScreen } from "@/components/SettingsScreen";
+
+vi.mock("@/api/client", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/api/client")>();
+  return {
+    ...mod,
+    getHealth: vi.fn(),
+    listFacts: vi.fn(),
+    listSessions: vi.fn(),
+    createFact: vi.fn(),
+    patchFact: vi.fn(),
+    deleteFact: vi.fn(),
+    downloadExport: vi.fn(),
+    deleteSession: vi.fn(),
+    deleteAllData: vi.fn(),
+  };
+});
+
+const healthOk: HealthResponse = {
+  status: "ok",
+  offline: true,
+  version: "0.1.0",
+  models: {
+    roles: {
+      tts_coach: { loaded: true, refcount: 1, est_rss_mb: 200, last_used: 1 },
+      asr_a: { loaded: false, refcount: 0, est_rss_mb: 400, last_used: 0 },
+    },
+  },
+  jobs: { queued: 0, running: null },
+};
+
+const sampleFact: ProfileFact = {
+  id: 1,
+  key: "hobby",
+  value: "cricket",
+  pinned: true,
+  source_turn_id: null,
+  confidence: 1,
+  updated_at: "2025-01-01",
+};
+
+const sampleSession: SessionSummary = {
+  id: 42,
+  mode: "conversation",
+  scenario: null,
+  concept_id: null,
+  started_at: "2025-01-01T10:00:00Z",
+  ended_at: null,
+  status: "analyzed",
+};
+
+describe("SettingsScreen", () => {
+  beforeEach(() => {
+    vi.mocked(getHealth).mockResolvedValue(healthOk);
+    vi.mocked(listFacts).mockResolvedValue({ facts: [sampleFact] });
+    vi.mocked(listSessions).mockResolvedValue({ sessions: [sampleSession], limit: 50, offset: 0 });
+    vi.mocked(createFact).mockResolvedValue({
+      id: 2,
+      key: "city",
+      value: "Lahore",
+      pinned: false,
+      source_turn_id: null,
+      confidence: 1,
+      updated_at: "2025-01-02",
+    });
+    vi.mocked(downloadExport).mockResolvedValue({
+      blob: new Blob(["z"], { type: "application/zip" }),
+      filename: "english_coach_export.zip",
+    });
+    vi.mocked(deleteSession).mockResolvedValue(null);
+    vi.mocked(deleteAllData).mockResolvedValue(null);
+    URL.createObjectURL = vi.fn(() => "blob:fake");
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  it("renders facts and read-only voice, retention, and correction copy", async () => {
+    render(<SettingsScreen />);
+    expect(await screen.findByText(/hobby:/)).toBeInTheDocument();
+    expect(screen.getByText(/cricket/)).toBeInTheDocument();
+    expect(screen.getByText(/\(Pinned\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Kokoro default/)).toBeInTheDocument();
+    expect(screen.getByText(/default 90 days/)).toBeInTheDocument();
+    expect(screen.getByText(/Corrections stay off during conversation/)).toBeInTheDocument();
+  });
+
+  it("shows model roles as loaded or not loaded", async () => {
+    render(<SettingsScreen />);
+    expect(await screen.findByText(/tts_coach: loaded/)).toBeInTheDocument();
+    expect(screen.getByText(/asr_a: not loaded/)).toBeInTheDocument();
+  });
+
+  it("add posts key value and pinned", async () => {
+    render(<SettingsScreen />);
+    await screen.findByText(/hobby:/);
+
+    fireEvent.change(screen.getByLabelText("Key"), { target: { value: "city" } });
+    fireEvent.change(screen.getByLabelText("Value"), { target: { value: "Lahore" } });
+    fireEvent.click(screen.getByLabelText(/Pinned/));
+    fireEvent.click(screen.getByRole("button", { name: "Add fact" }));
+
+    await waitFor(() =>
+      expect(createFact).toHaveBeenCalledWith({ key: "city", value: "Lahore", pinned: true }),
+    );
+    expect(await screen.findByText(/city:/)).toBeInTheDocument();
+  });
+
+  it("delete-all stays disabled until DELETE then posts success", async () => {
+    render(<SettingsScreen />);
+    await screen.findByText(/hobby:/);
+
+    const deleteBtn = screen.getByRole("button", { name: "Delete all data" });
+    expect(deleteBtn).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Confirmation"), { target: { value: "DELETE" } });
+    expect(deleteBtn).not.toBeDisabled();
+
+    fireEvent.click(deleteBtn);
+    await waitFor(() =>
+      expect(deleteAllData).toHaveBeenCalledWith({ confirm: "DELETE" }),
+    );
+    expect(await screen.findByText("All personal data deleted")).toBeInTheDocument();
+    expect(screen.getByText("No facts yet.")).toBeInTheDocument();
+    expect(screen.getByText("No sessions yet.")).toBeInTheDocument();
+  });
+
+  it("session confirm delete calls deleteSession", async () => {
+    render(<SettingsScreen />);
+    await screen.findByText(/42:/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+
+    await waitFor(() => expect(deleteSession).toHaveBeenCalledWith(42));
+    expect(screen.queryByText(/42:/)).not.toBeInTheDocument();
+  });
+
+  it("export button triggers downloadExport", async () => {
+    const click = vi.fn();
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      const el = document.createElementNS("http://www.w3.org/1999/xhtml", tag);
+      if (tag === "a") {
+        el.click = click;
+      }
+      return el;
+    });
+
+    render(<SettingsScreen />);
+    await screen.findByText(/hobby:/);
+    fireEvent.click(screen.getByRole("button", { name: "Download my data" }));
+
+    await waitFor(() => expect(downloadExport).toHaveBeenCalled());
+    expect(click).toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake");
+  });
+});

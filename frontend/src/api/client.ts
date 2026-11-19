@@ -1,9 +1,15 @@
 import { readToken } from "@/api/token";
 import type {
+  DeleteAllDataBody,
+  ExportDownload,
   HealthResponse,
   JobView,
   ObservationDisputeBody,
   ObservationDisputeResponse,
+  ProfileFact,
+  ProfileFactCreateBody,
+  ProfileFactListResponse,
+  ProfileFactPatchBody,
   ProfileResponse,
   ProfileUpdate,
   ReviewResponse,
@@ -117,8 +123,28 @@ export function apiPatch<T>(path: string, json: unknown): Promise<T> {
   });
 }
 
-export function apiDelete<T>(path: string): Promise<T> {
-  return request<T>(path, { method: "DELETE" });
+export function apiDelete<T>(path: string, json?: unknown): Promise<T> {
+  const init: RequestInit = { method: "DELETE" };
+  if (json !== undefined) {
+    init.body = JSON.stringify(json);
+  }
+  return request<T>(path, init);
+}
+
+function exportFilenameFromDisposition(header: string | null): string | null {
+  if (!header) {
+    return null;
+  }
+  const quoted = /filename="([^"]+)"/i.exec(header);
+  const bare = /filename=([^\s;]+)/i.exec(header);
+  const name = (quoted?.[1] ?? bare?.[1] ?? "").trim();
+  if (!name) {
+    return null;
+  }
+  if (/^english_coach_export(?:_[^/\\]+)?\.zip$/i.test(name)) {
+    return name;
+  }
+  return null;
 }
 
 export function getHealth(): Promise<HealthResponse> {
@@ -209,4 +235,47 @@ export async function fetchTurnAudio(turnId: number): Promise<Blob> {
 
 export function wsProtocols(token: string): string[] {
   return ["coach.v1", `coach.token.${token}`];
+}
+
+export function listFacts(): Promise<ProfileFactListResponse> {
+  return apiGet<ProfileFactListResponse>("/api/profile/facts");
+}
+
+export function createFact(body: ProfileFactCreateBody): Promise<ProfileFact> {
+  return apiPost<ProfileFact>("/api/profile/facts", body);
+}
+
+export function patchFact(factId: number, body: ProfileFactPatchBody): Promise<ProfileFact> {
+  return apiPatch<ProfileFact>(`/api/profile/facts/${factId}`, body);
+}
+
+export function deleteFact(factId: number): Promise<null> {
+  return apiDelete<null>(`/api/profile/facts/${factId}`);
+}
+
+export async function downloadExport(): Promise<ExportDownload> {
+  const headers = new Headers();
+  headers.set("X-Coach-Token", readToken());
+  let response: Response;
+  try {
+    response = await fetch("/api/export", { method: "GET", headers });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Network request failed", true);
+  }
+  if (!response.ok) {
+    const body = await readJson(response);
+    throw parseApiError(response.status, body);
+  }
+  const blob = await response.blob();
+  const parsed = exportFilenameFromDisposition(response.headers.get("Content-Disposition"));
+  const filename = parsed ?? "english_coach_export.zip";
+  return { blob, filename };
+}
+
+export function deleteSession(sessionId: number): Promise<null> {
+  return apiDelete<null>(`/api/sessions/${sessionId}`);
+}
+
+export function deleteAllData(body: DeleteAllDataBody): Promise<null> {
+  return apiDelete<null>("/api/data", body);
 }

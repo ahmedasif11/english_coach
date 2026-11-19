@@ -100,6 +100,8 @@ export function SetupScreen() {
 
       <p>
         <a href="/history/">History</a>
+        {" · "}
+        <a href="/settings/">Settings</a>
       </p>
 
       <section aria-labelledby="next-heading">

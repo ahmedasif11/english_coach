@@ -141,3 +141,37 @@ export type MetricsFrame = {
   tts_first_ms: number | null;
   total_ms: number;
 };
+
+export type ProfileFact = {
+  id: number;
+  key: string;
+  value: string;
+  pinned: boolean;
+  source_turn_id: number | null;
+  confidence: number;
+  updated_at: string;
+};
+
+export type ProfileFactListResponse = {
+  facts: ProfileFact[];
+};
+
+export type ProfileFactCreateBody = {
+  key: string;
+  value: string;
+  pinned: boolean;
+};
+
+export type ProfileFactPatchBody = {
+  value: string;
+  pinned: boolean;
+};
+
+export type DeleteAllDataBody = {
+  confirm: "DELETE";
+};
+
+export type ExportDownload = {
+  blob: Blob;
+  filename: string;
+};
