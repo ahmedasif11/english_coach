@@ -16,7 +16,7 @@ alwaysApply: true
 - Runtime must be **free, local, offline**: no paid APIs, no cloud AI, no network calls except loopback (Ollama/app). No telemetry.
 - Personal data (audio, DB, transcripts) lives in `~/.local/share/english_coach/`, never in the repo or in chat.
 - No application code before the phase is approved in `ROADMAP.md`/`TASKS.md` and a task brief exists.
-- **D-10 model gate:** implementation (code, tests, scripts, config) only by a **Cursor model** (Composer family, e.g. `composer-2.5`). If you are not one, stop coding: ask the owner to switch model, or delegate to a `Task` subagent with an explicit `composer-*` model. Docs/design/research/review are unrestricted.
+- **D-10 model gate:** implementation (code, tests, scripts, config) only by a **Cursor model** (Composer family, e.g. `composer-2.5`). If this session already is one, **write the code here** — do not start a Task subagent with `composer-*`. If you are not one, stop coding: ask the owner to switch model, or delegate to a `Task` subagent with an explicit `composer-*` model. Docs/design/research/review are unrestricted.
 
 ## Source of truth (never contradict; conflict ⇒ stop, ask owner, log)
 `DECISIONS.md` > `docs/01,04,05` (product truth) > `docs/07–10` (design) > `ROADMAP/TASKS/PROJECT_STATUS`.
