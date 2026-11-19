@@ -6,10 +6,10 @@
 Offline, free, voice-first English coach. **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, SQLite, FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**P0 done (D-13).** **T-013…T-028 + T-035 done.** Backend loop closed on fakes. **T-028:** `/talk/` starts a conversation, streams PCM16, shows captions and state, plays coach audio, and ends into an analysis-progress line. 42 Vitest `[M]`. **Nothing has run on real Ollama or a real mic yet.**
+**P0 done (D-13).** **T-013…T-029 + T-035 done.** Backend loop closed on fakes. **T-029:** `/history/` lists sessions; `/review/?session=<id>&job=<id>` renders `review.v1`, plays own audio, and posts a dispute. Practise stays disabled. 57 Vitest `[M]`. **Nothing has run on real Ollama or a real mic yet.**
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table **T-029** (no brief yet — write it) → 4. doc 06 §3 screen 5, doc 10 §5 review/dispute routes.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table **T-030** (no brief yet — write it) → 4. doc 06 §3 screen 8, doc 10 §5 export/delete routes.
 
 ## Decisions that matter now
 - **D-10 (owner 2026-11-19):** a chat that is already a Cursor model implements in that chat. Do not start a `composer-*` Task subagent. Delegate only when the session is not a Cursor model.
@@ -23,8 +23,9 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 - Tests: `frontend/src/test-setup.ts` calls Testing Library `cleanup()` (Vitest does not).
 - `.gitignore` `audio/` ignores any directory with that name. `frontend/src/audio/` is un-ignored. Do not commit wav/opus.
 - Talk uplink stays closed until playback queue is empty and server state is `listening`. Worklet must connect through a silent gain or Chromium will not capture. Silero not fetched yet.
-- A permanently failed job leaves the session `analyzing`; the UI must read `/jobs/{id}` (T-029).
+- Review is a static page: `/review/?session=<id>&job=<id>`. A failed analyze job leaves the session `analyzing`; the UI stops only when `job` is in the URL and `GET /jobs/{id}` is `failed` or `cancelled`.
+- Learner audio must be fetched with `X-Coach-Token` and played from an object URL. A play failure uses `window.alert`.
 
 ## Immediate next steps
-1. **T-029** Review + History + dispute flow. Write the brief, then implement with a Cursor model (`composer-2.5`) if this chat is not one.
+1. **T-030** Settings/Data: voices, retention, export, delete. Write the brief, then implement with a Cursor model (`composer-2.5`) if this chat is not one.
 2. **Owner smoke (recommended):** one real session with Ollama + Kokoro → first real findings, Review, and AC-1 p50. Open `http://127.0.0.1:8765/talk/` after the backend is up.

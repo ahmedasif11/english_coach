@@ -115,7 +115,11 @@ Errors: `{ "error": {"code": "MODEL_UNAVAILABLE", "message": "...", "retryable":
 
 **As built (T-026, 2026-11-13):** FastAPI serves the Next.js export from `frontend_dir` (default `frontend/out`) on every GET path outside `/api` and `/ws` (`api/static_ui.py`, registered last). Same Host check as `/api` → 403. `.html` responses replace every `__COACH_TOKEN__` (meta tag + RSC inline payload) with the escaped per-launch token, `Cache-Control: no-store`, nosniff / no-referrer / `X-Frame-Options: DENY`; `/_next/static/*` immutable, other assets no-cache; traversal → 404; build missing → 503 page without token. UI client (`frontend/src/api/`): same-origin `/api/...`, `X-Coach-Token` on all but `GET /health`, error envelope → `ApiError{status,code,message,retryable}` (`HTTP_<n>`, `NETWORK` fallbacks), `wsProtocols(token)`; token read once from the meta tag and cached (RSC `.txt` payloads keep the placeholder). No CSP yet.
 
-**As built (T-027, 2026-11-19):** `/` is Setup/Health: offline badge from `health.offline`, model roles from `health.models.roles` (`loaded` vs registered), job queue line, mic test (getUserMedia + 3 s MediaRecorder playback; headphones notice). `/onboarding/` PUTs `l1`, `goals` (required) and optional accent, self level, minutes/day, interests via `putProfile`. Intro conversation is still T-028.
+**As built (T-027, 2026-11-19):** `/` is Setup/Health: offline badge from `health.offline`, model roles from `health.models.roles` (`loaded` vs registered), job queue line, mic test (getUserMedia + 3 s MediaRecorder playback; headphones notice). `/onboarding/` PUTs `l1`, `goals` (required) and optional accent, self level, minutes/day, interests via `putProfile`.
+
+**As built (T-028, 2026-11-19):** `/talk/` starts `POST /sessions` mode `conversation`, streams 16 kHz PCM16, plays tagged TTS, and shows analysis progress. See doc 06 §3 screen 4.
+
+**As built (T-029, 2026-11-19):** `/history/` lists sessions. `/review/?session=<id>&job=<id>` loads `GET /sessions/{id}/review` (polls while `REVIEW_NOT_READY`) and `GET /jobs/{id}` when `job` is present (`failed`/`cancelled` stops the poll). Dispute is `POST /observations/{id}/dispute`. Learner audio is `GET /audio/{turn_id}` with the token header, then an object URL. No new API.
 
 ## 6. WebSocket `/ws/session/{id}` (JSON text frames + binary audio)
 **Client → server**
