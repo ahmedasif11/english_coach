@@ -12,7 +12,7 @@
 | **Simulated learner** | Synthetic learners with known error profiles run 30 simulated days through observe→mastery→plan→practice | pytest | Planner targets the true weaknesses within 5 days; **never Mastered prematurely**; regression detected |
 | E2E | Browser flow with fake mic audio (Chromium `--use-file-for-fake-audio-capture`) | Playwright | Conversation → Review → Practice smoke passes |
 | Performance | per-stage latency, RAM, analysis time | `scripts/bench_*` writing JSON | NFR-004/005/006 thresholds; regressions >15% flagged |
-| Offline | run full E2E in a network namespace / `docker --network none` | script | Zero outbound attempts (NFR-001) |
+| Offline | In-process socket guard while the app lifespan is up (T-032, `backend/tests/integration/`). Full E2E in a network namespace / `docker --network none` is still not built. | pytest; script later | Zero outbound attempts (NFR-001) |
 | Security | Host/Origin/token tests; dependency audit; permission checks | pytest, pip-audit, npm audit | doc 11 checklist |
 | Content QA | every concept card/exercise validated | `scripts/validate_content` | Schema valid; examples pass GEC checks; owner-reviewed flag |
 | Human audit | Owner rates 20 random flags/week (valid / not / ASR error) | in-app dispute stats | NFR-007 trend; feeds threshold tuning |

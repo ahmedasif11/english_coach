@@ -25,7 +25,7 @@
 Runtime app = fully local. **Development uses Cursor (cloud models)** for authoring code/content — a separate concern from the offline runtime. To protect privacy: only synthetic or consented samples in evals committed to git; real recordings stay in the data dir (ignored). Decision D-07 asks the owner to confirm this boundary.
 
 ## 4. Secure-by-default checklist (verify in P1 and each release)
-- [ ] Server bound to loopback; fails to start if configured otherwise without explicit flag.
+- [x] Server bound to loopback; fails to start if configured otherwise without explicit flag. *(T-032 `[M]`: non-loopback YAML raises `ConfigError`; `run()` passes a loopback host to uvicorn. No LAN bypass flag exists.)*
 - [ ] WS/REST reject bad `Host`/`Origin`; token required.
 - [ ] Network-namespace test passes (no egress) with all features exercised.
 - [ ] No `pickle`/`torch.load` on untrusted data; model SHA-256 verified at load.

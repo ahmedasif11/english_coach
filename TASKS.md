@@ -219,7 +219,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10, implementer `composer-2.5`) | T-028, T-025 | **done** 2026-11-19 — `/history/` + `/review/?session=` (`bb20295`); 57 Vitest `[M]`; Practice button disabled; real audio and AC-3 persistence not measured in the browser |
 | T-030 | UI Settings/Data: facts, export/delete; voice, retention, correction shown as fixed | FR-045, FR-081, FR-082 | agent (D-10, implementer `composer-2.5`) | T-029, T-035 | **done** 2026-11-19 — `/settings/` (`efcf0af`); 71 Vitest `[M]`; voice, retention, and correction are read-only (no API); real download not measured in the browser |
 | T-031 | `scripts/run` one-command start; wire `scripts/bootstrap`; README run path | NFR-011 | agent (D-10, implementer `composer-2.5`) | T-030 | **done** 2026-11-19 — `a3edd9b`; `bash -n` ok; `--nope` exit 2; `--check` exit 1 because Ollama was down (UI build present); full bootstrap not re-run |
-| T-032 | Integration tests: offline socket guard, loopback-only, no repo personal data in tests | NFR-001, doc 11 §4 | agent (D-10) | T-031 | todo |
+| T-032 | Integration tests: offline socket guard, loopback-only, no repo personal data in tests | NFR-001, doc 11 §4 | agent (D-10) | T-031 | **done** 2026-11-19 — `backend/tests/integration/`; lifespan blocks non-loopback connect, `0.0.0.0` YAML raises, `run()` bind host is loopback, `git ls-files` has no personal/model artifacts; composer-2.5; **457** passed + 1 skipped `[M]` |
 | T-033 | P1 eval harness: `scripts/run_evals` — GEC on `owner_reviewed_v1`, S2 fidelity regression gates | NFR-007, doc 12 | agent (D-10) | T-025 | todo |
 | T-035 | Data ownership backend: `GET /export` (JSON + audio zip under data dir `exports/`), `DELETE /data` typed confirm (stop runner, wipe DB + audio, re-migrate), `DELETE /sessions/{id}` (cascade + session observations + audio dir; 409 while active/analyzing); retention sweep | FR-081, AC-7, doc 09 §5, doc 11 §2 | agent (D-10) | T-018, T-019 | **done** 2026-11-13 — `storage/{export,retention}.py`; export zip (tombstoned facts skipped); session delete one transaction (evidence via Learner, analyze job rows, FTS rebuild, audio dir); delete-all = table wipe + VACUUM + fresh runner (not file re-migrate); `audio_retention_days` 90 sweep at startup + after analysis; composer-2.5; review made session delete atomic; 442 passed |
 | T-034 | P1 exit verify: AC-1/2/3/7 measured; owner-audit checklist; `coach-verify` + docs handoff | AC-1…3,7 | agent+owner | T-032, T-033, T-035 | todo |
@@ -1779,4 +1779,78 @@ Done:        `./scripts/bootstrap` then `./scripts/run` is the documented path.
              and it does not download anything.
 ```
 
-*(Briefs for T-018–021, T-024, T-032–033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*
+### Brief — T-032 Offline integration tests
+```
+T-032 Offline integration tests
+What:        Prove the running app blocks non-loopback sockets, refuses a
+             non-loopback bind, and that the repo and the test suite hold no
+             personal data. Tests only. No production behaviour change.
+Requirements: NFR-001, NFR-003 (doc 11 §4 items: loopback bind, egress guard,
+             no wav/sqlite in the repo). Doc 12 §1 Offline row is the namespace
+             E2E; this task is the in-process guard, not docker.
+             Decisions/ADRs: D-01, D-07, D-10, ADR-015
+Docs to read: doc 11 §4 only; doc 12 §1 Offline + Security rows; 
+             backend/app/core/offline.py; backend/app/core/config.py host
+             validator + load_settings; backend/app/main.py lifespan (guard
+             install/uninstall) and run(); backend/tests/conftest.py;
+             backend/tests/unit/test_offline.py and test_main.py (do not
+             duplicate those unit cases; call them from the app lifespan).
+Workflow:    coach-implement by composer-2.5 (this session is not a Cursor
+             model). Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS
+             or docs. Parent reviews, then coach-verify and coach-docs-handoff.
+Files:       backend/tests/integration/test_offline_runtime.py (new);
+             backend/tests/integration/test_repo_privacy.py (new).
+             No __init__.py required. Do not edit production code, pyproject,
+             config, frontend, or scripts. If a test cannot pass without a
+             production change, stop and report; do not patch.
+Out of scope: docker / network namespaces; SHA-256 at load; pickle audit;
+             pip-audit / npm audit; Playwright; real Ollama; real mic;
+             starting scripts/run; an allow-LAN flag; changing the guard.
+Behaviour:
+  test_offline_runtime.py
+  - Build the app with load_settings().model_copy so data_dir is tmp_path and
+    offline_guard stays True (the default). Use
+    TestClient(app, base_url="http://127.0.0.1:8765") inside `with` so the
+    lifespan installs the guard. No models, no sleeps > 0.05 s.
+  - While the client is open: socket.connect and socket.create_connection to
+    203.0.113.1 port 80 raise OfflineViolation; a real connect to 127.0.0.1
+    on an ephemeral listening socket succeeds; GET /api/health returns 200
+    with offline true. Import OfflineViolation from backend.app.core.errors.
+  - After the client closes, offline_guard_active() is False.
+  - A temp YAML copy of config/app.yaml with host: 0.0.0.0 (and data_dir set
+    to tmp_path) makes load_settings raise ConfigError whose message mentions
+    loopback. Do not add a bypass flag. Do not bind that host.
+  - Patch uvicorn.run, call backend.app.main.run() against the real
+    config/app.yaml (ENGLISH_COACH_DATA_DIR already points at tmp via
+    conftest). Assert the host argument is a loopback address
+    (127.0.0.0/8, ::1, or localhost) and the factory is create_app. The
+    server must not actually start.
+  test_repo_privacy.py
+  - `git ls-files -z` from the repo root. Fail if any tracked path ends with
+    .wav .flac .opus .mp3 .m4a .ogg .webm .sqlite .sqlite-wal .sqlite-shm
+    .gguf .onnx .pt .pth .ckpt .safetensors, or contains a `data/` or
+    `audio/` path segment, except paths under `frontend/src/audio/`.
+  - With the app built the same way as above, app.state.settings.data_dir
+    (or the resolved settings data_dir before create_app, whichever the
+    factory stores) must resolve under tmp_path and must not be
+    ~/.local/share/english_coach. Do not open or write that real directory.
+    The session autouse guard in conftest already fails the suite if tests
+    mutate it; do not weaken it.
+Validity:    pytest uses the conftest temp data dir. No network except the
+             loopback socket pair inside the test. No owner audio, DB, or
+             transcripts. Tests stay unmarked (they are not `live`).
+Verify:      `timeout 180 uv run pytest -q -p no:cacheprovider` then
+             `pgrep -af pytest` empty. `uv run ruff check backend/tests/integration`.
+             Commit only the two new test files:
+             `test(backend): offline integration guards (T-032)`.
+             Never --no-verify. If the hook fails, fix and make a new commit.
+Depends on:  T-031
+Risks:       connect() to a non-loopback address must be rejected by the
+             guard before a real SYN. After uninstall, do not wait on a
+             remote connect; only assert the guard flag is clear.
+Done:        Lifespan installs and removes the egress guard; non-loopback
+             config cannot load; run() is asked to bind loopback only;
+             git tracks no personal-data or model-weight paths.
+```
+
+*(Briefs for T-018–021, T-024, T-033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*
