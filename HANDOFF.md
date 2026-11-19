@@ -6,7 +6,7 @@
 Offline, free, voice-first English coach. **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, SQLite, FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**P0 done (D-13).** **T-013…T-028 + T-035 done.** Backend loop closed on fakes. **T-028:** `/talk/` starts a conversation, streams PCM16, shows captions and state, plays coach audio, and ends into an analysis-progress line. 41 Vitest `[M]`. **Nothing has run on real Ollama or a real mic yet.**
+**P0 done (D-13).** **T-013…T-028 + T-035 done.** Backend loop closed on fakes. **T-028:** `/talk/` starts a conversation, streams PCM16, shows captions and state, plays coach audio, and ends into an analysis-progress line. 42 Vitest `[M]`. **Nothing has run on real Ollama or a real mic yet.**
 
 ## Read order
 1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table **T-029** (no brief yet — write it) → 4. doc 06 §3 screen 5, doc 10 §5 review/dispute routes.
