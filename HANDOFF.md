@@ -6,7 +6,7 @@
 Offline, free, voice-first English coach. **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, SQLite, FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**P0 done (D-13).** **T-013…T-033 + T-035 done.** Backend loop closed on fakes. UI through Settings. **T-033:** `scripts/run_evals` checks locked reports only — GEC confirmed-edit precision 0.8795 and S2 surfacing 0.875/0.875/0.906 `[M]` 2026-11-11. False-candidate rate is printed, not gated. **467** passed + 1 skipped `[M]`. A network-namespace E2E is still not built. **Nothing has run on real Ollama or a real mic yet.**
+**P0 done (D-13).** **T-013…T-033 + T-035 + T-036 done.** Backend loop closed on fakes. UI through Settings. **T-036** (`ec4f913`): one hands-free silence timer, **2000 ms** `[E]`. **T-033:** `scripts/run_evals` checks locked reports only — GEC confirmed-edit precision 0.8795 and S2 surfacing 0.875/0.875/0.906 `[M]` 2026-11-11. False-candidate rate is printed, not gated. Implementer suite 2026-11-19: **473** passed, **1** failed (`test_real_wav2vec2_worker_smoke`, pytest temp model path) `[M]`. A network-namespace E2E is still not built. Owner used Talk on 2026-11-19 (real mic): a pause ended the turn. That is not an AC-1 measurement.
 
 ## Read order
 1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table **T-034** → 4. doc 04 §4 (AC-1, AC-2, AC-3, AC-7), doc 12 §3.
@@ -17,6 +17,7 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 - **T-030:** no API to change Kokoro voice or `audio_retention_days`. A later task needs a design before those become controls.
 - **T-032:** in-process guard only. Doc 12's `docker --network none` run is still open.
 - **T-033:** gates replay locked spike JSON. `--live` uses the S3 spike scorer, not `analysis/grammar.py`. Confidence floor 0.40 `[E]` is still unmeasured (no word confidences in the S2 report; owner wavs stay out of git).
+- **T-036 (owner may veto):** hands-free end-of-speech is 2000 ms `[E]` on the segment tracker only. Sherpa `min_silence_duration` is 0.1 s. No barge-in.
 - **D-13:** filter false divergence before surfacing; no pronunciation stage 9 in P1.
 - **ADR-013 / ADR-005:** shared `num_ctx`; live models in-process, only ASR-B in a subprocess.
 
@@ -27,10 +28,10 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 - Frontend: `cd frontend && pnpm install && pnpm build`. Token placeholder appears twice in each HTML file; `readToken()` caches the first good value.
 - Tests: `frontend/src/test-setup.ts` calls Testing Library `cleanup()` (Vitest does not). Conftest fails the suite if `~/.local/share/english_coach/` changes.
 - `.gitignore` `audio/` ignores any directory with that name. `frontend/src/audio/` is un-ignored. Do not commit wav/opus.
-- Talk uplink stays closed until playback queue is empty and server state is `listening`. Worklet must connect through a silent gain or Chromium will not capture.
+- Talk uplink stays closed until playback queue is empty and server state is `listening`. A hands-free pause of about 2 s ends the turn; while the coach speaks you cannot talk over it (D-04). Hold to talk if you need a longer pause. Restart `./scripts/run` after T-036 or the old timer is still in memory. Worklet must connect through a silent gain or Chromium will not capture.
 - Review is a static page: `/review/?session=<id>&job=<id>`. A failed analyze job leaves the session `analyzing` unless `job` is in the URL.
 - Learner audio and the export zip must be fetched with `X-Coach-Token`. Delete-all stays disabled until the field is exactly `DELETE`.
 
 ## Immediate next steps
-1. **Owner smoke (blocks T-034):** one real session with Ollama + Kokoro. `./scripts/run`, then `http://127.0.0.1:8765/talk/`. That is the first real findings, Review, analysis time, and AC-1 p50.
+1. **Restart, then retry Talk:** `./scripts/run`, then `http://127.0.0.1:8765/talk/`. Pause mid-sentence for under two seconds and finish the thought. A longer pause still hands the floor to the coach. AC-1 p50 is still unmeasured.
 2. **T-034** after that session: AC-1/2/3/7 checklist. Do not invent those measurements.
