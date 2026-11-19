@@ -20,6 +20,8 @@
 ## 2. Gold sets (see doc 08 §9)
 Sources: owner-recorded planted-error sentences (consented, stays local), public learner corpora for GEC dev (licence checked, not committed if restricted), synthetic dialogues. Each set: README (provenance, licence), JSONL schema, versioned. **Do not tune on the test split.**
 
+**As built (T-033, 2026-11-19):** `scripts/run_evals` (`python -m evals.harness`) reads the locked S3 and S2 JSON files and writes `evals/reports/p1-eval-*.md`. Gates: confirmed-edit precision ≥ 0.85 (locked **0.8795** `[M]` 2026-11-11, published as 0.880) and filtered planted-error surfacing ≥ 0.70 on each ASR-A engine (0.875 / 0.875 / 0.906 `[M]`). False-candidate rate is printed and not gated (D-13). Default run does not call a model and does not re-decode owner audio. `--live` is a ≤5-row spike-scorer smoke, not a gate. The ASR confidence floor 0.40 `[E]` is still unmeasured.
+
 ## 3. Definition of Done (any task)
 1. Linked to requirement IDs; acceptance criteria demonstrably met.
 2. Tests added/updated and passing; evals rerun if prompts/models/thresholds changed.

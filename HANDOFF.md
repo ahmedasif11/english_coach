@@ -6,16 +6,17 @@
 Offline, free, voice-first English coach. **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, SQLite, FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**P0 done (D-13).** **T-013…T-032 + T-035 done.** Backend loop closed on fakes. UI through Settings. **T-032:** `backend/tests/integration/` — lifespan blocks non-loopback sockets, a `0.0.0.0` host refuses to load, `run()` is asked to bind loopback, and `git ls-files` has no personal-data or model-weight paths. **457** passed + 1 skipped `[M]`. A network-namespace E2E is still not built. **Nothing has run on real Ollama or a real mic yet.**
+**P0 done (D-13).** **T-013…T-033 + T-035 done.** Backend loop closed on fakes. UI through Settings. **T-033:** `scripts/run_evals` checks locked reports only — GEC confirmed-edit precision 0.8795 and S2 surfacing 0.875/0.875/0.906 `[M]` 2026-11-11. False-candidate rate is printed, not gated. **467** passed + 1 skipped `[M]`. A network-namespace E2E is still not built. **Nothing has run on real Ollama or a real mic yet.**
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table **T-033** (no brief yet — write it) → 4. doc 12 §1–2, doc 08 §9, `evals/` if present.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table **T-034** → 4. doc 04 §4 (AC-1, AC-2, AC-3, AC-7), doc 12 §3.
 
 ## Decisions that matter now
 - **D-10 (owner 2026-11-19):** a chat that is already a Cursor model implements in that chat. Do not start a `composer-*` Task subagent. Delegate only when the session is not a Cursor model.
 - **T-031:** model SHA-256 is still not in `config/models.yaml`. Do not invent hashes.
 - **T-030:** no API to change Kokoro voice or `audio_retention_days`. A later task needs a design before those become controls.
 - **T-032:** in-process guard only. Doc 12's `docker --network none` run is still open.
+- **T-033:** gates replay locked spike JSON. `--live` uses the S3 spike scorer, not `analysis/grammar.py`. Confidence floor 0.40 `[E]` is still unmeasured (no word confidences in the S2 report; owner wavs stay out of git).
 - **D-13:** filter false divergence before surfacing; no pronunciation stage 9 in P1.
 - **ADR-013 / ADR-005:** shared `num_ctx`; live models in-process, only ASR-B in a subprocess.
 
@@ -30,5 +31,5 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 - Learner audio and the export zip must be fetched with `X-Coach-Token`. Delete-all stays disabled until the field is exactly `DELETE`.
 
 ## Immediate next steps
-1. **T-033** eval harness: write the brief, then implement with a Cursor model (`composer-2.5`) if this chat is not one.
-2. **Owner smoke (recommended):** one real session with Ollama + Kokoro. `./scripts/run`, then `http://127.0.0.1:8765/talk/`.
+1. **Owner smoke (blocks T-034):** one real session with Ollama + Kokoro. `./scripts/run`, then `http://127.0.0.1:8765/talk/`. That is the first real findings, Review, analysis time, and AC-1 p50.
+2. **T-034** after that session: AC-1/2/3/7 checklist. Do not invent those measurements.
