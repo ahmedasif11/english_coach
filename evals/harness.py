@@ -37,6 +37,13 @@ def utc_report_stamp() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H-%M-%S.%f") + "+00-00"
 
 
+def _display_path(path: Path) -> str:
+    resolved = path.resolve()
+    if resolved.is_relative_to(REPO_ROOT):
+        return str(resolved.relative_to(REPO_ROOT))
+    return str(resolved)
+
+
 def _read_json(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise HarnessInputError(f"required report missing: {path}")
@@ -358,15 +365,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     md_path, json_path = write_offline_reports(args.reports_dir.resolve(), payload)
-    print(f"wrote {md_path.relative_to(REPO_ROOT)}")
-    print(f"wrote {json_path.relative_to(REPO_ROOT)}")
+    print(f"wrote {_display_path(md_path)}")
+    print(f"wrote {_display_path(json_path)}")
 
     if args.live:
         if not ollama_reachable():
             print("error: Ollama not reachable at 127.0.0.1:11434", file=sys.stderr)
             return 2
         live_path = run_live_gec_smoke(limit=args.limit, reports_dir=args.reports_dir.resolve())
-        print(f"wrote {live_path.relative_to(REPO_ROOT)} (smoke, not a gate)")
+        print(f"wrote {_display_path(live_path)} (smoke, not a gate)")
 
     return int(payload["exit_code"])
 

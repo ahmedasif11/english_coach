@@ -143,7 +143,7 @@ def test_reports_contain_no_gold_sentences(tmp_path: Path) -> None:
     assert md_text.count("\n") <= 40
 
 
-def test_default_offline_does_not_open_socket() -> None:
+def test_default_offline_does_not_open_socket(tmp_path: Path) -> None:
     def guard_connect(self, address):  # type: ignore[no-untyped-def]
         raise AssertionError(f"unexpected socket connect to {address}")
 
@@ -152,8 +152,7 @@ def test_default_offline_does_not_open_socket() -> None:
     if not s3.is_file() or not s2.is_file():
         pytest.skip("locked spike reports not present")
 
-    reports_dir = s3.parents[2] / "evals" / "reports-socket-test"
-    reports_dir.mkdir(parents=True, exist_ok=True)
+    reports_dir = tmp_path / "reports"
 
     with patch.object(socket.socket, "connect", guard_connect):
         code = main(
