@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createSession, wsProtocols } from "@/api/client";
 import { readToken } from "@/api/token";
 import type { MetricsFrame, VoiceState } from "@/api/types";
-import { float32ToPcm16Frames, isUplinkGateOpen } from "@/audio/pcm";
+import { float32ToPcm16Frames, isUplinkGateOpen, resetPcmCarry } from "@/audio/pcm";
 
 const TEXT_MAX = 4000;
 const WORKLET_URL = "/pcm-capture-worklet.js";
@@ -25,6 +25,8 @@ function sessionWsUrl(wsPath: string): string {
   return `${proto}//${window.location.host}${wsPath}`;
 }
 
+const END_CLOSE_CODES = new Set([4409, 4404, 1013, 1011]);
+
 function closeMessage(code: number): string {
   switch (code) {
     case 4409:
@@ -38,6 +40,16 @@ function closeMessage(code: number): string {
     default:
       return `closed (${code})`;
   }
+}
+
+function closeErrorForCode(code: number, userEnded: boolean): string | null {
+  if (code === 1000) {
+    return null;
+  }
+  if (userEnded) {
+    return END_CLOSE_CODES.has(code) ? closeMessage(code) : null;
+  }
+  return closeMessage(code);
 }
 
 function formatMs(value: number | null): string {
@@ -62,8 +74,10 @@ export function TalkScreen() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
+  const micCtxRef = useRef<AudioContext | null>(null);
+  const playbackCtxRef = useRef<AudioContext | null>(null);
   const workletRef = useRef<AudioWorkletNode | null>(null);
+  const micGainRef = useRef<GainNode | null>(null);
   const playbackQueueRef = useRef<ArrayBuffer[]>([]);
   const playbackPlayingRef = useRef(false);
   const pendingAudioTagRef = useRef<{ turn: number; sr: number } | null>(null);
@@ -74,6 +88,14 @@ export function TalkScreen() {
   const handsFreeRef = useRef(true);
   const pttPressedRef = useRef(false);
   const endingRef = useRef(false);
+  const socketErrorShownRef = useRef(false);
+
+  const stopMicTracks = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => {
+      t.stop();
+    });
+    streamRef.current = null;
+  }, []);
 
   const syncPlaybackHold = useCallback(() => {
     const hold = playbackQueueRef.current.length + (playbackPlayingRef.current ? 1 : 0);
@@ -82,19 +104,35 @@ export function TalkScreen() {
 
   const latestCaption = captions.length > 0 ? captions[captions.length - 1]!.text : "";
 
-  const stopCapture = useCallback(() => {
+  const stopMicCapture = useCallback(() => {
     workletRef.current?.disconnect();
     workletRef.current = null;
-    streamRef.current?.getTracks().forEach((t) => {
-      t.stop();
-    });
-    streamRef.current = null;
-    const ctx = audioCtxRef.current;
-    audioCtxRef.current = null;
+    micGainRef.current?.disconnect();
+    micGainRef.current = null;
+    stopMicTracks();
+    const ctx = micCtxRef.current;
+    micCtxRef.current = null;
     if (ctx && ctx.state !== "closed") {
       void ctx.close();
     }
-  }, []);
+  }, [stopMicTracks]);
+
+  const stopPlayback = useCallback(() => {
+    playbackQueueRef.current = [];
+    playbackPlayingRef.current = false;
+    pendingAudioTagRef.current = null;
+    syncPlaybackHold();
+    const ctx = playbackCtxRef.current;
+    playbackCtxRef.current = null;
+    if (ctx && ctx.state !== "closed") {
+      void ctx.close();
+    }
+  }, [syncPlaybackHold]);
+
+  const stopAllAudio = useCallback(() => {
+    stopMicCapture();
+    stopPlayback();
+  }, [stopMicCapture, stopPlayback]);
 
   const playNextChunk = useCallback(async () => {
     if (playbackPlayingRef.current) {
@@ -119,10 +157,10 @@ export function TalkScreen() {
     if (!Ctor) {
       return;
     }
-    let ctx = audioCtxRef.current;
+    let ctx = playbackCtxRef.current;
     if (!ctx || ctx.state === "closed") {
       ctx = new Ctor();
-      audioCtxRef.current = ctx;
+      playbackCtxRef.current = ctx;
     }
     playbackPlayingRef.current = true;
     syncPlaybackHold();
@@ -197,7 +235,9 @@ export function TalkScreen() {
       if (t === "error") {
         const code = String(parsed.code ?? "ERROR");
         const message = String(parsed.message ?? "Error");
-        setSocketError(`${code}: ${message}`);
+        const text = `${code}: ${message}`;
+        socketErrorShownRef.current = true;
+        setSocketError(text);
         if (code === "TTS_FAILED") {
           const turn = pendingAudioTagRef.current?.turn;
           if (turn !== undefined) {
@@ -269,26 +309,35 @@ export function TalkScreen() {
       streamRef.current = stream;
       const Ctor = audioContextCtor();
       if (!Ctor) {
+        stopMicTracks();
         setMicError("AudioContext unavailable.");
         return;
       }
       const ctx = new Ctor();
-      audioCtxRef.current = ctx;
+      micCtxRef.current = ctx;
       try {
         await ctx.audioWorklet.addModule(WORKLET_URL);
       } catch {
+        stopMicTracks();
+        micCtxRef.current = null;
+        void ctx.close();
         setMicError("Could not load audio worklet.");
         return;
       }
       const source = ctx.createMediaStreamSource(stream);
       const worklet = new AudioWorkletNode(ctx, "pcm-capture-processor");
+      const silent = ctx.createGain();
+      silent.gain.value = 0;
       worklet.port.onmessage = (event: MessageEvent<Float32Array>) => {
         maybeSendFrames(ws, event.data, ctx.sampleRate);
       };
       source.connect(worklet);
+      worklet.connect(silent);
+      silent.connect(ctx.destination);
       workletRef.current = worklet;
+      micGainRef.current = silent;
     },
-    [maybeSendFrames],
+    [maybeSendFrames, stopMicTracks],
   );
 
   const closeSocket = useCallback(() => {
@@ -302,12 +351,14 @@ export function TalkScreen() {
   useEffect(() => {
     return () => {
       closeSocket();
-      stopCapture();
+      stopAllAudio();
     };
-  }, [closeSocket, stopCapture]);
+  }, [closeSocket, stopAllAudio]);
 
   async function handleStart() {
+    resetPcmCarry();
     setSocketError(null);
+    socketErrorShownRef.current = false;
     setMicError(null);
     setReviewNext(false);
     setAnalysisProgress(null);
@@ -339,10 +390,11 @@ export function TalkScreen() {
       }
     };
     ws.onclose = (event) => {
-      if (!endingRef.current) {
-        setSocketError(closeMessage(event.code));
+      const msg = closeErrorForCode(event.code, endingRef.current);
+      if (msg && !socketErrorShownRef.current) {
+        setSocketError(msg);
       }
-      stopCapture();
+      stopAllAudio();
       setPhase((p) => (p === "idle" ? "idle" : "ended"));
     };
     ws.onerror = () => {
@@ -382,7 +434,7 @@ export function TalkScreen() {
   function handleEnd() {
     endingRef.current = true;
     sendJson({ t: "end" });
-    stopCapture();
+    stopAllAudio();
     setPhase("ended");
   }
 
@@ -445,6 +497,9 @@ export function TalkScreen() {
                   onPointerUp={() => setPtt(false)}
                   onPointerLeave={() => setPtt(false)}
                   onKeyDown={(e) => {
+                    if (e.repeat) {
+                      return;
+                    }
                     if (e.key === " " || e.key === "Spacebar") {
                       e.preventDefault();
                       setPtt(true);

@@ -86,14 +86,16 @@ describe("TalkScreen", () => {
       id: "s1",
       ws_url: "/ws/session/s1",
     });
-    const WebSocketMock = vi.fn(
-      (url: string, protocols?: string | string[]) => new FakeWebSocket(url, protocols),
-    ) as unknown as typeof WebSocket;
-    WebSocketMock.CONNECTING = FakeWebSocket.CONNECTING;
-    WebSocketMock.OPEN = FakeWebSocket.OPEN;
-    WebSocketMock.CLOSING = FakeWebSocket.CLOSING;
-    WebSocketMock.CLOSED = FakeWebSocket.CLOSED;
-    vi.stubGlobal("WebSocket", WebSocketMock);
+    const WebSocketMock = Object.assign(
+      vi.fn((url: string, protocols?: string | string[]) => new FakeWebSocket(url, protocols)),
+      {
+        CONNECTING: FakeWebSocket.CONNECTING,
+        OPEN: FakeWebSocket.OPEN,
+        CLOSING: FakeWebSocket.CLOSING,
+        CLOSED: FakeWebSocket.CLOSED,
+      },
+    );
+    vi.stubGlobal("WebSocket", WebSocketMock as unknown as typeof WebSocket);
     vi.stubGlobal("navigator", {
       mediaDevices: {
         getUserMedia: vi.fn().mockRejectedValue(new Error("Mic blocked for test")),
@@ -149,6 +151,21 @@ describe("TalkScreen", () => {
 
     expect(ws.sent).toContainEqual(JSON.stringify({ t: "ptt", on: true }));
     expect(ws.sent).toContainEqual(JSON.stringify({ t: "ptt", on: false }));
+  });
+
+  it("PTT Space keydown ignores repeat", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+    ws.sent.length = 0;
+
+    fireEvent.click(screen.getByRole("button", { name: /Hands-free \(on\)/ }));
+    const ptt = screen.getByRole("button", { name: "Hold to talk" });
+    fireEvent.keyDown(ptt, { key: " ", code: "Space" });
+    fireEvent.keyDown(ptt, { key: " ", code: "Space", repeat: true });
+    fireEvent.keyUp(ptt, { key: " ", code: "Space" });
+
+    const pttOn = ws.sent.filter((s) => s === JSON.stringify({ t: "ptt", on: true }));
+    expect(pttOn).toHaveLength(1);
   });
 
   it("typed send sends text frame", async () => {

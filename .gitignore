@@ -4,6 +4,8 @@ data/
 *.sqlite-wal
 *.sqlite-shm
 audio/
+!frontend/src/audio/
+!frontend/src/audio/**
 *.wav
 *.flac
 *.opus

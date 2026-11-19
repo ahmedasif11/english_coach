@@ -41,8 +41,12 @@ function resampleFloat32To16k(input: Float32Array, inputSampleRate: number): Int
 
 let pcmCarry = new Int16Array(0);
 
-export function resetPcmCarryForTests(): void {
+export function resetPcmCarry(): void {
   pcmCarry = new Int16Array(0);
+}
+
+export function resetPcmCarryForTests(): void {
+  resetPcmCarry();
 }
 
 export function float32ToPcm16Frames(

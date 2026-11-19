@@ -4,6 +4,7 @@ import {
   FRAME_BYTES,
   float32ToPcm16Frames,
   isUplinkGateOpen,
+  resetPcmCarry,
   resetPcmCarryForTests,
   type VoiceState,
 } from "@/audio/pcm";
@@ -62,5 +63,14 @@ describe("isUplinkGateOpen", () => {
   it("stays closed for transcribing and idle", () => {
     expect(isUplinkGateOpen(0, "transcribing")).toBe(false);
     expect(isUplinkGateOpen(0, "idle")).toBe(false);
+  });
+});
+
+describe("resetPcmCarry", () => {
+  it("drops leftover samples between session starts", () => {
+    float32ToPcm16Frames(new Float32Array(100), 16_000);
+    resetPcmCarry();
+    const frames = float32ToPcm16Frames(new Float32Array(320), 16_000);
+    expect(frames).toHaveLength(1);
   });
 });
