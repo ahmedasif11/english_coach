@@ -32,7 +32,7 @@ Navigation: left rail with Today · Conversation · Practice · Progress · Sett
 5. **Review** — header (duration, words, rate); **Focus 1–3** cards (your sentence + audio ▶, what's different, why, "Practise this"); "Did well"; fluency strip (this session vs your baseline); new words; "Also noticed" (collapsed); each flag has ⋯ dispute. **As built (T-029):** `/history/` lists `GET /sessions`. `/review/?session=<id>&job=<id>` renders `review.v1` (summary, focus, positives, fluency vs baseline, new words, collapsed also-noticed). Own audio is fetched with the token, not put in the URL. Dispute posts the four reasons. "Practise this" is visible and disabled. A failed analyze job stops the wait. Real playback and a persisted dispute are not measured in the browser.
 6. **Practice** — card view (Teach) → exercise view (prompt, record/answer, feedback ladder panel) → verdict.
 7. **Progress** — mastery map (grouped by domain; 3 colours + unassessed), errors/100 words trend, fluency trend, click concept → evidence drill-down.
-8. **Settings/Data** — devices, voices, models, retention, correction toggle, export, delete.
+8. **Settings/Data** — devices, voices, models, retention, correction toggle, export, delete. **As built (T-030):** `/settings/` lists model roles from `GET /health` (loaded or not), edits personal facts, downloads `GET /export`, deletes one session, and deletes all data after the field is exactly `DELETE`. Coach voice, retention days, and live correction are explained and not editable (no API). A real file download is not measured in the browser.
 
 ## 4. Conversation turn state machine
 `IDLE → LISTENING (VAD/PTT) → TRANSCRIBING → THINKING (LLM) → SPEAKING (TTS stream) → LISTENING`

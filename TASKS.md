@@ -217,7 +217,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10, in-session) | T-026 | **done** 2026-11-19 — setup `/` + onboarding `/onboarding/`; 22 Vitest; no composer subagent |
 | T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-010, FR-020, AC-1 | agent (D-10, implementer `composer-2.5`) | T-027, T-022 | **done** 2026-11-19 — `/talk/` (`cf1489d`, `8417a00`, `a1f2445`); 42 Vitest `[M]`; real mic and AC-1 not measured |
 | T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10, implementer `composer-2.5`) | T-028, T-025 | **done** 2026-11-19 — `/history/` + `/review/?session=` (`bb20295`); 57 Vitest `[M]`; Practice button disabled; real audio and AC-3 persistence not measured in the browser |
-| T-030 | UI Settings/Data: voices, retention, export/delete | FR-045, 082 | agent (D-10) | T-029, T-035 | todo |
+| T-030 | UI Settings/Data: facts, export/delete; voice, retention, correction shown as fixed | FR-045, FR-081, FR-082 | agent (D-10, implementer `composer-2.5`) | T-029, T-035 | **done** 2026-11-19 — `/settings/` (`efcf0af`); 71 Vitest `[M]`; voice, retention, and correction are read-only (no API); real download not measured in the browser |
 | T-031 | `scripts/run` one-command start; wire `scripts/bootstrap`; README run path | NFR-011 | agent (D-10) | T-030 | todo |
 | T-032 | Integration tests: offline socket guard, loopback-only, no repo personal data in tests | NFR-001, doc 11 §4 | agent (D-10) | T-031 | todo |
 | T-033 | P1 eval harness: `scripts/run_evals` — GEC on `owner_reviewed_v1`, S2 fidelity regression gates | NFR-007, doc 12 | agent (D-10) | T-025 | todo |
@@ -1596,6 +1596,100 @@ Risks:       Audio element cannot send X-Coach-Token; blob fetch is required.
              A failed analyze job leaves the session "analyzing" — the job poll is the
              only stop condition when job= is in the URL.
 Done:        History lists sessions; Review shows focus, audio, fluency, and records a dispute.
+```
+
+### Brief — T-030 Settings / Data UI
+```
+T-030 Settings / Data UI
+What:        A static /settings/ page for personal facts, a data export download, per-session
+             delete, and delete-all. Models, coach voice, audio retention, and live correction
+             are explained as they are today. Nothing new is stored and no engine behaviour changes.
+Requirements: FR-045 (add, edit, delete facts), FR-081 (export, per-session delete, delete-all
+             with typed confirm — backend is T-035; this is the screen), FR-082 (show models,
+             voice, retention, and that correction during talk stays off).
+             Decisions/ADRs: D-11, ADR-009, ADR-010, ADR-014, D-10
+Docs to read: doc 06 §3 screen 8 (one line); doc 10 §5 as-built export/delete/facts/profile lines;
+             doc 11 §2 retention + delete-all confirm; frontend-nextjs.mdc;
+             backend/app/api/schemas.py (ProfileFact*, DeleteDataRequest);
+             frontend/src/api/{client,types}.ts. Do not load other docs.
+Workflow:    coach-implement by composer-2.5 (this session is not a Cursor model).
+             Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS/docs.
+             Parent reviews, then coach-verify and coach-docs-handoff.
+Files:       frontend/src/app/settings/page.tsx;
+             frontend/src/components/SettingsScreen.tsx + SettingsScreen.test.tsx;
+             frontend/src/components/SetupScreen.tsx + SetupScreen.test.tsx;
+             frontend/src/api/{client,types}.ts + client.test.ts;
+             frontend/src/app/globals.css (only styles this screen needs)
+Out of scope: backend, config, new npm dependencies, changing TTS voice (conversation reads
+             models.yaml only — T-022), writing audio_retention_days (config only — T-035),
+             a correction toggle (ADR-009: no corrections on the talk screen), microphone
+             device selection, Practice, Today, Progress. Do not invent a settings API.
+Routes:      /settings/ only. output: 'export'. No dynamic route.
+Behaviour:
+  - SetupScreen: add a "Settings" link to /settings/. Keep History, Talk, and profile links.
+  - Settings header: links "Setup" (/) and "History" (/history/).
+  - Models: GET /api/health. List each key in models.roles with "loaded" or "not loaded"
+    from the loaded boolean. Missing roles: "No model roles reported." Errors use the
+    existing status-error pattern (ApiError.message).
+  - Voice (read-only paragraph): the coach voice is the Kokoro default in the server model
+    config, and this screen cannot change it.
+  - Retention (read-only paragraph): learner audio follows the server setting (default 90
+    days; 0 means after analysis; forever is allowed). Observations stay when audio is
+    removed. This screen cannot change the number.
+  - Correction (read-only paragraph): corrections stay off during conversation and appear
+    in Review. There is no toggle.
+  - Facts: GET /api/profile/facts. Each row shows key, value, and "Pinned" when pinned.
+    Empty list: "No facts yet."
+    Add: key (max 60), value (max 300), pinned checkbox. POST /api/profile/facts
+    {key, value, pinned} (omit source_turn_id; confidence stays the server default).
+    On 201, append the returned fact and clear the form.
+    Edit: a control that replaces value (and pinned) via PATCH /api/profile/facts/{id}
+    {value, pinned}. Key stays as shown.
+    Delete: DELETE /api/profile/facts/{id}. On 204, remove the row.
+    Reject empty key or value in the form before calling the API. Show ApiError.message
+    on failure.
+  - Export: button "Download my data". GET /api/export with X-Coach-Token (not in the URL).
+    On 200, save the blob with an <a download> using the filename from Content-Disposition
+    when it is a simple name (english_coach_export_….zip); otherwise
+    "english_coach_export.zip". Revoke the object URL after the click. Do not parse the
+    zip as JSON. Show ApiError.message on failure.
+  - Sessions: GET /api/sessions?limit=50&offset=0. Each row shows id, mode, status, and
+    started_at as text, plus "Delete session". Empty: "No sessions yet."
+    Activate "Delete session" once, then a second control "Confirm delete" calls
+    DELETE /api/sessions/{id}. On 204, remove the row. On 409 or other errors, show
+    ApiError.message and leave the row.
+  - Delete all: a text field and a button "Delete all data" that stays disabled until the
+    field value is exactly DELETE. Then DELETE /api/data with JSON {"confirm":"DELETE"}.
+    On 204, show "All personal data deleted", clear facts and sessions, and clear the
+    field. On 409 or other errors, show ApiError.message. Say in visible text that this
+    removes sessions, audio, facts, and the profile.
+  - Keyboard: real buttons, labels, visible focus. No colour-only status.
+Client:      Extend apiDelete only if needed so a JSON body can be sent. Add
+             listFacts, createFact, patchFact, deleteFact, downloadExport (Blob plus
+             filename), deleteSession, deleteAllData. 204 with an empty body is success
+             (null), not an error. downloadExport must not use the JSON parser.
+Tests:       Vitest + Testing Library. Fake fetch. No backend.
+  - client.test.ts: fact list/create/patch/delete paths and bodies; deleteSession path;
+    deleteAllData sends {"confirm":"DELETE"} and accepts 204; downloadExport sends the
+    token header and returns a blob (does not JSON.parse the body).
+  - SettingsScreen: facts render; add posts key/value/pinned; delete-all stays disabled
+    until the field is DELETE, then posts and shows the success sentence; a session
+    row's confirm control calls delete; export button calls GET /api/export;
+    models line shows loaded or not loaded; the three read-only paragraphs are present
+    (voice, retention, correction).
+  - SetupScreen: Settings link href is /settings/. Existing assertions still pass.
+Verify:      cd frontend && pnpm typecheck && pnpm test && pnpm build.
+             out/settings/index.html exists.
+             Built HTML has no fonts.googleapis or fonts.gstatic.
+             Do not run the backend suite. Commit with git-workflow.mdc
+             (feat(ui): ..., task T-030). Stage only files from this task. Never --no-verify.
+Depends on:  T-029, T-035
+Risks:       jsdom does not prove a real file download. Delete-all is irreversible; the
+             typed DELETE gate is the only guard. Changing voice or retention still needs
+             a design decision (no API today).
+Done:        /settings/ edits facts, downloads the export zip, deletes one session, and
+             deletes all data after the word DELETE. Voice, retention, and correction are
+             visible and not editable.
 ```
 
 ### Brief — T-034 Phase 1 exit verification

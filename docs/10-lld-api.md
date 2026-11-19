@@ -121,6 +121,8 @@ Errors: `{ "error": {"code": "MODEL_UNAVAILABLE", "message": "...", "retryable":
 
 **As built (T-029, 2026-11-19):** `/history/` lists sessions. `/review/?session=<id>&job=<id>` loads `GET /sessions/{id}/review` (polls while `REVIEW_NOT_READY`) and `GET /jobs/{id}` when `job` is present (`failed`/`cancelled` stops the poll). Dispute is `POST /observations/{id}/dispute`. Learner audio is `GET /audio/{turn_id}` with the token header, then an object URL. No new API.
 
+**As built (T-030, 2026-11-19):** `/settings/` uses existing routes only: `GET /health` (role loaded flags), `GET/POST/PATCH/DELETE /profile/facts`, `GET /export` (token header, blob download), `DELETE /sessions/{id}`, `DELETE /data` with `{"confirm":"DELETE"}`. Voice, `audio_retention_days`, and the correction toggle are not writable from the UI.
+
 ## 6. WebSocket `/ws/session/{id}` (JSON text frames + binary audio)
 **Client → server**
 | Frame | Payload |
