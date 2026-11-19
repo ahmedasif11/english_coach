@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+export PATH="$HOME/.local/bin:$PATH"
+
+APP_URL="http://127.0.0.1:8765/"
+
+usage() {
+  echo "Usage: $0 [--check]" >&2
+}
+
+preflight() {
+  if ! command -v uv >/dev/null; then
+    echo "uv not found on PATH; run ./scripts/bootstrap" >&2
+    exit 1
+  fi
+
+  if ! curl -fs -m 3 http://127.0.0.1:11434/api/version >/dev/null; then
+    echo "Ollama not reachable at 127.0.0.1:11434; start it in another terminal: ollama serve" >&2
+    exit 1
+  fi
+
+  if [[ ! -f "$ROOT/frontend/out/index.html" ]]; then
+    echo "frontend/out/index.html missing; run ./scripts/bootstrap (or cd frontend && pnpm install && pnpm build)" >&2
+    exit 1
+  fi
+}
+
+case "${1:-}" in
+  --check)
+    preflight
+    echo "$APP_URL"
+    exit 0
+    ;;
+  "")
+    preflight
+    echo "$APP_URL"
+    exec uv run python -m backend.app.main
+    ;;
+  *)
+    usage
+    exit 2
+    ;;
+esac

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# English Coach bootstrap (Phase 0 skeleton). Idempotent. The ONLY place that touches the network.
-# Later (T-011): pinned model versions + SHA-256 checks from config/models.yaml.
+# English Coach bootstrap. Idempotent. The ONLY place that touches the network
+# (Ollama version check at 127.0.0.1:11434 is loopback only).
 set -euo pipefail
 
 export PATH="$HOME/.local/bin:$PATH"
@@ -30,6 +30,15 @@ say "LLM models"
 for m in "${LLM_MODELS[@]}"; do
   if ollama list | awk 'NR>1{print $1}' | grep -qx "$m"; then echo "have $m"; else ollama pull "$m"; fi
 done
+
+say "speech models"
+for only in kokoro parakeet silero wav2vec-asr; do
+  uv run python "$ROOT/scripts/fetch_speech_models" --only "$only"
+done
+
+say "frontend"
+command -v pnpm >/dev/null || { echo "pnpm is required; install it then re-run."; exit 1; }
+(cd "$ROOT/frontend" && pnpm install --frozen-lockfile && pnpm build)
 
 say "Done"
 ollama list
