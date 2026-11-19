@@ -23,11 +23,7 @@ Append new lines with unique `id` (e.g. `owner_001`), set `source` to your prove
 
 ## P1 regression harness (T-033)
 
-Offline gate check on locked S2/S3 spike reports; writes `evals/reports/p1-eval-*.md` and `.json`:
-
 ```bash
-uv run python -m evals.harness
-# or: ./scripts/run_evals
+uv run python -m evals.harness          # offline gates; or ./scripts/run_evals
+./scripts/run_evals --live --limit 2  # optional smoke (not a gate)
 ```
-
-Optional live GEC smoke (loopback Ollama, not a gate): `./scripts/run_evals --live --limit 2`
