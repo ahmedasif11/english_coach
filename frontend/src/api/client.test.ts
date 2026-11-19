@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, getHealth, getProfile, wsProtocols } from "@/api/client";
+import { ApiError, getHealth, getProfile, putProfile, wsProtocols } from "@/api/client";
 import { CoachTokenError, readToken, resetTokenCacheForTests } from "@/api/token";
 
 function setCoachTokenMeta(content: string) {
@@ -161,6 +161,25 @@ describe("api client", () => {
       expect(err).toBeInstanceOf(ApiError);
       expect((err as ApiError).code).toBe("NETWORK");
     }
+  });
+
+  it("putProfile sends the token and JSON body", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ display_name: null, goals: ["speak clearly"], l1: "Urdu" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await putProfile({ l1: "Urdu", goals: ["speak clearly"] });
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile");
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.method).toBe("PUT");
+    const headers = init.headers as Headers;
+    expect(headers.get("X-Coach-Token")).toBe("abc");
+    expect(init.body).toBe(JSON.stringify({ l1: "Urdu", goals: ["speak clearly"] }));
   });
 
   it("wsProtocols shape", () => {

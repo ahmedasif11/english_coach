@@ -1,5 +1,5 @@
 import { readToken } from "@/api/token";
-import type { HealthResponse, ProfileResponse } from "@/api/types";
+import type { HealthResponse, ProfileResponse, ProfileUpdate } from "@/api/types";
 
 export class ApiError extends Error {
   override readonly name = "ApiError";
@@ -86,6 +86,13 @@ export function apiGet<T>(path: string): Promise<T> {
   return request<T>(path, { method: "GET" });
 }
 
+export function apiPut<T>(path: string, json: unknown): Promise<T> {
+  return request<T>(path, {
+    method: "PUT",
+    body: JSON.stringify(json),
+  });
+}
+
 export function apiPost<T>(path: string, json: unknown): Promise<T> {
   return request<T>(path, {
     method: "POST",
@@ -110,6 +117,10 @@ export function getHealth(): Promise<HealthResponse> {
 
 export function getProfile(): Promise<ProfileResponse> {
   return apiGet<ProfileResponse>("/api/profile");
+}
+
+export function putProfile(body: ProfileUpdate): Promise<ProfileResponse> {
+  return apiPut<ProfileResponse>("/api/profile", body);
 }
 
 export function wsProtocols(token: string): string[] {

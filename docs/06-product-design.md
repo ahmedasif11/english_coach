@@ -25,8 +25,8 @@ Navigation: left rail with Today · Conversation · Practice · Progress · Sett
 | J8 | **Dispute** | In Review/Practice tap "not an error / I didn't say that / ASR wrong" → thanked, evidence updated | Precision improves; trust kept |
 
 ## 3. Screens (MVP)
-1. **Setup/Health** — models present, mic test (VU meter + playback), offline badge.
-2. **Onboarding** — 5 fields; skip-able except L1/goal.
+1. **Setup/Health** — models present, mic test (VU meter + playback), offline badge. **As built (T-027):** `/` shows the offline badge, each model role (loaded or not), a 3-second mic record/playback, and a link to profile.
+2. **Onboarding** — 5 fields; skip-able except L1/goal. **As built (T-027):** `/onboarding/` asks L1 and goal (required) plus accent, level, minutes/day, interests (skippable) and PUTs `/api/profile`. The intro conversation is T-028.
 3. **Today** — plan cards (reason line), streak/minutes, "start" buttons.
 4. **Conversation (Live)** — large state indicator (Listening · Thinking · Speaking), live captions for both sides, push-to-talk/hands-free toggle, mission chip (optional), end button, latency debug toggle. *No grammar UI visible.*
 5. **Review** — header (duration, words, rate); **Focus 1–3** cards (your sentence + audio ▶, what's different, why, "Practise this"); "Did well"; fluency strip (this session vs your baseline); new words; "Also noticed" (collapsed); each flag has ⋯ dispute.

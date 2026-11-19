@@ -38,6 +38,39 @@ section {
   color: CanvasText;
 }
 
+label {
+  display: block;
+  font-weight: 600;
+}
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+  margin-top: 0.25rem;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.meter {
+  height: 0.75rem;
+  max-width: 16rem;
+  border: 1px solid CanvasText;
+  background: ButtonFace;
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  background: CanvasText;
+}
+
 :focus-visible {
   outline: 2px solid Highlight;
   outline-offset: 2px;

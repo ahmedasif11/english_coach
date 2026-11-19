@@ -214,7 +214,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-024 | Analysis stages 4–6: GEC corrector→`gec_diff`→type classifier + confirmed tier (reuse spikes) | FR-030, ADR-004 | agent (D-10) | T-023 | **done** 2026-11-13 — `analysis/{gec_diff,grammar}.py`; stage 6 checkpoint = findings {tier, category_id, concept_id, confirmed_by, demoted_by, span_conf, divergence_support, text_display offsets}; `gec` ok/partial/skipped; 6 catch-all concepts + `grammar_map.yaml`; prompts `gec.v1`. Composer-2.5; review fixed span-conf indexing, divergence mapping, partial-failure loss, M-edit offsets. 401 passed + 1 skipped. Not run on Ollama yet (T-033) |
 | T-025 | Analysis stages 7–8,10–11: fluency metrics, vocab basic, persist obs, Review builder (facts-constrained LLM prose) | FR-023, 025, 026 | agent (D-10) | T-024, T-019 | **done** 2026-11-13 — `analysis/{fluency,vocab,persist,review}.py`; `LearnerService.insert_gec_findings` / `promote_or_demote`; Review `review.v1` + session `analyzed`; `GET /api/audio/{turn_id}`. Content `review/categories.yaml` + `prompts/review.yaml` by agent (owner review pending). Composer-2.5; review fixed filler-split runs, MTLD, summary number check, unguarded profile switch, edit fallback, +23 tests. 436 passed + 1 skipped. Not run on real models yet |
 | T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | **done** 2026-11-13 — `frontend/` (next 15.5.29, react 19.2.9, pnpm, Vitest) + `api/static_ui.py`; token injected into HTML (also the RSC inline payload — brief's "exactly once" check was wrong), client caches it; static routes Host-checked; composer-2.5; review bumped Next/React past the RSC advisories and added the token cache. 452 passed + 1 skipped, 14 Vitest, smoke [M]: page 200 no-store, profile 200 with token / 401 without, bad Host 403. Follow-ups: CSP; audit highs on transitive sharp/postcss (build-time, images unoptimized) |
-| T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10) | T-026 | todo |
+| T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10, in-session) | T-026 | **done** 2026-11-19 — setup `/` + onboarding `/onboarding/`; 22 Vitest; no composer subagent |
 | T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-001, AC-1 | agent (D-10) | T-027, T-022 | todo |
 | T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10) | T-028, T-025 | todo |
 | T-030 | UI Settings/Data: voices, retention, export/delete | FR-045, 082 | agent (D-10) | T-029, T-035 | todo |
@@ -1399,6 +1399,28 @@ Depends on:  T-018     Risks: pnpm install needs network once (dev-time, same as
              Next version drift — pin exact; lockfile size must stay < 1 MB (pre-commit hook).
 Done:        Browser at http://127.0.0.1:8765/ loads the static UI, which calls an authenticated endpoint with the
              injected token; T-027 can add screens on top.
+```
+
+### Brief — T-027 Setup/Health + Onboarding UI
+```
+T-027 Setup/Health + Onboarding UI
+What:        Replace the T-026 connectivity page with Setup/Health (offline badge, model roles from GET /health,
+             mic record + playback) and an Onboarding page that PUTs the D-02 profile fields. L1 and goal required;
+             accent, level, minutes/day, interests skippable. No intro conversation (T-028).
+Requirements: FR-003, J1 (setup + profile steps only; FR-002 intro talk is T-028)
+             Decisions/ADRs: D-02, D-11, ADR-014, D-10 (in-session; no composer subagent)
+Docs to read: doc 06 §2–3 (J1, screens 1–2), doc 06 §9; D-02; frontend-nextjs.mdc; api schemas Profile*;
+             GET/PUT /profile and GET /health as built in rest.py
+Workflow:    coach-implement in this chat (owner 2026-11-19). Then coach-verify + coach-docs-handoff.
+Files:       frontend/src/app/{page.tsx,onboarding/page.tsx,globals.css};
+             frontend/src/components/{SetupScreen,MicTest,OnboardingForm}.tsx + tests;
+             frontend/src/api/{client,types}.ts + client.test.ts; frontend/vitest.config.ts (allow *.test.tsx)
+Out of scope: WebSocket, AudioWorklet, live captions (T-028); Today/Review/Settings (T-029–030);
+             GET /models or warm endpoints; writing learner observations; changing profile schema.
+Verify:      frontend: pnpm typecheck && pnpm test && pnpm build.
+             Backend untouched except docs. Browser: open / and /onboarding/ via FastAPI after build.
+Depends on:  T-026     Risks: mic permission is a user gesture; jsdom has no real audio.
+Done:        Setup shows offline + model roles + mic test; onboarding saves L1 and goal via PUT /profile.
 ```
 
 ### Brief — T-034 Phase 1 exit verification
