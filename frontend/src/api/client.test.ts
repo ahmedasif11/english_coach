@@ -3,8 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   createSession,
+  disputeObservation,
+  fetchReview,
+  fetchTurnAudio,
   getHealth,
+  getJob,
   getProfile,
+  getReview,
+  listSessions,
   putProfile,
   wsProtocols,
 } from "@/api/client";
@@ -209,5 +215,116 @@ describe("api client", () => {
     expect(init.method).toBe("POST");
     expect(init.body).toBe(JSON.stringify({ mode: "conversation" }));
     expect(session).toEqual({ id: "sess-1", ws_url: "/ws/session/sess-1" });
+  });
+
+  it("listSessions requests limit and offset with token", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ sessions: [], limit: 50, offset: 0 }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await listSessions(50, 0);
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/sessions?limit=50&offset=0");
+    const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
+    expect(headers.get("X-Coach-Token")).toBe("abc");
+  });
+
+  it("getReview hits session review path", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          session_id: 3,
+          status: "analyzed",
+          content: { version: "review.v1" },
+          generated_at: "2025-01-01T00:00:00Z",
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const review = await getReview(3);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/sessions/3/review");
+    expect(review.session_id).toBe(3);
+  });
+
+  it("fetchReview returns not_ready on REVIEW_NOT_READY", async () => {
+    setCoachTokenMeta("abc");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        text: async () =>
+          JSON.stringify({
+            error: { code: "REVIEW_NOT_READY", message: "review not ready", retryable: true },
+            status: "analyzing",
+          }),
+      }),
+    );
+
+    const result = await fetchReview(7);
+    expect(result).toEqual({ state: "not_ready", sessionStatus: "analyzing" });
+  });
+
+  it("getJob hits jobs path", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          id: 9,
+          type: "analyze_session",
+          status: "running",
+          attempts: 0,
+          error: null,
+          payload: {},
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const job = await getJob(9);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/jobs/9");
+    expect(job.id).toBe(9);
+  });
+
+  it("disputeObservation posts reason and note", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ observation_id: 5, dispute_id: 1, status: "disputed" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await disputeObservation(5, { reason: "not_an_error", note: "fine" });
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/observations/5/dispute");
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(JSON.stringify({ reason: "not_an_error", note: "fine" }));
+  });
+
+  it("fetchTurnAudio sends token and returns blob", async () => {
+    setCoachTokenMeta("abc");
+    const blob = new Blob(["wav"], { type: "audio/wav" });
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      blob: async () => blob,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchTurnAudio(12);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/audio/12");
+    const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
+    expect(headers.get("X-Coach-Token")).toBe("abc");
+    expect(result).toBe(blob);
   });
 });

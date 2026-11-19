@@ -1,9 +1,14 @@
 import { readToken } from "@/api/token";
 import type {
   HealthResponse,
+  JobView,
+  ObservationDisputeBody,
+  ObservationDisputeResponse,
   ProfileResponse,
   ProfileUpdate,
+  ReviewResponse,
   SessionCreateResponse,
+  SessionListResponse,
 } from "@/api/types";
 
 export class ApiError extends Error {
@@ -130,6 +135,76 @@ export function putProfile(body: ProfileUpdate): Promise<ProfileResponse> {
 
 export function createSession(): Promise<SessionCreateResponse> {
   return apiPost<SessionCreateResponse>("/api/sessions", { mode: "conversation" });
+}
+
+export function listSessions(limit = 50, offset = 0): Promise<SessionListResponse> {
+  const q = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return apiGet<SessionListResponse>(`/api/sessions?${q.toString()}`);
+}
+
+export type ReviewFetchResult =
+  | { state: "ready"; review: ReviewResponse }
+  | { state: "not_ready"; sessionStatus: string | null };
+
+export async function fetchReview(sessionId: number): Promise<ReviewFetchResult> {
+  const headers = new Headers();
+  headers.set("X-Coach-Token", readToken());
+  headers.set("Accept", "application/json");
+  let response: Response;
+  try {
+    response = await fetch(`/api/sessions/${sessionId}/review`, { method: "GET", headers });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Network request failed", true);
+  }
+  const body = await readJson(response);
+  if (response.ok) {
+    return { state: "ready", review: body as ReviewResponse };
+  }
+  if (
+    response.status === 404 &&
+    typeof body === "object" &&
+    body !== null &&
+    "error" in body &&
+    typeof (body as { error: unknown }).error === "object" &&
+    (body as { error: { code?: string } }).error !== null &&
+    (body as { error: { code?: string } }).error.code === "REVIEW_NOT_READY"
+  ) {
+    const top = body as { status?: unknown };
+    const status = typeof top.status === "string" ? top.status : null;
+    return { state: "not_ready", sessionStatus: status };
+  }
+  throw parseApiError(response.status, body);
+}
+
+export function getReview(sessionId: number): Promise<ReviewResponse> {
+  return apiGet<ReviewResponse>(`/api/sessions/${sessionId}/review`);
+}
+
+export function getJob(jobId: number): Promise<JobView> {
+  return apiGet<JobView>(`/api/jobs/${jobId}`);
+}
+
+export function disputeObservation(
+  observationId: number,
+  body: ObservationDisputeBody,
+): Promise<ObservationDisputeResponse> {
+  return apiPost<ObservationDisputeResponse>(`/api/observations/${observationId}/dispute`, body);
+}
+
+export async function fetchTurnAudio(turnId: number): Promise<Blob> {
+  const headers = new Headers();
+  headers.set("X-Coach-Token", readToken());
+  let response: Response;
+  try {
+    response = await fetch(`/api/audio/${turnId}`, { method: "GET", headers });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Network request failed", true);
+  }
+  if (!response.ok) {
+    const body = await readJson(response);
+    throw parseApiError(response.status, body);
+  }
+  return response.blob();
 }
 
 export function wsProtocols(token: string): string[] {

@@ -204,6 +204,17 @@ describe("TalkScreen", () => {
     expect(await screen.findByText("42%")).toBeInTheDocument();
   });
 
+  it("shows Open review link with session and job after analysis completes", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    ws.simulateMessageText(JSON.stringify({ t: "analysis", job: 99, progress: 1 }));
+
+    const link = await screen.findByRole("link", { name: "Open review" });
+    expect(link).toHaveAttribute("href", "/review/?session=s1&job=99");
+  });
+
   it("latency toggle reveals tts_first_ms", async () => {
     render(<TalkScreen />);
     const ws = await startLiveSession();

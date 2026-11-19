@@ -63,6 +63,13 @@ describe("SetupScreen", () => {
     );
   });
 
+  it("includes a History link", async () => {
+    vi.mocked(getHealth).mockResolvedValue(healthOk);
+    vi.mocked(getProfile).mockResolvedValue(emptyProfile);
+    render(<SetupScreen />);
+    expect(await screen.findByRole("link", { name: "History" })).toHaveAttribute("href", "/history/");
+  });
+
   it("shows the offline badge, model roles, and a profile link", async () => {
     vi.mocked(getHealth).mockResolvedValue(healthOk);
     vi.mocked(getProfile).mockResolvedValue(emptyProfile);

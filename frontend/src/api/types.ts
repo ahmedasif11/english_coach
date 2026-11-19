@@ -48,6 +48,89 @@ export type SessionCreateResponse = {
   ws_url: string;
 };
 
+export type SessionSummary = {
+  id: number;
+  mode: string | null;
+  scenario: string | null;
+  concept_id: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  status: string | null;
+};
+
+export type SessionListResponse = {
+  sessions: SessionSummary[];
+  limit: number;
+  offset: number;
+};
+
+export type ReviewV1FocusExample = {
+  observation_id?: number;
+  turn_id?: number | null;
+  turn_idx?: number;
+  sentence?: string;
+  corrected?: string | null;
+  audio?: boolean;
+};
+
+export type ReviewV1FocusItem = {
+  label?: string;
+  why?: string;
+  count?: number;
+  examples?: ReviewV1FocusExample[];
+};
+
+export type ReviewV1Content = {
+  version: string;
+  session?: {
+    duration_ms?: number;
+    words?: number;
+  };
+  notices?: string[];
+  summary?: { text?: string; source?: string };
+  focus?: ReviewV1FocusItem[];
+  also_noticed?: Array<{ label?: string; count?: number }>;
+  positives?: Array<{ text?: string }>;
+  fluency?: {
+    this?: Record<string, number | null | undefined>;
+    baseline?: Record<string, number | null | undefined>;
+    baseline_sessions?: number;
+  };
+  vocab?: { new_words?: Array<{ word?: string }> };
+};
+
+export type ReviewResponse = {
+  session_id: number;
+  status: string | null;
+  content: ReviewV1Content;
+  generated_at: string | null;
+};
+
+export type JobView = {
+  id: number;
+  type: string;
+  status: string;
+  attempts: number;
+  error: string | null;
+  payload: Record<string, unknown>;
+  created_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+export type ObservationDisputeReason = "not_an_error" | "did_not_say" | "asr_wrong" | "other";
+
+export type ObservationDisputeBody = {
+  reason: ObservationDisputeReason;
+  note?: string | null;
+};
+
+export type ObservationDisputeResponse = {
+  observation_id: number;
+  dispute_id: number;
+  status: "disputed";
+};
+
 export type VoiceState = "listening" | "transcribing" | "thinking" | "speaking" | "idle";
 
 export type MetricsFrame = {

@@ -67,6 +67,8 @@ export function TalkScreen() {
   const [typedText, setTypedText] = useState("");
   const [micError, setMicError] = useState<string | null>(null);
   const [socketError, setSocketError] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [analysisJobId, setAnalysisJobId] = useState<number | null>(null);
   const [analysisProgress, setAnalysisProgress] = useState<number | null>(null);
   const [reviewNext, setReviewNext] = useState(false);
   const [showLatency, setShowLatency] = useState(false);
@@ -254,10 +256,15 @@ export function TalkScreen() {
         setMetrics(parsed as unknown as MetricsFrame);
         return;
       }
-      if (t === "analysis" && typeof parsed.progress === "number") {
-        setAnalysisProgress(Math.round(parsed.progress * 100));
-        if (parsed.progress >= 1 && endingRef.current) {
-          setReviewNext(true);
+      if (t === "analysis") {
+        if (typeof parsed.job === "number") {
+          setAnalysisJobId(parsed.job);
+        }
+        if (typeof parsed.progress === "number") {
+          setAnalysisProgress(Math.round(parsed.progress * 100));
+          if (parsed.progress >= 1 && endingRef.current) {
+            setReviewNext(true);
+          }
         }
       }
     },
@@ -360,6 +367,8 @@ export function TalkScreen() {
     setSocketError(null);
     socketErrorShownRef.current = false;
     setMicError(null);
+    setSessionId(null);
+    setAnalysisJobId(null);
     setReviewNext(false);
     setAnalysisProgress(null);
     endingRef.current = false;
@@ -373,6 +382,7 @@ export function TalkScreen() {
     const token = readToken();
     const protocols = wsProtocols(token);
     const ws = new WebSocket(sessionWsUrl(session.ws_url), protocols);
+    setSessionId(session.id);
     wsRef.current = ws;
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
@@ -593,7 +603,20 @@ export function TalkScreen() {
               <span className="status-label">Analysis:</span> {analysisProgress}%
             </p>
           )}
-          {reviewNext && <p>Session ended. Review is the next screen.</p>}
+          {reviewNext && sessionId && (
+            <p>
+              Session ended.{" "}
+              <a
+                href={
+                  analysisJobId != null
+                    ? `/review/?session=${encodeURIComponent(sessionId)}&job=${analysisJobId}`
+                    : `/review/?session=${encodeURIComponent(sessionId)}`
+                }
+              >
+                Open review
+              </a>
+            </p>
+          )}
 
           <p>
             <button type="button" onClick={handleEnd}>

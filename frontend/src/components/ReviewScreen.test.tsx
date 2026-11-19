@@ -1,0 +1,141 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { disputeObservation, fetchReview, getJob } from "@/api/client";
+import type { ReviewResponse } from "@/api/types";
+import { ReviewScreen } from "@/components/ReviewScreen";
+
+vi.mock("@/api/client", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/api/client")>();
+  return {
+    ...mod,
+    fetchReview: vi.fn(),
+    getJob: vi.fn(),
+    disputeObservation: vi.fn(),
+    fetchTurnAudio: vi.fn(),
+  };
+});
+
+const reviewFixture: ReviewResponse = {
+  session_id: 1,
+  status: "analyzed",
+  generated_at: "2025-01-01T00:00:00Z",
+  content: {
+    version: "review.v1",
+    session: { duration_ms: 120_000, words: 80 },
+    summary: { text: "Good effort today.", source: "template" },
+    focus: [
+      {
+        label: "Articles",
+        count: 2,
+        why: "Missing small words before nouns.",
+        examples: [
+          {
+            observation_id: 42,
+            turn_id: 9,
+            sentence: "I went to store.",
+            corrected: "I went to the store.",
+            audio: false,
+          },
+        ],
+      },
+    ],
+    positives: [{ text: "You kept the conversation going." }],
+    fluency: {
+      this: { speech_rate_wpm: 110 },
+      baseline: { speech_rate_wpm: null },
+      baseline_sessions: 0,
+    },
+    vocab: { new_words: [{ word: "groceries" }] },
+    notices: [],
+  },
+};
+
+function setSearch(query: string) {
+  Object.defineProperty(window, "location", {
+    writable: true,
+    value: { ...window.location, search: query },
+  });
+}
+
+describe("ReviewScreen", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setSearch("?session=1");
+    vi.mocked(fetchReview).mockResolvedValue({ state: "ready", review: reviewFixture });
+    vi.mocked(getJob).mockResolvedValue({
+      id: 5,
+      type: "analyze_session",
+      status: "done",
+      attempts: 1,
+      error: null,
+      payload: {},
+      created_at: null,
+      started_at: null,
+      finished_at: null,
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.resetAllMocks();
+  });
+
+  it("renders summary, focus why, positive, vocab, and fluency dash", async () => {
+    render(<ReviewScreen />);
+    expect(await screen.findByText(/Good effort today/)).toBeInTheDocument();
+    expect(screen.getByText(/\(template\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Missing small words before nouns/)).toBeInTheDocument();
+    expect(screen.getByText(/You kept the conversation going/)).toBeInTheDocument();
+    expect(screen.getByText("groceries")).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+  });
+
+  it("disables Practise this", async () => {
+    render(<ReviewScreen />);
+    const btn = await screen.findByRole("button", { name: "Practise this" });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveTextContent(/not in this version/i);
+  });
+
+  it("posts dispute with chosen reason", async () => {
+    vi.mocked(disputeObservation).mockResolvedValue({
+      observation_id: 42,
+      dispute_id: 1,
+      status: "disputed",
+    });
+    render(<ReviewScreen />);
+    await screen.findByText(/Good effort today/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Not an error?" }));
+    fireEvent.click(screen.getByRole("button", { name: "Not an error" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit dispute" }));
+
+    await waitFor(() => expect(disputeObservation).toHaveBeenCalledWith(42, { reason: "not_an_error", note: null }));
+    expect(await screen.findByText("Recorded")).toBeInTheDocument();
+  });
+
+  it("shows analyzing on REVIEW_NOT_READY", async () => {
+    vi.mocked(fetchReview).mockResolvedValue({ state: "not_ready", sessionStatus: "analyzing" });
+    render(<ReviewScreen />);
+    expect(await screen.findByText(/analyzing/)).toBeInTheDocument();
+  });
+
+  it("stops on failed job when job query is set", async () => {
+    setSearch("?session=1&job=5");
+    vi.mocked(fetchReview).mockResolvedValue({ state: "not_ready", sessionStatus: "analyzing" });
+    vi.mocked(getJob).mockResolvedValue({
+      id: 5,
+      type: "analyze_session",
+      status: "failed",
+      attempts: 1,
+      error: "model OOM",
+      payload: {},
+      created_at: null,
+      started_at: null,
+      finished_at: null,
+    });
+    render(<ReviewScreen />);
+    expect(await screen.findByText(/model OOM/)).toBeInTheDocument();
+  });
+});

@@ -110,3 +110,47 @@ select {
 .metrics-dl dd {
   margin: 0;
 }
+
+.session-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.focus-card {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid CanvasText;
+}
+
+.focus-card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.focus-example {
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  border: 1px dashed CanvasText;
+  border-radius: 0.25rem;
+}
+
+.dispute-panel textarea {
+  min-height: 4rem;
+}
+
+.fluency-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.fluency-table th,
+.fluency-table td {
+  border: 1px solid CanvasText;
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+}
+
+.also-noticed {
+  margin-top: 1rem;
+}

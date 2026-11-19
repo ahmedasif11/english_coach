@@ -98,6 +98,10 @@ export function SetupScreen() {
 
       <MicTest />
 
+      <p>
+        <a href="/history/">History</a>
+      </p>
+
       <section aria-labelledby="next-heading">
         <h2 id="next-heading">Profile</h2>
         {profile.kind === "loading" && <p>Loading profile…</p>}
