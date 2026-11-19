@@ -455,11 +455,18 @@ export function TalkScreen() {
       )}
 
       {phase === "idle" && (
-        <p>
-          <button type="button" onClick={() => void handleStart()}>
-            Start
-          </button>
-        </p>
+        <>
+          {socketError && (
+            <p className="status-error">
+              <span className="status-label">Error:</span> {socketError}
+            </p>
+          )}
+          <p>
+            <button type="button" onClick={() => void handleStart()}>
+              Start
+            </button>
+          </p>
+        </>
       )}
 
       {phase !== "idle" && (

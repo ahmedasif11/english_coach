@@ -109,6 +109,16 @@ describe("TalkScreen", () => {
     resetTokenCacheForTests();
   });
 
+  it("shows start error on idle when createSession fails", async () => {
+    vi.mocked(createSession).mockRejectedValue(new Error("no session"));
+    render(<TalkScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+
+    expect(await screen.findByText(/Could not start session/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+    expect(FakeWebSocket.instances).toHaveLength(0);
+  });
+
   it("Start posts session and connects with coach protocols", async () => {
     render(<TalkScreen />);
     const ws = await startLiveSession();
