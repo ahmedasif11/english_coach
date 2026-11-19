@@ -9,7 +9,7 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 **P0 done (D-13).** **T-013…T-027 + T-035 done.** Backend loop closed on fakes. **T-027:** `/` is Setup/Health (offline badge, model roles, 3 s mic record/playback); `/onboarding/` PUTs L1 + goal (required) and optional accent, level, minutes, interests. 22 Vitest. **Nothing has run on real Ollama yet.** Intro conversation is T-028.
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table T-028 row (no brief yet — write it) → 4. doc 06 §3 screen 4, doc 10 §6, `frontend/src/api/`, `backend/app/api/ws.py`.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` brief **T-028** (status `doing`) → 4. doc 06 §3 screen 4, doc 10 §6, `frontend/src/api/`, `backend/app/api/ws.py`.
 
 ## Decisions that matter now
 - **D-10 (owner 2026-11-19):** a chat that is already a Cursor model implements in that chat. Do not start a `composer-*` Task subagent. Delegate only when the session is not a Cursor model.
@@ -25,5 +25,5 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 - A permanently failed job leaves the session `analyzing`; the UI must read `/jobs/{id}` (T-029).
 
 ## Immediate next steps
-1. **T-028** Conversation live UI: AudioWorklet → WS, captions, PTT/hands-free, latency debug toggle. Write the brief, implement in this chat if it is a Cursor model.
+1. **T-028** brief is written (`doing`). Implement `/talk/` in a Cursor model (`composer-2.5`). This chat is not one, so it must not write the UI code.
 2. **Owner smoke (recommended):** one real session with Ollama + Kokoro → first real findings and AC-1 p50.

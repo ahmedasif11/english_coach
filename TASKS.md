@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-11-13 · **Current phase:** P1 (T-013+)
+> **Updated:** 2026-11-19 · **Current phase:** P1 (T-013+)
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -215,7 +215,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-025 | Analysis stages 7–8,10–11: fluency metrics, vocab basic, persist obs, Review builder (facts-constrained LLM prose) | FR-023, 025, 026 | agent (D-10) | T-024, T-019 | **done** 2026-11-13 — `analysis/{fluency,vocab,persist,review}.py`; `LearnerService.insert_gec_findings` / `promote_or_demote`; Review `review.v1` + session `analyzed`; `GET /api/audio/{turn_id}`. Content `review/categories.yaml` + `prompts/review.yaml` by agent (owner review pending). Composer-2.5; review fixed filler-split runs, MTLD, summary number check, unguarded profile switch, edit fallback, +23 tests. 436 passed + 1 skipped. Not run on real models yet |
 | T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | **done** 2026-11-13 — `frontend/` (next 15.5.29, react 19.2.9, pnpm, Vitest) + `api/static_ui.py`; token injected into HTML (also the RSC inline payload — brief's "exactly once" check was wrong), client caches it; static routes Host-checked; composer-2.5; review bumped Next/React past the RSC advisories and added the token cache. 452 passed + 1 skipped, 14 Vitest, smoke [M]: page 200 no-store, profile 200 with token / 401 without, bad Host 403. Follow-ups: CSP; audit highs on transitive sharp/postcss (build-time, images unoptimized) |
 | T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10, in-session) | T-026 | **done** 2026-11-19 — setup `/` + onboarding `/onboarding/`; 22 Vitest; no composer subagent |
-| T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-001, AC-1 | agent (D-10) | T-027, T-022 | todo |
+| T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-010, FR-020, AC-1 | agent (D-10, implementer `composer-2.5`) | T-027, T-022 | **doing** 2026-11-19 |
 | T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10) | T-028, T-025 | todo |
 | T-030 | UI Settings/Data: voices, retention, export/delete | FR-045, 082 | agent (D-10) | T-029, T-035 | todo |
 | T-031 | `scripts/run` one-command start; wire `scripts/bootstrap`; README run path | NFR-011 | agent (D-10) | T-030 | todo |
@@ -1421,6 +1421,94 @@ Verify:      frontend: pnpm typecheck && pnpm test && pnpm build.
              Backend untouched except docs. Browser: open / and /onboarding/ via FastAPI after build.
 Depends on:  T-026     Risks: mic permission is a user gesture; jsdom has no real audio.
 Done:        Setup shows offline + model roles + mic test; onboarding saves L1 and goal via PUT /profile.
+```
+
+### Brief — T-028 Conversation live UI
+```
+T-028 Conversation live UI
+What:        A /talk/ screen that starts a conversation session, streams mic audio to the existing WebSocket,
+             shows both captions and the server state, and plays coach audio. Hands-free is the default;
+             push-to-talk and a typed fallback are available. A latency toggle shows the last metrics frame.
+             No grammar or corrections on this screen.
+Requirements: FR-010, FR-020, AC-1 (display the instrument; do not claim a measured p50)
+             Decisions/ADRs: D-04 (headphones, no barge-in), D-11, ADR-009, ADR-014, D-10
+Docs to read: doc 06 §3 screen 4 and §4; doc 10 §6 (as-built T-021 and T-022 paragraphs);
+             frontend-nextjs.mdc; backend/app/voice/events.py; backend/app/api/ws_schemas.py;
+             frontend/src/api/client.ts (wsProtocols, token). Do not load other docs.
+Workflow:    coach-implement by composer-2.5 (this session is not a Cursor model). Then the parent
+             reviews, runs coach-verify on the diff, and coach-docs-handoff.
+Files:       frontend/src/app/talk/page.tsx;
+             frontend/src/components/{TalkScreen.tsx,TalkScreen.test.tsx,SetupScreen.tsx};
+             frontend/src/audio/{pcm.ts,pcm.test.ts};
+             frontend/public/pcm-capture-worklet.js;
+             frontend/src/api/{client.ts,types.ts,client.test.ts};
+             frontend/src/app/globals.css (only styles this screen needs)
+Out of scope: backend, config, new npm dependencies, Review/History (T-029), Settings (T-030),
+             mission chip, barge-in, AEC, Opus, changing the WS frame contract, real Ollama,
+             claiming an AC-1 measurement.
+Behaviour:
+  - SetupScreen: when L1 and a goal are saved, add a link "Start conversation" to /talk/.
+    Keep the existing onboarding link. Trailing slash matches next.config.
+  - Talk page is 'use client'. On mount it does not open the mic. A "Start" button
+    (user gesture) calls POST /api/sessions with {"mode":"conversation"} via a new
+    createSession() helper. Response is {id, ws_url} where ws_url is "/ws/session/{id}".
+  - Open one WebSocket to the same host: ws: or wss: matching location.protocol, path = ws_url.
+    Protocols: wsProtocols(readToken()). Do not put the token in the URL or in logs.
+  - After the socket opens, send {"t":"mode","handsfree":true}. Default matches config/app.yaml.
+  - Mic: getUserMedia({audio:{echoCancellation:true, channelCount:1}}). Capture in
+    public/pcm-capture-worklet.js (copied into the static export). The worklet posts Float32
+    chunks to the main thread. pcm.ts owns resampling to 16 kHz mono PCM16 and slicing into
+    20 ms frames (640 bytes). Send each frame as a binary WebSocket message.
+    Server accepts 2–3200 even-length bytes (turn_policy.validate_frame); stay at 640.
+  - Hold the uplink whenever coach audio is queued or playing, and while state is
+    "thinking" or "speaking". The server returns to "listening" as soon as audio is sent
+    (doc 10 §6); resume capture only after the local playback queue is empty AND the latest
+    state is "listening". Headphones notice stays visible (D-04). No barge-in.
+  - Hands-free / push-to-talk is a labelled toggle. Switching sends {"t":"mode","handsfree":bool}.
+    In PTT, send {"t":"ptt","on":true} on press and {"t":"ptt","on":false} on release
+    (button pointer events and Space while the button is focused). Do not send ptt frames
+    in hands-free mode.
+  - Typed fallback: a labelled text field and Send button. Submit sends {"t":"text","text":...}
+    (trim; ignore empty; max 4000). If getUserMedia fails, show the error in text and keep
+    the typed path usable. Do not auto-request the mic.
+  - Captions: learner lines from {"t":"asr"} (final text only, one line per turn index).
+    Coach lines append {"t":"coach"} deltas for that turn and close on {"t":"coach_done"}.
+    Render the server state word (listening, transcribing, thinking, speaking, idle) as text,
+    large, with a text label — not colour alone. No correction, grammar, or score UI.
+  - Playback: a binary frame belongs to the immediately previous {"t":"audio","turn", "sr"}
+    tag (Kokoro is 24 kHz PCM16). Play chunks in order. If {"t":"error","code":"TTS_FAILED"}
+    arrives, keep captions and skip waiting for audio.
+  - End button sends {"t":"end"}, stops capture, and shows {"t":"analysis"} progress as text
+    (0–100%). On a normal close after progress 1, say the review is next (do not build Review).
+    Show error code + message for error frames and for close codes (4409 busy, 4404 missing,
+    1013 model unavailable, 1011 analysis failed). One socket only; closing the page closes it.
+  - Latency debug: a checkbox, off by default. When on, show the latest metrics frame:
+    asr_ms, llm_first_ms, tts_first_ms (label this "time to first audio"), total_ms.
+    Nulls render as "—". This is a display, not an AC-1 measurement.
+  - Keyboard: every control is a real button or checkbox with a visible name and focus.
+    Live region (aria-live="polite") for state and the latest caption line.
+Tests (Vitest + Testing Library; jsdom has no mic or AudioWorklet — fake them):
+  - pcm.test.ts: resampling/framing produces 640-byte frames from a known Float32 buffer;
+    a playback-gate helper stays closed while audio is queued and while state is thinking
+    or speaking, and opens only when the queue is empty and state is listening.
+  - TalkScreen.test.tsx with a fake WebSocket and fake createSession: Start posts
+    mode conversation and connects with protocols ["coach.v1", "coach.token.<token>"];
+    asr and coach deltas render; mode toggle sends mode frames; PTT press/release sends
+    ptt; typed send sends text; end sends end; analysis progress renders; latency toggle
+    reveals tts_first_ms; no node text matches /grammar|correction|mastery/i.
+  - client.test.ts covers createSession path, method, and JSON body.
+  - Update SetupScreen.test.tsx so the new link is asserted when the profile is ready.
+Verify:      cd frontend && pnpm typecheck && pnpm test && pnpm build.
+             out/talk/index.html exists; out/pcm-capture-worklet.js exists;
+             built HTML has no fonts.googleapis or fonts.gstatic.
+             Do not run the backend test suite (backend untouched).
+             Commit with git-workflow.mdc (type feat, scope ui, why = live conversation
+             screen, task T-028). Stage only files from this task. Never --no-verify.
+Depends on:  T-027, T-022
+Risks:       jsdom cannot prove real mic or speaker timing; owner smoke is still required
+             for AC-1. Worklet must be a static file under public/, not a bundled module.
+Done:        /talk/ starts a session, shows captions and state, sends PCM or typed text,
+             plays tagged TTS, and can end into an analysis-progress message.
 ```
 
 ### Brief — T-034 Phase 1 exit verification
