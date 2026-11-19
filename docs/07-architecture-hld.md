@@ -82,6 +82,8 @@ flowchart TB
 ## 6. Deployment & process model
 One command `scripts/run` starts: Ollama (system service, already running) · FastAPI (uvicorn, 127.0.0.1:8765) · serves built UI. Worker subprocesses are spawned by ModelManager on demand. Data dir `~/.local/share/english_coach/` (DB, audio, logs); models dir `~/.local/share/english_coach/models/` (never in repo).
 
+**As built (T-031, 2026-11-19):** `scripts/bootstrap` is still the only non-loopback network entry. After the LLM pulls it fetches Kokoro, Parakeet, Silero, and wav2vec2 ASR-B (`spikes/out/models/`) and runs `pnpm install --frozen-lockfile && pnpm build`. `scripts/run` only checks `uv`, loopback Ollama, and `frontend/out/index.html`, then `uv run python -m backend.app.main`. `--check` stops after those checks. SHA-256 of model files is not recorded yet.
+
 ## 7. Cross-cutting
 - **Config:** `config/*.yaml` (mastery thresholds, model budgets, prompts versions) loaded at start; changes logged to DECISIONS.
 - **Observability (local only):** structured logs; per-turn latency timeline; model RSS; shown in a hidden debug panel; no telemetry.

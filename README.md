@@ -10,17 +10,18 @@ Personal data (recordings, learner state, databases) stays in `~/.local/share/en
 
 ## Quick start
 
-```bash
-./scripts/bootstrap
-```
-
-If Ollama is not already running, in another terminal:
+Bootstrap pulls models, so Ollama must already be running. In another terminal, if it is not:
 
 ```bash
 ollama serve
 ```
 
-Then start the app:
+Then:
+
+```bash
+./scripts/bootstrap
+./scripts/run
+```
 
 ```bash
 ./scripts/run

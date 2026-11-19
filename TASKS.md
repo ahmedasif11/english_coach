@@ -218,7 +218,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-010, FR-020, AC-1 | agent (D-10, implementer `composer-2.5`) | T-027, T-022 | **done** 2026-11-19 — `/talk/` (`cf1489d`, `8417a00`, `a1f2445`); 42 Vitest `[M]`; real mic and AC-1 not measured |
 | T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10, implementer `composer-2.5`) | T-028, T-025 | **done** 2026-11-19 — `/history/` + `/review/?session=` (`bb20295`); 57 Vitest `[M]`; Practice button disabled; real audio and AC-3 persistence not measured in the browser |
 | T-030 | UI Settings/Data: facts, export/delete; voice, retention, correction shown as fixed | FR-045, FR-081, FR-082 | agent (D-10, implementer `composer-2.5`) | T-029, T-035 | **done** 2026-11-19 — `/settings/` (`efcf0af`); 71 Vitest `[M]`; voice, retention, and correction are read-only (no API); real download not measured in the browser |
-| T-031 | `scripts/run` one-command start; wire `scripts/bootstrap`; README run path | NFR-011 | agent (D-10) | T-030 | todo |
+| T-031 | `scripts/run` one-command start; wire `scripts/bootstrap`; README run path | NFR-011 | agent (D-10, implementer `composer-2.5`) | T-030 | **done** 2026-11-19 — `a3edd9b`; `bash -n` ok; `--nope` exit 2; `--check` exit 1 because Ollama was down (UI build present); full bootstrap not re-run |
 | T-032 | Integration tests: offline socket guard, loopback-only, no repo personal data in tests | NFR-001, doc 11 §4 | agent (D-10) | T-031 | todo |
 | T-033 | P1 eval harness: `scripts/run_evals` — GEC on `owner_reviewed_v1`, S2 fidelity regression gates | NFR-007, doc 12 | agent (D-10) | T-025 | todo |
 | T-035 | Data ownership backend: `GET /export` (JSON + audio zip under data dir `exports/`), `DELETE /data` typed confirm (stop runner, wipe DB + audio, re-migrate), `DELETE /sessions/{id}` (cascade + session observations + audio dir; 409 while active/analyzing); retention sweep | FR-081, AC-7, doc 09 §5, doc 11 §2 | agent (D-10) | T-018, T-019 | **done** 2026-11-13 — `storage/{export,retention}.py`; export zip (tombstoned facts skipped); session delete one transaction (evidence via Learner, analyze job rows, FTS rebuild, audio dir); delete-all = table wipe + VACUUM + fresh runner (not file re-migrate); `audio_retention_days` 90 sweep at startup + after analysis; composer-2.5; review made session delete atomic; 442 passed |
@@ -1707,4 +1707,76 @@ Depends on:  T-032, T-033, owner week     Risks: AC-1 fail triggers D-04 re-plan
 Done:        ROADMAP P1 exit criteria met or gaps logged with owner approval
 ```
 
-*(Briefs for T-018–021, T-024–033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*
+### Brief — T-031 One-command start
+```
+T-031 One-command start
+What:        `scripts/run` starts the app in the foreground after local preflight.
+             `scripts/bootstrap` also installs the adopted speech models and builds
+             the static UI. A root README states the two-command path.
+Requirements: NFR-011 (one setup command, then one start command). Checksums stay
+             out of scope: config/models.yaml has no sha256 fields, and doc 11's
+             hash registry is not invented here.
+             Decisions/ADRs: D-01, D-10, D-11, ADR-001, ADR-014, doc 07 §6
+Docs to read: doc 07 §6 only; scripts/bootstrap; backend/app/main.py run();
+             config/app.yaml host/port/frontend_dir; scripts/fetch_speech_models --only
+             choices. Do not load other docs.
+Workflow:    coach-implement by composer-2.5 (this session is not a Cursor model).
+             Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS/docs except
+             the new README.md. Parent reviews, then coach-verify and coach-docs-handoff.
+Files:       scripts/run (new); scripts/bootstrap; README.md (new).
+             Do not edit Python, frontend, config, or fetch_speech_models.
+Out of scope: starting `ollama serve`; downloading models or running pnpm from
+             scripts/run; SHA-256; moving models out of spikes/out/models;
+             fetching whisper, moonshine, piper, wav2vec-phone, wav2vec-large;
+             next dev; a second port; daemonizing; systemd units.
+Behaviour:
+  scripts/run (bash, set -euo pipefail):
+  - cd to the repo root (directory above scripts/).
+  - export PATH="$HOME/.local/bin:$PATH".
+  - Preflight, in order, and exit 1 with one clear line on the first failure:
+    1. `uv` is on PATH.
+    2. `curl -fs -m 3 http://127.0.0.1:11434/api/version` succeeds. On failure say
+       to start Ollama with `ollama serve` in another terminal. This is the only
+       network call, and it is loopback. Do not start Ollama.
+    3. `frontend/out/index.html` exists. On failure say to run `./scripts/bootstrap`
+       (or `cd frontend && pnpm install && pnpm build`). Do not build here.
+  - Print `http://127.0.0.1:8765/` (the config/app.yaml default). The process
+    itself uses `uv run python -m backend.app.main`, which reads host and port
+    from config. Do not pass a different host or port.
+  - `--check` runs preflight and prints the URL, then exits 0. It does not start
+    uvicorn.
+  - With no flag, exec that uv command in the foreground (Ctrl-C stops it).
+  - Unknown flags: usage on stderr and exit 2.
+  scripts/bootstrap (keep idempotent; still the only non-loopback network entry):
+  - After the existing LLM pulls, run, via `uv run python`, fetch_speech_models
+    once each for `--only kokoro`, `parakeet`, `silero`, `wav2vec-asr`. Stop on
+    the first non-zero exit. Do not pass `--only all`.
+  - Then require `pnpm` on PATH. If it is missing, print that pnpm is required
+    and exit 1. Do not install Node or pnpm.
+  - `cd frontend && pnpm install --frozen-lockfile && pnpm build`.
+  - Replace the stale "Later (T-011)" comment. Keep the "only place that touches
+    the network" comment, and note the Ollama version check is loopback.
+  README.md (short): what the app is (offline local English coach); data stays in
+  ~/.local/share/english_coach/; prerequisites are filled by bootstrap except
+  Ollama and pnpm, which must already be installed; commands are `./scripts/bootstrap`
+  then `ollama serve` if it is not running, then `./scripts/run`; open
+  http://127.0.0.1:8765/; `./scripts/run --check` is preflight only.
+Verify:      `bash -n scripts/run scripts/bootstrap`.
+             `./scripts/run --check` exits 0 when Ollama answers on 127.0.0.1:11434
+             and frontend/out/index.html exists, and it does not leave a python
+             or uvicorn process behind (`pgrep -af 'backend.app.main'` empty).
+             `./scripts/run --nope` exits 2.
+             Do not start the real server. Do not run pytest. Do not re-fetch models
+             if they are already present (bootstrap may be skipped if a full
+             bootstrap would pull weights; say so).
+             Commit with git-workflow.mdc: `feat(scripts): one-command start (T-031)`.
+             Stage only scripts/run, scripts/bootstrap, README.md. Never --no-verify.
+Depends on:  T-030
+Risks:       bootstrap's pnpm install needs network once. A missing pnpm or a
+             stopped Ollama is a hard stop, by design. Model SHA-256 is still absent.
+Done:        `./scripts/bootstrap` then `./scripts/run` is the documented path.
+             Run refuses to start without a built UI and a live local Ollama,
+             and it does not download anything.
+```
+
+*(Briefs for T-018–021, T-024, T-032–033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*
