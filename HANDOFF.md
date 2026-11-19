@@ -6,10 +6,10 @@
 Offline, free, voice-first English coach. **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, SQLite, FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**P0 done (D-13).** **T-013…T-027 + T-035 done.** Backend loop closed on fakes. **T-027:** `/` is Setup/Health (offline badge, model roles, 3 s mic record/playback); `/onboarding/` PUTs L1 + goal (required) and optional accent, level, minutes, interests. 22 Vitest. **Nothing has run on real Ollama yet.** Intro conversation is T-028.
+**P0 done (D-13).** **T-013…T-028 + T-035 done.** Backend loop closed on fakes. **T-028:** `/talk/` starts a conversation, streams PCM16, shows captions and state, plays coach audio, and ends into an analysis-progress line. 41 Vitest `[M]`. **Nothing has run on real Ollama or a real mic yet.**
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` brief **T-028** (status `doing`) → 4. doc 06 §3 screen 4, doc 10 §6, `frontend/src/api/`, `backend/app/api/ws.py`.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` P1 table **T-029** (no brief yet — write it) → 4. doc 06 §3 screen 5, doc 10 §5 review/dispute routes.
 
 ## Decisions that matter now
 - **D-10 (owner 2026-11-19):** a chat that is already a Cursor model implements in that chat. Do not start a `composer-*` Task subagent. Delegate only when the session is not a Cursor model.
@@ -21,9 +21,10 @@ Offline, free, voice-first English coach. **Learner Model** (evidence → master
 - `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"`; pytest under `timeout 180`, then `pgrep -af pytest`.
 - Frontend: `cd frontend && pnpm install && pnpm build`. Token placeholder appears twice in each HTML file; `readToken()` caches the first good value.
 - Tests: `frontend/src/test-setup.ts` calls Testing Library `cleanup()` (Vitest does not).
-- Server returns to `listening` as soon as audio is sent; client must hold capture until playback ends (T-028). Silero not fetched yet.
+- `.gitignore` `audio/` ignores any directory with that name. `frontend/src/audio/` is un-ignored. Do not commit wav/opus.
+- Talk uplink stays closed until playback queue is empty and server state is `listening`. Worklet must connect through a silent gain or Chromium will not capture. Silero not fetched yet.
 - A permanently failed job leaves the session `analyzing`; the UI must read `/jobs/{id}` (T-029).
 
 ## Immediate next steps
-1. **T-028** brief is written (`doing`). Implement `/talk/` in a Cursor model (`composer-2.5`). This chat is not one, so it must not write the UI code.
-2. **Owner smoke (recommended):** one real session with Ollama + Kokoro → first real findings and AC-1 p50.
+1. **T-029** Review + History + dispute flow. Write the brief, then implement with a Cursor model (`composer-2.5`) if this chat is not one.
+2. **Owner smoke (recommended):** one real session with Ollama + Kokoro → first real findings, Review, and AC-1 p50. Open `http://127.0.0.1:8765/talk/` after the backend is up.
