@@ -220,7 +220,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-030 | UI Settings/Data: facts, export/delete; voice, retention, correction shown as fixed | FR-045, FR-081, FR-082 | agent (D-10, implementer `composer-2.5`) | T-029, T-035 | **done** 2026-11-19 — `/settings/` (`efcf0af`); 71 Vitest `[M]`; voice, retention, and correction are read-only (no API); real download not measured in the browser |
 | T-031 | `scripts/run` one-command start; wire `scripts/bootstrap`; README run path | NFR-011 | agent (D-10, implementer `composer-2.5`) | T-030 | **done** 2026-11-19 — `a3edd9b`; `bash -n` ok; `--nope` exit 2; `--check` exit 1 because Ollama was down (UI build present); full bootstrap not re-run |
 | T-032 | Integration tests: offline socket guard, loopback-only, no repo personal data in tests | NFR-001, doc 11 §4 | agent (D-10) | T-031 | **done** 2026-11-19 — `backend/tests/integration/`; lifespan blocks non-loopback connect, `0.0.0.0` YAML raises, `run()` bind host is loopback, `git ls-files` has no personal/model artifacts; composer-2.5; **457** passed + 1 skipped `[M]` |
-| T-033 | P1 eval harness: `scripts/run_evals` — GEC on `owner_reviewed_v1`, S2 fidelity regression gates | NFR-007, doc 12 | agent (D-10) | T-025 | todo |
+| T-033 | P1 eval harness: `scripts/run_evals` — GEC on `owner_reviewed_v1`, S2 fidelity regression gates | NFR-007, doc 12 | agent (D-10, implementer `composer-2.5`) | T-025 | **doing** |
 | T-035 | Data ownership backend: `GET /export` (JSON + audio zip under data dir `exports/`), `DELETE /data` typed confirm (stop runner, wipe DB + audio, re-migrate), `DELETE /sessions/{id}` (cascade + session observations + audio dir; 409 while active/analyzing); retention sweep | FR-081, AC-7, doc 09 §5, doc 11 §2 | agent (D-10) | T-018, T-019 | **done** 2026-11-13 — `storage/{export,retention}.py`; export zip (tombstoned facts skipped); session delete one transaction (evidence via Learner, analyze job rows, FTS rebuild, audio dir); delete-all = table wipe + VACUUM + fresh runner (not file re-migrate); `audio_retention_days` 90 sweep at startup + after analysis; composer-2.5; review made session delete atomic; 442 passed |
 | T-034 | P1 exit verify: AC-1/2/3/7 measured; owner-audit checklist; `coach-verify` + docs handoff | AC-1…3,7 | agent+owner | T-032, T-033, T-035 | todo |
 
@@ -1853,4 +1853,91 @@ Done:        Lifespan installs and removes the egress guard; non-loopback
              git tracks no personal-data or model-weight paths.
 ```
 
-*(Briefs for T-018–021, T-024, T-033: same template; expand from doc 10 §5–6 and ROADMAP deliverables before starting each task.)*
+### Brief — T-033 P1 eval harness
+```
+T-033 P1 eval harness
+What:        `scripts/run_evals` writes a short markdown report plus JSON under
+             `evals/reports/`. It regression-checks two locked P0 measurements.
+             It does not call a model unless `--live` is passed.
+Requirements: NFR-007, FR-030, FR-012, doc 12 §1 AI-eval row, doc 12 §2.
+             Decisions/ADRs: D-13, ADR-004, D-10. No new decision.
+Docs to read: doc 12 §1–2; doc 08 §3 item 6 and §4.1 and §9; evals/README.md;
+             spikes/gec_metrics.py (import, do not copy); the two locked report
+             paths named below. Do not load other docs.
+Workflow:    coach-implement by composer-2.5 (this session is not a Cursor
+             model). Implementer does not edit TASKS/STATUS/HANDOFF/DECISIONS
+             or docs 01–13. Parent reviews, then coach-verify and
+             coach-docs-handoff.
+Files:       evals/harness.py (new); scripts/run_evals (new, executable, calls
+             `uv run python -m evals.harness` with the same argv); evals/__init__.py
+             only if the import needs it; tests/evals/test_harness.py (new).
+             README one-liner in evals/README.md (how to run; ≤8 added lines).
+             Do not edit spikes/, backend/, config, frontend, gold JSONL, or
+             the locked spike reports.
+Out of scope: pronunciation / S5 (D-13: no phoneme flags); conversation blind
+             ratings; a new gold split; retuning asr_conf_floor; re-decoding
+             owner wavs; docker; starting `ollama serve`; a full 150-row live
+             GEC run (tens of minutes). The 0.40 confidence floor stays
+             unmeasured: the locked S2 JSON has aggregates only
+             (`owner_aggregate_only_no_transcripts`) and no word confidences.
+Behaviour:
+  Default (no flags) is offline. Exit 0 when both gates pass, 1 when a gate
+  fails, 2 when a required input file is missing or the JSON shape is not the
+  one named here. No network. No reads under ~/.local/share/english_coach.
+  GEC gate — file
+  spikes/reports/S3-gec-2026-11-11T12-01-54.411533+00-00.json
+  Find the results entry whose model is qwen3:4b-instruct. Read
+  metrics.edit_strict_confirmed_tier.precision and .recall.
+  Gate: precision >= 0.85 (NFR-007). Recall is printed and is not a gate.
+  Label the numbers [M] 2026-11-11 locked (T-007g), not a new measurement.
+  The gold file has 150 rows (120 agent_synthetic_v0, 30 owner_reviewed_v1).
+  The locked bar is on that full set after the owner_reviewed_v1 label fixes.
+  Do not re-score a 30-row subset and call it the bar.
+  S2 gate — file
+  spikes/reports/S2-fidelity-owner-2026-11-11T11-50-47.948667+00-00.json
+  For each results entry, read aggregate.filtered.a_b_surfacing_rate and
+  aggregate.filtered.false_candidate_rate, and the engine name.
+  Gate: every engine's filtered surfacing rate is >= 0.70 (doc 12 planted-error
+  bar). Print each false-candidate rate. Do not fail on it (D-13 conditional;
+  P0 measured about 0.54–0.67). Label [M] 2026-11-11 locked.
+  Report: evals/reports/p1-eval-<utc timestamp>.md and a sibling .json with the
+  same stem. Markdown ≤40 lines: gates, the two precisions/rates, engine names,
+  pass/fail, and one line that live GEC and the confidence floor were not run.
+  JSON holds the same numbers. No sentence text, no transcripts, no audio paths.
+  --live: optional. If Ollama is not already answering on 127.0.0.1:11434,
+  exit 2 and do not start it. If it is up, score at most --limit rows (default
+  2, hard cap 5) by calling the product corrector→diff→confirmed path with a
+  fake-or-real LLM behind an injected callable. Tests use the fake only.
+  A live smoke writes a separate evals/reports/p1-eval-live-*.json marked
+  smoke, not a gate, and must not change the offline exit code of a later
+  default run. Do not import torch. Loopback only.
+  Metric helpers: import spikes.gec_metrics for any edit scoring in the live
+  smoke. Do not reimplement precision.
+Tests:       tests/evals/test_harness.py. Temp copies of trimmed JSON fixtures
+             (not the full spike reports). Assert: precision 0.88 passes and
+             0.80 fails; one engine at surfacing 0.69 fails; false-candidate
+             0.66 does not fail; missing file exits 2; report files contain no
+             raw sentence from the gold set; default path does not open a
+             socket (patch socket and fail the test if connect is called).
+             Live path: fake LLM returns a known correction; limit above 5 is
+             rejected; no test calls Ollama.
+Verify:      `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"`
+             then `timeout 180 uv run pytest tests/evals -q -p no:cacheprovider`
+             and `uv run ruff check evals tests/evals scripts/run_evals`.
+             Then one real offline run:
+             `uv run python -m evals.harness` writes the report and exits 0.
+             `pgrep -af pytest` empty afterwards.
+             Commit only harness files, the script, the evals README lines,
+             and the new report pair if it is aggregates only (no sentences):
+             `feat(evals): P1 regression harness (T-033)`.
+             Never --no-verify. If the hook fails, fix and make a new commit.
+Depends on:  T-025 (grammar path exists); locked S2 and S3 reports already
+             in spikes/reports/.
+Risks:       A full live re-run would load qwen3:4b and take a long time;
+             this task does not do that. The confidence-floor remeasure still
+             needs owner audio, which is personal data and stays out.
+Done:        `scripts/run_evals` exits 0 on the locked gates, exits 1 on a
+             planted-error or precision miss, and writes evals/reports without
+             personal data. Live scoring exists behind --live and is tested
+             with a fake LLM only.
+```
