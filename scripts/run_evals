@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Run the P1 eval harness via uv (T-033)."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parent.parent
+    env = os.environ.copy()
+    local_bin = Path.home() / ".local/bin"
+    env["PATH"] = f"{local_bin}:{env.get('PATH', '')}"
+    return subprocess.call(
+        ["uv", "run", "python", "-m", "evals.harness", *sys.argv[1:]],
+        cwd=root,
+        env=env,
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
