@@ -216,7 +216,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-026 | Frontend scaffold: Next.js App Router, `output:'export'`, FastAPI static serve (ADR-014), API client | D-11, ADR-014 | agent (D-10) | T-018 | **done** 2026-11-13 — `frontend/` (next 15.5.29, react 19.2.9, pnpm, Vitest) + `api/static_ui.py`; token injected into HTML (also the RSC inline payload — brief's "exactly once" check was wrong), client caches it; static routes Host-checked; composer-2.5; review bumped Next/React past the RSC advisories and added the token cache. 452 passed + 1 skipped, 14 Vitest, smoke [M]: page 200 no-store, profile 200 with token / 401 without, bad Host 403. Follow-ups: CSP; audit highs on transitive sharp/postcss (build-time, images unoptimized) |
 | T-027 | UI Setup/Health + Onboarding (mic test, offline badge, profile seed D-02) | FR-002, 003, J1 | agent (D-10, in-session) | T-026 | **done** 2026-11-19 — setup `/` + onboarding `/onboarding/`; 22 Vitest; no composer subagent |
 | T-028 | UI Conversation live: AudioWorklet→WS, captions, PTT/hands-free, latency debug toggle | FR-010, FR-020, AC-1 | agent (D-10, implementer `composer-2.5`) | T-027, T-022 | **done** 2026-11-19 — `/talk/` (`cf1489d`, `8417a00`, `a1f2445`); 42 Vitest `[M]`; real mic and AC-1 not measured |
-| T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10) | T-028, T-025 | todo |
+| T-029 | UI Review + History + dispute flow | FR-023, 025, 028, AC-3 | agent (D-10) | T-028, T-025 | **doing** 2026-11-19 — brief below |
 | T-030 | UI Settings/Data: voices, retention, export/delete | FR-045, 082 | agent (D-10) | T-029, T-035 | todo |
 | T-031 | `scripts/run` one-command start; wire `scripts/bootstrap`; README run path | NFR-011 | agent (D-10) | T-030 | todo |
 | T-032 | Integration tests: offline socket guard, loopback-only, no repo personal data in tests | NFR-001, doc 11 §4 | agent (D-10) | T-031 | todo |
@@ -1509,6 +1509,93 @@ Risks:       jsdom cannot prove real mic or speaker timing; owner smoke is still
              for AC-1. Worklet must be a static file under public/, not a bundled module.
 Done:        /talk/ starts a session, shows captions and state, sends PCM or typed text,
              plays tagged TTS, and can end into an analysis-progress message.
+```
+
+### Brief — T-029 Review + History + dispute UI
+```
+T-029 Review + History + dispute UI
+What:        Static pages that list past sessions and render one Review from the existing API,
+             including own-audio playback and a dispute action. A finished talk links here.
+             Practice stays a disabled control.
+Requirements: FR-025 (show analysis status, including a failed job), FR-028 (saved sessions
+             are listed; do not rebuild autosave), AC-3 (dispute is recorded via the API).
+             FR-023 is already the talk screen: this screen is where corrections appear.
+             Decisions/ADRs: D-11, ADR-009, ADR-014, D-10
+Docs to read: doc 06 §3 screen 5 only; doc 10 §5 as-built review/dispute/audio/jobs lines;
+             frontend-nextjs.mdc; backend/app/api/schemas.py (Session*, ReviewResponse,
+             ObservationDispute*); backend/app/analysis/review.py content dict (review.v1);
+             frontend/src/api/{client,types}.ts. Do not load other docs.
+Workflow:    coach-implement by composer-2.5 (this session is not a Cursor model).
+             Parent reviews, then coach-verify and coach-docs-handoff.
+Files:       frontend/src/app/{history,review}/page.tsx;
+             frontend/src/components/{HistoryScreen,ReviewScreen}.tsx + tests;
+             frontend/src/components/TalkScreen.tsx + TalkScreen.test.tsx;
+             frontend/src/components/SetupScreen.tsx + SetupScreen.test.tsx;
+             frontend/src/api/{client,types}.ts + client.test.ts;
+             frontend/src/app/globals.css (only styles these screens need)
+Out of scope: backend, config, new npm dependencies, Settings (T-030), Practice routes,
+             Today plan, Progress charts, changing review.v1, real Ollama.
+Routes:      output: 'export' cannot know session ids. Use static pages only:
+             /history/ and /review/?session=<id>&job=<id>. Read the query on the client
+             from window.location.search. No app/review/[id] route.
+Behaviour:
+  - SetupScreen: add a "History" link to /history/. Keep existing links.
+  - History: GET /api/sessions?limit=50&offset=0 via listSessions(). Render each row as
+    a link to /review/?session=<id> with mode, status, and started_at as text.
+    Empty list: "No sessions yet." Errors use the existing status-error pattern.
+  - TalkScreen: keep the analysis job id from {"t":"analysis","job":...}. When reviewNext
+    is true, replace the plain sentence with a link "Open review" to
+    /review/?session=<id>&job=<id> (omit job if unknown). Keep the End button.
+  - Review page reads session id. Missing/invalid id: say which query is required.
+    GET /api/sessions/{id}/review. 200: render content.version review.v1.
+    404 with error.code REVIEW_NOT_READY: show status from the JSON body (top-level
+    status, often "analyzing") and poll the review every 2s until 200, navigation away,
+    or a failed job. If job= is present, also GET /api/jobs/{id}. status "failed" or
+    "cancelled": stop polling and show job.error (or the status word). Do not spin forever.
+  - Header from content.session: duration_ms as minutes (one decimal), words, and
+    fluency.this.speech_rate_wpm as "words per minute" when it is a number, else "—".
+  - Summary: content.summary.text. If source is "template", add the word "template"
+    next to it so the learner can see it was not model-written.
+  - Focus: up to the items in content.focus. Each card shows label, count, why,
+    and each example: sentence, corrected (label "What's different"), and a Play
+    button only when example.audio is true. Fetch GET /api/audio/{turn_id} with the
+    token header, then play an object URL. Revoke the URL when the clip ends or the
+    page unmounts. Do not put the token in the audio src.
+  - "Practise this" is a disabled button with accessible name "Practise this" and
+    visible text that practice is not in this version. Do not navigate.
+  - Did well: content.positives[].text. Fluency strip: this vs baseline for
+    speech_rate_wpm, pauses_per_min, fillers_per_100w, mean_length_of_run.
+    Baseline null renders "—". Say how many baseline_sessions were used.
+  - New words: content.vocab.new_words[].word, or "None" when empty/missing.
+  - Also noticed: a collapsed <details> of content.also_noticed labels and counts.
+  - Notices: map grammar_skipped, grammar_partial, reduced_precision, no_learner_speech
+    to one short sentence each. Unknown notice strings are shown as-is.
+  - Dispute: each focus example with an observation_id has a button "Not an error?"
+    that opens four choices: not_an_error, did_not_say, asr_wrong, other
+    (visible labels: "Not an error", "I didn't say that", "Speech recognition was wrong",
+    "Other"). Optional note, max 500. POST /api/observations/{id}/dispute
+    {reason, note}. On 200, show "Recorded" and disable that example's control.
+    Show ApiError.message on failure (including already disputed).
+  - Keyboard: real buttons, labels, visible focus. No colour-only status.
+Tests:       Vitest + Testing Library. Fake fetch. No backend.
+  - client.test.ts: listSessions, getReview, getJob, disputeObservation paths and bodies.
+  - HistoryScreen: two sessions render links; empty state.
+  - ReviewScreen: fixture review.v1 renders summary, one focus why, one positive,
+    a new word, and fluency "—"; Practise this is disabled; dispute click posts the
+    chosen reason; 404 REVIEW_NOT_READY shows analyzing; job failed stops and shows error.
+  - TalkScreen: when the analysis frame has progress 1 and a job id, the review link
+    contains the session id and job id. Existing tests still pass.
+  - SetupScreen: History link is present.
+Verify:      cd frontend && pnpm typecheck && pnpm test && pnpm build.
+             out/history/index.html and out/review/index.html exist.
+             Built HTML has no fonts.googleapis or fonts.gstatic.
+             Do not run the backend suite. Commit with git-workflow.mdc
+             (feat(ui): ..., task T-029). Stage only this task's files. Never --no-verify.
+Depends on:  T-028, T-025
+Risks:       Audio element cannot send X-Coach-Token; blob fetch is required.
+             A failed analyze job leaves the session "analyzing" — the job poll is the
+             only stop condition when job= is in the URL.
+Done:        History lists sessions; Review shows focus, audio, fluency, and records a dispute.
 ```
 
 ### Brief — T-034 Phase 1 exit verification
