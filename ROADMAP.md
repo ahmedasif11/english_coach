@@ -1,7 +1,7 @@
 # ROADMAP
 
 > **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
-> **Updated:** 2026-11-20 · **Current phase:** **P1 — Talk & Review** — see PROJECT_STATUS.md. Eval harness (T-033) gates the locked S2/S3 numbers. Session 12 is the first real Review; T-034 is not passed (grammar skipped, ASR-B unavailable, network not disabled).
+> **Updated:** 2026-11-20 · **Current phase:** **P1 — Talk & Review** — see PROJECT_STATUS.md. Eval harness (T-033) gates the locked S2/S3 numbers. Session 13 ran grammar, ASR-B, dispute, and export. T-034 is not passed: first-audio p50 6.4 s `[M]`, network not disabled, owner week still open.
 
 ```
 P0 Feasibility ─► P1 Talk & Review ─► P2 Teach & Master ══ MVP ══► P3 Pronunciation & Listening ─► P4 Vocabulary·Expression·Scenarios ─► P5 Depth & Polish
