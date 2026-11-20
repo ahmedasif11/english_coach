@@ -453,7 +453,11 @@ def load_grammar_runtime(*, grammar_seeds: list[int]) -> GrammarRuntime:
         model = primary.removeprefix("ollama:")
     else:
         model = str(primary)
-    keep_alive = str(conv_rt.get("keep_alive") or "30m")
+    from backend.app.core.config import load_settings
+
+    settings = load_settings()
+    # models.yaml keep_alive is a ModelManager policy token, not an Ollama duration.
+    keep_alive = settings.conversation.keep_alive
     return GrammarRuntime(
         temperatures=temps_tuple,
         num_ctx=num_ctx,

@@ -20,6 +20,10 @@ uv --version
 say "Python ${PY_VERSION} (via uv)"
 uv python install "${PY_VERSION}"
 
+say "Python deps (speech + pronunciation / ASR-B)"
+cd "$ROOT"
+uv sync --group speech --group pron
+
 say "Ollama"
 command -v ollama >/dev/null || { echo "Ollama missing: install from https://ollama.com/download then re-run."; exit 1; }
 if ! curl -fs -m 3 http://127.0.0.1:11434/api/version >/dev/null; then

@@ -6,7 +6,7 @@ Personal data (recordings, learner state, databases) stays in `~/.local/share/en
 
 ## Prerequisites
 
-`./scripts/bootstrap` installs git hooks, `uv`, Python 3.12, and pulls LLM and speech models, then builds the UI. You must already have **Ollama** and **pnpm** installed.
+`./scripts/bootstrap` installs git hooks, `uv`, Python 3.12, syncs the speech and ASR-B Python packages (torch/transformers), and pulls LLM and speech models, then builds the UI. You must already have **Ollama** and **pnpm** installed.
 
 ## Quick start
 
