@@ -25,6 +25,7 @@ Session 18 (2026-11-24, 1274 s, real mic, offline **owner-stated**): first-audio
 - **D-13:** filter false divergence before surfacing; no pronunciation stage 9 in P1.
 
 ## Gotchas
+- **DB (D-18):** Postgres 16 container `english-coach-pg` on `127.0.0.1:5433` (not 5432: system Postgres 18). Docker CLI defaults to the stopped Desktop context: use `DOCKER_CONTEXT=default`. Tests need it up; each test gets its own schema. `app.sqlite` is a read-only archive now (T-034 evidence lives there).
 - `export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3.12"`. `./scripts/run` was still up on 2026-11-24 (terminal pid 74260). Restart only if that process dies; the page token is per launch.
 - A missing `websockets` install makes Uvicorn return 404 on `/ws/session/` (`closed (1006)`). `models.yaml` `keep_alive: managed` is not an Ollama duration; analysis uses `config/app.yaml` `conversation.keep_alive` (`30m`).
 - Speech files are read from `~/.local/share/english_coach/models/`. Bootstrap writes `spikes/out/models/`. On this machine those four dirs are symlinks.
