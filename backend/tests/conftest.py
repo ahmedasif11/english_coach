@@ -2,18 +2,33 @@ from __future__ import annotations
 
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from sqlalchemy import create_engine, text
 
 DEFAULT_PG_URL = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach"
+_ADMIN_APPLICATION_NAME = "coach_test_admin"
 
 _REAL_DATA_DIR = Path("~/.local/share/english_coach").expanduser()
 _REAL_DB = _REAL_DATA_DIR / "app.sqlite"
 
 
+def coach_test_application_name(schema: str) -> str:
+    return f"coach_test_{schema}"
+
+
 def schema_database_url(schema: str) -> str:
-    return f"{DEFAULT_PG_URL}?options=-csearch_path%3D{schema}"
+    app = quote(coach_test_application_name(schema), safe="")
+    return f"{DEFAULT_PG_URL}?application_name={app}&options=-csearch_path%3D{schema}"
+
+
+def _admin_engine():
+    return create_engine(
+        DEFAULT_PG_URL,
+        pool_pre_ping=True,
+        connect_args={"application_name": _ADMIN_APPLICATION_NAME},
+    )
 
 
 def _real_data_snapshot() -> tuple[bool, int | None, list[str] | None]:
@@ -27,7 +42,7 @@ def _real_data_snapshot() -> tuple[bool, int | None, list[str] | None]:
 
 
 def _public_schema_snapshot() -> tuple[tuple[str, ...], dict[str, int]]:
-    engine = create_engine(DEFAULT_PG_URL, pool_pre_ping=True)
+    engine = _admin_engine()
     try:
         with engine.connect() as conn:
             tables = tuple(
@@ -51,7 +66,7 @@ def _public_schema_snapshot() -> tuple[tuple[str, ...], dict[str, int]]:
 
 @pytest.fixture(scope="session")
 def postgres_reachable() -> None:
-    engine = create_engine(DEFAULT_PG_URL, pool_pre_ping=True)
+    engine = _admin_engine()
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
@@ -101,15 +116,20 @@ def _guard_public_postgres_schema(postgres_reachable: None) -> None:
         )
 
 
-def _drop_schema(schema: str) -> None:
-    admin = create_engine(DEFAULT_PG_URL, pool_pre_ping=True)
+def drop_test_schema(schema: str) -> None:
+    """Drop an isolated test schema; terminate only this test's application_name backends."""
+    app_name = coach_test_application_name(schema)
+    admin = _admin_engine()
     try:
         with admin.connect() as conn:
             conn.execute(
                 text(
                     "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE datname = current_database() AND pid <> pg_backend_pid()"
-                )
+                    "WHERE datname = current_database() "
+                    "AND pid <> pg_backend_pid() "
+                    "AND application_name = :app"
+                ),
+                {"app": app_name},
             )
             conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
             conn.commit()
@@ -120,7 +140,7 @@ def _drop_schema(schema: str) -> None:
 @pytest.fixture(autouse=True)
 def _isolated_postgres_schema(monkeypatch: pytest.MonkeyPatch, postgres_reachable: None) -> str:
     schema = f"t_{uuid.uuid4().hex}"
-    admin = create_engine(DEFAULT_PG_URL, pool_pre_ping=True)
+    admin = _admin_engine()
     try:
         with admin.connect() as conn:
             conn.execute(text(f'CREATE SCHEMA "{schema}"'))
@@ -129,7 +149,7 @@ def _isolated_postgres_schema(monkeypatch: pytest.MonkeyPatch, postgres_reachabl
         admin.dispose()
     monkeypatch.setenv("ENGLISH_COACH_DATABASE_URL", schema_database_url(schema))
     yield schema
-    _drop_schema(schema)
+    drop_test_schema(schema)
 
 
 @pytest.fixture(autouse=True)
