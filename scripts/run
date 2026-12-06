@@ -6,9 +6,61 @@ cd "$ROOT"
 export PATH="$HOME/.local/bin:$PATH"
 
 APP_URL="http://127.0.0.1:8765/"
+PG_CONTAINER="english-coach-pg"
+PG_RUN_HINT='docker run -d --name english-coach-pg --restart unless-stopped -e POSTGRES_USER=coach -e POSTGRES_PASSWORD=coach -e POSTGRES_DB=english_coach -p 127.0.0.1:5433:5432 postgres:16'
 
 usage() {
   echo "Usage: $0 [--check]" >&2
+}
+
+pg_python_check() {
+  uv run python -c "
+from sqlalchemy import create_engine, text
+from backend.core.config import load_settings
+settings = load_settings()
+engine = create_engine(settings.database_url, pool_pre_ping=True)
+with engine.connect() as conn:
+    conn.execute(text('SELECT 1'))
+engine.dispose()
+" >/dev/null 2>&1
+}
+
+ensure_docker() {
+  if docker info >/dev/null 2>&1; then
+    return 0
+  fi
+  if DOCKER_CONTEXT=default docker info >/dev/null 2>&1; then
+    export DOCKER_CONTEXT=default
+    return 0
+  fi
+  echo "Docker is not available; start PostgreSQL manually — see README section 'Database (PostgreSQL)':" >&2
+  echo "$PG_RUN_HINT" >&2
+  exit 1
+}
+
+ensure_postgres_container() {
+  ensure_docker
+  if docker inspect "$PG_CONTAINER" >/dev/null 2>&1; then
+    if [[ "$(docker inspect -f '{{.State.Running}}' "$PG_CONTAINER")" != "true" ]]; then
+      docker start "$PG_CONTAINER" >/dev/null
+    fi
+  else
+    docker run -d --name english-coach-pg --restart unless-stopped \
+      -e POSTGRES_USER=coach -e POSTGRES_PASSWORD=coach -e POSTGRES_DB=english_coach \
+      -p 127.0.0.1:5433:5432 postgres:16
+  fi
+}
+
+wait_for_postgres() {
+  local i
+  for ((i = 0; i < 30; i++)); do
+    if pg_python_check; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "PostgreSQL not reachable at the configured ENGLISH_COACH_DATABASE_URL (default 127.0.0.1:5433); start the english-coach-pg Docker container — see README section 'Database (PostgreSQL)'" >&2
+  exit 1
 }
 
 preflight() {
@@ -27,18 +79,8 @@ preflight() {
     exit 1
   fi
 
-  if ! uv run python -c "
-from sqlalchemy import create_engine, text
-from backend.app.core.config import load_settings
-settings = load_settings()
-engine = create_engine(settings.database_url, pool_pre_ping=True)
-with engine.connect() as conn:
-    conn.execute(text('SELECT 1'))
-engine.dispose()
-" >/dev/null 2>&1; then
-    echo "PostgreSQL not reachable at the configured ENGLISH_COACH_DATABASE_URL (default 127.0.0.1:5433); start the english-coach-pg Docker container — see README section 'Database (PostgreSQL)'" >&2
-    exit 1
-  fi
+  ensure_postgres_container
+  wait_for_postgres
 }
 
 case "${1:-}" in
@@ -50,7 +92,7 @@ case "${1:-}" in
   "")
     preflight
     echo "$APP_URL"
-    exec uv run --group speech --group pron python -m backend.app.main
+    exec uv run --group speech --group pron python -m backend.main
     ;;
   *)
     usage

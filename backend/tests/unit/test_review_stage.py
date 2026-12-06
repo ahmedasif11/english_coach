@@ -11,21 +11,21 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.analysis.review import (
+from backend.analysis.review import (
     _build_positives,
     _summary_valid,
     load_review_categories,
     load_review_prompts,
     run_review_stage,
 )
-from backend.app.core.clock import FixedClock
-from backend.app.core.config import load_settings
-from backend.app.core.errors import ModelUnavailable, ProviderTimeout
-from backend.app.learner.concepts import default_concepts_path, load_concepts, sync_concepts
-from backend.app.providers.fakes import FakeLLM
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Observation, Review
-from backend.app.storage.models import Session as SessionRow
+from backend.core.clock import FixedClock
+from backend.core.config import load_settings
+from backend.core.errors import ModelUnavailable, ProviderTimeout
+from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
+from backend.providers.fakes import FakeLLM
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Observation, Review
+from backend.storage.models import Session as SessionRow
 from backend.tests.unit.test_divergence_gate import _manager_no_asr_b
 from backend.tests.unit.test_grammar_stages import _manager_with_gec_llm
 

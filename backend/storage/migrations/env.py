@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import logging
+from logging.config import fileConfig
+
+from alembic import context
+from sqlalchemy import engine_from_config, pool
+
+from backend.core.config import load_settings
+from backend.storage.db import CONFIGURED_BY_APP, alembic_sqlalchemy_url
+from backend.storage.models import Base
+
+config = context.config
+app_configured = bool(config.attributes.get(CONFIGURED_BY_APP))
+
+if not app_configured:
+    settings = load_settings()
+    config.set_main_option("sqlalchemy.url", alembic_sqlalchemy_url(settings.database_url))
+
+if config.config_file_name is not None and not app_configured:
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
+
+logger = logging.getLogger("alembic.env")
+target_metadata = Base.metadata
+
+
+def _render_as_batch() -> bool:
+    url = config.get_main_option("sqlalchemy.url") or ""
+    return url.startswith("sqlite")
+
+
+def run_migrations_offline() -> None:
+    url = config.get_main_option("sqlalchemy.url")
+    context.configure(
+        url=url,
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+        render_as_batch=_render_as_batch(),
+    )
+
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online() -> None:
+    section = config.get_section(config.config_ini_section, {})
+    connectable = engine_from_config(
+        section,
+        prefix="sqlalchemy.",
+        poolclass=pool.NullPool,
+    )
+
+    with connectable.connect() as connection:
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            render_as_batch=connection.dialect.name == "sqlite",
+        )
+
+        with context.begin_transaction():
+            context.run_migrations()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 
-from backend.app.analysis.fluency import _mtld_direction, mtld, run_fluency_stage
-from backend.app.core.config import load_settings
+from backend.analysis.fluency import _mtld_direction, mtld, run_fluency_stage
+from backend.core.config import load_settings
 
 
 def test_fluency_rates_pauses_and_runs() -> None:

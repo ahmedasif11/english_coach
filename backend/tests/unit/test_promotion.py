@@ -6,13 +6,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.core.clock import FixedClock
-from backend.app.core.config import load_settings
-from backend.app.learner.concepts import default_concepts_path, load_concepts, sync_concepts
-from backend.app.learner.service import LearnerService
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Observation, Turn
-from backend.app.storage.models import Session as SessionRow
+from backend.core.clock import FixedClock
+from backend.core.config import load_settings
+from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
+from backend.learner.service import LearnerService
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Observation, Turn
+from backend.storage.models import Session as SessionRow
 
 
 @pytest.fixture

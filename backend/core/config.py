@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+import ipaddress
+import os
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from sqlalchemy.engine.url import make_url
+
+from backend.core.errors import ConfigError
+
+_CONFIG_ENV = "ENGLISH_COACH_CONFIG"
+_DATA_DIR_ENV = "ENGLISH_COACH_DATA_DIR"
+_DATABASE_URL_ENV = "ENGLISH_COACH_DATABASE_URL"
+_DEFAULT_DATABASE_URL = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach"
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_DEFAULT_CONFIG = _REPO_ROOT / "config" / "app.yaml"
+
+
+def _is_loopback_host(host: str) -> bool:
+    if host in ("localhost", "::1"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _default_database_url() -> str:
+    return os.environ.get(_DATABASE_URL_ENV, _DEFAULT_DATABASE_URL)
+
+
+def _database_url_from_environ(environ: dict[str, str]) -> str:
+    return environ.get(_DATABASE_URL_ENV, _DEFAULT_DATABASE_URL)
+
+
+def _validate_database_url(value: str) -> str:
+    parsed = make_url(value)
+    driver = parsed.drivername
+    if driver not in ("postgresql", "postgresql+psycopg"):
+        msg = f"database_url must use postgresql or postgresql+psycopg; got {driver!r}"
+        raise ValueError(msg)
+    host = parsed.host
+    if host is None:
+        msg = "database_url must include a host"
+        raise ValueError(msg)
+    if not _is_loopback_host(host):
+        msg = f"database_url host must be loopback (127.0.0.0/8, ::1, or localhost); got {host!r}"
+        raise ValueError(msg)
+    return value
+
+
+class GrammarSettings(BaseModel):
+    seeds: list[int] = Field(default_factory=lambda: [42, 43, 44])
+    min_votes: int = Field(default=2, gt=0)
+    num_predict: int = Field(default=512, gt=0)
+    min_words: int = Field(default=3, gt=0)
+    max_words: int = Field(default=60, gt=0)
+    span_conf_min: float = Field(default=0.7, ge=0.0, le=1.0)
+    max_consecutive_failures: int = Field(default=3, gt=0)
+
+    @model_validator(mode="after")
+    def grammar_settings_consistent(self) -> GrammarSettings:
+        if self.min_words >= self.max_words:
+            msg = "grammar.min_words must be less than grammar.max_words"
+            raise ValueError(msg)
+        if self.min_votes > len(self.seeds):
+            msg = "grammar.min_votes must be <= len(grammar.seeds)"
+            raise ValueError(msg)
+        return self
+
+
+class FluencySettings(BaseModel):
+    pause_min_ms: int = Field(default=250, gt=0)
+    long_pause_ms: int = Field(default=1000, gt=0)
+    mtld_min_tokens: int = Field(default=50, gt=0)
+
+    @model_validator(mode="after")
+    def pause_order(self) -> FluencySettings:
+        if self.pause_min_ms >= self.long_pause_ms:
+            msg = "fluency.pause_min_ms must be less than fluency.long_pause_ms"
+            raise ValueError(msg)
+        return self
+
+
+class ReviewSettings(BaseModel):
+    temperature: float = Field(default=0.3, ge=0.0, le=1.0)
+    seed: int = Field(default=7)
+    num_predict: int = Field(default=200, gt=0)
+    new_words_max: int = Field(default=20, gt=0)
+
+
+class ConversationSettings(BaseModel):
+    temperature: float = Field(default=0.7, gt=0)
+    num_predict: int = Field(default=90, gt=0)
+    keep_alive: str = "30m"
+    history_token_budget: int = Field(default=900, gt=0)
+    truncate_block_turns: int = Field(default=6, gt=0)
+    brief_token_cap: int = Field(default=500, gt=0)
+    min_chunk_words: int = Field(default=6, gt=0)
+    max_chunk_chars: int = Field(default=220, gt=0)
+    first_token_timeout_s: float = Field(default=20.0, gt=0)
+    reply_timeout_s: float = Field(default=60.0, gt=0)
+    tts_speed: float = Field(default=1.0, gt=0)
+
+
+class TurnPolicySettings(BaseModel):
+    default_handsfree: bool = True
+    min_utterance_ms: int = Field(default=400, gt=0)
+    max_utterance_ms: int = Field(default=30_000, gt=0)
+    preroll_ms: int = Field(default=300, gt=0)
+
+    @model_validator(mode="after")
+    def min_below_max(self) -> TurnPolicySettings:
+        if self.min_utterance_ms >= self.max_utterance_ms:
+            msg = "turn_policy.min_utterance_ms must be less than max_utterance_ms"
+            raise ValueError(msg)
+        return self
+
+
+class Settings(BaseModel):
+    host: str = "127.0.0.1"
+    port: int = 8765
+    data_dir: Path = Field(default=Path("~/.local/share/english_coach"))
+    database_url: str = Field(default_factory=_default_database_url)
+    frontend_dir: Path = Field(default_factory=lambda: _REPO_ROOT / "frontend" / "out")
+    log_level: str = "INFO"
+    offline_guard: bool = True
+    audio_retention_days: int | None = 90
+    asr_conf_floor: float = 0.40
+    turn_policy: TurnPolicySettings = Field(default_factory=TurnPolicySettings)
+    grammar: GrammarSettings = Field(default_factory=GrammarSettings)
+    fluency: FluencySettings = Field(default_factory=FluencySettings)
+    review: ReviewSettings = Field(default_factory=ReviewSettings)
+    conversation: ConversationSettings = Field(default_factory=ConversationSettings)
+
+    @field_validator("database_url")
+    @classmethod
+    def database_url_loopback_postgres(cls, value: str) -> str:
+        return _validate_database_url(value)
+
+    @field_validator("audio_retention_days")
+    @classmethod
+    def audio_retention_non_negative(cls, value: int | None) -> int | None:
+        if value is not None and value < 0:
+            msg = "audio_retention_days must be >= 0 or null"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("host")
+    @classmethod
+    def host_must_be_loopback(cls, value: str) -> str:
+        if not _is_loopback_host(value):
+            msg = f"host must be loopback (127.0.0.0/8, ::1, or localhost); got {value!r}"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("data_dir", mode="before")
+    @classmethod
+    def expand_data_dir(cls, value: Any) -> Path:
+        if isinstance(value, str):
+            return Path(value).expanduser()
+        if isinstance(value, Path):
+            return value.expanduser()
+        return Path(value)
+
+    @field_validator("frontend_dir", mode="before")
+    @classmethod
+    def expand_frontend_dir(cls, value: Any) -> Path:
+        if value is None:
+            return _REPO_ROOT / "frontend" / "out"
+        if isinstance(value, str):
+            path = Path(value).expanduser()
+        elif isinstance(value, Path):
+            path = value.expanduser()
+        else:
+            path = Path(value)
+        if not path.is_absolute():
+            return (_REPO_ROOT / path).resolve()
+        return path.resolve()
+
+
+def load_settings(
+    config_path: Path | None = None,
+    *,
+    env: dict[str, str] | None = None,
+) -> Settings:
+    """Load settings from YAML with optional env overrides (for tests)."""
+    environ = os.environ if env is None else env
+    path = config_path
+    if path is None:
+        raw = environ.get(_CONFIG_ENV)
+        path = Path(raw) if raw else _DEFAULT_CONFIG
+    if not path.is_file():
+        raise ConfigError(f"config file not found: {path}")
+
+    with path.open(encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+
+    data_dir_override = environ.get(_DATA_DIR_ENV)
+    if data_dir_override:
+        data["data_dir"] = data_dir_override
+
+    data["database_url"] = _database_url_from_environ(environ)
+
+    try:
+        return Settings.model_validate(data)
+    except ValidationError as exc:
+        raise ConfigError(f"invalid configuration: {exc}") from exc

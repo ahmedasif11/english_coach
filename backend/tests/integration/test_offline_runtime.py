@@ -9,10 +9,10 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from backend.app.core.config import load_settings
-from backend.app.core.errors import ConfigError, OfflineViolation
-from backend.app.core.offline import offline_guard_active
-from backend.app.main import create_app, run
+from backend.core.config import load_settings
+from backend.core.errors import ConfigError, OfflineViolation
+from backend.core.offline import offline_guard_active
+from backend.main import create_app, run
 
 _API_BASE = "http://127.0.0.1:8765"
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -79,10 +79,10 @@ def test_non_loopback_host_in_yaml_rejected(tmp_path: Path) -> None:
 
 
 def test_run_requests_loopback_bind_only() -> None:
-    with patch("backend.app.main.uvicorn.run") as mock_run:
+    with patch("backend.main.uvicorn.run") as mock_run:
         run()
     mock_run.assert_called_once()
     call = mock_run.call_args
-    assert call.args[0] == "backend.app.main:create_app"
+    assert call.args[0] == "backend.main:create_app"
     assert call.kwargs["factory"] is True
     assert _is_loopback_bind_host(call.kwargs["host"])

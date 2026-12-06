@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from backend.app.conversation.history import ConversationHistory, TurnRowView, rebuild_from_rows
+from backend.conversation.history import ConversationHistory, TurnRowView, rebuild_from_rows
 
 
 def test_block_truncation_drops_six_pairs_and_reports_reset() -> None:

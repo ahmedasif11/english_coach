@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from backend.app.core.clock import FixedClock, SystemClock
+from backend.core.clock import FixedClock, SystemClock
 
 
 def test_system_clock_returns_utc_aware() -> None:

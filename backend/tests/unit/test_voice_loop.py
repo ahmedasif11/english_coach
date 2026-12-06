@@ -12,19 +12,19 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.analysis.audio_pcm import load_pcm16_mono
-from backend.app.core.config import TurnPolicySettings, load_settings
-from backend.app.core.errors import Conflict, ProviderTimeout, ProviderUnavailable
-from backend.app.models_mgr.manager import ModelManager
-from backend.app.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
-from backend.app.providers.base import Transcript, Word
-from backend.app.providers.fakes import FakeLLM, FakeTTS, FakeVAD
-from backend.app.storage.audio_store import AudioStore
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Session as SessionRow
-from backend.app.storage.models import Turn
-from backend.app.voice.events import AsrEvent, ErrorEvent, StateEvent
-from backend.app.voice.loop import LearnerTurn, VoiceLoop
+from backend.analysis.audio_pcm import load_pcm16_mono
+from backend.core.config import TurnPolicySettings, load_settings
+from backend.core.errors import Conflict, ProviderTimeout, ProviderUnavailable
+from backend.models_mgr.manager import ModelManager
+from backend.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
+from backend.providers.base import Transcript, Word
+from backend.providers.fakes import FakeLLM, FakeTTS, FakeVAD
+from backend.storage.audio_store import AudioStore
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Session as SessionRow
+from backend.storage.models import Turn
+from backend.voice.events import AsrEvent, ErrorEvent, StateEvent
+from backend.voice.loop import LearnerTurn, VoiceLoop
 
 
 def _frame_20ms(*, loud: bool = False) -> bytes:
@@ -557,7 +557,7 @@ def test_asr_hang_times_out_retries_and_transcribes(
     async def _run() -> None:
         asr = HangingASR(session_factory=session_factory, data_dir=tmp_path)
         harness = await _build_loop(session_factory, tmp_path, asr=asr)
-        monkeypatch.setattr("backend.app.voice.loop.asr_timeout_seconds", lambda _ms: 0.02)
+        monkeypatch.setattr("backend.voice.loop.asr_timeout_seconds", lambda _ms: 0.02)
         await _ptt_turn(harness)
         await asyncio.sleep(0.15)
         assert asr.calls == 2
@@ -575,7 +575,7 @@ def test_persist_failure_emits_turn_failed(
         raise RuntimeError("db down")
 
     monkeypatch.setattr(
-        "backend.app.voice.loop.persist_learner_turn_audio",
+        "backend.voice.loop.persist_learner_turn_audio",
         _boom,
     )
 
@@ -623,7 +623,7 @@ def test_close_cancels_stuck_reply_releases_handles(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("backend.app.voice.loop._CLOSE_TASK_WAIT_S", 0.05)
+    monkeypatch.setattr("backend.voice.loop._CLOSE_TASK_WAIT_S", 0.05)
 
     async def _run() -> None:
         gate = asyncio.Event()
@@ -648,7 +648,7 @@ def test_close_cancels_stuck_reply_releases_handles(
 
 
 def test_voice_module_does_not_touch_learner_writer_tables() -> None:
-    root = Path(__file__).resolve().parents[2] / "app" / "voice"
+    root = Path(__file__).resolve().parents[2] / "voice"
     banned = ("Observation", "Dispute", "ProfileFact")
     for path in root.glob("*.py"):
         text = path.read_text(encoding="utf-8")

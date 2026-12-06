@@ -4,7 +4,7 @@ import asyncio
 import struct
 from collections.abc import AsyncIterator
 
-from backend.app.providers.base import (
+from backend.providers.base import (
     ASRProvider,
     LLMOptions,
     LLMProvider,
@@ -12,7 +12,7 @@ from backend.app.providers.base import (
     TTSProvider,
     VADProvider,
 )
-from backend.app.providers.fakes import FakeASR, FakeLLM, FakeTTS, FakeVAD
+from backend.providers.fakes import FakeASR, FakeLLM, FakeTTS, FakeVAD
 
 
 def test_fake_asr_protocol_and_hints() -> None:

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from backend.app.core.config import load_settings
-from backend.app.core.errors import CoachError, NotFound
-from backend.app.storage.audio_store import AudioStore
+from backend.core.config import load_settings
+from backend.core.errors import CoachError, NotFound
+from backend.storage.audio_store import AudioStore
 
 
 @pytest.fixture

@@ -9,17 +9,17 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.core.config import load_settings
-from backend.app.core.errors import ModelUnavailable
-from backend.app.main import create_app
-from backend.app.models_mgr.manager import ModelManager
-from backend.app.models_mgr.registry import (
+from backend.core.config import load_settings
+from backend.core.errors import ModelUnavailable
+from backend.main import create_app
+from backend.models_mgr.manager import ModelManager
+from backend.models_mgr.registry import (
     ALL_ROLES,
     ManagerYamlConfig,
     ModelRegistry,
     RoleName,
 )
-from backend.app.providers.llm_ollama import OllamaLlmProvider
+from backend.providers.llm_ollama import OllamaLlmProvider
 
 
 @dataclass
@@ -368,7 +368,7 @@ def test_main_lifespan_wires_model_manager_without_loading() -> None:
 
 
 def test_offline_guard_stays_installed_with_model_manager() -> None:
-    from backend.app.core.offline import offline_guard_active
+    from backend.core.offline import offline_guard_active
 
     settings = load_settings().model_copy(update={"offline_guard": True})
     app = create_app(settings)

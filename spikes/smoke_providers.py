@@ -18,8 +18,8 @@ async def main() -> None:
     root = Path(os.environ.get("ENGLISH_COACH_MODELS_DIR", _DEFAULT_ROOT))
     os.environ.setdefault("ENGLISH_COACH_MODELS_DIR", str(root))
 
-    from backend.app.providers.asr_parakeet import ParakeetAsrProvider
-    from backend.app.providers.tts_kokoro import KokoroTtsProvider
+    from backend.providers.asr_parakeet import ParakeetAsrProvider
+    from backend.providers.tts_kokoro import KokoroTtsProvider
 
     pcm = struct.pack("<" + "h" * 16_000, *([0] * 16_000))
     asr = ParakeetAsrProvider(models_root=root, timeout_s=120.0)

@@ -8,15 +8,15 @@ from pathlib import Path
 import httpx
 import pytest
 
-from backend.app.core.errors import ProviderTimeout, ProviderUnavailable
-from backend.app.providers.asr_parakeet import ParakeetAsrProvider
-from backend.app.providers.asr_wav2vec2 import Wav2Vec2AsrProvider
-from backend.app.providers.base import ASRProvider, LLMOptions, Msg, TTSProvider, VADProvider
-from backend.app.providers.llm_ollama import OllamaLlmProvider, validate_ollama_base_url
-from backend.app.providers.models_config import load_models_roles, parse_ollama_model
-from backend.app.providers.tts_kokoro import KokoroTtsProvider
-from backend.app.providers.util import pcm16_to_float32
-from backend.app.providers.vad_silero import SileroVadProvider, VadConfig
+from backend.core.errors import ProviderTimeout, ProviderUnavailable
+from backend.providers.asr_parakeet import ParakeetAsrProvider
+from backend.providers.asr_wav2vec2 import Wav2Vec2AsrProvider
+from backend.providers.base import ASRProvider, LLMOptions, Msg, TTSProvider, VADProvider
+from backend.providers.llm_ollama import OllamaLlmProvider, validate_ollama_base_url
+from backend.providers.models_config import load_models_roles, parse_ollama_model
+from backend.providers.tts_kokoro import KokoroTtsProvider
+from backend.providers.util import pcm16_to_float32
+from backend.providers.vad_silero import SileroVadProvider, VadConfig
 
 
 def test_protocol_instance_without_loading_models() -> None:
@@ -39,7 +39,7 @@ def test_models_config_parses_ollama_ref() -> None:
 def test_resolve_models_root_data_dir_beats_env(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from backend.app.providers.util import resolve_models_root
+    from backend.providers.util import resolve_models_root
 
     explicit = tmp_path / "data"
     monkeypatch.setenv("ENGLISH_COACH_MODELS_DIR", "/tmp/should-not-win")
@@ -180,7 +180,7 @@ def test_ollama_stream_resets_stats_without_done_chunk() -> None:
 
 def test_run_with_timeout_raises_provider_timeout() -> None:
     async def _run() -> None:
-        from backend.app.providers.util import run_with_timeout
+        from backend.providers.util import run_with_timeout
 
         with pytest.raises(ProviderTimeout):
             await run_with_timeout(asyncio.sleep(0.2), 0.05, label="sleep")

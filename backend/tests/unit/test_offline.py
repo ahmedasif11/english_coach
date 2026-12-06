@@ -4,8 +4,8 @@ import socket
 
 import pytest
 
-from backend.app.core.errors import OfflineViolation
-from backend.app.core.offline import install_offline_guard, uninstall_offline_guard
+from backend.core.errors import OfflineViolation
+from backend.core.offline import install_offline_guard, uninstall_offline_guard
 
 
 @pytest.fixture

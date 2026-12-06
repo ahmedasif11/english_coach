@@ -13,15 +13,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.api.rest import _delete_session_sync
-from backend.app.core.clock import FixedClock
-from backend.app.core.config import Settings, load_settings
-from backend.app.learner.concepts import load_concepts, sync_concepts
-from backend.app.learner.schemas import AddFactInput
-from backend.app.learner.service import LearnerService
-from backend.app.main import create_app
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import (
+from backend.api.rest import _delete_session_sync
+from backend.core.clock import FixedClock
+from backend.core.config import Settings, load_settings
+from backend.learner.concepts import load_concepts, sync_concepts
+from backend.learner.schemas import AddFactInput
+from backend.learner.service import LearnerService
+from backend.main import create_app
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import (
     Concept,
     Dispute,
     Job,
@@ -31,10 +31,10 @@ from backend.app.storage.models import (
     Session,
     Turn,
 )
-from backend.app.storage.retention import sweep_audio
+from backend.storage.retention import sweep_audio
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_APP_ROOT = _REPO_ROOT / "backend" / "app"
+_BACKEND_ROOT = _REPO_ROOT / "backend"
 _API_BASE = "http://127.0.0.1:8765"
 
 _FORBIDDEN_PATTERNS = (
@@ -49,9 +49,10 @@ _FORBIDDEN_PATTERNS = (
 )
 
 _ALLOWED_PREFIXES = (
-    _APP_ROOT / "learner",
-    _APP_ROOT / "storage",
+    _BACKEND_ROOT / "learner",
+    _BACKEND_ROOT / "storage",
 )
+_TESTS_DIR = _BACKEND_ROOT / "tests"
 
 
 def _test_settings(**updates: object) -> Settings:
@@ -167,7 +168,12 @@ def _wav_bytes() -> bytes:
 
 def test_single_writer_scan_includes_delete_mutations() -> None:
     violations: list[str] = []
-    for py_file in _APP_ROOT.rglob("*.py"):
+    for py_file in _BACKEND_ROOT.rglob("*.py"):
+        try:
+            py_file.relative_to(_TESTS_DIR)
+            continue
+        except ValueError:
+            pass
         allowed = False
         for prefix in _ALLOWED_PREFIXES:
             try:

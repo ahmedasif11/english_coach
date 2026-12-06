@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from backend.app.voice.chunker import SentenceChunker, sanitise_for_tts
+from backend.voice.chunker import SentenceChunker, sanitise_for_tts
 
 
 def test_short_sentences_merge() -> None:

@@ -7,11 +7,11 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.clock import FixedClock
-from backend.app.core.config import load_settings
-from backend.app.core.errors import Conflict, NotFound
-from backend.app.learner.concepts import load_concepts, sync_concepts
-from backend.app.learner.schemas import (
+from backend.core.clock import FixedClock
+from backend.core.config import load_settings
+from backend.core.errors import Conflict, NotFound
+from backend.learner.concepts import load_concepts, sync_concepts
+from backend.learner.schemas import (
     AddFactInput,
     LearnerValidationError,
     NewObservation,
@@ -19,9 +19,9 @@ from backend.app.learner.schemas import (
     UpdateFactInput,
     default_observation_weight,
 )
-from backend.app.learner.service import LearnerService
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Dispute, Observation, ProfileFact
+from backend.learner.service import LearnerService
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Dispute, Observation, ProfileFact
 
 
 @pytest.fixture

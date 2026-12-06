@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import struct
 
-from backend.app.providers.base import VADEvent
-from backend.app.voice.turn_policy import TurnPolicy, validate_frame
+from backend.providers.base import VADEvent
+from backend.voice.turn_policy import TurnPolicy, validate_frame
 
 
 def _frame_20ms(*, loud: bool = False) -> bytes:

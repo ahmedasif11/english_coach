@@ -8,11 +8,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.core.config import load_settings
-from backend.app.main import create_app
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Session as SessionRow
-from backend.app.storage.models import Turn
+from backend.core.config import load_settings
+from backend.main import create_app
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Session as SessionRow
+from backend.storage.models import Turn
 from backend.tests.unit.test_api_rest import _auth_headers
 
 

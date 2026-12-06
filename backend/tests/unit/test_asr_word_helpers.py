@@ -5,13 +5,13 @@ import math
 import numpy as np
 import pytest
 
-from backend.app.providers.ctc_words import (
+from backend.providers.ctc_words import (
     collapse_ctc_predictions,
     group_emissions_into_words,
     ms_per_frame,
     words_from_ctc_logits,
 )
-from backend.app.providers.sherpa_words import mean_word_conf, merge_sherpa_tokens_to_words
+from backend.providers.sherpa_words import mean_word_conf, merge_sherpa_tokens_to_words
 
 
 def test_merge_sherpa_tokens_sentencepiece() -> None:
@@ -26,7 +26,7 @@ def test_merge_sherpa_tokens_sentencepiece() -> None:
 
 
 def test_sherpa_mean_conf_ignores_nan() -> None:
-    from backend.app.providers.base import Word
+    from backend.providers.base import Word
 
     words = [
         Word(text="a", start_ms=0, end_ms=10, conf=float("nan")),
@@ -75,7 +75,7 @@ def test_ctc_words_from_synthetic_logits() -> None:
 
 
 def test_group_emissions_skips_pipe_boundary() -> None:
-    from backend.app.providers.ctc_words import CtcEmission
+    from backend.providers.ctc_words import CtcEmission
 
     emissions = [
         CtcEmission(1, 0, 1),

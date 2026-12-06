@@ -8,8 +8,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 
-from backend.app.core.config import Settings, load_settings
-from backend.app.storage.db import alembic_sqlalchemy_url, run_migrations
+from backend.core.config import Settings, load_settings
+from backend.storage.db import alembic_sqlalchemy_url, run_migrations
 from backend.tests.conftest import schema_database_url
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -73,7 +73,7 @@ def test_run_migrations_uses_settings_data_dir_not_env(
 
 
 def test_run_migrations_preserves_app_loggers() -> None:
-    probe = logging.getLogger("backend.app.probe")
+    probe = logging.getLogger("backend.probe")
     run_migrations(load_settings())
     assert probe.disabled is False
 

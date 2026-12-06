@@ -9,14 +9,14 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.core.clock import FixedClock
-from backend.app.core.config import load_settings
-from backend.app.core.errors import CoachError, NotFound
-from backend.app.jobs.analyze import ANALYZE_STAGE_ORDER, AnalyzeDeps, build_analyze_handler
-from backend.app.jobs.runner import MAX_ATTEMPTS, JobContext, JobRunner
-from backend.app.main import create_app
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Session as SessionRow
+from backend.core.clock import FixedClock
+from backend.core.config import load_settings
+from backend.core.errors import CoachError, NotFound
+from backend.jobs.analyze import ANALYZE_STAGE_ORDER, AnalyzeDeps, build_analyze_handler
+from backend.jobs.runner import MAX_ATTEMPTS, JobContext, JobRunner
+from backend.main import create_app
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Session as SessionRow
 from backend.tests.unit.test_divergence_gate import _default_grammar_deps, _manager_no_asr_b
 
 
@@ -218,7 +218,7 @@ def test_crash_resume_skips_checkpointed_stages(session_factory: sessionmaker[Se
 
 
 def test_recovery_marks_attempts_ge_three_as_failed(session_factory: sessionmaker[Session]) -> None:
-    from backend.app.storage.models import Job
+    from backend.storage.models import Job
 
     fixed = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
     with session_factory() as db:

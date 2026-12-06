@@ -11,12 +11,12 @@ import pytest
 import yaml
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.analysis.gec_diff import (
+from backend.analysis.gec_diff import (
     GEC_CATEGORY_IDS,
     category_id_from_op_type,
     derive_edits,
 )
-from backend.app.analysis.grammar import (
+from backend.analysis.grammar import (
     build_corrector_prompt,
     build_norm_token_map,
     display_tokens_with_spans,
@@ -29,18 +29,18 @@ from backend.app.analysis.grammar import (
     run_grammar_stage6,
     words_conf_aligned,
 )
-from backend.app.core.config import load_settings
-from backend.app.core.errors import ConfigError, ProviderTimeout, ProviderUnavailable
-from backend.app.jobs.analyze import ANALYZE_STAGE_ORDER, AnalyzeDeps, build_analyze_handler
-from backend.app.jobs.runner import JobRunner
-from backend.app.learner.concepts import load_concepts
-from backend.app.models_mgr.manager import ModelManager
-from backend.app.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
-from backend.app.providers.base import LLMOptions, Msg
-from backend.app.providers.fakes import FakeLLM
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Session as SessionRow
-from backend.app.storage.models import Turn
+from backend.core.config import load_settings
+from backend.core.errors import ConfigError, ProviderTimeout, ProviderUnavailable
+from backend.jobs.analyze import ANALYZE_STAGE_ORDER, AnalyzeDeps, build_analyze_handler
+from backend.jobs.runner import JobRunner
+from backend.learner.concepts import load_concepts
+from backend.models_mgr.manager import ModelManager
+from backend.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
+from backend.providers.base import LLMOptions, Msg
+from backend.providers.fakes import FakeLLM
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Session as SessionRow
+from backend.storage.models import Turn
 from backend.tests.unit.test_divergence_gate import _ALL_ROLE_NAMES, FakeAsrB, _default_grammar_deps
 
 
@@ -61,7 +61,7 @@ class GecScriptedLLM(FakeLLM):
         options: LLMOptions,
     ) -> str | AsyncIterator[str]:
         if self.unavailable:
-            from backend.app.core.errors import ProviderUnavailable
+            from backend.core.errors import ProviderUnavailable
 
             raise ProviderUnavailable("llm down")
         self.calls += 1

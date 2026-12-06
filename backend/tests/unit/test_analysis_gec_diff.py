@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import spikes.gec_diff as spike_diff
-from backend.app.analysis.gec_diff import (
+from backend.analysis.gec_diff import (
     DiffEdit,
     derive_edits,
     edit_overlaps_allowlist,
@@ -14,7 +14,7 @@ from backend.app.analysis.gec_diff import (
     should_drop_style_edit,
     vote_edits_by_pair,
 )
-from backend.app.analysis.grammar import (
+from backend.analysis.grammar import (
     build_classifier_v2_prompt,
     build_corrector_prompt,
     load_gec_prompts,

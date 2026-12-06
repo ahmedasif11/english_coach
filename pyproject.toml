@@ -16,6 +16,9 @@ dependencies = [
     "websockets",
 ]
 
+[project.scripts]
+english-coach = "backend.main:run"
+
 [dependency-groups]
 dev = [
     "pytest>=8",

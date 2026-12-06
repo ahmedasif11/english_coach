@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 import spikes.s2_metrics as spike_s2
-from backend.app.analysis.divergence import (
+from backend.analysis.divergence import (
     DivergenceCandidate,
     FilteredCandidate,
     apply_confidence_gate,
@@ -22,23 +22,23 @@ from backend.app.analysis.divergence import (
     filter_divergence_candidates,
     normalize,
 )
-from backend.app.analysis.grammar import load_gec_prompts, load_grammar_map, load_grammar_runtime
-from backend.app.analysis.pipeline import stage3_process_turn
-from backend.app.analysis.review import load_review_categories, load_review_prompts
-from backend.app.core.clock import FixedClock
-from backend.app.core.config import load_settings
-from backend.app.core.errors import ModelUnavailable, ProviderTimeout
-from backend.app.jobs.analyze import AnalyzeDeps, build_analyze_handler
-from backend.app.jobs.runner import JobRunner
-from backend.app.learner.concepts import default_concepts_path, load_concepts, sync_concepts
-from backend.app.learner.service import LearnerService
-from backend.app.models_mgr.manager import ModelManager
-from backend.app.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
-from backend.app.providers.base import Transcript, Word
-from backend.app.providers.fakes import FakeLLM
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Session as SessionRow
-from backend.app.storage.models import Turn
+from backend.analysis.grammar import load_gec_prompts, load_grammar_map, load_grammar_runtime
+from backend.analysis.pipeline import stage3_process_turn
+from backend.analysis.review import load_review_categories, load_review_prompts
+from backend.core.clock import FixedClock
+from backend.core.config import load_settings
+from backend.core.errors import ModelUnavailable, ProviderTimeout
+from backend.jobs.analyze import AnalyzeDeps, build_analyze_handler
+from backend.jobs.runner import JobRunner
+from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
+from backend.learner.service import LearnerService
+from backend.models_mgr.manager import ModelManager
+from backend.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
+from backend.providers.base import Transcript, Word
+from backend.providers.fakes import FakeLLM
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Session as SessionRow
+from backend.storage.models import Turn
 
 _ALL_ROLE_NAMES = (
     "conversation_llm",
@@ -750,7 +750,7 @@ def test_analyze_resume_skips_done_stage2(
 
 
 def test_analysis_jobs_do_not_construct_learner_models() -> None:
-    root = Path(__file__).resolve().parents[2] / "app"
+    root = Path(__file__).resolve().parents[2]
     for sub in ("analysis", "jobs"):
         for path in (root / sub).rglob("*.py"):
             text = path.read_text(encoding="utf-8")

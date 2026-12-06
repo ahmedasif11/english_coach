@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import struct
 
-from backend.app.providers.fakes import FakeVAD
-from backend.app.providers.vad_segment import VadSegmentTracker
+from backend.providers.fakes import FakeVAD
+from backend.providers.vad_segment import VadSegmentTracker
 
 
 def _frame(ms: int = 20, *, loud: bool) -> bytes:

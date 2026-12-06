@@ -6,16 +6,16 @@ import signal
 
 import pytest
 
-from backend.app.core.errors import ProviderTimeout, ProviderUnavailable
-from backend.app.models_mgr.manager import ModelManager
-from backend.app.models_mgr.registry import ModelRegistry, RoleName
-from backend.app.models_mgr.workers.client import AsrWorkerClient, process_alive
-from backend.app.providers.paths import wav2vec_asr_dir
-from backend.app.providers.util import resolve_models_root
+from backend.core.errors import ProviderTimeout, ProviderUnavailable
+from backend.models_mgr.manager import ModelManager
+from backend.models_mgr.registry import ModelRegistry, RoleName
+from backend.models_mgr.workers.client import AsrWorkerClient, process_alive
+from backend.providers.paths import wav2vec_asr_dir
+from backend.providers.util import resolve_models_root
 from backend.tests.unit.test_model_manager import FakeProvider, _test_config
 
-FAKE_TARGET = "backend.app.models_mgr.workers.fake_target:factory"
-SLOW_TARGET = "backend.app.models_mgr.workers.fake_target:slow_factory"
+FAKE_TARGET = "backend.models_mgr.workers.fake_target:factory"
+SLOW_TARGET = "backend.models_mgr.workers.fake_target:slow_factory"
 
 
 def _pcm(n_samples: int = 8000) -> bytes:

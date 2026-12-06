@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from backend.app.core.config import load_settings
-from backend.app.core.errors import ModelUnavailable, NotFound
-from backend.app.main import create_app
+from backend.core.config import load_settings
+from backend.core.errors import ModelUnavailable, NotFound
+from backend.main import create_app
 
 _API_BASE = "http://127.0.0.1:8765"
 

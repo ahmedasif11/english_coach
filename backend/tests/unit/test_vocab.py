@@ -4,11 +4,11 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.analysis.vocab import STOPWORDS, run_vocab_stage
-from backend.app.core.config import load_settings
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Session as SessionRow
-from backend.app.storage.models import Turn
+from backend.analysis.vocab import STOPWORDS, run_vocab_stage
+from backend.core.config import load_settings
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Session as SessionRow
+from backend.storage.models import Turn
 
 
 @pytest.fixture

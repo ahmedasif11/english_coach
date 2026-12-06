@@ -12,16 +12,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.websockets import WebSocketDisconnect
 
-from backend.app.conversation.engine import ConversationEngine
-from backend.app.core.config import Settings, TurnPolicySettings, load_settings
-from backend.app.core.errors import ModelUnavailable
-from backend.app.main import create_app
-from backend.app.providers.fakes import FakeTTS, FakeVAD, ScriptedFakeLLM
-from backend.app.storage.audio_store import AudioStore
-from backend.app.storage.models import Session as SessionRow
-from backend.app.storage.models import Turn
-from backend.app.voice.events import VoiceEvent
-from backend.app.voice.loop import VoiceLoop
+from backend.conversation.engine import ConversationEngine
+from backend.core.config import Settings, TurnPolicySettings, load_settings
+from backend.core.errors import ModelUnavailable
+from backend.main import create_app
+from backend.providers.fakes import FakeTTS, FakeVAD, ScriptedFakeLLM
+from backend.storage.audio_store import AudioStore
+from backend.storage.models import Session as SessionRow
+from backend.storage.models import Turn
 from backend.tests.unit.test_api_rest import (
     _API_BASE,
     _ORIGIN_OK,
@@ -30,6 +28,8 @@ from backend.tests.unit.test_api_rest import (
     _test_settings,
 )
 from backend.tests.unit.test_voice_loop import SpyASR, _manager
+from backend.voice.events import VoiceEvent
+from backend.voice.loop import VoiceLoop
 
 _PORT = 8765
 

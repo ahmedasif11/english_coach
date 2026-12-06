@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from backend.app.conversation.brief import (
+from backend.conversation.brief import (
     Brief,
     CoachConversationPrompt,
     FactSnapshot,

@@ -6,11 +6,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.config import Settings, load_settings
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Base, Concept, Observation, Turn
-from backend.app.storage.models import Session as SessionRow
-from backend.app.storage.search import search_turn_ids
+from backend.core.config import Settings, load_settings
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Base, Concept, Observation, Turn
+from backend.storage.models import Session as SessionRow
+from backend.storage.search import search_turn_ids
 
 
 @pytest.fixture

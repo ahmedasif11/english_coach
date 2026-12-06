@@ -5,8 +5,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from backend.app.core.config import Settings, load_settings
-from backend.app.main import create_app
+from backend.core.config import Settings, load_settings
+from backend.main import create_app
 
 _API_BASE = "http://127.0.0.1:8765"
 _HOST_OK = {"Host": "127.0.0.1:8765"}

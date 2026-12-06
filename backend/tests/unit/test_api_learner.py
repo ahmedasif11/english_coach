@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from backend.app.core.config import load_settings
-from backend.app.learner.schemas import NewObservation, ObservationDetail
-from backend.app.main import create_app
+from backend.core.config import load_settings
+from backend.learner.schemas import NewObservation, ObservationDetail
+from backend.main import create_app
 
 _API_BASE = "http://127.0.0.1:8765"
 _ORIGIN_OK = "http://127.0.0.1:8765"

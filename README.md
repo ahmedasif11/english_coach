@@ -6,7 +6,7 @@ Personal data (recordings, learner state) stays in `~/.local/share/english_coach
 
 ## Database (PostgreSQL)
 
-Local-offline stores learner state in PostgreSQL 16 on loopback. Start the database once (Docker; data persists in the container volume):
+Local-offline stores learner state in PostgreSQL 16 on loopback. `./scripts/run` starts the `english-coach-pg` container when Docker is available (same command below). To start the database manually (Docker; data persists in the container volume):
 
 ```bash
 docker run -d --name english-coach-pg --restart unless-stopped -e POSTGRES_USER=coach -e POSTGRES_PASSWORD=coach -e POSTGRES_DB=english_coach -p 127.0.0.1:5433:5432 postgres:16

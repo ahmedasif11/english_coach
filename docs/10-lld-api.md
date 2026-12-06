@@ -6,7 +6,7 @@
 
 ## 1. Repository layout (created in P0/P1)
 ```
-backend/app/
+backend/
   main.py                 # FastAPI app factory, lifespan (init DB, ModelManager, job runner)
   api/{rest.py,ws.py,schemas.py}
   core/{config.py,logging.py,errors.py,clock.py}
@@ -75,7 +75,7 @@ class LearnerService:
     def due_probes(self, now) -> list[ProbeDue]: ...
     def profile_facts(self) -> list[Fact]: ...  # + add/edit/delete
 ```
-**As built (T-019, 2026-11-13):** `backend/app/learner/` implements `add_observations` (all-or-nothing; unknown concept / bad enum / confidence ∉ [0,1] / `confirmed` without `detail.confirmed_by` / `disputed` on insert → 422 `LEARNER_VALIDATION`; default weight from doc 05 §3), `dispute` (dispute row + status `disputed` + `detail_json.history` entry; 409 if already disputed/rejected) and profile facts (`list_facts`/`add_fact`/`update_fact`/`delete_fact`; delete = tombstone `deleted=1`, `value=NULL`). Concept mirror: P1 seed `content/concepts/index.yaml` (30 IDs, gram/vocab/flu, `level` null) upserted at startup, never deleted. Single writer enforced by a static test. Not yet: mastery/evidence/probes (P2). **T-025 adds** `insert_gec_findings(...)` (builds `NewObservation`s from stage-6 findings, calls `add_observations`), read-only `session_observation_ids(session_id, detector)` and `promote_or_demote(session_id) → PromotionResult{promoted_ids}` (promotion only; demotion is a no-op in P1). `GET /audio/{turn_id}` is built: learner turns only, WAV via `FileResponse` (Range → 206), path must resolve inside `data_dir/audio`, else 404.
+**As built (T-019, 2026-11-13):** `backend/learner/` implements `add_observations` (all-or-nothing; unknown concept / bad enum / confidence ∉ [0,1] / `confirmed` without `detail.confirmed_by` / `disputed` on insert → 422 `LEARNER_VALIDATION`; default weight from doc 05 §3), `dispute` (dispute row + status `disputed` + `detail_json.history` entry; 409 if already disputed/rejected) and profile facts (`list_facts`/`add_fact`/`update_fact`/`delete_fact`; delete = tombstone `deleted=1`, `value=NULL`). Concept mirror: P1 seed `content/concepts/index.yaml` (30 IDs, gram/vocab/flu, `level` null) upserted at startup, never deleted. Single writer enforced by a static test. Not yet: mastery/evidence/probes (P2). **T-025 adds** `insert_gec_findings(...)` (builds `NewObservation`s from stage-6 findings, calls `add_observations`), read-only `session_observation_ids(session_id, detector)` and `promote_or_demote(session_id) → PromotionResult{promoted_ids}` (promotion only; demotion is a no-op in P1). `GET /audio/{turn_id}` is built: learner turns only, WAV via `FileResponse` (Range → 206), path must resolve inside `data_dir/audio`, else 404.
 ### 3.1 Mastery fold (`learner/mastery.py`) — pure function
 ```
 inputs: observations(confirmed, ts asc), concept(level), learner_level, cfg(config/mastery.yaml), now

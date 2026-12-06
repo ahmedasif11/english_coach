@@ -8,11 +8,11 @@ import time
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.config import Settings, load_settings
-from backend.app.jobs.runner import JobRunner
-from backend.app.main import create_app
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Review
+from backend.core.config import Settings, load_settings
+from backend.jobs.runner import JobRunner
+from backend.main import create_app
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Review
 
 _API_BASE = "http://127.0.0.1:8765"
 _ORIGIN_OK = "http://127.0.0.1:8765"

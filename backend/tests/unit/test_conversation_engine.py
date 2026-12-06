@@ -10,33 +10,33 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.conversation.brief import (
+from backend.conversation.brief import (
     ProfileSnapshot,
     build_brief,
     load_coach_prompt,
 )
-from backend.app.conversation.engine import ConversationEngine
-from backend.app.core.config import ConversationSettings, load_settings
-from backend.app.models_mgr.manager import ModelManager
-from backend.app.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
-from backend.app.providers.fakes import (
+from backend.conversation.engine import ConversationEngine
+from backend.core.config import ConversationSettings, load_settings
+from backend.models_mgr.manager import ModelManager
+from backend.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
+from backend.providers.fakes import (
     FakeTTS,
     FakeVAD,
     HangingStreamLLM,
     ScriptedFakeLLM,
 )
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Profile, Turn
-from backend.app.storage.models import Session as SessionRow
-from backend.app.voice.events import (
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Profile, Turn
+from backend.storage.models import Session as SessionRow
+from backend.tests.unit.test_voice_loop import SpyASR
+from backend.voice.events import (
     AudioEvent,
     CoachDoneEvent,
     CoachEvent,
     ErrorEvent,
     MetricsEvent,
 )
-from backend.app.voice.loop import LearnerTurn
-from backend.tests.unit.test_voice_loop import SpyASR
+from backend.voice.loop import LearnerTurn
 
 
 async def _noop_audio(_ev: AudioEvent, _data: bytes) -> None:
@@ -455,7 +455,7 @@ def test_greeting_tts_runtime_error_still_starts(tmp_path: Path) -> None:
 
 
 def test_conversation_module_no_learner_writes() -> None:
-    root = Path(__file__).resolve().parents[2] / "app" / "conversation"
+    root = Path(__file__).resolve().parents[2] / "conversation"
     text = "\n".join(p.read_text() for p in root.glob("*.py"))
     assert "Observation(" not in text
     assert "Dispute(" not in text

@@ -5,8 +5,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from backend.app.core.config import load_settings
-from backend.app.main import create_app
+from backend.core.config import load_settings
+from backend.main import create_app
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _REAL_DATA_DIR = Path("~/.local/share/english_coach").expanduser()

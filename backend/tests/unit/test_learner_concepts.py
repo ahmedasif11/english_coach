@@ -6,11 +6,11 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
-from backend.app.core.config import load_settings
-from backend.app.core.errors import ConfigError
-from backend.app.learner.concepts import load_concepts, sync_concepts
-from backend.app.storage.db import create_engine_for_settings, run_migrations
-from backend.app.storage.models import Concept
+from backend.core.config import load_settings
+from backend.core.errors import ConfigError
+from backend.learner.concepts import load_concepts, sync_concepts
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Concept
 
 
 @pytest.fixture

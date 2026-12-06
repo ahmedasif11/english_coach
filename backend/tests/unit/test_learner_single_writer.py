@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_APP_ROOT = _REPO_ROOT / "backend" / "app"
+_BACKEND_ROOT = _REPO_ROOT / "backend"
 
 _FORBIDDEN_PATTERNS = (
     re.compile(r"\bObservation\s*\("),
@@ -15,9 +15,10 @@ _FORBIDDEN_PATTERNS = (
 )
 
 _ALLOWED_PREFIXES = (
-    _APP_ROOT / "learner",
-    _APP_ROOT / "storage",
+    _BACKEND_ROOT / "learner",
+    _BACKEND_ROOT / "storage",
 )
+_TESTS_DIR = _BACKEND_ROOT / "tests"
 
 
 def _is_allowed(path: Path) -> bool:
@@ -32,7 +33,12 @@ def _is_allowed(path: Path) -> bool:
 
 def test_single_writer_no_direct_observation_fact_mutations() -> None:
     violations: list[str] = []
-    for py_file in _APP_ROOT.rglob("*.py"):
+    for py_file in _BACKEND_ROOT.rglob("*.py"):
+        try:
+            py_file.relative_to(_TESTS_DIR)
+            continue
+        except ValueError:
+            pass
         if _is_allowed(py_file):
             continue
         text = py_file.read_text(encoding="utf-8")

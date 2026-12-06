@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from backend.app.core.config import Settings, load_settings
-from backend.app.core.errors import ConfigError
+from backend.core.config import Settings, load_settings
+from backend.core.errors import ConfigError
 
 
 def test_load_settings_from_yaml(tmp_path: Path) -> None:
