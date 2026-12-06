@@ -2007,13 +2007,13 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-044 | First remote LLM provider behind optional dep group `cloud` (vendor chosen at brief time); conformance tests on recorded responses; no live paid calls in CI | NFR-016, NFR-002 | agent (`composer-2.5`) | T-042, T-043 | todo |
 | T-045 | Evals per provider (`run_evals --role --provider`) + analysis capability fallbacks (doc 08 §10) recorded in checkpoints | NFR-007, NFR-016 | agent (`composer-2.5`) | T-044 | todo |
 | T-046 | Per-user data: migration 002 (`user`, `user_id` everywhere), scoped Learner/recurrence/retention/export/delete queries, local auto-user; two-user isolation tests | NFR-017, ADR-018, FR-083 | agent (`composer-2.5`) | T-043 | todo |
-| T-047 | Auth for `hosted`: sign-in, access/refresh tokens, WS ticket, per-resource checks, configurable Host/Origin/CORS, rate limits | NFR-003, NFR-018, FR-083 | agent (`composer-2.5`) | T-046, **D-17** | blocked (D-17) |
+| T-047 | Auth for `hosted`: sign-in, access/refresh tokens, WS ticket, per-resource checks, configurable Host/Origin/CORS, rate limits | NFR-003, NFR-018, FR-083 | agent (`composer-2.5`) | T-046, D-17 ✓ | todo |
 | T-048 | API v1 + WS v1: `/api/v1`, `/meta`, OpenAPI + WS schema snapshot test, `hello`/resume, codec negotiation, idempotency keys, absolute URLs; generated TS/Dart clients | NFR-014, ADR-017 | agent (`composer-2.5`) | T-046 | todo |
 | T-049 | Turn audio upload over HTTP + decode at ingest; blob-store interface (files / object storage) | NFR-014, ADR-017, D-16 | agent (`composer-2.5`) | T-048 | todo |
 | T-050 | Runtime split: worker entrypoint, per-user live slot, scheduled retention, migration CLI step | ADR-019, NFR-015 | agent (`composer-2.5`) | T-046 | todo |
-| T-051 | Postgres support + object storage + text-search interface; migrations tested on both DBs | D-16, NFR-015 | agent (`composer-2.5`) | T-050, **D-16** | blocked (D-16) |
+| T-051 | Postgres support + object storage + text-search interface; migrations tested on both DBs | D-16, NFR-015 | agent (`composer-2.5`) | T-050, D-16 ✓ | todo |
 | T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | todo |
-| T-053 | Containers, compose, TLS proxy, secrets, backups, CI image build, deploy runbook | NFR-015, D-15 | agent (`composer-2.5`) | T-050, **D-15** | blocked (D-15) |
+| T-053 | Containers, compose, TLS proxy, secrets, backups, CI image build, deploy runbook | NFR-015, D-15 | agent (`composer-2.5`) | T-050, D-15 ✓ | todo |
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | todo |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054 | todo |
 
