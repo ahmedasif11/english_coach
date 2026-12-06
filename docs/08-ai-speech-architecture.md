@@ -1,6 +1,6 @@
 # 08 — AI & Speech-Processing Architecture
 
-> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13).
+> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13). §10 adds provider capabilities and fallbacks for swappable providers (PL, ADR-016).
 > **Summary:** Live path is minimal (VAD → ASR-A → LLM → TTS). All judgement happens **after** the turn/session in a staged, idempotent pipeline that converts audio into *observations*. The LLM is used only for conversation, constrained classification/explanation, and prose — every output is schema-validated and cross-checked by deterministic code.
 
 ## 1. Guardrail principles
@@ -115,3 +115,19 @@ Prompts live in `content/prompts/*.md|yaml` with `version`; each observation/rev
 
 ## 9. Evaluation assets (build in P0/P1)
 `evals/gold_gec.jsonl` (≈150 learner sentences: public learner corpora + owner's recordings, hand-labelled by owner/agent-reviewed) · `evals/asr_fidelity/` (owner planted-error read-aloud set) · `evals/conversations/` (scripted dialogues for blind rating) · `evals/pron_minimal_pairs/` · harness `scripts/run_evals` outputs precision/recall/latency tables to `evals/reports/`.
+
+## 10. Swappable providers (PL, ADR-016)
+- **Role × provider:** LLM roles → Ollama or a chat API (Gemini, Claude, …). ASR-A/ASR-B → local engine or a speech API that returns word timings. TTS → Kokoro or a TTS API. VAD → server-local Silero or on-device in the client only (per-frame, stateful; a remote VAD is rejected at startup). Which vendor offers which role must be checked per vendor `[V]`.
+- **Capabilities drive behaviour, not provider names:**
+
+| Capability missing | Effect | Fallback (recorded in the job checkpoint) |
+|---|---|---|
+| `seed` (LLM) | grammar votes (§4.1) not reproducible | keep 3 samples at the configured temperatures; mark `seedless` on findings |
+| `structured_output` | JSON schema not enforced by vendor | prompt + strict Pydantic parse; invalid → retry once → stage `partial` |
+| `prewarm` | ADR-013 prefix pre-warm impossible | skip; use vendor prompt caching if declared |
+| `word_confidence` (ASR) | confidence gate (stage 3, grammar span check) blind | findings capped at `suspected` |
+| `verbatim` (ASR-B) | dual-pass divergence (§3, ADR-003) unavailable | stage 2 `skipped`; ASR-A text only, findings capped at `suspected` |
+
+- **Evidence quality:** cloud ASR is likely to repair learner errors like Whisper does (ADR-003) `[E]`. A provider may serve `analysis_llm`/`asr_b` only after `scripts/run_evals` passes the locked gates on it (NFR-007).
+- **Audio formats:** TTS providers declare sample rate and codec; the WS `hello` frame (doc 10 §10) negotiates what the client receives.
+- **Provenance:** `session.model_info_json`, `observation.model_name` and `review.model_name` store `provider:model` so evidence stays auditable after a swap.

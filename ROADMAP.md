@@ -1,11 +1,11 @@
 # ROADMAP
 
 > **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
-> **Updated:** 2026-11-24 · **Current phase:** **P1 — Talk & Review** — see PROJECT_STATUS.md. Eval harness (T-033) gates the locked S2/S3 numbers. Session 18 (2026-11-24) is the latest analyzed talk: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. T-034 is not passed. The owner week and delete-all are still open. Offline on session 18 is owner-stated.
+> **Updated:** 2026-12-06 · **Current phase:** **P1 — Talk & Review** (owner exit week open) **in parallel with PL — Platform** (D-14) — see PROJECT_STATUS.md. Eval harness (T-033) gates the locked S2/S3 numbers. Session 18 (2026-11-24) is the latest analyzed talk: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. T-034 is not passed. The owner week and delete-all are still open. Offline on session 18 is owner-stated.
 
 ```
-P0 Feasibility ─► P1 Talk & Review ─► P2 Teach & Master ══ MVP ══► P3 Pronunciation & Listening ─► P4 Vocabulary·Expression·Scenarios ─► P5 Depth & Polish
-   (1–2 wk)          (3–5 wk)             (4–6 wk)                      (4–6 wk, gated by S5)          (4–6 wk)                              (open-ended)
+P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Master ══ MVP ══► P3 Pronunciation & Listening ─► P4 Vocabulary·Expression·Scenarios ─► P5 Depth & Polish
+   (1–2 wk)          (3–5 wk)         (4–7 wk)         (4–6 wk)                      (4–6 wk, gated by S5)          (4–6 wk)                              (open-ended)
 ```
 
 ## P0 — Feasibility & Foundation  *(status: **done** 2026-11-11; D-13 conditional GO)*
@@ -20,10 +20,18 @@ P0 Feasibility ─► P1 Talk & Review ─► P2 Teach & Master ══ MVP ═�
 - **Deliverables:** running app (Setup, Onboarding, Conversation, Review, History, Settings/Data); migrations 001; analysis pipeline stages 1–8,10,11; eval reports; offline test.
 - **Exit criteria:** AC-1, AC-2, AC-7 pass; AC-3 (persistence/disputes); 1 week of owner daily use; owner audit ≥85% valid confirmed flags; all P1 tests green.
 
+## PL — Platform: several clients, deployed backend, swappable providers  *(status: **planned** 2026-12-06, D-14)*
+- **Objective:** the web app and a Flutter Android app share one versioned backend; the backend can be deployed; every model role can point at a local model or a paid API by config. `local-offline` stays the default profile.
+- **Features:** FR-083; NFR-001…003 (profile-scoped), NFR-014…018; ADR-016…019.
+- **Depends on:** D-14 ✓. Owner decisions D-15 (hosting), D-16 (hosted storage), D-17 (sign-in) block only their own tasks. Runs alongside the P1 owner week (T-034); code tasks start with config and providers, which do not change P1 behaviour.
+- **Order:** config v2 → provider registry + neutral LLM contract → egress policy → ModelManager split → first remote provider + per-provider evals → per-user data → auth → API v1 + WS v1 + uploads → runtime split → Postgres/object storage → web client on v1 → containers/TLS/CI → Flutter client → exit verify (TASKS T-038…T-055).
+- **Why before P2:** P2 adds `mastery_state` and practice tables; adding `user_id` first avoids a second tenancy migration.
+- **Exit criteria:** `local-offline` passes all P1 tests and evals unchanged; one role switched to a paid API by config only, with no route or engine diff; analysis on any new provider passes the locked eval gates or stays disabled; two-user isolation tests green; web + Flutter complete Talk → Review against a deployed backend over TLS; account deletion works; cost limits enforced.
+
 ## P2 — Teach & Master (grammar)  *(MVP complete, v0.2)*
 - **Objective:** close the loop — practise weaknesses with teaching, gated by honest mastery; planner decides what's next.
 - **Features:** FR-022, 024, 029, 041–044, 050–056, 070; ≥8 concept cards (owner-reviewed); delayed probes; Today screen; simulated-learner tests.
-- **Depends on:** P1 exit; D-09.
+- **Depends on:** P1 exit; D-09; PL per-user data (T-046) recommended first.
 - **Deliverables:** Practice Engine, mastery engine live, planner, Progress screen, content validator, content cards.
 - **Exit criteria:** AC-4, AC-5, AC-6; 2 weeks real use; at least 3 concepts moved Needs practice→Improving with evidence; no premature "Mastered".
 
@@ -43,4 +51,4 @@ FR-015 barge-in, FR-016 own-voice playback (D-06), FR-072 time-capsule; L1-adapt
 1. Run `coach-verify` (tests, evals, privacy checklist, DoD). 2. Compare delivered vs exit criteria; list gaps. 3. Update docs via `coach-docs-handoff` (status, decisions, requirement statuses). 4. Owner retro: what hurt/helped in real use. 5. Re-prioritise remaining phases using real data (`coach-plan-tasks`); owner approves next phase. 6. Tag release; refresh HANDOFF.md.
 
 ## Dependency summary
-P0 → P1 → P2 → (P3, P4 independent after P2; P3 first if S5 passes) → P5. Content authoring (concept cards) is a continuous track from P2 onward.
+P0 → P1 → PL → P2 → (P3, P4 independent after P2; P3 first if S5 passes) → P5. Content authoring (concept cards) is a continuous track from P2 onward.

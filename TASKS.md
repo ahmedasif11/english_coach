@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-11-20 · **Current phase:** P1 (T-013+)
+> **Updated:** 2026-12-06 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+)
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -1990,4 +1990,81 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
         fix(voice): keep listening through a thinking pause (T-036)
         Body: why (one silence timer, 2000 ms [E], no barge-in).
         Never --no-verify. Explicit paths only. No personal data.
+```
+
+## Phase PL — Platform (several clients, deployed backend, swappable providers)
+> D-14 (owner 2026-12-06). Order follows ROADMAP PL. Code tasks: implementer **Cursor model** (`composer-2.5`, D-10). `local-offline` behaviour and all P1 tests must stay green after every task. One `doing` at a time; T-034 (owner week) continues in parallel.
+
+| ID | Task | Req/Decision | Owner | Depends | Status |
+|---|---|---|---|---|---|
+| T-037 | Platform design pass: DECISIONS D-14…17 + ADR-016…019; doc 04 NFR scope + NFR-014…018, FR-083; docs 07–12 PL sections; ROADMAP PL; rules/skills profile-scoped; PL task list | D-14 | agent (docs) | — | **done** 2026-12-06 |
+| T-038 | Settings v2: deployment `profile` field + env overrides (`ENGLISH_COACH_*`), loopback check only in `local-offline`, configurable `models.yaml` path, secrets by env reference | NFR-015, D-14 | agent (`composer-2.5`) | T-037 | todo |
+| T-039 | `models.yaml` v2 role schema + typed loader (Pydantic); remove raw YAML reads in `conversation/engine.py`, `analysis/grammar.py`, `models_config.py`; same values, no behaviour change | NFR-016, ADR-016 | agent (`composer-2.5`) | T-038 | todo |
+| T-040 | Provider registry: providers built from injected role config; entry key (provider, model, endpoint) — `analysis_llm` honours its own model; capability declarations for current local providers | NFR-016, ADR-016 | agent (`composer-2.5`) | T-039 | todo |
+| T-041 | Neutral LLM contract: `LLMOptions` + `extra`, `Usage`, optional `prewarm`, structured-output abstraction; Ollama adapter; engine/grammar/review read capabilities, not Ollama fields | NFR-016, ADR-016, ADR-004 | agent (`composer-2.5`) | T-040 | todo |
+| T-042 | Egress policy: offline guard → allow-list from configured providers; `local-offline` stays loopback-only; `/health` reports profile + provider per role instead of `offline=True` | NFR-001, NFR-003, D-14 | agent (`composer-2.5`) | T-040 | todo |
+| T-043 | ModelManager split: local pool (budget/LRU) + remote clients (limits, timeout, retry, breaker); remove process-wide `use_profile`; VAD instance per stream | ADR-019, ADR-005 | agent (`composer-2.5`) | T-041 | todo |
+| T-044 | First remote LLM provider behind optional dep group `cloud` (vendor chosen at brief time); conformance tests on recorded responses; no live paid calls in CI | NFR-016, NFR-002 | agent (`composer-2.5`) | T-042, T-043 | todo |
+| T-045 | Evals per provider (`run_evals --role --provider`) + analysis capability fallbacks (doc 08 §10) recorded in checkpoints | NFR-007, NFR-016 | agent (`composer-2.5`) | T-044 | todo |
+| T-046 | Per-user data: migration 002 (`user`, `user_id` everywhere), scoped Learner/recurrence/retention/export/delete queries, local auto-user; two-user isolation tests | NFR-017, ADR-018, FR-083 | agent (`composer-2.5`) | T-043 | todo |
+| T-047 | Auth for `hosted`: sign-in, access/refresh tokens, WS ticket, per-resource checks, configurable Host/Origin/CORS, rate limits | NFR-003, NFR-018, FR-083 | agent (`composer-2.5`) | T-046, **D-17** | blocked (D-17) |
+| T-048 | API v1 + WS v1: `/api/v1`, `/meta`, OpenAPI + WS schema snapshot test, `hello`/resume, codec negotiation, idempotency keys, absolute URLs; generated TS/Dart clients | NFR-014, ADR-017 | agent (`composer-2.5`) | T-046 | todo |
+| T-049 | Turn audio upload over HTTP + decode at ingest; blob-store interface (files / object storage) | NFR-014, ADR-017, D-16 | agent (`composer-2.5`) | T-048 | todo |
+| T-050 | Runtime split: worker entrypoint, per-user live slot, scheduled retention, migration CLI step | ADR-019, NFR-015 | agent (`composer-2.5`) | T-046 | todo |
+| T-051 | Postgres support + object storage + text-search interface; migrations tested on both DBs | D-16, NFR-015 | agent (`composer-2.5`) | T-050, **D-16** | blocked (D-16) |
+| T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | todo |
+| T-053 | Containers, compose, TLS proxy, secrets, backups, CI image build, deploy runbook | NFR-015, D-15 | agent (`composer-2.5`) | T-050, **D-15** | blocked (D-15) |
+| T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | todo |
+| T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054 | todo |
+
+### Brief — T-038 Settings v2 (profile + env)
+```
+T-038 Settings v2
+What:        Settings gain `profile: local-offline | hosted` and env overrides; the loopback host rule applies only in local-offline. Behaviour in local-offline unchanged.
+Requirements: NFR-015, NFR-001, NFR-003     Decisions/ADRs: D-14, ADR-016
+Docs to read: doc 07 §9; doc 10 §7, §10 (config sketch); doc 11 §4, §6
+Workflow:    coach-implement, Agent mode; coach-verify after
+Files/components touched: backend/app/core/config.py, backend/app/providers/util.py (models_yaml_path), config/app.yaml, backend/tests/unit/test_config.py, backend/tests/integration/test_offline_runtime.py (assert local-offline still rejects 0.0.0.0)
+Out of scope: models.yaml schema (T-039), egress allow-list (T-042), auth, any route change
+Verify:      uv run pytest -q && uv run ruff check . — all green; new tests: hosted allows 0.0.0.0, local-offline still raises; ENGLISH_COACH_MODELS_CONFIG and ENGLISH_COACH_PROFILE overrides work; secrets only as env-var names, never values in YAML
+Depends on:  T-037        Risks: silently loosening the loopback rule — default must stay local-offline
+```
+
+### Brief — T-039 models.yaml v2 + typed loader
+```
+T-039 models.yaml v2
+What:        Per-role `{provider, model, endpoint, credentials_env, options, fallback}` validated by Pydantic; one loader used by registry, engine, grammar, review. P0 notes move to comments or docs/research.
+Requirements: NFR-016     Decisions/ADRs: ADR-016, ADR-013 (num_ctx/keep_alive move to options)
+Docs to read: doc 10 §10; doc 08 §7, §10
+Workflow:    coach-implement, Agent mode
+Files/components touched: config/models.yaml, backend/app/providers/models_config.py, backend/app/models_mgr/registry.py (load_manager_yaml), backend/app/conversation/engine.py (_conversation_num_ctx), backend/app/analysis/grammar.py (load_grammar_runtime) + tests
+Out of scope: provider construction (T-040); changing any model, threshold or prompt
+Verify:      pytest + ruff green; test that v2 YAML yields the same effective values as today (num_ctx 4096, keep_alive 30m, voice af_sarah, temperatures [0.0,0.5,0.5]); no module other than the loader opens models.yaml (grep test)
+Depends on:  T-038        Risks: S3 eval numbers depend on unchanged LLM options — run scripts/run_evals (locked gates) after
+```
+
+### Brief — T-040 Provider registry
+```
+T-040 Provider registry
+What:        Replace `_default_create` with a name → factory registry; providers receive their role config (no load_models_roles() in constructors); entry key from (provider, model, endpoint) so analysis_llm uses its own configured model; local providers declare capabilities.
+Requirements: NFR-016, NFR-010     Decisions/ADRs: ADR-016, ADR-005
+Docs to read: doc 10 §2, §10; doc 08 §7, §10
+Workflow:    coach-implement, Agent mode
+Files/components touched: backend/app/models_mgr/registry.py, backend/app/providers/{base,llm_ollama,asr_parakeet,tts_kokoro,vad_silero,asr_wav2vec2}.py, backend/app/models_mgr/workers/client.py, tests (test_model_manager, test_providers_adapters)
+Out of scope: LLMOptions changes (T-041); remote providers (T-044); ModelManager split (T-043)
+Verify:      pytest + ruff green; test registering a fake provider by name via config only, with no edit to routes/engine; test analysis_llm with a different model gets a different entry; same model shares one entry (RAM charge once)
+Depends on:  T-039        Risks: two Ollama entries for one runner would double-charge RAM — share by endpoint+model
+```
+
+### Brief — T-041 Neutral LLM contract
+```
+T-041 Neutral LLM contract
+What:        LLMOptions = temperature, max_tokens, seed?, stop?, extra; normalised Usage replaces last_stream_stats; prewarm optional by capability; structured output via provider (schema or prompt+parse). Ollama maps num_ctx/keep_alive/think from extra/options.
+Requirements: NFR-016, NFR-007     Decisions/ADRs: ADR-016, ADR-004, ADR-013
+Docs to read: doc 08 §2, §4.1, §10; doc 10 §2, §10
+Workflow:    coach-implement, Agent mode; coach-verify (evals) after
+Files/components touched: backend/app/providers/{base,llm_ollama,fakes}.py, backend/app/conversation/engine.py, backend/app/analysis/{grammar,review}.py + tests
+Out of scope: new vendors; prompt text changes
+Verify:      pytest + ruff green; scripts/run_evals locked gates unchanged (GEC precision ≥ 0.85); engine/grammar/review import no Ollama-specific names (grep test); fake provider without seed/prewarm runs the full analyze pipeline with fallbacks recorded
+Depends on:  T-040        Risks: latency regression if prewarm stops firing for Ollama — check per-turn prompt_eval_count in a short local session
 ```

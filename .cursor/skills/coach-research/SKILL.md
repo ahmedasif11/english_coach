@@ -8,7 +8,7 @@ description: Research competitors, learning science, and local-AI options (Ollam
 Produces **sourced, labelled findings** that other skills consume. Never decides scope or architecture.
 
 ## Read first
-`docs/02-market-research.md` and `docs/03-local-ai-feasibility.md` (only the relevant section), existing notes in `docs/research/`, constraints in `DECISIONS.md` (free/local/offline). Reference hardware: i5-11320H, 14 GB RAM, CPU-only.
+`docs/02-market-research.md` and `docs/03-local-ai-feasibility.md` (only the relevant section), existing notes in `docs/research/`, constraints in `DECISIONS.md` (free/local/offline for `local-offline`; `hosted` per D-14). Reference hardware: i5-11320H, 14 GB RAM, CPU-only.
 
 ## Workflow
 1. **State the question** and *which decision it informs* (D-/ADR-/FR- id). If none, stop — don't research for its own sake.
@@ -27,8 +27,8 @@ Produces **sourced, labelled findings** that other skills consume. Never decides
 ## Quality checks
 - Every table row has an evidence label and a source or "spike needed".
 - Dates recorded (tools change fast); today's year used in searches.
-- Free/local/offline fit stated explicitly; paid/cloud options mentioned only as "rejected".
+- Free/local/offline fit stated explicitly; paid/cloud options only for `hosted` tasks, with price and data terms.
 - Conflicting sources are reported, not averaged away.
 
 ## Boundaries
-Do not edit requirements, architecture, or code. Do not install/download models without an approved task (TASKS/D-05). Never recommend paid APIs as a fallback.
+Do not edit requirements, architecture, or code. Do not install/download models without an approved task (TASKS/D-05). Never recommend paid APIs as a fallback for `local-offline`.

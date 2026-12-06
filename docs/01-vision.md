@@ -1,6 +1,6 @@
 # 01 — Product Vision & Objectives
 
-> **Status:** Draft v0.1 — awaiting owner approval · **Owner:** Ahmed · **Last updated:** 2026-11-08
+> **Status:** Draft v0.1 — awaiting owner approval · **Owner:** Ahmed · **Last updated:** 2026-12-06 (D-14: P7 and non-goals)
 > **Summary:** A private, free, offline AI speaking coach whose core asset is a *Learner Model* (evidence-based memory of how you actually speak). Two experiences — **Conversation** (natural talk, silent analysis, rich review) and **Practice** (teach → practise → verify mastery) — are connected by a closed loop. Mastery is proven by independent use in later free speech, not by finishing exercises.
 
 ## 1. The problem
@@ -24,7 +24,7 @@ Learners with decent passive English plateau because:
 | P4 | **Precision over recall** | One false "you made an error" costs more trust than a missed error. Show confidence; let the user dispute. |
 | P5 | **Intelligibility over imitation** | Goal = clear, confident, natural English — not erasing your accent. |
 | P6 | **LLM proposes, code disposes** | Small local LLMs hallucinate; curated content + deterministic validators guard teaching, scoring, and state. |
-| P7 | **Local, free, private, honest** | No paid API, no cloud AI at runtime; limitations are shown, never hidden. |
+| P7 | **Local, free, private, honest** | Default `local-offline` profile: no paid API, no cloud AI at runtime. A `hosted` profile may use paid providers per role, only with the user's consent (D-14). Limitations are shown, never hidden. |
 | P8 | **Small loops, real use** | Ship thin vertical slices; the owner uses them daily and the data drives the next phase. |
 
 ## 3. Refined experience model (improves the original two-mode idea)
@@ -52,7 +52,7 @@ Learners with decent passive English plateau because:
 | Practical | Owner reports more confidence in a real meeting/interview/call (monthly 1–5 self-rating + a time-capsule recording). |
 
 ## 5. Non-goals (explicitly out)
-Multi-user/accounts, cloud sync, mobile apps, social/leaderboards, avatars/video, multi-language learning, exam-score prediction (IELTS/TOEFL), paid-service integrations, "native-like accent" scoring.
+Social/leaderboards, avatars/video, multi-language learning, exam-score prediction (IELTS/TOEFL), "native-like accent" scoring. *(Accounts, a deployed backend, an Android app and paid-provider integrations moved into scope as phase PL by D-14, 2026-12-06.)*
 
 ## 6. Honest positioning
 We will **not** beat commercial apps on voice latency, model intelligence, content breadth, or polish. We win on: **depth of personalisation, transparent mastery, data ownership, zero cost, and offline use.** See doc 02 (market) and doc 03 (feasibility limits).

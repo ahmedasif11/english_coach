@@ -34,4 +34,16 @@ Runtime app = fully local. **Development uses Cursor (cloud models)** for author
 - [ ] Export & delete-all tested.
 
 ## 5. Out of scope
-Multi-user auth, remote access, TLS (loopback only), formal threat-model audit. If the owner later wants LAN access (e.g. GPU box), a new ADR must add TLS + auth first.
+Multi-user auth, remote access, TLS (loopback only), formal threat-model audit. If the owner later wants LAN access (e.g. GPU box), a new ADR must add TLS + auth first. **Update 2026-12-06:** remote access is now in scope for the `hosted` profile only (D-14); see §6.
+
+## 6. `hosted` profile (PL, D-14)
+| Asset | Threat | Control |
+|---|---|---|
+| Accounts and sessions | Token theft, guessed IDs (IDOR) | TLS only; short-lived access tokens + refresh rotation (D-17); WS ticket ≤ 60 s; every query scoped by `user_id` (ADR-018); isolation tests |
+| Learner audio/transcripts sent to paid providers | Vendor retention or training use | Per-user consent before any paid provider sees audio or text; record vendor data terms per provider `[V]`; local providers stay selectable |
+| API keys | Leak via repo, logs, clients | Env/secret store only; never in YAML, responses or client builds; key rotation runbook |
+| Paid-provider spend | Abuse runs up cost | Rate limits, session caps, quotas, usage metering, spend alert (NFR-018) |
+| Stored data | Server breach | Encrypted disk/DB at rest, object storage private with signed URLs, backups encrypted, least-privilege DB user |
+| Web origin | CSRF / cross-origin calls | Bearer tokens (no cookies) or SameSite cookies + CSRF token; CORS allow-list of the web origin only |
+| Operator logs | Personal data in logs | Structured logs without transcripts/audio; request IDs only; retention limit |
+Play Store: privacy policy URL, Data safety form, in-app and web account deletion, microphone permission rationale `[V]`.

@@ -1,6 +1,6 @@
 # 09 — Database & Data Design
 
-> **Status:** Draft v0.1. SQLite (WAL, `foreign_keys=ON`, FTS5). Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations.
+> **Status:** Draft v0.1. SQLite (WAL, `foreign_keys=ON`, FTS5). Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations. §7: per-user data and `hosted` storage (PL, ADR-018, D-16).
 > **Summary:** Evidence-centred schema. `observation` is the atomic fact; `mastery_state` is a derived, rebuildable cache. Audio lives on disk. The learner model is fully reconstructible from observations + config.
 
 ## 1. ER overview
@@ -131,3 +131,10 @@ Create (turn/obs/jobs) → derive (mastery/recommendations/review) → export (J
 
 ## 6. Integrity rules
 Foreign keys on; observation requires valid `concept_id`; `status='confirmed'` requires `confidence ≥ threshold` or recurrence evidence stored in `detail_json`; mastery transitions only inside Learner Model service (single writer, enforced by module API + test).
+
+## 7. Per-user data and `hosted` storage (PL)
+- **Migration 002 (ADR-018):** new `user(id, created_at, display_email, auth_subject UNIQUE, deleted_at)`. Add `user_id NOT NULL` + index to `profile` (drop `CHECK id = 1`; one profile per user), `profile_fact`, `session`, `observation`, `dispute`, `review`, `job`, `app_setting` (key becomes `(user_id, key)`). `turn` reaches its user through `session`. Existing rows go to one owner user created by the migration. `concept` and `model_asset` stay global.
+- **Scoped queries:** recurrence promotion, review recurrence boost, retention sweep, export, session delete and account delete filter by `user_id`.
+- **Delete my account** replaces delete-all in `hosted`: delete the user's rows and blobs; no `VACUUM` of a shared DB.
+- **Storage by profile (D-16):** `local-offline` = SQLite + files as §2–3. `hosted` = Postgres + object storage key `audio/<user>/<session>/<turn>.wav`; text search behind an interface (FTS5 / `tsvector`). One stored audio format (16 kHz mono WAV) decoded at ingest.
+- **New tables (PL):** `usage(user_id, ts, role, provider, units, unit_kind)` for cost control (NFR-018); `refresh_token` if D-17 picks own tokens.

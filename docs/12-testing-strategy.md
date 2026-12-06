@@ -15,6 +15,10 @@
 | Offline | In-process socket guard while the app lifespan is up (T-032, `backend/tests/integration/`). Full E2E in a network namespace / `docker --network none` is still not built. | pytest; script later | Zero outbound attempts (NFR-001) |
 | Security | Host/Origin/token tests; dependency audit; permission checks | pytest, pip-audit, npm audit | doc 11 checklist |
 | Content QA | every concept card/exercise validated | `scripts/validate_content` | Schema valid; examples pass GEC checks; owner-reviewed flag |
+| Provider conformance (PL) | every registered provider passes the same Protocol + capability tests on fakes or recorded responses; no live paid calls in CI | pytest | all providers green; analysis roles also pass `run_evals` gates per provider (NFR-016) |
+| Isolation & auth (PL) | two users, every endpoint and job; token expiry; WS ticket | pytest + httpx/websockets | zero cross-user reads (NFR-017) |
+| API contract (PL) | OpenAPI + WS schema snapshot; generated TS/Dart clients compile | pytest + codegen in CI | snapshot diff reviewed (NFR-014) |
+| Deploy smoke (PL) | compose up, migrate, health/readiness, one scripted session with fake providers | script | passes on a clean host (NFR-015) |
 | Human audit | Owner rates 20 random flags/week (valid / not / ASR error) | in-app dispute stats | NFR-007 trend; feeds threshold tuning |
 
 ## 2. Gold sets (see doc 08 §9)

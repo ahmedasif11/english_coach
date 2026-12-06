@@ -1,13 +1,13 @@
 # 04 — Requirements & Scope
 
-> **Status:** Draft v0.1 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry.
+> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL.
 > **Summary:** ID'd functional (FR) and non-functional (NFR) requirements with MoSCoW priority and target phase. **MVP = Phases 0–2** (Talk & Review → Teach & Master for grammar). Pronunciation, vocabulary SRS, listening, scenarios, cloning come later. IDs are referenced by tasks, tests, and architecture docs.
 > **Legend:** Pri M/S/C/W = Must/Should/Could/Won't(yet). Phase P0–P5 (see ROADMAP.md).
 
 ## 1. Scope
-**In scope:** single-user local app; voice conversation; analysis; learner model; practice with mastery; planner; progress; local data ownership.
+**In scope:** single-user local app (`local-offline` profile) and, from phase PL, a deployed multi-user backend shared by the web app and a Flutter Android app (`hosted` profile, D-14); voice conversation; analysis; learner model; practice with mastery; planner; progress; local data ownership.
 **Out of scope:** see doc 01 §5.
-**Assumptions:** one owner, one reference machine class (CPU-only, ≥14 GB RAM), headphones+mic available, English-only UI, owner's L1 and goals provided during onboarding. **Constraints:** free, local, offline after setup; no paid/cloud AI at runtime; licences tracked.
+**Assumptions:** one owner, one reference machine class (CPU-only, ≥14 GB RAM), headphones+mic available, English-only UI, owner's L1 and goals provided during onboarding. **Constraints:** `local-offline` (default): free, local, offline after setup; no paid/cloud AI at runtime. `hosted`: per-role providers may be paid APIs, chosen by config (D-14). Licences tracked in both.
 
 ## 2. Functional requirements
 
@@ -89,13 +89,14 @@
 | FR-080 | Model manager: health, versions, licences, lazy load/unload under RAM budget. | M | P0–P1 |
 | FR-081 | Export all data; delete all data/audio; per-session delete. | M | P1 |
 | FR-082 | Settings: models, voices, devices, retention days, correction toggle. | S | P1 |
+| FR-083 | Accounts (`hosted`): sign in, own data only, delete my account and all its data from inside each client (D-17, ADR-018). | M | PL |
 
 ## 3. Non-functional requirements
 | ID | Requirement (target) | Verification |
 |---|---|---|
-| NFR-001 | **Offline**: zero outbound network at runtime after bootstrap. | Network-namespace E2E test |
-| NFR-002 | **Free**: no paid APIs/subscriptions; every model licence recorded. | Licence registry check |
-| NFR-003 | **Privacy**: all data local; server binds to 127.0.0.1; Host/Origin validated; no telemetry. | Security tests (doc 11) |
+| NFR-001 | **Offline** (`local-offline` profile): zero outbound network at runtime after bootstrap. `hosted`: outbound only to the configured provider allow-list (D-14). | Network-namespace E2E test; egress allow-list test |
+| NFR-002 | **Free** (`local-offline`): no paid APIs/subscriptions. `hosted` may use paid providers, opt-in per role. Every model licence and provider terms recorded. | Licence registry check |
+| NFR-003 | **Privacy**: `local-offline`: all data local; server binds to 127.0.0.1; Host/Origin validated; no telemetry. `hosted`: TLS only; authenticated per user; data sent to a paid provider only with the user's consent; no product telemetry (operator logs/metrics carry no transcripts or audio) (doc 11 §6). | Security tests (doc 11) |
 | NFR-004 | **Latency**: turn-end→first coach audio p50 ≤ 6 s, p95 ≤ 9 s on reference HW (stretch 4 s). | Latency harness (S1) |
 | NFR-005 | **Memory**: live conversation peak RSS ≤ 6.5 GB; works with 8 GB free. | Resource test (S7) |
 | NFR-006 | Background analysis of a 10-min session ≤ 10 min wall time without blocking UI. | Job benchmark |
@@ -106,6 +107,11 @@
 | NFR-011 | **Reproducible setup**: one bootstrap command; pinned versions; checksummed models. | Fresh-machine run |
 | NFR-012 | **Explainability**: every recommendation/state cites evidence. | UI tests |
 | NFR-013 | **Portability**: CPU-only baseline; auto-use GPU/other host if configured. | Config tests |
+| NFR-014 | **Multi-client API** (PL): one versioned HTTP/WS contract serves the web app and the Flutter app; no client-specific logic in the API; older clients keep working within the supported version range (ADR-017). | Contract snapshot test; both clients on generated clients |
+| NFR-015 | **Deployable** (PL): the backend runs as containers from env config and secrets; migrations run as a deploy step; TLS; health and readiness endpoints (ADR-019, D-15). | Compose smoke test; fresh deploy runbook |
+| NFR-016 | **Swappable providers** (PL): any role can point at a local model or a paid API by config only; adding a provider changes no route or coaching-engine code; analysis roles gated by evals per provider (ADR-016). | Provider conformance suite; per-provider eval run |
+| NFR-017 | **User isolation** (PL): no request, job or learner-model computation reads another user's data (ADR-018). | Two-user isolation tests on every endpoint |
+| NFR-018 | **Cost control** (PL, `hosted`): per-user rate limits, session-length caps and usage metering for paid providers; spend alerts. | Quota tests; usage report |
 
 ## 4. MVP acceptance criteria (Phases 0–2 complete)
 1. **AC-1** Owner completes a 10-min voice conversation fully offline (network disabled), with coach replies p50 ≤ 6 s.

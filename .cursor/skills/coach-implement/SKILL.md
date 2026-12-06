@@ -1,6 +1,6 @@
 ---
 name: coach-implement
-description: Implement approved English Coach tasks in code following the approved architecture, requirements, and task brief - tests first for deterministic engines, provider interfaces, offline-only runtime, small diffs. Use only when a task brief exists in TASKS.md and the phase is approved. Escalates instead of making architecture changes.
+description: Implement approved English Coach tasks in code following the approved architecture, requirements, and task brief - tests first for deterministic engines, provider interfaces, profile-aware runtime (offline by default), small diffs. Use only when a task brief exists in TASKS.md and the phase is approved. Escalates instead of making architecture changes.
 ---
 
 # Coach Implement
@@ -17,9 +17,9 @@ Writes code that **conforms** to the approved design. It is not allowed to redes
 1. **Plan** (Plan Mode for M-size): list files to create/modify; confirm they match the brief's "Files/components touched".
 2. **Test first** for deterministic logic (mastery, planner, metrics, alignment, chunking, schema validation); use fakes for providers; add eval cases when behaviour depends on prompts/models.
 3. **Implement the smallest slice** that satisfies the brief; follow module dependency rule (api → engines → learner/providers/storage) and provider Protocols; typed errors, timeouts, structured logging.
-4. **Invariants**: no outbound network (loopback only); personal data only in the data dir; LLM output schema-validated; **only `learner/` writes observations/mastery/profile memory**; heavy models via ModelManager; config via `config/*.yaml`, not constants.
+4. **Invariants**: `local-offline` has no outbound network (loopback only), `hosted` only the provider allow-list (D-14); no vendor SDK outside `providers/` (ADR-016); personal queries scoped by `user_id` (ADR-018); personal data only in the data dir; LLM output schema-validated; **only `learner/` writes observations/mastery/profile memory**; heavy models via ModelManager; config via `config/*.yaml`, not constants.
 5. **Run** tests/linters/type-checks and the brief's verification; fix failures.
-6. **New dependency?** Check licence + offline + Python 3.12 + size; record in DECISIONS (ADR) before adding.
+6. **New dependency?** Check licence + offline fit (or optional `cloud` group for `hosted`-only providers) + Python 3.12 + size; record in DECISIONS (ADR) before adding.
 7. **Hand off**: update task status, then run `coach-verify`, then `coach-docs-handoff`.
 
 ## Escalation: Architecture Change Request

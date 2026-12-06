@@ -1,6 +1,6 @@
 # 07 — High-Level Design (System Architecture)
 
-> **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries.
+> **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries. §9 adds the PL `hosted` profile (D-14, ADR-016…019); §1–8 describe `local-offline`.
 > **Summary:** A single-machine **local web application**: browser UI ⇄ FastAPI backend (one process, asyncio) ⇄ Ollama + local speech models, with SQLite as the single source of truth. A **Learner Model** module owns all state; AI components sit behind provider interfaces; heavy models are managed by a **ModelManager** under a RAM budget; slow analysis runs as background **jobs**.
 
 ## 1. Architecture drivers
@@ -93,3 +93,25 @@ One command `scripts/run` starts: Ollama (system service, already running) · Fa
 
 ## 8. Architectural decisions (see DECISIONS.md)
 ADR-001 local web app · ADR-002 Learner Model single writer · ADR-003 dual-pass ASR · ADR-004 LLM proposes/code disposes · ADR-005 sequential model loading · ADR-006 rule+Beta mastery (no BKT yet) · ADR-007 curated content library · ADR-008 SQLite only · ADR-009 Python 3.12 via uv.
+
+## 9. Platform phase PL — `hosted` profile (D-14)
+`local-offline` keeps §2–6 unchanged. `hosted` changes the deployment shape, not the module boundaries:
+```
+web app (static, own host) ─┐                         ┌─ local pool: Ollama / Parakeet / Kokoro / Silero / wav2vec2 (ADR-005 budget)
+Flutter Android app ────────┼─ HTTPS/WSS ─ API (stateless, /api/v1, /ws/v1) ─┤
+                            │        │                └─ remote clients: Gemini / Claude / … (limits, retry, breaker)
+                            │        └─ job queue ─ worker process (analysis) ─ same provider layer
+                            └─ auth (D-17)      DB: Postgres (D-16) · audio: object storage
+```
+
+| Concern | `local-offline` | `hosted` | Source |
+|---|---|---|---|
+| Providers | local only | per role, local or API, config only | ADR-016 |
+| Clients | web UI served by FastAPI, token in HTML | web + Flutter on generated v1 clients; UI deployed separately | ADR-017 |
+| Users | one auto-created user | accounts; every query scoped by `user_id` | ADR-018, D-17 |
+| Processes | API + worker may share one process | API replicas + separate worker; migrations as deploy step | ADR-019 |
+| Storage | SQLite + files in data dir | Postgres + object storage | D-16 |
+| Network | loopback only (offline guard) | TLS in; egress allow-list from configured providers | D-14, doc 11 §6 |
+| Hosting | `scripts/run` | containers (D-15) | D-15 |
+
+Invariants kept in both: Learner Model is the single writer (ADR-002); LLM proposes, code disposes (ADR-004); routes and engines talk to roles, never to a vendor SDK.

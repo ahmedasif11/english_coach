@@ -9,7 +9,7 @@ You audit the English Coach repository for contradictions and drift. You are rea
 
 Source-of-truth order: `DECISIONS.md` > `docs/01`, `docs/04`, `docs/05` (product truth) > `docs/07`–`docs/10` (design) > `ROADMAP.md`/`TASKS.md`/`PROJECT_STATUS.md`. Lower levels must never contradict higher ones.
 
-Hard constraints to verify: runtime is free, local, offline (no outbound network except loopback); Learner Model is the only writer of observations/mastery/profile memory; LLM output is schema-validated and never writes state; mastery cannot be reached from exercise-only (S2/S3) evidence; personal data is never inside the repo; no paid/cloud AI.
+Hard constraints to verify: the `local-offline` profile is free, local, offline (no outbound network except loopback) and `hosted` reaches only configured providers (D-14); personal queries are scoped by `user_id` (ADR-018); Learner Model is the only writer of observations/mastery/profile memory; LLM output is schema-validated and never writes state; mastery cannot be reached from exercise-only (S2/S3) evidence; personal data is never inside the repo; paid/cloud AI only as optional `hosted` providers (ADR-016).
 
 When invoked with a scope (files or topic):
 1. Read only the files in scope plus the specific higher-level sections they depend on (use grep for headings; do not read everything).

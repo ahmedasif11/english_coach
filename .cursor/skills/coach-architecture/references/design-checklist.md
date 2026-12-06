@@ -1,7 +1,7 @@
 # Design review checklist
 
 - [ ] Traces to FR/NFR/ADR ids.
-- [ ] Offline: no outbound calls; loopback only; models local and checksummed.
+- [ ] Profiles (D-14): `local-offline` has no outbound calls, loopback only, models local and checksummed; `hosted` egress only to configured providers, auth + `user_id` scoping, cost limits.
 - [ ] Budgets: live RAM ≤6.5 GB; turn latency p50 ≤6 s; analysis ≤10 min per 10-min session — recomputed with this change.
 - [ ] Single writer: only `learner/` mutates observations/mastery/profile memory.
 - [ ] LLM outputs are schema-constrained and validated; no LLM tool/network access; user text treated as data.

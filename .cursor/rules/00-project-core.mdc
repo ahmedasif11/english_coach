@@ -5,7 +5,7 @@ alwaysApply: true
 
 # English Coach — core rules
 
-**Product:** offline, free, voice-first English coach built on a Learner Model (evidence → mastery). Details live in `docs/`, not here.
+**Product:** voice-first English coach (default `local-offline` profile: offline and free; `hosted` profile per D-14) built on a Learner Model (evidence → mastery). Details live in `docs/`, not here.
 
 ## Session start (token-efficient)
 1. Read `PROJECT_STATUS.md` and `HANDOFF.md`, then the current phase in `TASKS.md`.
@@ -13,8 +13,8 @@ alwaysApply: true
 3. Heavy web research or wide reading → delegate to `coach-researcher` / `coach-auditor` subagents.
 
 ## Hard constraints
-- Runtime must be **free, local, offline**: no paid APIs, no cloud AI, no network calls except loopback (Ollama/app). No telemetry.
-- Personal data (audio, DB, transcripts) lives in `~/.local/share/english_coach/`, never in the repo or in chat.
+- **Profiles (D-14):** `local-offline` (default) must stay free, local, offline: no paid APIs, no cloud AI, loopback only. `hosted` may use paid providers per role by config only, egress limited to the configured allow-list. No product telemetry in either.
+- Personal data (audio, DB, transcripts) lives in the data dir (`~/.local/share/english_coach/` locally) or the hosted service's storage — never in the repo or in chat.
 - No application code before the phase is approved in `ROADMAP.md`/`TASKS.md` and a task brief exists.
 - **D-10 model gate:** implementation (code, tests, scripts, config) only by a **Cursor model** (Composer family, e.g. `composer-2.5`). If this session already is one, **write the code here** — do not start a Task subagent with `composer-*`. If you are not one, stop coding: ask the owner to switch model, or delegate to a `Task` subagent with an explicit `composer-*` model. Docs/design/research/review are unrestricted.
 

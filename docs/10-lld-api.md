@@ -1,6 +1,7 @@
 # 10 — Low-Level Design: Modules, Interfaces & API
 
 > **Status:** Draft v0.1. **Detail level:** P1 interfaces specified fully; P2+ marked *outline* and are detailed (via `coach-architecture` skill) at the start of their phase to avoid speculative design.
+> **PL (2026-12-06):** §10 sketches config v2, provider registry and the v1 API (ADR-016/017); §5–6 stay the `local-offline` P1 contract until v1 ships.
 > **Summary:** Repo layout, provider Protocols, Learner Model API (single writer), mastery fold algorithm, REST/WebSocket contract, config files, error model.
 
 ## 1. Repository layout (created in P0/P1)
@@ -156,3 +157,23 @@ Origin and Host validated on upgrade (DNS-rebinding defence). One active session
 
 ## 9. P2+ outline (to be detailed at phase start)
 Practice Engine stage machine and item generation/validation (doc 05 §7) · Content loader/validator CLI · Evaluator rubric schemas · Review prioritisation tests · Progress queries · Pronunciation provider + tips table · Lexicon/FSRS service · Express/Scenario engines.
+
+## 10. Platform phase PL — interface sketches (ADR-016, ADR-017)
+**Role config v2** (`config/models.yaml`):
+```yaml
+version: 2
+profile: local-offline            # or hosted (D-14); env ENGLISH_COACH_PROFILE overrides
+roles:
+  conversation_llm: {provider: ollama, model: qwen3:4b-instruct, endpoint: http://127.0.0.1:11434, options: {num_ctx: 4096, keep_alive: 30m}}
+  analysis_llm:     {provider: ollama, model: qwen3:4b-instruct, endpoint: http://127.0.0.1:11434}
+  # hosted example: {provider: gemini, model: <id>, credentials_env: GEMINI_API_KEY, fallback: conversation_llm_local}
+  asr_a: {provider: parakeet, model: sherpa-parakeet-tdt-0.6b-v2-int8}
+  asr_b: {provider: wav2vec2_worker, model: wav2vec2-base-960h}
+  tts_coach: {provider: kokoro, model: kokoro-82m-onnx, options: {voice: af_sarah}}
+  vad: {provider: silero, placement: server}   # or client
+```
+**Provider registry:** `register(name, factory, capabilities)`; `factory(role_cfg, secrets) -> Provider`. `ProviderCapabilities` = streaming, structured_output, seed, prewarm, word_timestamps, word_confidence, verbatim, audio_in, audio_out, voices. `LLMOptions` = temperature, max_tokens, seed?, stop?, `extra: dict` (vendor-only keys such as `num_ctx`). `Usage` = input_tokens, output_tokens, cached_tokens, audio_seconds, characters.
+
+**API v1:** same resources as §5 under `/api/v1`, plus `GET /meta`, `POST /auth/*` (D-17), `DELETE /me`, `POST /sessions/{id}/turns` (multipart audio upload: wav/ogg-opus/m4a-aac, ≤ 30 s, decoded to 16 kHz WAV), `GET /audio/{turn_id}` → short-lived signed URL in `hosted`. Requests that create or end sessions accept `Idempotency-Key`. Responses carry absolute `ws_url`.
+
+**WS v1 `/ws/v1/session/{id}`:** auth by short-lived ticket; first client frame `{"t":"hello","v":1,"audio_in":"pcm16_16k","audio_out":["pcm16_24k","opus"],"resume_after":<turn idx|null>}`; server answers `{"t":"hello_ok","audio_out":…,"session_state":…}`. Audio out = one binary message with a small header (turn, seq, codec) instead of the JSON + binary pair. Disconnect keeps the session `active`; reconnect with `resume_after` replays missed coach text. Analysis progress also available by polling `GET /jobs/{id}`.

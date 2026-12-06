@@ -11,7 +11,7 @@ alwaysApply: false
 - **Provider Protocols** (ASR, TTS, LLM, GEC, Pronunciation, VAD) in `backend/providers/`; concrete engines are swappable and registered in `ModelManager` (doc 07 §3, doc 08).
 - **ADR-002/004:** only the Learner Model writes observations/mastery/profile; LLM output is JSON-schema validated and treated as a proposal; deterministic validators decide.
 - **ADR-005:** one heavy model family at a time; heavy ML runs in subprocess workers; respect the RAM budget in `config/models.yaml`.
-- **Offline (NFR-001):** no outbound network at runtime. Downloads happen only in `scripts/bootstrap`. Bind `127.0.0.1`; check `Host`/`Origin`; per-launch token (doc 11).
+- **Profiles (D-14, NFR-001):** `local-offline`: no outbound network at runtime, downloads only in `scripts/bootstrap`, bind `127.0.0.1`, Host/Origin check, per-launch token (doc 11). `hosted`: egress only to configured providers; auth per user (doc 11 §6). Routes and engines use roles, never vendor SDKs (ADR-016); every personal query is scoped by `user_id` (ADR-018).
 - Never `torch.load` untrusted pickles; prefer safetensors/ONNX/GGUF.
 - Personal data (audio, DB, logs) lives in `~/.local/share/english_coach/`, never in the repo, tests, fixtures or logs. Use synthetic fixtures.
 - Tests first for deterministic engines (mastery, planner, validators). Spikes write JSON reports to `spikes/reports/`; they are measurements, not production code.
