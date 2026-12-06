@@ -2015,6 +2015,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | todo |
 | T-053 | Containers, compose, TLS proxy, secrets, backups, CI image build, deploy runbook | NFR-015, D-15 | agent (`composer-2.5`) | T-050, D-15 ✓ | todo |
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | todo |
+| T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | doing |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054 | todo |
 
 ### Brief — T-038 Settings v2 (profile + env)
@@ -2068,3 +2069,17 @@ Out of scope: new vendors; prompt text changes
 Verify:      pytest + ruff green; scripts/run_evals locked gates unchanged (GEC precision ≥ 0.85); engine/grammar/review import no Ollama-specific names (grep test); fake provider without seed/prewarm runs the full analyze pipeline with fallbacks recorded
 Depends on:  T-040        Risks: latency regression if prewarm stops firing for Ollama — check per-turn prompt_eval_count in a short local session
 ```
+
+### Brief — T-056 local-offline on PostgreSQL
+```
+T-056 local-offline on PostgreSQL
+What:        The running local-offline app opens Postgres (ENGLISH_COACH_DATABASE_URL, default postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach) instead of app.sqlite. Only the DB engine changes.
+Requirements: NFR-001, NFR-003, NFR-008     Decisions/ADRs: D-18 (supersedes D-16 SQLite clause, ADR-008 for local), ADR-002
+Docs to read: DECISIONS D-18; doc 09 §2–3, §5; doc 11 §4; README run section
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10); coach-verify after
+Files/components touched: pyproject.toml/uv.lock (psycopg[binary]); backend/app/core/config.py (database_url + loopback-host check); backend/app/storage/{db,retention,__init__,models}.py; backend/app/storage/migrations/env.py; migrations 001 (FTS5 only on sqlite) + new 002 (turn.text_search tsvector GENERATED + GIN, postgres only); backend/app/api/rest.py (FTS rebuild/delete gated; VACUUM via AUTOCOMMIT); scripts/run preflight; backend/tests/conftest.py (per-test Postgres schema, real-DB guard) + tests that use sqlite URLs/pragmas/sqlite_master; README, docs 07 §6/§9, 09, 04 NFR-008 wording
+Out of scope: auth, Flutter, hosted deploy, user_id migration (now 003), copying app.sqlite data, audio storage changes
+Verify:      Postgres container up on 127.0.0.1:5433; uv run pytest -q and uv run ruff check . green; tests never touch the real english_coach `public` schema or ~/.local/share/english_coach; no product-path test asserts sqlite_master; app boots against Postgres and /api/health is 200
+Depends on:  T-037        Risks: NULL ordering/type strictness differences surface as test failures; migrations per test slow the suite
+```
+
