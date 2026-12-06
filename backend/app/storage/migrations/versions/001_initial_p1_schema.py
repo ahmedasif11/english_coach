@@ -225,8 +225,12 @@ def upgrade() -> None:
             "CREATE VIRTUAL TABLE turn_fts USING fts5("
             "text_display, content='turn', content_rowid='id')"
         )
-    else:
+    elif bind.dialect.name == "sqlite":
         logger.warning("SQLite FTS5 not compiled in; skipping turn_fts virtual table")
+    else:
+        logger.debug(
+            "Skipping turn_fts; full-text search on turn is provided by migration 002 (tsvector)."
+        )
 
 
 def downgrade() -> None:
