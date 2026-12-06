@@ -23,7 +23,7 @@ from backend.app.core.config import load_settings
 from backend.app.core.errors import ModelUnavailable, ProviderTimeout
 from backend.app.learner.concepts import default_concepts_path, load_concepts, sync_concepts
 from backend.app.providers.fakes import FakeLLM
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Observation, Review
 from backend.app.storage.models import Session as SessionRow
 from backend.tests.unit.test_divergence_gate import _manager_no_asr_b
@@ -34,7 +34,7 @@ from backend.tests.unit.test_grammar_stages import _manager_with_gec_llm
 def session_factory() -> sessionmaker[Session]:
     settings = load_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     with factory() as db:
         sync_concepts(db, load_concepts(default_concepts_path()))

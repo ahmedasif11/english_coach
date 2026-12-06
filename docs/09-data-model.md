@@ -1,6 +1,6 @@
 # 09 — Database & Data Design
 
-> **Status:** Draft v0.1. SQLite (WAL, `foreign_keys=ON`, FTS5). Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations. §7: per-user data and `hosted` storage (PL, ADR-018, D-16).
+> **Status:** Draft v0.1. **`local-offline`:** PostgreSQL 16 on loopback (D-18), `foreign_keys=ON`, full-text search via generated `tsvector` + GIN on `turn`. Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations. §7: per-user data and `hosted` storage (PL, ADR-018, D-16).
 > **Summary:** Evidence-centred schema. `observation` is the atomic fact; `mastery_state` is a derived, rebuildable cache. Audio lives on disk. The learner model is fully reconstructible from observations + config.
 
 ## 1. ER overview
@@ -45,7 +45,7 @@ CREATE TABLE turn(
   words_json TEXT,              -- [{w,start_ms,end_ms,conf}] for learner turns
   started_ms INT, ended_ms INT, audio_path TEXT, asr_info_json TEXT, latency_json TEXT,
   UNIQUE(session_id, idx));
-CREATE VIRTUAL TABLE turn_fts USING fts5(text_display, content='turn', content_rowid='id');
+-- Postgres (D-18): turn.text_search tsvector GENERATED ALWAYS AS (to_tsvector('english', coalesce(text_display, ''))) STORED + GIN index (migration 002). SQLite legacy: FTS5 turn_fts (migration 001, sqlite only).
 CREATE TABLE concept(            -- mirrors content/concepts (loaded at start)
   id TEXT PRIMARY KEY, domain TEXT, title TEXT, level TEXT, prereqs_json TEXT,
   card_version TEXT, reviewed_by_owner INT DEFAULT 0);
@@ -111,12 +111,12 @@ CREATE TABLE lexicon_item(
 ## 3. File layout (outside the repo)
 ```
 ~/.local/share/english_coach/
-  app.sqlite  (+ -wal/-shm)
-  audio/<session_id>/<turn_idx>.opus     # learner audio (+ coach audio optional)
+  audio/<session_id>/<turn_idx>.wav       # learner audio (+ coach audio optional)
   models/<role>/<name>@<version>/…
   logs/…
   exports/…
 ```
+**As built (T-056, D-18):** learner state lives in PostgreSQL (`ENGLISH_COACH_DATABASE_URL`, default `127.0.0.1:5433` Docker `postgres:16`). Legacy `app.sqlite` in the data dir is left untouched and not migrated; DB files are not stored under the data dir. Postgres data persists in the container’s Docker volume.
 **As built (T-020, 2026-11-13):** P1 writes learner audio as 16 kHz mono 16-bit **WAV** at `audio/<session_id>/<turn_idx>.wav`. `turn.audio_path` holds that data-dir-relative path, which analysis stage 2 can decode. Opus waits for a decoder. Size is ≈1.9 MB per minute of learner speech `[E]`.
 **As built (T-022):** coach rows (`speaker='coach'`) are inserted with `text_display` NULL before the LLM call, then updated with the reply and `latency_json` {asr_ms, llm_first_ms, tts_first_ms, total_ms, prefix_reset, prompt_eval_count, eval_count, error?}. No coach audio is stored. `session.brief_json` {version, text, est_tokens}, `plan_json` {steer} and `model_info_json` {llm, tts_voice, prompt_version} are written once at the first live start.
 **As built (T-025):** analysis stage 11 writes `session.metrics_json` = {fluency (stage-7 metrics), vocab {distinct_words, new_words}} and upserts one `review` row per session (`content_json` = Review `review.v1`, `prompt_version` "review.v1", `model_name` null when the template summary was used). Grammar observations carry `detail_json` {confirmed_by, demoted_by, category_id, type, op, original, replacement, votes, n_samples, classifier_conf, span_conf, divergence_support, sent_idx, gmap_version}; `original_text` = sentence, `corrected_text` = sentence with only that edit applied (null if the edit can't be located). Recurrence promotion adds `detail.recurrence` and a `history` entry `by: "recurrence"`.
@@ -133,8 +133,8 @@ Create (turn/obs/jobs) → derive (mastery/recommendations/review) → export (J
 Foreign keys on; observation requires valid `concept_id`; `status='confirmed'` requires `confidence ≥ threshold` or recurrence evidence stored in `detail_json`; mastery transitions only inside Learner Model service (single writer, enforced by module API + test).
 
 ## 7. Per-user data and `hosted` storage (PL)
-- **Migration 002 (ADR-018):** new `user(id, created_at, display_email, auth_subject UNIQUE, deleted_at)`. Add `user_id NOT NULL` + index to `profile` (drop `CHECK id = 1`; one profile per user), `profile_fact`, `session`, `observation`, `dispute`, `review`, `job`, `app_setting` (key becomes `(user_id, key)`). `turn` reaches its user through `session`. Existing rows go to one owner user created by the migration. `concept` and `model_asset` stay global.
+- **Migration 003 (ADR-018):** new `user(id, created_at, display_email, auth_subject UNIQUE, deleted_at)` (002 is Postgres `turn.text_search` per D-18). Add `user_id NOT NULL` + index to `profile` (drop `CHECK id = 1`; one profile per user), `profile_fact`, `session`, `observation`, `dispute`, `review`, `job`, `app_setting` (key becomes `(user_id, key)`). `turn` reaches its user through `session`. Existing rows go to one owner user created by the migration. `concept` and `model_asset` stay global.
 - **Scoped queries:** recurrence promotion, review recurrence boost, retention sweep, export, session delete and account delete filter by `user_id`.
 - **Delete my account** replaces delete-all in `hosted`: delete the user's rows and blobs; no `VACUUM` of a shared DB.
-- **Storage by profile (D-16):** `local-offline` = SQLite + files as §2–3. `hosted` = Postgres + object storage key `audio/<user>/<session>/<turn>.wav`; text search behind an interface (FTS5 / `tsvector`). One stored audio format (16 kHz mono WAV) decoded at ingest.
+- **Storage by profile (D-16, D-18):** `local-offline` = PostgreSQL on loopback + audio/files as §3. `hosted` = Postgres + object storage key `audio/<user>/<session>/<turn>.wav`; text search via `tsvector` (and SQLite FTS5 only in legacy sqlite migrations). One stored audio format (16 kHz mono WAV) decoded at ingest.
 - **New tables (PL):** `usage(user_id, ts, role, provider, units, unit_kind)` for cost control (NFR-018); `refresh_token` if D-17 picks own tokens.

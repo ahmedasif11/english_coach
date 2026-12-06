@@ -30,6 +30,7 @@ Runtime app = fully local. **Development uses Cursor (cloud models)** for author
 - [ ] Network-namespace test passes (no egress) with all features exercised.
 - [ ] No `pickle`/`torch.load` on untrusted data; model SHA-256 verified at load.
 - [ ] Data dir permissions correct; repo contains no `*.wav|*.sqlite`.
+- [ ] Database host is loopback-only (`ENGLISH_COACH_DATABASE_URL`; dev password local-only per README).
 - [ ] Prompts treat user text as data; outputs validated.
 - [ ] Export & delete-all tested.
 

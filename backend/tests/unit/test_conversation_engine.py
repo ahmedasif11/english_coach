@@ -25,7 +25,7 @@ from backend.app.providers.fakes import (
     HangingStreamLLM,
     ScriptedFakeLLM,
 )
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Profile, Turn
 from backend.app.storage.models import Session as SessionRow
 from backend.app.voice.events import (
@@ -46,7 +46,7 @@ async def _noop_audio(_ev: AudioEvent, _data: bytes) -> None:
 def _session_factory(tmp_path: Path) -> sessionmaker[Session]:
     settings = load_settings().model_copy(update={"data_dir": tmp_path})
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     return sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 

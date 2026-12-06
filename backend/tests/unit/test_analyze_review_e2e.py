@@ -36,10 +36,10 @@ class ReviewCapableGecLLM(GecScriptedLLM):
 @pytest.fixture
 def session_factory() -> sessionmaker[Session]:
     settings = load_settings()
-    from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+    from backend.app.storage.db import create_engine_for_settings, run_migrations
 
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     yield factory
     engine.dispose()

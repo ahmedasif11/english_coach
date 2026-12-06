@@ -15,7 +15,7 @@ from backend.app.core.errors import CoachError, NotFound
 from backend.app.jobs.analyze import ANALYZE_STAGE_ORDER, AnalyzeDeps, build_analyze_handler
 from backend.app.jobs.runner import MAX_ATTEMPTS, JobContext, JobRunner
 from backend.app.main import create_app
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Session as SessionRow
 from backend.tests.unit.test_divergence_gate import _default_grammar_deps, _manager_no_asr_b
 
@@ -24,7 +24,7 @@ from backend.tests.unit.test_divergence_gate import _default_grammar_deps, _mana
 def session_factory() -> sessionmaker[Session]:
     settings = load_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     yield factory
     engine.dispose()

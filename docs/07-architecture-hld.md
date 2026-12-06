@@ -1,7 +1,7 @@
 # 07 — High-Level Design (System Architecture)
 
 > **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries. §9 adds the PL `hosted` profile (D-14, ADR-016…019); §1–8 describe `local-offline`.
-> **Summary:** A single-machine **local web application**: browser UI ⇄ FastAPI backend (one process, asyncio) ⇄ Ollama + local speech models, with SQLite as the single source of truth. A **Learner Model** module owns all state; AI components sit behind provider interfaces; heavy models are managed by a **ModelManager** under a RAM budget; slow analysis runs as background **jobs**.
+> **Summary:** A single-machine **local web application**: browser UI ⇄ FastAPI backend (one process, asyncio) ⇄ Ollama + local speech models, with PostgreSQL on loopback (D-18) as the single source of truth. A **Learner Model** module owns all state; AI components sit behind provider interfaces; heavy models are managed by a **ModelManager** under a RAM budget; slow analysis runs as background **jobs**.
 
 ## 1. Architecture drivers
 Offline & free (NFR-001/002) · CPU-only with ~7 GB (NFR-005) · seconds-level latency (NFR-004) · precision-first analysis (NFR-007) · one developer using Cursor (small, boundary-clear modules) · swap-able AI components (NFR-010/013).
@@ -15,7 +15,7 @@ flowchart LR
     S[FastAPI app server]
     S --> OL[Ollama\nLLM]
     S --> W[Speech workers\nASR / VAD / TTS / GEC / phonemes]
-    S --> DB[(SQLite WAL + FTS5)]
+    S --> DB[(PostgreSQL + tsvector)]
     S --> FS[(Audio files)]
     S --> C[Content library\nYAML concept cards]
   end
@@ -43,7 +43,7 @@ flowchart TB
   JOBS[Job runner] --> AN
   MM[ModelManager\nRAM budget · lazy load] --- PR
   MM --- PR2
-  LM --> DB[(SQLite)]
+  LM --> DB[(PostgreSQL)]
 ```
 | Module | Responsibility | Never does |
 |---|---|---|
@@ -56,7 +56,7 @@ flowchart TB
 | **Review Builder** | Aggregate observations → prioritised focus points + LLM prose (facts-constrained) | Invent findings |
 | **Content Library** | Load/validate concept cards, taxonomy, scenarios, prompts (versioned files) | Mutate at runtime |
 | **ModelManager** | Registry, checksum, licence, load/unload, memory budget, health | — |
-| **Job runner** | SQLite-backed queue, retry, resume after restart | — |
+| **Job runner** | Postgres-backed queue, retry, resume after restart | — |
 | **Storage** | SQLAlchemy models, migrations, audio file store, export/delete | — |
 
 ## 4. Key runtime flows
@@ -74,13 +74,13 @@ flowchart TB
 | Backend | Python 3.12 (uv), FastAPI, asyncio, Pydantic v2 | ML ecosystem; typed schemas |
 | Concurrency | asyncio + subprocess workers for heavy ML (isolate crashes/RAM) | Simple; no Redis/Celery |
 | LLM | Ollama HTTP API (`/api/chat`, JSON-schema `format`, `think:false`) | Owner preference |
-| DB | SQLite (WAL, FTS5) via SQLAlchemy 2 + Alembic | Zero-ops, local, transactional |
+| DB | PostgreSQL 16 (Docker on loopback) via SQLAlchemy 2 + Alembic, psycopg 3 | Local, transactional, loopback-only (D-18) |
 | Content | YAML/JSON in repo (`content/`) validated by Pydantic | Reviewable, versioned |
 | Packaging | `scripts/bootstrap` (uv + Ollama pulls + model fetch + checksum) | NFR-011 |
 | Alternatives rejected | Electron/Tauri (extra weight; wrap later if wanted) · Pipecat/LiveKit (framework overhead; DIY loop is ~400 lines and we need custom turn/analysis hooks) · Postgres/Redis/vector DB (unnecessary) · cloud anything |
 
 ## 6. Deployment & process model
-One command `scripts/run` starts: Ollama (system service, already running) · FastAPI (uvicorn, 127.0.0.1:8765) · serves built UI. Worker subprocesses are spawned by ModelManager on demand. Data dir `~/.local/share/english_coach/` (DB, audio, logs); models dir `~/.local/share/english_coach/models/` (never in repo).
+One command `scripts/run` starts: Ollama (system service, already running) · FastAPI (uvicorn, 127.0.0.1:8765) · serves built UI. Worker subprocesses are spawned by ModelManager on demand. PostgreSQL (`english-coach-pg` on `127.0.0.1:5433`, D-18) holds learner state; data dir `~/.local/share/english_coach/` (audio, logs, exports); models dir `~/.local/share/english_coach/models/` (never in repo).
 
 **As built (T-031, 2026-11-19):** `scripts/bootstrap` is still the only non-loopback network entry. After the LLM pulls it fetches Kokoro, Parakeet, Silero, and wav2vec2 ASR-B (`spikes/out/models/`) and runs `pnpm install --frozen-lockfile && pnpm build`. `scripts/run` only checks `uv`, loopback Ollama, and `frontend/out/index.html`, then `uv run --group speech --group pron python -m backend.app.main` (the `websockets` package is a runtime dependency; without it Uvicorn answers the Talk upgrade with 404; without the `pron` group the ASR-B worker cannot import torch). Bootstrap runs `uv sync --group speech --group pron` so that install is not a runtime download. `--check` stops after those checks. SHA-256 of model files is not recorded yet.
 
@@ -110,7 +110,7 @@ Flutter Android app ────────┼─ HTTPS/WSS ─ API (stateless,
 | Clients | web UI served by FastAPI, token in HTML | web + Flutter on generated v1 clients; UI deployed separately | ADR-017 |
 | Users | one auto-created user | accounts; every query scoped by `user_id` | ADR-018, D-17 |
 | Processes | API + worker may share one process | API replicas + separate worker; migrations as deploy step | ADR-019 |
-| Storage | SQLite + files in data dir | Postgres + object storage | D-16 |
+| Storage | Postgres on loopback + files in data dir | Postgres + object storage | D-16, D-18 |
 | Network | loopback only (offline guard) | TLS in; egress allow-list from configured providers | D-14, doc 11 §6 |
 | Hosting | `scripts/run` | containers (D-15) | D-15 |
 

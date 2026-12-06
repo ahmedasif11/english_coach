@@ -1,11 +1,19 @@
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 
 import pytest
+from sqlalchemy import create_engine, text
+
+DEFAULT_PG_URL = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach"
 
 _REAL_DATA_DIR = Path("~/.local/share/english_coach").expanduser()
 _REAL_DB = _REAL_DATA_DIR / "app.sqlite"
+
+
+def schema_database_url(schema: str) -> str:
+    return f"{DEFAULT_PG_URL}?options=-csearch_path%3D{schema}"
 
 
 def _real_data_snapshot() -> tuple[bool, int | None, list[str] | None]:
@@ -16,6 +24,45 @@ def _real_data_snapshot() -> tuple[bool, int | None, list[str] | None]:
     else:
         listing = None
     return db_exists, db_mtime_ns, listing
+
+
+def _public_schema_snapshot() -> tuple[tuple[str, ...], dict[str, int]]:
+    engine = create_engine(DEFAULT_PG_URL, pool_pre_ping=True)
+    try:
+        with engine.connect() as conn:
+            tables = tuple(
+                conn.execute(
+                    text(
+                        "SELECT table_name FROM information_schema.tables "
+                        "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' "
+                        "ORDER BY table_name"
+                    )
+                ).scalars()
+            )
+            counts: dict[str, int] = {}
+            for name in tables:
+                counts[name] = int(
+                    conn.execute(text(f'SELECT COUNT(*) FROM public."{name}"')).scalar_one()
+                )
+            return tables, counts
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def postgres_reachable() -> None:
+    engine = create_engine(DEFAULT_PG_URL, pool_pre_ping=True)
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception as exc:
+        pytest.fail(
+            "PostgreSQL is not reachable at 127.0.0.1:5433 (english_coach). "
+            "Start the Docker container — see README section 'Database (PostgreSQL)'. "
+            f"Error: {exc}"
+        )
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -30,11 +77,59 @@ def _guard_owner_real_data_dir() -> None:
         msg = (
             "PRIVACY LEAK: tests modified the real English Coach data directory "
             f"{_REAL_DATA_DIR} (never open or write there in tests).\n"
+            "  (app.sqlite is legacy and is not used by new runs; listing guard still applies.)\n"
             f"  app.sqlite existed before={db_exists_b}, after={db_exists_a}\n"
             f"  app.sqlite st_mtime_ns before={mtime_b}, after={mtime_a}\n"
             f"  directory listing before={listing_b!r}, after={listing_a!r}"
         )
         pytest.fail(msg)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _guard_public_postgres_schema(postgres_reachable: None) -> None:
+    before = _public_schema_snapshot()
+    yield
+    after = _public_schema_snapshot()
+    if before != after:
+        tables_b, counts_b = before
+        tables_a, counts_a = after
+        pytest.fail(
+            "PRIVACY/ISOLATION: tests modified the public schema of english_coach "
+            "on 127.0.0.1:5433.\n"
+            f"  tables before={tables_b!r}, after={tables_a!r}\n"
+            f"  row counts before={counts_b!r}, after={counts_a!r}"
+        )
+
+
+def _drop_schema(schema: str) -> None:
+    admin = create_engine(DEFAULT_PG_URL, pool_pre_ping=True)
+    try:
+        with admin.connect() as conn:
+            conn.execute(
+                text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                )
+            )
+            conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+            conn.commit()
+    finally:
+        admin.dispose()
+
+
+@pytest.fixture(autouse=True)
+def _isolated_postgres_schema(monkeypatch: pytest.MonkeyPatch, postgres_reachable: None) -> str:
+    schema = f"t_{uuid.uuid4().hex}"
+    admin = create_engine(DEFAULT_PG_URL, pool_pre_ping=True)
+    try:
+        with admin.connect() as conn:
+            conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+            conn.commit()
+    finally:
+        admin.dispose()
+    monkeypatch.setenv("ENGLISH_COACH_DATABASE_URL", schema_database_url(schema))
+    yield schema
+    _drop_schema(schema)
 
 
 @pytest.fixture(autouse=True)

@@ -58,3 +58,28 @@ def test_default_config_resolves_from_repo_root(
     settings = load_settings()
     assert settings.host == "127.0.0.1"
     assert settings.port == 8765
+
+
+def test_database_url_defaults_to_loopback_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ENGLISH_COACH_DATABASE_URL", raising=False)
+    settings = Settings()
+    assert settings.database_url.startswith("postgresql+psycopg://")
+    assert "127.0.0.1:5433" in settings.database_url
+
+
+def test_database_url_env_override(tmp_path: Path) -> None:
+    cfg = tmp_path / "app.yaml"
+    cfg.write_text("host: 127.0.0.1\nport: 8765\n", encoding="utf-8")
+    url = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach?options=-csearch_path%3Dx"
+    settings = load_settings(cfg, env={"ENGLISH_COACH_DATABASE_URL": url})
+    assert settings.database_url == url
+
+
+def test_database_url_rejects_non_loopback() -> None:
+    with pytest.raises(ValueError, match="loopback"):
+        Settings(database_url="postgresql+psycopg://user:pass@203.0.113.1/db")
+
+
+def test_database_url_rejects_sqlite() -> None:
+    with pytest.raises(ValueError, match="postgresql"):
+        Settings(database_url="sqlite:////tmp/x.sqlite")

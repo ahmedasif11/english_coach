@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session as OrmSession
 from sqlalchemy.orm import sessionmaker
 
 from backend.app.core.config import Settings, load_settings
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Base, Concept, Observation, Turn
 from backend.app.storage.models import Session as SessionRow
+from backend.app.storage.search import search_turn_ids
 
 
 @pytest.fixture
@@ -20,17 +21,21 @@ def storage_settings() -> Settings:
 @pytest.fixture
 def migrated_engine(storage_settings: Settings):
     run_migrations(storage_settings)
-    engine = create_engine_for_path(database_path(storage_settings))
+    engine = create_engine_for_settings(storage_settings)
     yield engine
     engine.dispose()
 
 
-def test_sqlite_pragmas_wal_and_foreign_keys(migrated_engine) -> None:
-    with migrated_engine.connect() as conn:
-        journal = conn.execute(text("PRAGMA journal_mode")).scalar()
-        foreign_keys = conn.execute(text("PRAGMA foreign_keys")).scalar()
-    assert str(journal).lower() == "wal"
-    assert foreign_keys == 1
+def test_postgres_foreign_keys_enforced(migrated_engine) -> None:
+    factory = sessionmaker(bind=migrated_engine, autoflush=False)
+    with factory() as db, pytest.raises(IntegrityError):
+        db.add(Turn(session_id=999_999, idx=0, speaker="learner", text_display="orphan"))
+        db.commit()
+
+
+_MIGRATION_ONLY_DB_COLUMNS: dict[str, set[str]] = {
+    "turn": {"text_search"},
+}
 
 
 def test_orm_metadata_matches_migrated_schema(migrated_engine) -> None:
@@ -38,6 +43,7 @@ def test_orm_metadata_matches_migrated_schema(migrated_engine) -> None:
     for table_name in Base.metadata.tables:
         assert inspector.has_table(table_name)
         db_columns = {col["name"] for col in inspector.get_columns(table_name)}
+        db_columns -= _MIGRATION_ONLY_DB_COLUMNS.get(table_name, set())
         model_columns = {col.name for col in Base.metadata.tables[table_name].columns}
         assert db_columns == model_columns
 
@@ -99,16 +105,31 @@ def test_turn_cascade_delete(migrated_engine) -> None:
         assert turns_left == []
 
 
-def _fts5_available(conn) -> bool:
-    rows = conn.execute(text("PRAGMA compile_options")).fetchall()
-    return any("ENABLE_FTS5" in row[0] for row in rows)
+def test_turn_text_search_tsvector(migrated_engine) -> None:
+    factory = sessionmaker(bind=migrated_engine, autoflush=False)
+    with factory() as db:
+        row = SessionRow(mode="conversation", status="active")
+        db.add(row)
+        db.flush()
+        db.add(
+            Turn(session_id=row.id, idx=0, speaker="learner", text_display="PostgreSQL full text")
+        )
+        db.add(
+            Turn(session_id=row.id, idx=1, speaker="learner", text_display="unrelated greeting")
+        )
+        db.commit()
 
-
-def test_turn_fts_created_when_available(migrated_engine) -> None:
-    with migrated_engine.connect() as conn:
-        if not _fts5_available(conn):
-            pytest.skip("SQLite without FTS5")
-        assert inspect(migrated_engine).has_table("turn_fts")
+    with factory() as db:
+        hits = search_turn_ids(db, "postgresql")
+        assert len(hits) == 1
+        col = db.execute(
+            text(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND table_name = 'turn' "
+                "AND column_name = 'text_search'"
+            )
+        ).scalar_one_or_none()
+        assert col == "text_search"
 
 
 def test_concept_observation_round_trip(migrated_engine) -> None:

@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core.config import load_settings
 from backend.app.core.errors import ConfigError
 from backend.app.learner.concepts import load_concepts, sync_concepts
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Concept
 
 
@@ -20,7 +20,7 @@ def concepts_db(tmp_path, monkeypatch):
     monkeypatch.setenv("ENGLISH_COACH_DATA_DIR", str(data))
     settings = load_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False)
     yield factory
     engine.dispose()

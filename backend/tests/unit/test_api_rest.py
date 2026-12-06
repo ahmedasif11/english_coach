@@ -11,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.core.config import Settings, load_settings
 from backend.app.jobs.runner import JobRunner
 from backend.app.main import create_app
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Review
 
 _API_BASE = "http://127.0.0.1:8765"
@@ -288,7 +288,7 @@ def test_delete_data_422_without_valid_confirm() -> None:
 def test_enqueue_from_worker_thread_wakes_runner() -> None:
     settings = load_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
     async def _run() -> None:

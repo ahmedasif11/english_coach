@@ -16,6 +16,8 @@ _LOG = logging.getLogger(__name__)
 
 
 def turn_fts_exists(engine: Engine) -> bool:
+    if engine.dialect.name != "sqlite":
+        return False
     return inspect(engine).has_table("turn_fts")
 
 

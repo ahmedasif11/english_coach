@@ -118,12 +118,10 @@ def test_model_manager_acquire_evict_frees_worker() -> None:
     asyncio.run(_run())
 
 
-@pytest.mark.skipif(
-    not wav2vec_asr_dir(resolve_models_root()).is_dir()
-    or not any(wav2vec_asr_dir(resolve_models_root()).iterdir()),
-    reason="wav2vec2 ASR-B model files not present",
-)
 def test_real_wav2vec2_worker_smoke() -> None:
+    model_dir = wav2vec_asr_dir(resolve_models_root())
+    if not model_dir.is_dir() or not any(model_dir.iterdir()):
+        pytest.skip("wav2vec2 ASR-B model files not present")
     client = AsrWorkerClient(timeout_s=120.0, ready_timeout_s=180.0)
     try:
         client.load()

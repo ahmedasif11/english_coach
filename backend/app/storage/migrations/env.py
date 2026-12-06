@@ -7,7 +7,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from backend.app.core.config import load_settings
-from backend.app.storage.db import CONFIGURED_BY_APP, database_path, sqlite_url
+from backend.app.storage.db import CONFIGURED_BY_APP, alembic_sqlalchemy_url
 from backend.app.storage.models import Base
 
 config = context.config
@@ -15,13 +15,18 @@ app_configured = bool(config.attributes.get(CONFIGURED_BY_APP))
 
 if not app_configured:
     settings = load_settings()
-    config.set_main_option("sqlalchemy.url", sqlite_url(database_path(settings)))
+    config.set_main_option("sqlalchemy.url", alembic_sqlalchemy_url(settings.database_url))
 
 if config.config_file_name is not None and not app_configured:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 logger = logging.getLogger("alembic.env")
 target_metadata = Base.metadata
+
+
+def _render_as_batch() -> bool:
+    url = config.get_main_option("sqlalchemy.url") or ""
+    return url.startswith("sqlite")
 
 
 def run_migrations_offline() -> None:
@@ -31,7 +36,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
-        render_as_batch=True,
+        render_as_batch=_render_as_batch(),
     )
 
     with context.begin_transaction():
@@ -50,7 +55,7 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
-            render_as_batch=True,
+            render_as_batch=connection.dialect.name == "sqlite",
         )
 
         with context.begin_transaction():

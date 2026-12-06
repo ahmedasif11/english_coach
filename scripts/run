@@ -26,6 +26,19 @@ preflight() {
     echo "frontend/out/index.html missing; run ./scripts/bootstrap (or cd frontend && pnpm install && pnpm build)" >&2
     exit 1
   fi
+
+  if ! uv run python -c "
+from sqlalchemy import create_engine, text
+from backend.app.core.config import load_settings
+settings = load_settings()
+engine = create_engine(settings.database_url, pool_pre_ping=True)
+with engine.connect() as conn:
+    conn.execute(text('SELECT 1'))
+engine.dispose()
+" >/dev/null 2>&1; then
+    echo "PostgreSQL not reachable at the configured ENGLISH_COACH_DATABASE_URL (default 127.0.0.1:5433); start the english-coach-pg Docker container — see README section 'Database (PostgreSQL)'" >&2
+    exit 1
+  fi
 }
 
 case "${1:-}" in

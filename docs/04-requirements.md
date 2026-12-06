@@ -101,7 +101,7 @@
 | NFR-005 | **Memory**: live conversation peak RSS ≤ 6.5 GB; works with 8 GB free. | Resource test (S7) |
 | NFR-006 | Background analysis of a 10-min session ≤ 10 min wall time without blocking UI. | Job benchmark |
 | NFR-007 | **Precision-first**: ≥85% of "confirmed" grammar flags valid (owner audit), ≥70% pronunciation flags valid. | Eval harness + weekly audit |
-| NFR-008 | **Reliability**: no data loss on crash (SQLite WAL, autosave); graceful degradation if a model fails (text fallback). | Fault-injection tests |
+| NFR-008 | **Reliability**: no data loss on crash (database transactions, autosave); graceful degradation if a model fails (text fallback). | Fault-injection tests |
 | NFR-009 | **Accessibility/usability**: all speech has captions; keyboard operable; clear listening/thinking/speaking states. | Manual + UI tests |
 | NFR-010 | **Maintainability**: provider interfaces for ASR/LLM/TTS/GEC/pronunciation; ≥80% coverage on core engines (mastery, planner, analysis). | CI coverage |
 | NFR-011 | **Reproducible setup**: one bootstrap command; pinned versions; checksummed models. | Fresh-machine run |

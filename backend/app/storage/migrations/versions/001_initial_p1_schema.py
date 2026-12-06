@@ -22,6 +22,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def _fts5_enabled(connection: sa.Connection) -> bool:
+    if connection.dialect.name != "sqlite":
+        return False
     rows = connection.execute(sa.text("PRAGMA compile_options")).fetchall()
     return any("ENABLE_FTS5" in row[0] for row in rows)
 

@@ -20,7 +20,7 @@ from backend.app.learner.concepts import load_concepts, sync_concepts
 from backend.app.learner.schemas import AddFactInput
 from backend.app.learner.service import LearnerService
 from backend.app.main import create_app
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import (
     Concept,
     Dispute,
@@ -72,7 +72,7 @@ def _app(**settings_updates: object) -> tuple[object, str, Settings]:
 
 def _session_factory(settings: Settings) -> sessionmaker:
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False)
     with factory() as db:
         sync_concepts(db, load_concepts())
@@ -402,7 +402,7 @@ def test_delete_all_wipes_personal_and_runner_restarts() -> None:
 def test_retention_sweep_rules() -> None:
     settings = _test_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False)
     clock = FixedClock(datetime(2026, 6, 15, 12, 0, 0, tzinfo=UTC))
     now = clock.now()

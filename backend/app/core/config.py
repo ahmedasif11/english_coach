@@ -7,11 +7,14 @@ from typing import Any
 
 import yaml
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from sqlalchemy.engine.url import make_url
 
 from backend.app.core.errors import ConfigError
 
 _CONFIG_ENV = "ENGLISH_COACH_CONFIG"
 _DATA_DIR_ENV = "ENGLISH_COACH_DATA_DIR"
+_DATABASE_URL_ENV = "ENGLISH_COACH_DATABASE_URL"
+_DEFAULT_DATABASE_URL = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach"
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_CONFIG = _REPO_ROOT / "config" / "app.yaml"
 
@@ -23,6 +26,30 @@ def _is_loopback_host(host: str) -> bool:
         return ipaddress.ip_address(host).is_loopback
     except ValueError:
         return False
+
+
+def _default_database_url() -> str:
+    return os.environ.get(_DATABASE_URL_ENV, _DEFAULT_DATABASE_URL)
+
+
+def _database_url_from_environ(environ: dict[str, str]) -> str:
+    return environ.get(_DATABASE_URL_ENV, _DEFAULT_DATABASE_URL)
+
+
+def _validate_database_url(value: str) -> str:
+    parsed = make_url(value)
+    driver = parsed.drivername
+    if driver not in ("postgresql", "postgresql+psycopg"):
+        msg = f"database_url must use postgresql or postgresql+psycopg; got {driver!r}"
+        raise ValueError(msg)
+    host = parsed.host
+    if host is None:
+        msg = "database_url must include a host"
+        raise ValueError(msg)
+    if not _is_loopback_host(host):
+        msg = f"database_url host must be loopback (127.0.0.0/8, ::1, or localhost); got {host!r}"
+        raise ValueError(msg)
+    return value
 
 
 class GrammarSettings(BaseModel):
@@ -97,6 +124,7 @@ class Settings(BaseModel):
     host: str = "127.0.0.1"
     port: int = 8765
     data_dir: Path = Field(default=Path("~/.local/share/english_coach"))
+    database_url: str = Field(default_factory=_default_database_url)
     frontend_dir: Path = Field(default_factory=lambda: _REPO_ROOT / "frontend" / "out")
     log_level: str = "INFO"
     offline_guard: bool = True
@@ -107,6 +135,11 @@ class Settings(BaseModel):
     fluency: FluencySettings = Field(default_factory=FluencySettings)
     review: ReviewSettings = Field(default_factory=ReviewSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
+
+    @field_validator("database_url")
+    @classmethod
+    def database_url_loopback_postgres(cls, value: str) -> str:
+        return _validate_database_url(value)
 
     @field_validator("audio_retention_days")
     @classmethod
@@ -169,6 +202,8 @@ def load_settings(
     data_dir_override = environ.get(_DATA_DIR_ENV)
     if data_dir_override:
         data["data_dir"] = data_dir_override
+
+    data["database_url"] = _database_url_from_environ(environ)
 
     try:
         return Settings.model_validate(data)

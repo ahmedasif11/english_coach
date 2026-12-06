@@ -2,7 +2,27 @@
 
 Offline, local English coach: voice-first practice with models and speech running on your machine.
 
-Personal data (recordings, learner state, databases) stays in `~/.local/share/english_coach/`, not in this repo.
+Personal data (recordings, learner state) stays in `~/.local/share/english_coach/`, not in this repo. The learner database runs in local PostgreSQL (see below); legacy `app.sqlite` in the data dir is not used or migrated.
+
+## Database (PostgreSQL)
+
+Local-offline stores learner state in PostgreSQL 16 on loopback. Start the database once (Docker; data persists in the container volume):
+
+```bash
+docker run -d --name english-coach-pg --restart unless-stopped -e POSTGRES_USER=coach -e POSTGRES_PASSWORD=coach -e POSTGRES_DB=english_coach -p 127.0.0.1:5433:5432 postgres:16
+```
+
+If Docker Desktop’s context is selected but the engine is not running, prefix with `DOCKER_CONTEXT=default`.
+
+Port **5433** avoids clashing with a system PostgreSQL that may already listen on **5432** (do not change the system service).
+
+Connection URL (optional override): `ENGLISH_COACH_DATABASE_URL`. Default:
+
+`postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach`
+
+**pgAdmin** (or any client): host `127.0.0.1`, port `5433`, maintenance database `english_coach`, username `coach`, password `coach`. No pgAdmin container is used for this project.
+
+Audio, exports, and downloaded speech models remain under `~/.local/share/english_coach/` as before.
 
 ## Prerequisites
 

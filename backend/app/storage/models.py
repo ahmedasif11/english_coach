@@ -238,4 +238,4 @@ class AppSetting(Base):
     value_json: Mapped[str | None] = mapped_column(Text)
 
 
-# turn_fts (FTS5 virtual table) is created only in Alembic migration 001, not in ORM metadata.
+# turn_fts (SQLite FTS5) and turn.text_search (Postgres tsvector) are migration-only, not ORM.

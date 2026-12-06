@@ -38,7 +38,7 @@ from backend.app.models_mgr.manager import ModelManager
 from backend.app.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
 from backend.app.providers.base import LLMOptions, Msg
 from backend.app.providers.fakes import FakeLLM
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Session as SessionRow
 from backend.app.storage.models import Turn
 from backend.tests.unit.test_divergence_gate import _ALL_ROLE_NAMES, FakeAsrB, _default_grammar_deps
@@ -137,7 +137,7 @@ def session_factory(tmp_path, monkeypatch) -> sessionmaker[Session]:
     monkeypatch.setenv("ENGLISH_COACH_DATA_DIR", str(data))
     settings = load_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False)
     yield factory
     engine.dispose()

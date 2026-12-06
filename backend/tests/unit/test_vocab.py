@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.analysis.vocab import STOPWORDS, run_vocab_stage
 from backend.app.core.config import load_settings
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Session as SessionRow
 from backend.app.storage.models import Turn
 
@@ -15,7 +15,7 @@ from backend.app.storage.models import Turn
 def session_factory() -> sessionmaker[Session]:
     settings = load_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     yield factory
     engine.dispose()

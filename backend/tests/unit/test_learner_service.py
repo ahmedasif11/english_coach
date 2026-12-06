@@ -20,7 +20,7 @@ from backend.app.learner.schemas import (
     default_observation_weight,
 )
 from backend.app.learner.service import LearnerService
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Dispute, Observation, ProfileFact
 
 
@@ -31,7 +31,7 @@ def learner_stack(tmp_path, monkeypatch):
     monkeypatch.setenv("ENGLISH_COACH_DATA_DIR", str(data))
     settings = load_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False)
     clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
     with factory() as db:

@@ -20,7 +20,7 @@ from backend.app.models_mgr.registry import ManagerYamlConfig, ModelRegistry, Ro
 from backend.app.providers.base import Transcript, Word
 from backend.app.providers.fakes import FakeLLM, FakeTTS, FakeVAD
 from backend.app.storage.audio_store import AudioStore
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Session as SessionRow
 from backend.app.storage.models import Turn
 from backend.app.voice.events import AsrEvent, ErrorEvent, StateEvent
@@ -36,7 +36,7 @@ def _frame_20ms(*, loud: bool = False) -> bytes:
 def _session_factory() -> sessionmaker[Session]:
     settings = load_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     return sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
@@ -275,7 +275,7 @@ async def _ptt_turn(harness: VoiceHarness) -> None:
 def session_factory() -> sessionmaker[Session]:
     settings = load_settings()
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     yield factory
     engine.dispose()

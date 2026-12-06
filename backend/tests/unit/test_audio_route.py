@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.core.config import load_settings
 from backend.app.main import create_app
-from backend.app.storage.db import create_engine_for_path, database_path, run_migrations
+from backend.app.storage.db import create_engine_for_settings, run_migrations
 from backend.app.storage.models import Session as SessionRow
 from backend.app.storage.models import Turn
 from backend.tests.unit.test_api_rest import _auth_headers
@@ -22,7 +22,7 @@ def voice_client(tmp_path: Path) -> tuple[TestClient, str, sessionmaker[Session]
         update={"data_dir": tmp_path, "offline_guard": False}
     )
     run_migrations(settings)
-    engine = create_engine_for_path(database_path(settings))
+    engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     app = create_app(settings)
     token = app.state.api_token
