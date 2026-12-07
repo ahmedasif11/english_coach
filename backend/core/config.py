@@ -3,7 +3,7 @@ from __future__ import annotations
 import ipaddress
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
@@ -14,6 +14,8 @@ from backend.core.errors import ConfigError
 _CONFIG_ENV = "ENGLISH_COACH_CONFIG"
 _DATA_DIR_ENV = "ENGLISH_COACH_DATA_DIR"
 _DATABASE_URL_ENV = "ENGLISH_COACH_DATABASE_URL"
+_PROFILE_ENV = "ENGLISH_COACH_PROFILE"
+DeploymentProfile = Literal["local-offline", "hosted"]
 _DEFAULT_DATABASE_URL = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_CONFIG = _REPO_ROOT / "config" / "app.yaml"
@@ -121,6 +123,7 @@ class TurnPolicySettings(BaseModel):
 
 
 class Settings(BaseModel):
+    profile: DeploymentProfile = "local-offline"
     host: str = "127.0.0.1"
     port: int = 8765
     data_dir: Path = Field(default=Path("~/.local/share/english_coach"))
@@ -149,13 +152,15 @@ class Settings(BaseModel):
             raise ValueError(msg)
         return value
 
-    @field_validator("host")
-    @classmethod
-    def host_must_be_loopback(cls, value: str) -> str:
-        if not _is_loopback_host(value):
-            msg = f"host must be loopback (127.0.0.0/8, ::1, or localhost); got {value!r}"
+    @model_validator(mode="after")
+    def host_loopback_only_in_local_offline(self) -> Settings:
+        if self.profile == "local-offline" and not _is_loopback_host(self.host):
+            msg = (
+                f"host must be loopback (127.0.0.0/8, ::1, or localhost) "
+                f"when profile is local-offline; got {self.host!r}"
+            )
             raise ValueError(msg)
-        return value
+        return self
 
     @field_validator("data_dir", mode="before")
     @classmethod
@@ -202,6 +207,10 @@ def load_settings(
     data_dir_override = environ.get(_DATA_DIR_ENV)
     if data_dir_override:
         data["data_dir"] = data_dir_override
+
+    profile_override = environ.get(_PROFILE_ENV)
+    if profile_override:
+        data["profile"] = profile_override
 
     data["database_url"] = _database_url_from_environ(environ)
 

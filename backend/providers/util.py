@@ -8,6 +8,7 @@ from pathlib import Path
 from backend.core.errors import ProviderTimeout
 
 _MODELS_DIR_ENV = "ENGLISH_COACH_MODELS_DIR"
+_MODELS_CONFIG_ENV = "ENGLISH_COACH_MODELS_CONFIG"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -24,7 +25,13 @@ def resolve_models_root(*, data_dir: Path | None = None) -> Path:
 
 
 def models_yaml_path() -> Path:
-    return _REPO_ROOT / "config" / "models.yaml"
+    override = os.environ.get(_MODELS_CONFIG_ENV)
+    if not override:
+        return _REPO_ROOT / "config" / "models.yaml"
+    path = Path(override).expanduser()
+    if not path.is_absolute():
+        return (_REPO_ROOT / path).resolve()
+    return path.resolve()
 
 
 def pcm16_to_float32(pcm16: bytes) -> tuple[object, int]:
