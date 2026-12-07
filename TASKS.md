@@ -2013,10 +2013,11 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-050 | Runtime split: worker entrypoint, per-user live slot, scheduled retention, migration CLI step | ADR-019, NFR-015 | agent (`composer-2.5`) | T-046 | **done** 2026-12-07 — `a26ef8c`, `dc0440b`; **589** passed + 1 skipped `[M]`; ruff clean |
 | T-051 | Hosted S3-compatible audio store (Postgres + `tsvector` already shipped in T-056) | D-16, NFR-015 | agent (`composer-2.5`) | T-050, D-16 ✓ | **done** — **598** passed + **1** skipped `[M]`; ruff clean |
 | T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | done (599 pytest) |
-| T-053 | Containers, compose, TLS proxy, secrets, backups, CI image build, deploy runbook | NFR-015, D-15 | agent (`composer-2.5`) | T-050, D-15 ✓ | todo |
+| T-053 | Hosted Compose: one image, API + worker + Postgres + MinIO + Caddy, env-only secrets, migrate-then-ready smoke | NFR-015, D-15 | agent (`composer-2.5`) | T-050, T-051, D-15 ✓ | todo — brief below |
+| T-058 | Encrypted Postgres backup, least-privilege DB role, CI image build, deploy runbook (TLS publish, key rotation) | NFR-015, doc 11 §6 | agent (`composer-2.5`) | T-053 | todo — brief below |
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | todo |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
-| T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054 | todo |
+| T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | todo |
 
 ### Later — not in the current sequence
 > Do not start these before the one-week Play Store submission. Not part of the T-038…T-055 order.
@@ -2447,5 +2448,67 @@ Rules:
   Tests use fake fetch / a fake WebSocket. No live Google call, no real model, no browser against a running server required for the suite.
 Verify:      uv run pytest -q and uv run ruff check . green. In frontend/: pnpm typecheck && pnpm test && pnpm build green. Tests: client calls /api/v1 not /api; Talk sends hello before mode and plays PCM from a 9-byte-header binary; hosted static GET / is 404 and the HTML placeholder is absent; local-offline still injects a real token and GET /api/health behaviour on the unversioned path is unchanged; sign-in stores the refresh token only in sessionStorage; no new dependency in package.json or pyproject.toml.
 Depends on:  T-047, T-048        Risks: sending the launch token to a hosted API; serving injected HTML from hosted; treating v1 binary audio as the old JSON-tagged PCM and dropping every chunk; a Google script that leaves the machine
+```
+
+### Brief — T-053 Hosted Compose
+```
+T-053 Hosted Compose
+What:        `docker compose` brings up a hosted stack (API, worker, Postgres, MinIO, Caddy) from env secrets. A smoke script migrates, then checks `/api/v1/health` and `/api/v1/health/ready` on loopback HTTP and on the Caddy HTTPS port. No application code change.
+Requirements: NFR-015                 Decisions/ADRs: D-15, D-16, D-18, ADR-019, D-14
+Docs to read: D-15 and D-18; doc 07 §9 hosting row; doc 10 §7 database_url sentence; doc 11 §6 stored-data and API-key rows; doc 12 deploy-smoke row; backend/core/config.py `_validate_database_url`; backend/main.py lifespan
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). coach-verify after. Do not edit PROJECT_STATUS.md, HANDOFF.md, DECISIONS.md, ROADMAP.md, or docs/*. The parent session updates those. Do update this task's status cell when the smoke passes. Commit per D-12 after the smoke exits 0 (explicit paths, never --no-verify).
+Files/components touched:
+  deploy/Dockerfile
+  deploy/compose.yaml
+  deploy/Caddyfile
+  deploy/env.example
+  scripts/compose_smoke
+  Do not edit backend/, frontend/, pyproject.toml, or uv.lock. Do not stage Untitled, evals/reports/, personal data, or a real env file.
+Out of scope:
+  encrypted backup, least-privilege DB role, CI workflow, and the VM runbook (T-058)
+  Flutter (T-054)
+  an Ollama or speech-model container (D-15 optional; not this slice)
+  a scripted Talk session (doc 12's fake-provider session stays at T-055; there is no production fake-provider switch)
+  publishing 443 on 0.0.0.0
+  changing the loopback database rule, the offline guard, or hosted auth
+Rules:
+  Loopback database. `_validate_database_url` rejects any host other than loopback in both profiles (D-18, doc 10 §7). Do not relax it. API, worker, migrate, and Caddy use `network_mode: host` and dial `127.0.0.1`. Postgres and MinIO stay on the Compose bridge and publish only on `127.0.0.1`.
+  Ports (avoid the dev stack). Postgres `127.0.0.1:5434:5432` (dev `english-coach-pg` owns 5433). MinIO API `127.0.0.1:9000:9000`, console `127.0.0.1:9001:9001`. API `ENGLISH_COACH_HOST=127.0.0.1` and `ENGLISH_COACH_PORT=8765`. Caddy `https://127.0.0.1:8443` with `tls internal`, reverse_proxy to `127.0.0.1:8765`, and `header_up Host 127.0.0.1:8765` so the hosted Host check passes. WebSocket upgrade must pass through. Project name `english-coach-hosted`. Container names must not be `english-coach-pg`. The smoke script must not stop, remove, or exec into `english-coach-pg`.
+  Processes. One image. API command `python -m backend.main` with `ENGLISH_COACH_PROFILE=hosted` and `ENGLISH_COACH_EMBED_WORKER=0`. Worker command `python -m backend.worker`. Migrate is a one-shot `python -m backend.migrate` that exits 0; API and worker `depends_on` it with `service_completed_successfully`. Postgres has a healthcheck (`pg_isready`) before migrate. Named volume for `ENGLISH_COACH_DATA_DIR`. No speech weights in the image.
+  Image. `python:3.12-slim-bookworm`. Copy `uv` from `ghcr.io/astral-sh/uv:0.13.7`. `uv sync --frozen --no-dev` and omit groups `speech` and `pron`. Copy only what runtime imports: `pyproject.toml`, `uv.lock`, `backend/`, `config/`, `content/`. Non-root user. No ffmpeg, no torch, no frontend.
+  Secrets. `deploy/env.example` holds smoke placeholders only (`coach` / `coach` for Postgres, matching the documented dev default; `auth_secret` and blob keys are obvious placeholders such as `smoke-auth-secret`, never `sk-` or `AKIA` prefixes). Compose reads `--env-file`. Do not commit `deploy/env` or any `.env` file. List every variable the stack needs: profile, host, port, database URL (port 5434), embed worker, auth secret, google client id, data dir, blob endpoint/bucket/region/keys. CORS may be empty.
+  Smoke. `scripts/compose_smoke` builds and starts the stack, waits until migrate has exited 0, then requires HTTP 200 from `http://127.0.0.1:8765/api/v1/health` (body profile `hosted`) and from `/api/v1/health/ready`, and the same two URLs via `curl --fail --insecure https://127.0.0.1:8443`. Then `docker compose down` without `-v`. If 5434, 8443, 8765, 9000, or 9001 is already bound, exit 1 and name the port. If the API process exits because a model is missing, stop and report; do not add a skip-models flag.
+Verify:      `bash scripts/compose_smoke` exits 0. `uv run ruff check .` stays green because no Python changed. No new dependency in pyproject.toml.
+Depends on:  T-050, T-051, D-15        Risks: binding 8765 while `scripts/run` is up; `compose down` hitting `english-coach-pg`; relaxing the loopback DB check to use a Compose DNS name; baking model weights into the image
+```
+
+### Brief — T-058 Backup, CI image, deploy runbook
+```
+T-058 Backup, CI image, deploy runbook
+What:        The hosted stack gets an encrypted Postgres backup script, a non-superuser app role, a CI job that only builds the image, and a runbook for a fresh VM (secrets, public TLS, backup restore, key rotation).
+Requirements: NFR-015                 Decisions/ADRs: D-15, D-16, D-18, doc 11 §6
+Docs to read: T-053 brief; doc 11 §6 stored-data and API-key rows; doc 12 deploy-smoke row; deploy/compose.yaml; deploy/env.example
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10) for scripts, Compose, and CI. The runbook is markdown in this same task. coach-verify after. Do not edit PROJECT_STATUS.md, HANDOFF.md, DECISIONS.md, or ROADMAP.md. The parent session updates those. Update doc 11 §6 and doc 12 only with the as-built backup and CI lines. Commit per D-12 after verify (explicit paths, never --no-verify).
+Files/components touched:
+  scripts/backup
+  deploy/initdb/01-app-role.sql
+  deploy/compose.yaml (init script + app URL user only)
+  deploy/env.example (backup passphrase name; app role password placeholder)
+  .github/workflows/image.yml
+  docs/deploy.md
+  docs/11-security-privacy.md and docs/12-testing-strategy.md — one as-built sentence each
+  Do not edit backend/ or frontend/. Do not stage dumps, env files, or personal data.
+Out of scope:
+  Flutter (T-054)
+  a scripted Talk session (T-055)
+  a container registry push or a live VM
+  changing `_validate_database_url` (the app role still connects on 127.0.0.1)
+Rules:
+  App role. Init SQL creates a login role that is not a superuser and can use the application tables. Migrate still runs as the Postgres superuser created by the image, because Alembic needs DDL. The API and worker URLs use the app role. Passwords come from the env file, not from SQL committed with a real secret. `local-offline` and `english-coach-pg` are unchanged.
+  Backup. `scripts/backup` runs `pg_dump` against the Compose Postgres (project `english-coach-hosted`, port 5434) and encrypts with `openssl enc -aes-256-cbc -pbkdf2`. The passphrase is `ENGLISH_COACH_BACKUP_PASSPHRASE` and is never written to the repo. Output path is an argument and must be outside the repo; the script exits 2 if the path is inside it. It does not dump `english-coach-pg`. A `--decrypt` mode decrypts to stdout. No new Python dependency.
+  CI. `.github/workflows/image.yml` on pull_request and on push to `master` runs `docker build -f deploy/Dockerfile .` and does not push, does not `compose up`, and does not call a model.
+  Runbook (`docs/deploy.md`). Fresh Linux VM: install Docker, create `deploy/env` from `deploy/env.example` with real secrets, how to switch Caddy from `127.0.0.1:8443` / `tls internal` to public 443 with a real certificate, migrate-then-ready, backup and restore, rotation of `ENGLISH_COACH_AUTH_SECRET` and the blob keys (restart API and worker; clients sign in again). State that disk encryption is the operator's volume setup, not something the image does.
+Verify:      `bash scripts/compose_smoke` still exits 0 against the app role. `scripts/backup` writes a file outside the repo and `--decrypt` yields a dump containing `alembic_version`. `uv run ruff check .` green. Workflow YAML is valid enough to `docker build` locally. No new dependency in pyproject.toml.
+Depends on:  T-053        Risks: the app role missing DDL grants so migrate works but the API cannot read; a backup script that dumps the dev database on 5433; committing a passphrase
 ```
 

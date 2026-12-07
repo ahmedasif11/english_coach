@@ -11,7 +11,7 @@ Voice-first English coach; default `local-offline` profile is offline and free, 
 Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `[M]` (n=17). Job 7 **579 s**. Numbers: `evals/reports/t034-session18-2026-11-24.md`.
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` **T-053** → 4. D-15 → 5. doc 07 §9 hosting row.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` **T-053** brief → 4. D-15 and D-18 → 5. doc 07 §9 hosting row.
 
 ## Decisions that matter now
 - **D-14:** `local-offline` must stay free, local, and loopback. D-15, D-16, D-17 accepted. **D-18:** local Postgres.
@@ -23,7 +23,7 @@ Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `
 - **D-13:** no pronunciation stage 9 in P1.
 
 ## Gotchas
-- **DB (D-18):** Postgres 16 container `english-coach-pg` on `127.0.0.1:5433`. `app.sqlite` is a read-only archive. Apply migration 005 before a hosted worker (`python -m backend.migrate`).
+- **DB (D-18):** Postgres 16 container `english-coach-pg` on `127.0.0.1:5433`. `database_url` must stay loopback in both profiles. `app.sqlite` is a read-only archive. Apply migration 005 before a hosted worker (`python -m backend.migrate`).
 - `backend/app/` is stale. Edit `backend/` only. The web client imports path constants from `clients/ts/api_v1.ts`. `scripts/gen_api_clients.py` now emits `PATH_API_V1_AUTH_WS_TICKET` (the old `ws-ticket` identifier was invalid TS).
 - A hosted API booted on an empty database still runs lifespan queries and will fail before `/health/ready`. Migrate first, or boot only when revision 004+ exists (ready stays 503 until 005).
 - Contract tests fail if `app.openapi()` or `contracts/ws.v1.json` drift, or if the generated clients drift from `scripts/gen_api_clients.py`.
@@ -32,5 +32,6 @@ Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `
 - Do not log `ENGLISH_COACH_BLOB_SECRET_ACCESS_KEY` or auth tokens. Tests must mock `httpx`; do not call a real bucket or Google.
 
 ## Immediate next steps
-1. **T-053** per `TASKS.md` (T-054 is also unblocked).
-2. Owner: rate 20 confirmed flags over the week (valid / not / ASR).
+1. Composer implements **T-053** from the brief. The database host stays loopback (`network_mode: host`, Postgres on `127.0.0.1:5434`). Do not change `backend/`.
+2. **T-058** after that smoke passes. **T-054** is also unblocked.
+3. Owner: rate 20 confirmed flags over the week (valid / not / ASR).
