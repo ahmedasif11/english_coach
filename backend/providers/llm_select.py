@@ -60,14 +60,45 @@ def llm_egress_hosts(environ: dict[str, str] | None = None) -> tuple[str, ...]:
     return (host,)
 
 
+def _env_llm_provider_override(environ: dict[str, str]) -> str | None:
+    raw = environ.get("ENGLISH_COACH_LLM_PROVIDER", "").strip()
+    if not raw:
+        return None
+    return llm_provider_name(environ)
+
+
+def _openai_api_key_for_role(
+    role_cfg: ProviderRole,
+    env: dict[str, str],
+) -> str:
+    if role_cfg.credentials_env:
+        key = env.get(role_cfg.credentials_env, "").strip()
+        if key:
+            return key
+    key = env.get("OPENAI_API_KEY", "").strip()
+    if not key:
+        raise ConfigError("OPENAI_API_KEY is required for openai provider")
+    return key
+
+
+def _openai_role_endpoint(role_cfg: ProviderRole) -> str:
+    endpoint = role_cfg.endpoint
+    if not endpoint or not str(endpoint).strip():
+        raise ConfigError("openai provider requires a non-empty endpoint in role config")
+    return str(endpoint).rstrip("/")
+
+
 def effective_llm_provider_name(
     role_cfg: ProviderRole,
     *,
     environ: dict[str, str] | None = None,
 ) -> str:
     """Env override for the two LLM roles; otherwise YAML provider."""
-    _ = role_cfg
-    return llm_provider_name(environ)
+    env = _environ_dict(environ)
+    override = _env_llm_provider_override(env)
+    if override is not None:
+        return override
+    return role_cfg.provider.strip().lower()
 
 
 def llm_entry_key(
@@ -75,12 +106,17 @@ def llm_entry_key(
     *,
     environ: dict[str, str] | None = None,
 ) -> str:
-    if llm_provider_name(environ) == "openai":
+    env = _environ_dict(environ)
+    override = _env_llm_provider_override(env)
+    if override == "openai":
         return provider_entry_key(
             "openai",
             openai_model_name(environ),
             openai_base_url(environ),
         )
+    if override is None and role_cfg.provider.strip().lower() == "openai":
+        endpoint = _openai_role_endpoint(role_cfg)
+        return provider_entry_key("openai", role_cfg.model, endpoint)
     endpoint = role_cfg.endpoint or "http://127.0.0.1:11434"
     model = parse_ollama_model(role_cfg.model)
     return provider_entry_key("ollama", model, endpoint)
@@ -92,8 +128,14 @@ def build_llm_provider(
     environ: dict[str, str] | None = None,
     client: Any = None,
 ) -> LLMProvider:
-    name = llm_provider_name(environ)
     env = _environ_dict(environ)
+    override = _env_llm_provider_override(env)
+    if override is not None:
+        name = override
+    elif role_cfg is not None:
+        name = role_cfg.provider.strip().lower()
+    else:
+        name = "ollama"
     if name == "ollama":
         if role_cfg is not None:
             base_url = role_cfg.endpoint or "http://127.0.0.1:11434"
@@ -107,11 +149,20 @@ def build_llm_provider(
         if client is not None:
             return OllamaLlmProvider(client=client, model=model)
         return OllamaLlmProvider(model=model)
-    api_key = env.get("OPENAI_API_KEY", "").strip()
-    if not api_key:
-        raise ConfigError("OPENAI_API_KEY is required when ENGLISH_COACH_LLM_PROVIDER=openai")
-    base_url = openai_base_url(environ)
-    model = openai_model_name(environ)
+    if name != "openai":
+        raise ConfigError(f"unsupported LLM provider {name!r}")
+    if override == "openai":
+        api_key = env.get("OPENAI_API_KEY", "").strip()
+        if not api_key:
+            raise ConfigError("OPENAI_API_KEY is required when ENGLISH_COACH_LLM_PROVIDER=openai")
+        base_url = openai_base_url(environ)
+        model = openai_model_name(environ)
+    else:
+        if role_cfg is None:
+            raise ConfigError("role_cfg is required for YAML openai provider")
+        base_url = _openai_role_endpoint(role_cfg)
+        model = role_cfg.model
+        api_key = _openai_api_key_for_role(role_cfg, env)
     if client is not None:
         return OpenAICompatibleLlmProvider(
             base_url=base_url,

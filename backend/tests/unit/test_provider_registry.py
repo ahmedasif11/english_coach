@@ -7,12 +7,33 @@ import pytest
 
 from backend.core.errors import ConfigError
 from backend.models_mgr.registry import build_entry_keys, default_registry, load_manager_yaml
+from backend.providers.llm_openai import OpenAICompatibleLlmProvider
+from backend.providers.models_config import ProviderRole
 from backend.providers.provider_registry import (
     PARAKEET_CAPABILITIES,
     ProviderRegistry,
     create_provider_registry,
+    default_provider_registry,
     provider_entry_key,
+    resolve_secrets,
 )
+
+
+def test_factory_openai_uses_role_model_endpoint_and_credentials_env() -> None:
+    role = ProviderRole(
+        provider="openai",
+        model="gpt-4o",
+        endpoint="https://api.openai.com/v1",
+        credentials_env="CUSTOM_OPENAI_KEY",
+        est_rss_mb=1,
+        options={},
+    )
+    factory = default_provider_registry().get_factory("openai")
+    secrets = resolve_secrets(role, environ={"CUSTOM_OPENAI_KEY": "sk-from-role"})
+    provider = factory(role, secrets)
+    assert isinstance(provider, OpenAICompatibleLlmProvider)
+    assert provider._model == "gpt-4o"
+    assert provider._base_url == "https://api.openai.com/v1"
 
 
 def test_provider_entry_key_includes_provider_model_endpoint() -> None:

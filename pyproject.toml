@@ -20,6 +20,8 @@ dependencies = [
 english-coach = "backend.main:run"
 
 [dependency-groups]
+# OpenAI chat uses core httpx; this group is intentionally empty for hosted-only wiring.
+cloud = []
 dev = [
     "pytest>=8",
     "ruff>=0.8",

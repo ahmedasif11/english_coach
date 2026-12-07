@@ -119,18 +119,20 @@ def _factory_ollama(role_cfg: ProviderRole, secrets: dict[str, str]) -> Any:
 
 def _factory_openai(role_cfg: ProviderRole, secrets: dict[str, str]) -> Any:
     from backend.providers.llm_openai import OpenAICompatibleLlmProvider
-    from backend.providers.llm_select import openai_base_url, openai_model_name
+    from backend.providers.llm_select import _openai_role_endpoint
 
-    _ = role_cfg
-    api_key = secrets.get("OPENAI_API_KEY") or os.environ.get("OPENAI_API_KEY", "").strip()
-    if not api_key and role_cfg.credentials_env:
-        api_key = secrets.get(role_cfg.credentials_env, "")
+    endpoint = _openai_role_endpoint(role_cfg)
+    api_key = ""
+    if role_cfg.credentials_env:
+        api_key = secrets.get(role_cfg.credentials_env, "").strip()
+    if not api_key:
+        api_key = secrets.get("OPENAI_API_KEY", "").strip()
     if not api_key:
         raise ConfigError("OPENAI_API_KEY is required for openai provider")
     return OpenAICompatibleLlmProvider(
-        base_url=openai_base_url(),
+        base_url=endpoint,
         api_key=api_key,
-        model=openai_model_name(),
+        model=role_cfg.model,
     )
 
 
