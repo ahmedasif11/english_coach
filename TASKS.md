@@ -2003,7 +2003,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-040 | Provider registry: providers built from injected role config; entry key (provider, model, endpoint) — `analysis_llm` honours its own model; capability declarations for current local providers | NFR-016, ADR-016 | agent (`composer-2.5`) | T-039 | **done** 2026-12-07 — provider_registry + entry keys; **519** passed + 1 skipped `[M]`; ruff clean |
 | T-041 | Neutral LLM contract: `LLMOptions` + `extra`, `Usage`, optional `prewarm`, structured-output abstraction; Ollama adapter; engine/grammar/review read capabilities, not Ollama fields | NFR-016, ADR-016, ADR-004 | agent (`composer-2.5`) | T-040 | **done** 2026-12-07 — neutral LLMOptions/Usage; engines use capabilities; **521** passed + 1 skipped `[M]`; ruff clean; locked evals replay PASS |
 | T-042 | Egress policy: offline guard → allow-list from configured providers; `local-offline` stays loopback-only; `/health` reports profile + provider per role instead of `offline=True` | NFR-001, NFR-003, D-14 | agent (`composer-2.5`) | T-040 | **done** 2026-12-07 — egress allow-list + health profile/providers; **529** passed + 1 skipped `[M]`; ruff clean; frontend **71** tests |
-| T-043 | ModelManager split: local pool (budget/LRU) + remote clients (limits, timeout, retry, breaker); remove process-wide `use_profile`; VAD instance per stream | ADR-019, ADR-005 | agent (`composer-2.5`) | T-041 | todo |
+| T-043 | ModelManager split: local pool (budget/LRU) + remote clients (limits, timeout, retry, breaker); remove process-wide `use_profile`; VAD instance per stream | ADR-019, ADR-005 | agent (`composer-2.5`) | T-041 | **doing** 2026-12-07 — brief written |
 | T-044 | First remote LLM provider behind optional dep group `cloud` (vendor chosen at brief time); conformance tests on recorded responses; no live paid calls in CI | NFR-016, NFR-002 | agent (`composer-2.5`) | T-042, T-043 | todo |
 | T-045 | Evals per provider (`run_evals --role --provider`) + analysis capability fallbacks (doc 08 §10) recorded in checkpoints | NFR-007, NFR-016 | agent (`composer-2.5`) | T-044 | todo |
 | T-046 | Per-user data: migration 003 (`user`, `user_id` everywhere), scoped Learner/recurrence/retention/export/delete queries, local auto-user; two-user isolation tests | NFR-017, ADR-018, FR-083 | agent (`composer-2.5`) | T-043 | todo |
@@ -2106,6 +2106,42 @@ Health (do not reuse models.profile — that field is the RAM profile `live`/`an
   Setup badge: `local-offline` → "Offline ready"; `hosted` → "Hosted". Same section; no layout change.
 Verify:      `uv run pytest -q` and `uv run ruff check .` green. In `frontend/`: `pnpm typecheck && pnpm test`. New cases: shipped `local-offline` blocks 203.0.113.1 and allows 127.0.0.1; health.profile is `local-offline`, providers.conversation_llm is `ollama`, no `offline` key. `local-offline` + openai env, and `local-offline` + a non-loopback endpoint, each raise ConfigError and do not widen the guard. `hosted` + one non-loopback endpoint allows that host and still blocks 203.0.113.1. No live paid call.
 Depends on:  T-038, T-040        Risks: leaving llm_egress_hosts() on the local-offline path; naming the deployment profile `models.profile` (that key is the RAM profile)
+```
+
+### Brief — T-043 ModelManager split
+```
+T-043 ModelManager split
+What:        One ModelManager. Local models stay in a RAM pool (budget + LRU). A role whose endpoint host is not loopback is a remote client (limit, timeout, one retry, breaker) and is not charged against that budget. `use_profile` is gone, so analysis no longer blocks a held live role. Each `acquire("vad")` gets its own VAD instance.
+Requirements: NFR-005, NFR-006, NFR-016     Decisions/ADRs: ADR-019, ADR-005, D-14
+Docs to read: DECISIONS ADR-019; doc 07 §9 (local pool / remote clients); doc 08 §7 and §10 (VAD local only); doc 10 §2 VAD note, §8 retry-once; backend/models_mgr/{manager,registry}.py; backend/core/offline.py loopback rule
+Workflow:    coach-implement, Agent mode; implementer `composer-2.5` (D-10). A non-Composer session does not write this code. coach-verify, then coach-docs-handoff.
+Files/components touched:
+  backend/models_mgr/manager.py — drop the profile gate and `use_profile`; local pool; VAD instances; health
+  backend/models_mgr/remote.py — new RemotePolicy + wrapper (new file)
+  backend/core/offline.py — only if the loopback helper must be called from the manager (no second definition)
+  backend/jobs/analyze.py, backend/analysis/grammar.py, backend/analysis/review.py — delete use_profile save/restore; keep acquire/release
+  tests: backend/tests/unit/test_model_manager.py, test_asr_worker.py, test_review_stage.py
+  Do not edit backend/app/ (stale tree).
+Out of scope:
+  a new vendor, the `cloud` extra, live paid calls, a `fallback:` YAML key (T-044)
+  per-user data (T-046); worker process split, migrations-as-deploy, retention schedule (T-050)
+  lifting the one-live-socket limit (doc 10 §6 SESSION_BUSY stays; T-050 owns multi-user live slots)
+  changing shipped models.yaml values, budgets, or entry keys
+  WS, REST, or frontend
+Rules:
+  Local vs remote. A role is remote only when `endpoint` is set and its hostname fails the T-042 loopback rule (localhost, ::1, ipaddress.is_loopback). No endpoint, or a loopback endpoint (shipped Ollama), stays in the local pool. A remote `vad` role raises ConfigError when the manager is built (doc 08 §10). Shipped YAML is all loopback, so `local-offline` never builds a remote client.
+  Local pool. One ceiling: budgets_mb["live"] (`live_stack_target`, 6500). `analysis_sequential_max` stays in the YAML and is not a second gate. Any role may be acquired while another is held. Idle loaded entries are LRU-evicted until the new entry fits; an entry with refcount > 0 is never evicted. If it still does not fit → ModelUnavailable with retryable=True. Same entry key (the shared Ollama LLM) is one RSS charge. `initial_profile` may stay on the constructor and must be ignored (no gate, no error).
+  health(). Keep the `profile` key so GET /api/health still has models.profile; set it to the constant "unscoped" (it is not the deployment profile and not live/analysis). Per role add `placement`: "local" | "remote". Remote roles contribute 0 to charged_mb. `budget_mb` is the live ceiling.
+  Remote client (backend/models_mgr/remote.py). Defaults live on one dataclass so tests inject them. Labelled [E] because ADR-019 names the mechanisms and gives no numbers: max_in_flight 2, max_retries 1 (doc 10 §8 retry once; two attempts total), backoff_s 0.5, breaker_failures 3, breaker_reset_s 30. Retry only ProviderTimeout and ProviderUnavailable. Other exceptions propagate. Consecutive failures are per entry key. While the breaker is open, the call raises ProviderUnavailable and does not touch the provider; after breaker_reset_s one trial is allowed; a success closes it. Tests pass backoff_s=0. No HTTP. No fallback route.
+  VAD. `acquire("vad")` calls the factory once per acquire and returns that instance. Two held handles do not share segment state (feed on one does not move the other). Charge est_rss_mb once per loaded instance. Other roles still share one provider object per entry key. Releasing the last handle does not unload; eviction and shutdown do, as today.
+  Call sites. jobs/analyze.py, analysis/grammar.py, analysis/review.py drop every use_profile and the health()["profile"] save/restore. Acquire failure stays ModelUnavailable / ProviderUnavailable and the existing skip/template paths stay. Do not change job retry counts.
+  Tests to rewrite, not keep green by leaving use_profile:
+    test_model_manager.py — delete profile-switch cases. Add: held asr_a does not stop acquire("analysis_llm") when the shared LLM entry fits; a held local entry is not evicted when a new role does not fit (ModelUnavailable retryable=True); an idle local entry is evicted when the new role needs the room; two vad acquires are different objects.
+    test_asr_worker.py — the "switch to live unloads the worker" case becomes: release asr_b, then acquire a local role whose est_rss does not fit beside it, and assert the child pid is gone.
+    test_review_stage.py test_review_unavailable_profile_uses_template — fail acquire("analysis_llm") with ModelUnavailable and still expect summary_source "template".
+    New test_remote_client.py (fakes only): a non-loopback endpoint is placement "remote" and charged_mb stays 0; the third concurrent call waits; one ProviderTimeout then success performs two attempts; three failures open the breaker and the next call does not hit the provider.
+Verify:      `uv run pytest -q` and `uv run ruff check .` green. No live paid call. Grep of backend/ (excluding backend/app/) finds no `use_profile`. Shipped local-offline still shares one LLM entry and still evicts an idle model that does not fit.
+Depends on:  T-041        Risks: charging a remote role against the 6500 MB ceiling; leaving a use_profile call that blocks asr_a; sharing one VAD instance across handles; treating models.profile as the deployment profile
 ```
 
 ### Brief — T-056 local-offline on PostgreSQL
