@@ -84,7 +84,8 @@ export function SetupScreen() {
         {health.kind === "ok" && (
           <p>
             <span className="status-label">Badge:</span>{" "}
-            {health.data.offline ? "Offline ready" : "Offline: no"} (version {health.data.version})
+            {health.data.profile === "local-offline" ? "Offline ready" : "Hosted"} (version{" "}
+            {health.data.version})
           </p>
         )}
       </section>

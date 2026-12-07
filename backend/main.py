@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -27,13 +28,17 @@ from backend.core.clock import Clock, SystemClock
 from backend.core.config import Settings, load_settings
 from backend.core.errors import CoachError
 from backend.core.logging import setup_logging
-from backend.core.offline import install_offline_guard, uninstall_offline_guard
+from backend.core.offline import (
+    install_offline_guard,
+    resolve_egress_extra_hosts,
+    uninstall_offline_guard,
+)
 from backend.jobs.analyze import AnalyzeDeps, build_analyze_handler
 from backend.jobs.runner import JobRunner
 from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
 from backend.learner.service import LearnerService
 from backend.models_mgr import ModelManager
-from backend.providers.llm_select import llm_egress_hosts
+from backend.providers.models_config import PROVIDER_ROLE_NAMES, load_models_yaml
 from backend.storage.audio_store import AudioStore
 from backend.storage.db import open_database
 from backend.storage.retention import sweep_audio
@@ -189,7 +194,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         app.state.voice_loop_factory = _voice_loop_factory
         if resolved.offline_guard:
-            install_offline_guard(extra_hosts=llm_egress_hosts())
+            models_doc = load_models_yaml()
+            endpoints = tuple(
+                models_doc.provider_role(role).endpoint for role in PROVIDER_ROLE_NAMES
+            )
+            extra_hosts = resolve_egress_extra_hosts(
+                profile=resolved.profile,
+                endpoints=endpoints,
+                environ=os.environ,
+            )
+            install_offline_guard(extra_hosts=extra_hosts)
         try:
             yield
         finally:

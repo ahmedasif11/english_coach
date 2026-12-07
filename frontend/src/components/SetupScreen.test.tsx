@@ -17,7 +17,8 @@ vi.mock("@/api/client", () => ({
 
 const healthOk: HealthResponse = {
   status: "ok",
-  offline: true,
+  profile: "local-offline",
+  providers: { conversation_llm: "ollama" },
   version: "0.1.0",
   models: {
     roles: {

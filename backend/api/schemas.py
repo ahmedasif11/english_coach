@@ -93,7 +93,8 @@ class ReviewResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: Literal["ok"]
-    offline: Literal[True]
+    profile: Literal["local-offline", "hosted"]
+    providers: dict[str, str]
     version: str
     models: dict[str, Any]
     jobs: dict[str, Any]

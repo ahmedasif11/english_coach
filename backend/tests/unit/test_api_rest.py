@@ -44,7 +44,9 @@ def test_health_no_token_models_jobs_shape() -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["offline"] is True
+    assert "offline" not in body
+    assert body["profile"] == "local-offline"
+    assert "conversation_llm" in body["providers"]
     assert "version" in body
     assert "profile" in body["models"]
     assert body["jobs"]["queued"] == 0

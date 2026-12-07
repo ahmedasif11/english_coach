@@ -61,7 +61,45 @@ def test_lifespan_egress_guard_and_health(tmp_path: Path) -> None:
         assert resp.status_code == 200
         body = resp.json()
         assert body["status"] == "ok"
-        assert body["offline"] is True
+        assert "offline" not in body
+        assert body["profile"] == "local-offline"
+        assert body["providers"]["conversation_llm"] == "ollama"
+
+    assert offline_guard_active() is False
+
+
+def test_hosted_profile_allows_configured_remote_host(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    src = yaml.safe_load((_REPO_ROOT / "config" / "models.yaml").read_text(encoding="utf-8"))
+    src["roles"]["conversation_llm"]["endpoint"] = "https://api.example.com/v1"
+    models_path = tmp_path / "models.yaml"
+    models_path.write_text(yaml.dump(src), encoding="utf-8")
+    monkeypatch.setenv("ENGLISH_COACH_MODELS_CONFIG", str(models_path))
+
+    settings = load_settings().model_copy(
+        update={
+            "profile": "hosted",
+            "host": "0.0.0.0",
+            "data_dir": tmp_path,
+        }
+    )
+    app = create_app(settings)
+    from backend.core.offline import destination_allowed
+
+    with TestClient(app, base_url=_API_BASE) as client:
+        assert offline_guard_active() is True
+        assert destination_allowed(("api.example.com", 443))
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            with pytest.raises(OfflineViolation):
+                sock.connect(("203.0.113.1", 80))
+        finally:
+            sock.close()
+        resp = client.get("/api/health")
+        assert resp.status_code == 200
+        assert resp.json()["profile"] == "hosted"
 
     assert offline_guard_active() is False
 

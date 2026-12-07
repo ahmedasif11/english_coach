@@ -102,7 +102,8 @@ describe("api client", () => {
       text: async () =>
         JSON.stringify({
           status: "ok",
-          offline: true,
+          profile: "local-offline",
+          providers: {},
           version: "0.0.0",
           models: {},
           jobs: {},

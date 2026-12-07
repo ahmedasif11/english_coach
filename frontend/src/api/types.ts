@@ -12,9 +12,12 @@ export type ModelsHealth = {
   roles?: Record<string, ModelRoleHealth>;
 };
 
+export type DeploymentProfile = "local-offline" | "hosted";
+
 export type HealthResponse = {
   status: "ok";
-  offline: true;
+  profile: DeploymentProfile;
+  providers: Record<string, string>;
   version: string;
   models: ModelsHealth;
   jobs: { queued?: number; running?: number | null };

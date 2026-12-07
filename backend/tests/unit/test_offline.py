@@ -4,10 +4,11 @@ import socket
 
 import pytest
 
-from backend.core.errors import OfflineViolation
+from backend.core.errors import ConfigError, OfflineViolation
 from backend.core.offline import (
     destination_allowed,
     install_offline_guard,
+    resolve_egress_extra_hosts,
     uninstall_offline_guard,
 )
 
@@ -64,5 +65,62 @@ def test_resolved_extra_host_ip_allowed() -> None:
         resolved = socket.getaddrinfo("api.openai.com", 443, type=socket.SOCK_STREAM)[0][4][0]
         assert destination_allowed((resolved, 443))
         assert destination_allowed(("api.openai.com", 443))
+    finally:
+        uninstall_offline_guard()
+
+
+def test_resolve_local_offline_loopback_only() -> None:
+    extras = resolve_egress_extra_hosts(
+        profile="local-offline",
+        endpoints=("http://127.0.0.1:11434", None),
+        environ={},
+    )
+    assert extras == ()
+
+
+def test_resolve_local_offline_openai_raises() -> None:
+    with pytest.raises(ConfigError, match="local-offline"):
+        resolve_egress_extra_hosts(
+            profile="local-offline",
+            endpoints=("http://127.0.0.1:11434",),
+            environ={"ENGLISH_COACH_LLM_PROVIDER": "openai"},
+        )
+
+
+def test_resolve_local_offline_remote_endpoint_raises() -> None:
+    with pytest.raises(ConfigError, match="local-offline"):
+        resolve_egress_extra_hosts(
+            profile="local-offline",
+            endpoints=("https://api.example.com/v1",),
+            environ={},
+        )
+
+
+def test_resolve_hosted_allows_configured_remote_host() -> None:
+    extras = resolve_egress_extra_hosts(
+        profile="hosted",
+        endpoints=("https://api.example.com/v1", "http://127.0.0.1:11434"),
+        environ={},
+    )
+    assert extras == ("api.example.com",)
+
+
+def test_hosted_guard_blocks_test_net_with_allow_list() -> None:
+    install_offline_guard(
+        extra_hosts=resolve_egress_extra_hosts(
+            profile="hosted",
+            endpoints=("https://api.example.com/v1",),
+            environ={},
+        )
+    )
+    try:
+        assert destination_allowed(("api.example.com", 443))
+        assert not destination_allowed(("203.0.113.1", 80))
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            with pytest.raises(OfflineViolation):
+                sock.connect(("203.0.113.1", 80))
+        finally:
+            sock.close()
     finally:
         uninstall_offline_guard()

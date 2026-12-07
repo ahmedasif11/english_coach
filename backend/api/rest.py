@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,9 @@ from backend.jobs.runner import JobRunner, JobView, _parse_payload
 from backend.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
 from backend.learner.service import LearnerService
 from backend.models_mgr.manager import ModelManager
+from backend.models_mgr.registry import ALL_ROLES, LLM_ROLES
+from backend.providers.llm_select import effective_llm_provider_name
+from backend.providers.models_config import load_models_yaml
 from backend.storage.export import build_export_zip, clear_exports_dir
 from backend.storage.models import AppSetting, Job, Profile, Review, Turn
 from backend.storage.models import Session as SessionRow
@@ -309,14 +313,29 @@ async def get_turn_audio(request: Request, turn_id: int) -> FileResponse:
     return FileResponse(path, media_type="audio/wav")
 
 
+def _effective_providers_by_role(environ: dict[str, str] | None = None) -> dict[str, str]:
+    doc = load_models_yaml()
+    env = dict(os.environ) if environ is None else environ
+    providers: dict[str, str] = {}
+    for role in ALL_ROLES:
+        role_cfg = doc.provider_role(role)  # type: ignore[arg-type]
+        if role in LLM_ROLES:
+            providers[role] = effective_llm_provider_name(role_cfg, environ=env)
+        else:
+            providers[role] = role_cfg.provider
+    return providers
+
+
 @router.get("/health", response_model=schemas.HealthResponse)
 async def get_health(request: Request) -> schemas.HealthResponse:
+    settings = request.app.state.settings
     session_factory: sessionmaker[Session] = request.app.state.db
     model_manager: ModelManager = request.app.state.model_manager
     jobs = await asyncio.to_thread(_job_health_sync, session_factory)
     return schemas.HealthResponse(
         status="ok",
-        offline=True,
+        profile=settings.profile,
+        providers=_effective_providers_by_role(),
         version=_app_version(),
         models=model_manager.health(),
         jobs=jobs,
