@@ -151,6 +151,7 @@ def _template_summary(focus_labels: list[str], positives_texts: list[str]) -> st
 def _recurrence_boost(
     session_factory: sessionmaker[Session],
     *,
+    user_id: int,
     category_id: str,
     session_started: datetime,
     current_session_id: int,
@@ -159,6 +160,7 @@ def _recurrence_boost(
     with session_factory() as db:
         others = db.scalars(
             select(SessionRow).where(
+                SessionRow.user_id == user_id,
                 SessionRow.status == "analyzed",
                 SessionRow.id != current_session_id,
             )
@@ -348,8 +350,12 @@ def _upsert_review_sync(
             existing.prompt_version = prompt_version
             existing.model_name = model_name
         else:
+            if sess is None:
+                msg = f"session not found: {session_id}"
+                raise RuntimeError(msg)
             db.add(
                 Review(
+                    user_id=int(sess.user_id),
                     session_id=session_id,
                     content_json=payload,
                     generated_at=generated_at,
@@ -427,6 +433,7 @@ async def run_review_stage(
         freq_norm = count / max_count if max_count else 0.0
         boost = _recurrence_boost(
             session_factory,
+            user_id=int(session_row.user_id),
             category_id=cat_id,
             session_started=started,
             current_session_id=session_id,

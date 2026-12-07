@@ -38,7 +38,9 @@ def _load_context_sync(session_factory: sessionmaker[Session], session_id: int) 
         if row is None:
             msg = f"session not found: {session_id}"
             raise RuntimeError(msg)
-        profile_row = db.get(Profile, 1)
+        profile_row = db.scalars(
+            select(Profile).where(Profile.user_id == row.user_id)
+        ).first()
         interests: list[str] = []
         goals: list[str] = []
         display_name = None
@@ -58,7 +60,7 @@ def _load_context_sync(session_factory: sessionmaker[Session], session_id: int) 
                     goals = [str(x) for x in data if isinstance(x, str)]
         facts = db.scalars(
             select(ProfileFact)
-            .where(ProfileFact.deleted == 0)
+            .where(ProfileFact.user_id == row.user_id, ProfileFact.deleted == 0)
             .order_by(ProfileFact.pinned.desc(), ProfileFact.id.asc())
         ).all()
         fact_views = [

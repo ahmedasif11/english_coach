@@ -25,6 +25,7 @@ from backend.models_mgr.registry import ALL_ROLES, LLM_ROLES
 from backend.providers.llm_select import effective_llm_provider_name
 from backend.providers.models_config import load_models_yaml
 from backend.storage.export import build_export_zip, clear_exports_dir
+from backend.storage.local_user import clear_local_profile
 from backend.storage.models import AppSetting, Job, Profile, Review, Turn
 from backend.storage.models import Session as SessionRow
 from backend.storage.retention import delete_all_turn_fts, turn_fts_exists
@@ -71,23 +72,27 @@ def _profile_row_to_response(row: Profile | None) -> schemas.ProfileResponse:
     )
 
 
-def _get_profile_sync(session_factory: sessionmaker[Session]) -> schemas.ProfileResponse:
+def _get_profile_sync(
+    session_factory: sessionmaker[Session],
+    user_id: int,
+) -> schemas.ProfileResponse:
     with session_factory() as db:
-        row = db.get(Profile, 1)
+        row = db.scalars(select(Profile).where(Profile.user_id == user_id)).first()
         return _profile_row_to_response(row)
 
 
 def _upsert_profile_sync(
     session_factory: sessionmaker[Session],
     clock: Clock,
+    user_id: int,
     body: schemas.ProfileUpdateRequest,
 ) -> schemas.ProfileResponse:
     now = clock.now().isoformat().replace("+00:00", "Z")
     data = body.model_dump(exclude_unset=True)
     with session_factory() as db:
-        row = db.get(Profile, 1)
+        row = db.scalars(select(Profile).where(Profile.user_id == user_id)).first()
         if row is None:
-            row = Profile(id=1, created_at=now)
+            row = Profile(user_id=user_id, created_at=now)
             db.add(row)
         for key, value in data.items():
             if key == "goals":
@@ -104,13 +109,24 @@ def _upsert_profile_sync(
         return _profile_row_to_response(row)
 
 
-def _job_health_sync(session_factory: sessionmaker[Session]) -> dict[str, int | None]:
+def _job_health_sync(
+    session_factory: sessionmaker[Session],
+    user_id: int,
+) -> dict[str, int | None]:
     with session_factory() as db:
         queued = (
-            db.scalar(select(func.count()).select_from(Job).where(Job.status == "queued")) or 0
+            db.scalar(
+                select(func.count())
+                .select_from(Job)
+                .where(Job.user_id == user_id, Job.status == "queued")
+            )
+            or 0
         )
         running_id = db.scalars(
-            select(Job.id).where(Job.status == "running").order_by(Job.id).limit(1)
+            select(Job.id)
+            .where(Job.user_id == user_id, Job.status == "running")
+            .order_by(Job.id)
+            .limit(1)
         ).first()
         return {
             "queued": int(queued),
@@ -121,11 +137,21 @@ def _job_health_sync(session_factory: sessionmaker[Session]) -> dict[str, int | 
 def _create_session_sync(
     session_factory: sessionmaker[Session],
     clock: Clock,
+    user_id: int,
     body: schemas.SessionCreateRequest,
 ) -> schemas.SessionCreatedResponse:
     now = clock.now().isoformat().replace("+00:00", "Z")
     with session_factory() as db:
+        active = db.scalars(
+            select(SessionRow).where(
+                SessionRow.user_id == user_id,
+                SessionRow.status == "active",
+            )
+        ).first()
+        if active is not None:
+            raise Conflict("user already has an active session")
         row = SessionRow(
+            user_id=user_id,
             mode=body.mode,
             scenario=body.scenario,
             concept_id=body.concept_id,
@@ -152,12 +178,17 @@ def _session_to_summary(row: SessionRow) -> schemas.SessionSummary:
 
 def _list_sessions_sync(
     session_factory: sessionmaker[Session],
+    user_id: int,
     limit: int,
     offset: int,
 ) -> schemas.SessionListResponse:
     with session_factory() as db:
         rows = db.scalars(
-            select(SessionRow).order_by(SessionRow.id.desc()).limit(limit).offset(offset)
+            select(SessionRow)
+            .where(SessionRow.user_id == user_id)
+            .order_by(SessionRow.id.desc())
+            .limit(limit)
+            .offset(offset)
         ).all()
         return schemas.SessionListResponse(
             sessions=[_session_to_summary(r) for r in rows],
@@ -168,11 +199,12 @@ def _list_sessions_sync(
 
 def _get_session_sync(
     session_factory: sessionmaker[Session],
+    user_id: int,
     session_id: int,
 ) -> schemas.SessionSummary:
     with session_factory() as db:
         row = db.get(SessionRow, session_id)
-        if row is None:
+        if row is None or int(row.user_id) != user_id:
             raise NotFound(f"session not found: {session_id}")
         return _session_to_summary(row)
 
@@ -180,17 +212,23 @@ def _get_session_sync(
 def _end_session_begin_sync(
     session_factory: sessionmaker[Session],
     clock: Clock,
+    user_id: int,
     session_id: int,
 ) -> None:
     now = clock.now().isoformat().replace("+00:00", "Z")
     with session_factory() as db:
         result = db.execute(
             update(SessionRow)
-            .where(SessionRow.id == session_id, SessionRow.status == "active")
+            .where(
+                SessionRow.id == session_id,
+                SessionRow.user_id == user_id,
+                SessionRow.status == "active",
+            )
             .values(status="analyzing", ended_at=now)
         )
         if result.rowcount == 0:
-            exists = db.get(SessionRow, session_id) is not None
+            exists_row = db.get(SessionRow, session_id)
+            exists = exists_row is not None and int(exists_row.user_id) == user_id
             if exists:
                 raise Conflict("session is not active")
             raise NotFound(f"session not found: {session_id}")
@@ -209,10 +247,11 @@ async def end_session_and_enqueue(
     session_factory: sessionmaker[Session],
     clock: Clock,
     runner: JobRunner,
+    user_id: int,
     session_id: int,
 ) -> int:
     """Mark session analyzing and enqueue analyze_session. Returns job id."""
-    await asyncio.to_thread(_end_session_begin_sync, session_factory, clock, session_id)
+    await asyncio.to_thread(_end_session_begin_sync, session_factory, clock, user_id, session_id)
     payload = {"session_id": session_id, "stages": {}, "progress": 0.0}
     try:
         job_id = await asyncio.to_thread(runner.enqueue, "analyze_session", payload)
@@ -224,11 +263,12 @@ async def end_session_and_enqueue(
 
 def _get_review_sync(
     session_factory: sessionmaker[Session],
+    user_id: int,
     session_id: int,
 ) -> schemas.ReviewResponse | tuple[str, str | None]:
     with session_factory() as db:
         session_row = db.get(SessionRow, session_id)
-        if session_row is None:
+        if session_row is None or int(session_row.user_id) != user_id:
             raise NotFound(f"session not found: {session_id}")
         review = db.scalars(select(Review).where(Review.session_id == session_id)).first()
         if review is None:
@@ -244,6 +284,7 @@ def _get_review_sync(
 
 def _insert_review_sync(
     session_factory: sessionmaker[Session],
+    user_id: int,
     session_id: int,
     content: dict[str, Any],
     generated_at: str,
@@ -251,6 +292,7 @@ def _insert_review_sync(
     with session_factory() as db:
         db.add(
             Review(
+                user_id=user_id,
                 session_id=session_id,
                 content_json=json.dumps(content, separators=(",", ":")),
                 generated_at=generated_at,
@@ -331,7 +373,7 @@ async def get_health(request: Request) -> schemas.HealthResponse:
     settings = request.app.state.settings
     session_factory: sessionmaker[Session] = request.app.state.db
     model_manager: ModelManager = request.app.state.model_manager
-    jobs = await asyncio.to_thread(_job_health_sync, session_factory)
+    jobs = await asyncio.to_thread(_job_health_sync, session_factory, request.app.state.user_id)
     return schemas.HealthResponse(
         status="ok",
         profile=settings.profile,
@@ -344,7 +386,11 @@ async def get_health(request: Request) -> schemas.HealthResponse:
 
 @router.get("/profile", response_model=schemas.ProfileResponse)
 async def get_profile(request: Request) -> schemas.ProfileResponse:
-    return await asyncio.to_thread(_get_profile_sync, request.app.state.db)
+    return await asyncio.to_thread(
+        _get_profile_sync,
+        request.app.state.db,
+        request.app.state.user_id,
+    )
 
 
 @router.put("/profile", response_model=schemas.ProfileResponse)
@@ -356,6 +402,7 @@ async def put_profile(
         _upsert_profile_sync,
         request.app.state.db,
         request.app.state.clock,
+        request.app.state.user_id,
         body,
     )
 
@@ -369,6 +416,7 @@ async def create_session(
         _create_session_sync,
         request.app.state.db,
         request.app.state.clock,
+        request.app.state.user_id,
         body,
     )
     _LOG.info("POST /api/sessions status=201 id=%s", created.id)
@@ -381,12 +429,16 @@ async def list_sessions(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ) -> schemas.SessionListResponse:
-    return await asyncio.to_thread(_list_sessions_sync, request.app.state.db, limit, offset)
+    return await asyncio.to_thread(
+        _list_sessions_sync, request.app.state.db, request.app.state.user_id, limit, offset
+    )
 
 
 @router.get("/sessions/{session_id}", response_model=schemas.SessionSummary)
 async def get_session(request: Request, session_id: int) -> schemas.SessionSummary:
-    return await asyncio.to_thread(_get_session_sync, request.app.state.db, session_id)
+    return await asyncio.to_thread(
+        _get_session_sync, request.app.state.db, request.app.state.user_id, session_id
+    )
 
 
 @router.post(
@@ -399,7 +451,9 @@ async def end_session(request: Request, session_id: int) -> schemas.SessionEndRe
     clock = request.app.state.clock
     runner: JobRunner = request.app.state.job_runner
 
-    job_id = await end_session_and_enqueue(session_factory, clock, runner, session_id)
+    job_id = await end_session_and_enqueue(
+        session_factory, clock, runner, request.app.state.user_id, session_id
+    )
 
     _LOG.info("POST /api/sessions/%s/end status=202 job_id=%s", session_id, job_id)
     return schemas.SessionEndResponse(session_id=session_id, status="analyzing", job_id=job_id)
@@ -407,7 +461,9 @@ async def end_session(request: Request, session_id: int) -> schemas.SessionEndRe
 
 @router.get("/sessions/{session_id}/review", response_model=None)
 async def get_review(request: Request, session_id: int) -> schemas.ReviewResponse | JSONResponse:
-    result = await asyncio.to_thread(_get_review_sync, request.app.state.db, session_id)
+    result = await asyncio.to_thread(
+        _get_review_sync, request.app.state.db, request.app.state.user_id, session_id
+    )
     if isinstance(result, tuple):
         code, status = result
         return JSONResponse(
@@ -560,18 +616,21 @@ def _delete_session_sync(
     session_factory: sessionmaker[Session],
     learner: LearnerService,
     data_dir: Path,
+    user_id: int,
     session_id: int,
 ) -> None:
     with session_factory() as db:
         row = db.get(SessionRow, session_id)
-        if row is None:
+        if row is None or int(row.user_id) != user_id:
             raise NotFound(f"session not found: {session_id}")
         if row.status == "active":
             raise Conflict("session is active")
 
         evidence = learner.delete_session_evidence(db, session_id)
 
-        job_rows = db.scalars(select(Job).where(Job.type == "analyze_session")).all()
+        job_rows = db.scalars(
+            select(Job).where(Job.user_id == user_id, Job.type == "analyze_session")
+        ).all()
         for job in job_rows:
             payload = _parse_payload(job.payload_json)
             if int(payload.get("session_id", -1)) == session_id:
@@ -614,20 +673,26 @@ def _clear_audio_tree(data_dir: Path) -> None:
 def _delete_all_db_sync(
     session_factory: sessionmaker[Session],
     learner: LearnerService,
+    clock: Clock,
+    user_id: int,
 ) -> None:
     with session_factory() as db:
-        learner.delete_all_personal(db)
+        learner.delete_all_personal(db, user_id)
         engine = db.get_bind()
         if turn_fts_exists(engine):
             delete_all_turn_fts(db)
-        db.execute(delete(Review))
-        db.execute(delete(Turn))
-        db.execute(delete(SessionRow))
-        db.execute(delete(Job))
-        db.execute(delete(Profile))
-        db.execute(delete(AppSetting))
+        owned_sessions = list(
+            db.scalars(select(SessionRow.id).where(SessionRow.user_id == user_id)).all()
+        )
+        if owned_sessions:
+            db.execute(delete(Turn).where(Turn.session_id.in_(owned_sessions)))
+        db.execute(delete(Review).where(Review.user_id == user_id))
+        db.execute(delete(SessionRow).where(SessionRow.user_id == user_id))
+        db.execute(delete(Job).where(Job.user_id == user_id))
+        db.execute(delete(AppSetting).where(AppSetting.user_id == user_id))
+        clear_local_profile(db, user_id, clock)
         db.commit()
-    _LOG.info("delete_all_personal committed")
+    _LOG.info("delete_all_personal committed user_id=%s", user_id)
 
 
 @router.get("/export")
@@ -638,6 +703,7 @@ async def export_data(request: Request) -> FileResponse:
         build_export_zip,
         request.app.state.db,
         settings.data_dir,
+        user_id=request.app.state.user_id,
         now=clock.now(),
     )
     _LOG.info("GET /api/export status=200 sessions=%s bytes=%s", sessions, byte_size)
@@ -659,8 +725,13 @@ async def delete_all_data(request: Request, body: schemas.DeleteDataRequest) -> 
 
     await runner.stop()
     try:
-        await asyncio.to_thread(_delete_all_db_sync, session_factory, learner)
-        await asyncio.to_thread(_vacuum_sync, session_factory)
+        await asyncio.to_thread(
+            _delete_all_db_sync,
+            session_factory,
+            learner,
+            request.app.state.clock,
+            request.app.state.user_id,
+        )
         await asyncio.to_thread(_clear_audio_tree, settings.data_dir)
         await asyncio.to_thread(clear_exports_dir, settings.data_dir)
     finally:
@@ -682,7 +753,7 @@ async def delete_session(request: Request, session_id: int) -> Response:
     session_factory = request.app.state.db
     with session_factory() as db:
         row = db.get(SessionRow, session_id)
-        if row is None:
+        if row is None or int(row.user_id) != request.app.state.user_id:
             raise NotFound(f"session not found: {session_id}")
         if row.status == "active":
             raise Conflict("session is active")
@@ -692,6 +763,7 @@ async def delete_session(request: Request, session_id: int) -> Response:
         session_factory,
         request.app.state.learner,
         request.app.state.settings.data_dir,
+        request.app.state.user_id,
         session_id,
     )
     _LOG.info("DELETE /api/sessions/%s status=204", session_id)

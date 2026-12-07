@@ -299,6 +299,7 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
                         app.state.db,
                         app.state.clock,
                         runner,
+                        app.state.user_id,
                         session_id,
                     )
                 except CoachError as exc:

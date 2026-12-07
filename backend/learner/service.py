@@ -59,9 +59,26 @@ class LearnerService:
         self,
         session_factory: sessionmaker[Session],
         clock: Clock,
+        *,
+        user_id: int | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._clock = clock
+        self._user_id = user_id
+
+    def _scoped_user_id(self, db: Session) -> int:
+        if self._user_id is not None:
+            return self._user_id
+        from backend.storage.local_user import ensure_local_user
+
+        return ensure_local_user(db, self._clock)
+
+    def _observation_user_id(self, db: Session, obs: NewObservation) -> int:
+        if obs.session_id is not None:
+            row = db.get(SessionRow, int(obs.session_id))
+            if row is not None:
+                return int(row.user_id)
+        return self._scoped_user_id(db)
 
     def insert_gec_findings(
         self,
@@ -149,9 +166,11 @@ class LearnerService:
             if current is None:
                 return PromotionResult(promoted_ids=[])
 
+            owner_id = int(current.user_id)
             others = db.scalars(
                 select(SessionRow)
                 .where(
+                    SessionRow.user_id == owner_id,
                     SessionRow.status == "analyzed",
                     SessionRow.id != session_id,
                     SessionRow.started_at.is_not(None),
@@ -163,6 +182,7 @@ class LearnerService:
 
             candidates = db.scalars(
                 select(Observation).where(
+                    Observation.user_id == owner_id,
                     Observation.session_id.in_(window_ids),
                     Observation.kind == "error",
                     Observation.status == "suspected",
@@ -247,7 +267,9 @@ class LearnerService:
             for obs in validated:
                 ts = obs.ts or now
                 created_at = obs.created_at or now
+                obs_user_id = self._observation_user_id(db, obs)
                 row = Observation(
+                    user_id=obs_user_id,
                     concept_id=obs.concept_id,
                     kind=obs.kind,
                     context=obs.context,
@@ -284,10 +306,13 @@ class LearnerService:
             obs = db.get(Observation, observation_id)
             if obs is None:
                 raise NotFound(f"observation not found: {observation_id}")
+            if self._user_id is not None and int(obs.user_id) != self._user_id:
+                raise NotFound(f"observation not found: {observation_id}")
             if obs.status in ("disputed", "rejected"):
                 raise Conflict("observation already disputed or rejected")
             from_status = obs.status or "suspected"
             dispute_row = Dispute(
+                user_id=int(obs.user_id),
                 observation_id=observation_id,
                 reason=reason,
                 note=note,
@@ -323,9 +348,10 @@ class LearnerService:
 
     def list_facts(self) -> list[ProfileFactView]:
         with self._session_factory() as db:
+            user_id = self._scoped_user_id(db)
             rows = db.scalars(
                 select(ProfileFact)
-                .where(ProfileFact.deleted == 0)
+                .where(ProfileFact.user_id == user_id, ProfileFact.deleted == 0)
                 .order_by(ProfileFact.pinned.desc(), ProfileFact.updated_at.desc()),
             ).all()
             return [_fact_row_to_view(r) for r in rows]
@@ -334,7 +360,9 @@ class LearnerService:
         key, value = normalize_fact_key_value(body.key, body.value)
         now = _iso_now(self._clock)
         with self._session_factory() as db:
+            user_id = self._scoped_user_id(db)
             row = ProfileFact(
+                user_id=user_id,
                 key=key,
                 value=value,
                 pinned=1 if body.pinned else 0,
@@ -353,8 +381,9 @@ class LearnerService:
     def update_fact(self, fact_id: int, body: UpdateFactInput) -> ProfileFactView:
         now = _iso_now(self._clock)
         with self._session_factory() as db:
+            user_id = self._scoped_user_id(db)
             row = db.get(ProfileFact, fact_id)
-            if row is None or row.deleted != 0:
+            if row is None or row.deleted != 0 or int(row.user_id) != user_id:
                 raise NotFound(f"profile fact not found: {fact_id}")
             key = row.key or ""
             value = row.value or ""
@@ -375,8 +404,9 @@ class LearnerService:
     def delete_fact(self, fact_id: int) -> None:
         now = _iso_now(self._clock)
         with self._session_factory() as db:
+            user_id = self._scoped_user_id(db)
             row = db.get(ProfileFact, fact_id)
-            if row is None or row.deleted != 0:
+            if row is None or row.deleted != 0 or int(row.user_id) != user_id:
                 raise NotFound(f"profile fact not found: {fact_id}")
             row.deleted = 1
             row.value = None
@@ -393,10 +423,10 @@ class LearnerService:
         result = db.execute(delete(Observation).where(Observation.session_id == session_id))
         return int(result.rowcount or 0)
 
-    def delete_all_personal(self, db: Session) -> None:
-        db.execute(delete(Dispute))
-        db.execute(delete(Observation))
-        db.execute(delete(ProfileFact))
+    def delete_all_personal(self, db: Session, user_id: int) -> None:
+        db.execute(delete(Dispute).where(Dispute.user_id == user_id))
+        db.execute(delete(Observation).where(Observation.user_id == user_id))
+        db.execute(delete(ProfileFact).where(ProfileFact.user_id == user_id))
 
 
 def _edit_key_from_parts(

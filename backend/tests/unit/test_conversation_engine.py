@@ -26,8 +26,8 @@ from backend.providers.fakes import (
     ScriptedFakeLLM,
 )
 from backend.storage.db import create_engine_for_settings, run_migrations
-from backend.storage.models import Profile, Turn
 from backend.storage.models import Session as SessionRow
+from backend.storage.models import Turn
 from backend.tests.unit.manager_yaml_stub import stub_manager_yaml_config
 from backend.tests.unit.test_voice_loop import SpyASR
 from backend.voice.events import (
@@ -77,10 +77,16 @@ def _manager(llm: Any, tts: FakeTTS) -> ModelManager:
 
 
 def _active_session(factory: sessionmaker[Session]) -> int:
+    from datetime import UTC, datetime
+
+    from backend.core.clock import FixedClock
+    from backend.storage.local_user import ensure_local_user_and_profile
+
     with factory() as db:
-        if db.get(Profile, 1) is None:
-            db.add(Profile(id=1, display_name="Asha"))
-            db.commit()
+        clock = FixedClock(datetime(2026, 6, 1, tzinfo=UTC))
+        _uid, profile = ensure_local_user_and_profile(db, clock)
+        profile.display_name = "Asha"
+        db.commit()
         row = SessionRow(mode="conversation", status="active", scenario="cafe")
         db.add(row)
         db.commit()

@@ -17,11 +17,27 @@ class Base(DeclarativeBase):
     pass
 
 
+class User(Base):
+    __tablename__ = "user"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+    display_email: Mapped[str | None] = mapped_column(Text)
+    auth_subject: Mapped[str | None] = mapped_column(Text, unique=True)
+    deleted_at: Mapped[str | None] = mapped_column(Text)
+
+
 class Profile(Base):
     __tablename__ = "profile"
-    __table_args__ = (CheckConstraint("id = 1", name="ck_profile_single_row"),)
+    __table_args__ = (UniqueConstraint("user_id", name="uq_profile_user_id"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     display_name: Mapped[str | None] = mapped_column(Text)
     l1: Mapped[str | None] = mapped_column(Text)
     target_accent: Mapped[str | None] = mapped_column(Text)
@@ -39,6 +55,12 @@ class ProfileFact(Base):
     __tablename__ = "profile_fact"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     key: Mapped[str | None] = mapped_column(Text)
     value: Mapped[str | None] = mapped_column(Text)
     source_turn_id: Mapped[int | None] = mapped_column(Integer)
@@ -62,6 +84,12 @@ class Session(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     mode: Mapped[str | None] = mapped_column(Text)
     scenario: Mapped[str | None] = mapped_column(Text)
     concept_id: Mapped[str | None] = mapped_column(Text)
@@ -137,6 +165,12 @@ class Observation(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     ts: Mapped[str | None] = mapped_column(Text)
     session_id: Mapped[int | None] = mapped_column(Integer)
     turn_id: Mapped[int | None] = mapped_column(Integer)
@@ -172,6 +206,12 @@ class Dispute(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     observation_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("observation.id", ondelete="CASCADE"),
@@ -186,6 +226,12 @@ class Review(Base):
     __tablename__ = "review"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     session_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey("session.id", ondelete="CASCADE"),
@@ -208,6 +254,12 @@ class Job(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     type: Mapped[str | None] = mapped_column(Text)
     payload_json: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str | None] = mapped_column(Text)
@@ -234,6 +286,11 @@ class ModelAsset(Base):
 class AppSetting(Base):
     __tablename__ = "app_setting"
 
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
     key: Mapped[str] = mapped_column(String, primary_key=True)
     value_json: Mapped[str | None] = mapped_column(Text)
 

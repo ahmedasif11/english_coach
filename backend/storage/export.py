@@ -86,6 +86,7 @@ def build_export_zip(
     session_factory: sessionmaker[Session],
     data_dir: Path,
     *,
+    user_id: int,
     now: datetime | None = None,
 ) -> tuple[Path, int, int]:
     """Build export zip under ``data_dir/exports/``. Returns path, session count, byte size."""
@@ -96,18 +97,24 @@ def build_export_zip(
     zip_path = exports_dir / f"english_coach_export_{stamp}.zip"
 
     with session_factory() as db:
-        profile_row = db.get(Profile, 1)
+        profile_row = db.scalars(
+            select(Profile).where(Profile.user_id == user_id)
+        ).first()
         if profile_row is None:
             profile = None
         else:
             profile = _row_export_dict(profile_row, json_cols=_PROFILE_JSON_COLS)
 
         facts = db.scalars(
-            select(ProfileFact).where(ProfileFact.deleted == 0).order_by(ProfileFact.id)
+            select(ProfileFact)
+            .where(ProfileFact.user_id == user_id, ProfileFact.deleted == 0)
+            .order_by(ProfileFact.id)
         ).all()
         profile_facts = [_row_export_dict(f) for f in facts]
 
-        sessions_rows = db.scalars(select(SessionRow).order_by(SessionRow.id)).all()
+        sessions_rows = db.scalars(
+            select(SessionRow).where(SessionRow.user_id == user_id).order_by(SessionRow.id)
+        ).all()
         sessions_payload: list[dict[str, Any]] = []
         audio_entries: list[tuple[str, Path]] = []
         audio_missing = 0

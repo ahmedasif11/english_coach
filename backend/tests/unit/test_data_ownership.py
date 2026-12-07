@@ -26,10 +26,12 @@ from backend.storage.models import (
     Dispute,
     Job,
     Observation,
+    Profile,
     ProfileFact,
     Review,
     Session,
     Turn,
+    User,
 )
 from backend.storage.retention import sweep_audio
 
@@ -261,7 +263,9 @@ def test_session_delete_rolls_back_evidence_if_session_row_delete_fails(
     monkeypatch.setattr(OrmSession, "delete", _delete_fail_on_session_row)
 
     with pytest.raises(RuntimeError, match="injected session row delete failure"):
-        _delete_session_sync(factory, learner, settings.data_dir, del_id)
+        with factory() as db:
+            uid = int(db.get(Session, del_id).user_id)
+        _delete_session_sync(factory, learner, settings.data_dir, uid, del_id)
 
     with factory() as db:
         assert db.get(Session, del_id) is not None
@@ -382,6 +386,8 @@ def test_delete_all_wipes_personal_and_runner_restarts() -> None:
             assert db.scalar(select(func.count()).select_from(Session)) == 0
             assert db.scalar(select(func.count()).select_from(ProfileFact)) == 0
             assert db.scalar(select(func.count()).select_from(Observation)) == 0
+            assert db.scalar(select(func.count()).select_from(Profile)) == 1
+            assert db.scalar(select(func.count()).select_from(User)) == 1
             concepts_after = db.scalar(select(func.count()).select_from(Concept)) or 0
             assert concepts_after == concepts_before
         assert not any((settings.data_dir / "audio").iterdir())

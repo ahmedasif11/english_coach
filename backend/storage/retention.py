@@ -53,6 +53,8 @@ def sweep_audio(
     data_dir: Path,
     days: int | None,
     now: datetime,
+    *,
+    user_id: int | None = None,
 ) -> int:
     """Delete learner audio for analyzed sessions past retention. Returns files removed."""
     if days is None:
@@ -63,9 +65,10 @@ def sweep_audio(
     removed = 0
 
     with session_factory() as db:
-        rows = db.scalars(
-            select(SessionRow).where(SessionRow.status == "analyzed").order_by(SessionRow.id)
-        ).all()
+        stmt = select(SessionRow).where(SessionRow.status == "analyzed")
+        if user_id is not None:
+            stmt = stmt.where(SessionRow.user_id == user_id)
+        rows = db.scalars(stmt.order_by(SessionRow.id)).all()
         for sess in rows:
             ended = _parse_iso(sess.ended_at)
             if ended is None:

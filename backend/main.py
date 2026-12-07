@@ -41,6 +41,8 @@ from backend.models_mgr import ModelManager
 from backend.providers.models_config import PROVIDER_ROLE_NAMES, load_models_yaml
 from backend.storage.audio_store import AudioStore
 from backend.storage.db import open_database
+from backend.storage.local_user import ensure_local_user_and_profile
+from backend.storage.models import Session as SessionRow
 from backend.storage.retention import sweep_audio
 from backend.voice.events import AudioEvent, VoiceEvent
 from backend.voice.loop import VoiceLoop
@@ -67,12 +69,24 @@ def _register_analyze_handler(
     async def _analyze_with_retention(ctx: object) -> None:
         await handler(ctx)  # type: ignore[arg-type]
         try:
+            user_id: int | None = None
+            payload = getattr(ctx, "payload", None)
+            if isinstance(payload, dict) and payload.get("session_id") is not None:
+                sid = int(payload["session_id"])
+
+                def _session_user() -> int | None:
+                    with session_factory() as db:
+                        row = db.get(SessionRow, sid)
+                        return int(row.user_id) if row is not None else None
+
+                user_id = await asyncio.to_thread(_session_user)
             await asyncio.to_thread(
                 sweep_audio,
                 session_factory,
                 data_dir,
                 settings.audio_retention_days,
                 clock.now(),
+                user_id=user_id,
             )
         except Exception:
             _LOG.exception("audio retention sweep failed after analyze_session")
@@ -113,10 +127,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine, session_factory = open_database(resolved)
         app.state.db = session_factory
         clock = app.state.clock
-        concept_entries = load_concepts(default_concepts_path())
         with session_factory() as db:
+            user_id, _profile = ensure_local_user_and_profile(db, clock)
+            concept_entries = load_concepts(default_concepts_path())
             sync_concepts(db, concept_entries)
-        app.state.learner = LearnerService(session_factory, clock)
+            db.commit()
+        app.state.user_id = user_id
+        app.state.learner = LearnerService(session_factory, clock, user_id=user_id)
         model_manager = ModelManager()
         app.state.model_manager = model_manager
         job_runner = JobRunner(session_factory, clock=clock)
@@ -161,6 +178,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 resolved.data_dir,
                 resolved.audio_retention_days,
                 clock.now(),
+                user_id=user_id,
             )
         except Exception:
             _LOG.exception("audio retention sweep failed at startup")

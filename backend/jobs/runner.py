@@ -13,7 +13,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.core.clock import Clock, SystemClock
 from backend.core.errors import CoachError
+from backend.storage.local_user import ensure_local_user
 from backend.storage.models import Job
+from backend.storage.models import Session as SessionRow
 
 _LOG = logging.getLogger(__name__)
 
@@ -94,7 +96,17 @@ class JobRunner:
             raise ValueError(msg)
         now = self._iso_now()
         with self._session_factory() as db:
+            job_user_id: int | None = None
+            if job_type == "analyze_session":
+                raw_sid = payload.get("session_id")
+                if raw_sid is not None:
+                    sess = db.get(SessionRow, int(raw_sid))
+                    if sess is not None:
+                        job_user_id = int(sess.user_id)
+            if job_user_id is None:
+                job_user_id = ensure_local_user(db, self._clock)
             row = Job(
+                user_id=job_user_id,
                 type=job_type,
                 payload_json=json.dumps(payload, separators=(",", ":")),
                 status=_STATUS_QUEUED,

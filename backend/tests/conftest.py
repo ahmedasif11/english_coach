@@ -157,3 +157,40 @@ def _isolated_data_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     data = tmp_path / "english_coach_data"
     data.mkdir()
     monkeypatch.setenv("ENGLISH_COACH_DATA_DIR", str(data))
+
+
+@pytest.fixture(autouse=True)
+def _default_user_id_on_inserts() -> None:
+    """Fill user_id on personal rows when tests omit it (explicit user_id still wins)."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import event, text
+    from sqlalchemy.engine import Connection
+
+    from backend.storage.models import Dispute, Job, Observation, Profile, ProfileFact, Review
+    from backend.storage.models import Session as SessionRow
+
+    def _first_user_id(connection: Connection) -> int:
+        row = connection.execute(text('SELECT id FROM "user" ORDER BY id LIMIT 1')).first()
+        if row is not None:
+            return int(row[0])
+        now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        inserted = connection.execute(
+            text('INSERT INTO "user" (created_at) VALUES (:ts) RETURNING id'),
+            {"ts": now},
+        ).first()
+        assert inserted is not None
+        return int(inserted[0])
+
+    def _fill_user_id(_mapper: object, connection: Connection, target: object) -> None:
+        if getattr(target, "user_id", None) is not None:
+            return
+        target.user_id = _first_user_id(connection)  # type: ignore[attr-defined]
+
+    for model in (SessionRow, ProfileFact, Observation, Job, Review, Dispute, Profile):
+        event.listen(model, "before_insert", _fill_user_id, propagate=True)
+
+    yield
+
+    for model in (SessionRow, ProfileFact, Observation, Job, Review, Dispute, Profile):
+        event.remove(model, "before_insert", _fill_user_id)
