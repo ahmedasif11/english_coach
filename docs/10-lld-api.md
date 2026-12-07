@@ -179,6 +179,7 @@ roles:
   vad: {provider: silero, placement: server}   # or client
 ```
 **Provider registry:** `register(name, factory, capabilities)`; `factory(role_cfg, secrets) -> Provider`. `ProviderCapabilities` = streaming, structured_output, seed, prewarm, word_timestamps, word_confidence, verbatim, audio_in, audio_out, voices. `LLMOptions` = temperature, max_tokens, seed?, stop?, `extra: dict` (vendor-only keys such as `num_ctx`). `Usage` = input_tokens, output_tokens, cached_tokens, audio_seconds, characters.
+**As built (T-044, 2026-12-07):** the first remote LLM is OpenAI Chat Completions on the existing httpx client (`openai`). `ENGLISH_COACH_LLM_PROVIDER` still wins when set; otherwise the role's `provider` is used. A YAML `openai` role takes model and endpoint from the role and the key from `credentials_env` or `OPENAI_API_KEY`. No vendor SDK. The `cloud` dependency group is empty. Tests use recorded responses only.
 
 **API v1:** same resources as §5 under `/api/v1`, plus `GET /meta`, `POST /auth/*` (D-17), `DELETE /me`, `POST /sessions/{id}/turns` (multipart audio upload: wav/ogg-opus/m4a-aac, ≤ 30 s, decoded to 16 kHz WAV), `GET /audio/{turn_id}` → short-lived signed URL in `hosted`. Requests that create or end sessions accept `Idempotency-Key`. Responses carry absolute `ws_url`.
 
