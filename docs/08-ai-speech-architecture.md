@@ -129,6 +129,8 @@ Prompts live in `content/prompts/*.md|yaml` with `version`; each observation/rev
 | `word_confidence` (ASR) | confidence gate (stage 3, grammar span check) blind | findings capped at `suspected` |
 | `verbatim` (ASR-B) | dual-pass divergence (§3, ADR-003) unavailable | stage 2 `skipped`; ASR-A text only, findings capped at `suspected` |
 
+**As built (T-045, 2026-12-07):** `scripts/run_evals --role --provider` replays a locked gate only for `analysis_llm`+`ollama` and `asr_a`+`parakeet`. Any other pair exits 1 with `no locked eval` and does not call a model. The default command is still both locked gates. A missing ASR-B `verbatim` skips stage 2 (`no_verbatim`, no acquire). A missing `word_confidence` still transcribes and stage 6 marks findings `suspected`. Shipped wav2vec2 declares both, so that list is empty.
+
 - **Evidence quality:** cloud ASR is likely to repair learner errors like Whisper does (ADR-003) `[E]`. A provider may serve `analysis_llm`/`asr_b` only after `scripts/run_evals` passes the locked gates on it (NFR-007).
 - **Audio formats:** TTS providers declare sample rate and codec; the WS `hello` frame (doc 10 §10) negotiates what the client receives.
 - **Provenance:** `session.model_info_json`, `observation.model_name` and `review.model_name` store `provider:model` so evidence stays auditable after a swap.
