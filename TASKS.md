@@ -2007,7 +2007,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-044 | First remote LLM provider behind optional dep group `cloud` (vendor chosen at brief time); conformance tests on recorded responses; no live paid calls in CI | NFR-016, NFR-002 | agent (`composer-2.5`) | T-042, T-043 | **done** 2026-12-07 — `278c3ee`; OpenAI chat from role config; **542** passed + 1 skipped `[M]`; ruff clean |
 | T-045 | Evals per provider (`run_evals --role --provider`) + analysis capability fallbacks (doc 08 §10) recorded in checkpoints | NFR-007, NFR-016 | agent (`composer-2.5`) | T-044 | **done** 2026-12-07 — `613f4e1`; locked pairs only; **547** passed + 1 skipped `[M]`; ruff clean |
 | T-046 | Per-user data: migration 003 (`user`, `user_id` everywhere), scoped Learner/recurrence/retention/export/delete queries, local auto-user; two-user isolation tests | NFR-017, ADR-018, FR-083 | agent (`composer-2.5`) | T-043 | **done** 2026-12-07 — `61485e8`; migration 003; **551** passed + 1 skipped `[M]`; ruff clean |
-| T-047 | Auth for `hosted`: sign-in, access/refresh tokens, WS ticket, per-resource checks, configurable Host/Origin/CORS, rate limits | NFR-003, NFR-018, FR-083 | agent (`composer-2.5`) | T-046, D-17 ✓ | todo |
+| T-047 | Auth for `hosted`: sign-in, access/refresh tokens, WS ticket, per-resource checks, configurable Host/Origin/CORS, rate limits | NFR-003, NFR-018, FR-083 | agent (`composer-2.5`) | T-046, D-17 ✓ | **doing** 2026-12-07 — brief written |
 | T-048 | API v1 + WS v1: `/api/v1`, `/meta`, OpenAPI + WS schema snapshot test, `hello`/resume, codec negotiation, idempotency keys, absolute URLs; generated TS/Dart clients | NFR-014, ADR-017 | agent (`composer-2.5`) | T-046 | todo |
 | T-049 | Turn audio upload over HTTP + decode at ingest; blob-store interface (files / object storage) | NFR-014, ADR-017, D-16 | agent (`composer-2.5`) | T-048 | todo |
 | T-050 | Runtime split: worker entrypoint, per-user live slot, scheduled retention, migration CLI step | ADR-019, NFR-015 | agent (`composer-2.5`) | T-046 | todo |
@@ -2241,6 +2241,41 @@ Rules:
   Tests. backend/tests/unit/test_user_scope.py creates two users. User A's recurrence promotion does not see user B's analyzed sessions. Export of A does not contain B's session or fact. Deleting A's session leaves B's session. Retention sweep for A does not remove B's audio. Fix existing Profile(id=1) fixtures so they use the auto-user; do not keep the single-row check.
 Verify:      `uv run pytest -q` and `uv run ruff check .` green. A test upgrades a database that already has migration 002 and still reads the old profile after 003, now owned by the migration user.
 Depends on:  T-043        Risks: a recurrence or export query that still scans every session; VACUUM on a shared Postgres; keeping CHECK (id = 1)
+```
+
+### Brief — T-047 Hosted sign-in
+```
+T-047 Hosted sign-in
+What:        In `hosted`, a verified Google identity gets this app's access token, a rotating refresh token, and a 60-second WebSocket ticket. Each request runs as that user. `local-offline` keeps the per-launch token and the auto-user.
+Requirements: NFR-003, NFR-018, FR-083     Decisions/ADRs: D-17, ADR-018
+Docs to read: DECISIONS D-17; doc 11 §6 rows for accounts and web origin; doc 09 §7 refresh_token sentence; backend/api/security.py
+Workflow:    coach-implement, Agent mode; implementer `composer-2.5` (D-10). A non-Composer session does not write this code. coach-verify, then coach-docs-handoff.
+Files/components touched:
+  backend/storage/migrations/versions/004_refresh_token.py (new)
+  backend/storage/models.py — RefreshToken
+  backend/auth/ (new: tokens, google verifier seam, routes)
+  backend/api/security.py — hosted host allow-list, CORS allow-list, bearer vs launch token
+  backend/api/rest.py — personal routes use the request user in hosted
+  backend/api/ws.py — hosted accepts a WS ticket; one-socket rule stays
+  backend/core/config.py — auth secret, Google client id, CORS origins, allowed hosts
+  backend/tests/unit/test_auth.py (new)
+  Do not edit backend/app/, frontend/, or Untitled.
+Out of scope:
+  /api/v1 and generated clients (T-048)
+  the web sign-in screen (T-052) and the Flutter client (T-054)
+  fetching Google's certificates, the google-auth package, PyJWT, or any live call to Google or a paid API
+  usage metering and spend alerts (NFR-018 beyond the rate limit below)
+  TLS termination (T-053)
+Rules:
+  local-offline is unchanged. Launch token header, loopback Host/Origin, auto-user, DELETE /data. POST /api/auth/google and DELETE /api/me return 404. No CORS headers are added. Auth env vars are not required to boot.
+  hosted sign-in. POST /api/auth/google body {id_token}. A verifier on app.state checks it. The shipped verifier checks iss (accounts.google.com or https://accounts.google.com), aud equals ENGLISH_COACH_GOOGLE_CLIENT_ID, and exp is in the future, then checks an HMAC-SHA256 signature with a test/injected key (stdlib only). Tests sign tokens with that key. A bad audience, expired token, or bad signature is 401. No network. On success, find or create user by auth_subject = the token sub. Email may be stored in display_email. Never log the token or the email.
+  Our tokens. HMAC-SHA256, secret ENGLISH_COACH_AUTH_SECRET, required only when profile is hosted. No new package. Access token lifetime 15 minutes [E]. Refresh token lifetime 30 days [E], stored as a hash only. POST /api/auth/refresh rotates: the old row is revoked and a new pair is issued. A revoked or unknown refresh token is 401 and does not issue a new token. POST /api/auth/logout revokes that refresh token.
+  WS ticket. POST /api/auth/ws-ticket, bearer required, returns a ticket that expires in 60 seconds (doc 11 §6). The hosted WebSocket accepts it in the existing coach.token subprotocol. A launch token is not a ticket. local-offline WebSocket still uses the launch token. Do not lift the one-live-socket limit.
+  Request user. In hosted, personal routes take user id from the access token, not from the auto-user. Missing or bad bearer is 401. User A's token gets 404 on user B's session delete. GET /api/health stays open. DELETE /api/me (hosted, bearer) deletes that user's personal rows, sets user.deleted_at, revokes refresh tokens, and does not VACUUM. local-offline DELETE /data is unchanged.
+  Host and CORS. local-offline host and origin checks stay as they are. hosted allows the bind host plus ENGLISH_COACH_ALLOWED_HOSTS (comma-separated). CORS allow-list is ENGLISH_COACH_CORS_ORIGINS. No wildcard. A browser Origin not on the list is 403. A missing Origin (a native client) is allowed. Bearer tokens, no cookies.
+  Rate limit, hosted only, in memory, numbers [E] because NFR-018 names the control and gives no figures: 10 sign-in calls per minute per client IP, 60 other calls per minute per user. Exceeding returns 429. Tests inject a limit of 2. local-offline is not limited.
+Verify:      `uv run pytest -q` and `uv run ruff check .` green. Tests cover: bad Google signature 401; refresh rotation and reuse 401; WS ticket older than 60s rejected; user A cannot delete user B's session; local-offline still accepts the launch token and rejects a non-loopback host; no test opens a socket to Google.
+Depends on:  T-046, D-17        Risks: applying the bearer check to local-offline; logging the ID token; a CORS wildcard
 ```
 
 ### Brief — T-056 local-offline on PostgreSQL
