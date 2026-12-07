@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-06 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+)
+> **Updated:** 2026-12-07 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+)
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -1998,7 +1998,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | ID | Task | Req/Decision | Owner | Depends | Status |
 |---|---|---|---|---|---|
 | T-037 | Platform design pass: DECISIONS D-14…17 + ADR-016…019; doc 04 NFR scope + NFR-014…018, FR-083; docs 07–12 PL sections; ROADMAP PL; rules/skills profile-scoped; PL task list | D-14 | agent (docs) | — | **done** 2026-12-06 |
-| T-038 | Settings v2: deployment `profile` field + env overrides (`ENGLISH_COACH_*`), loopback check only in `local-offline`, configurable `models.yaml` path, secrets by env reference | NFR-015, D-14 | agent (`composer-2.5`) | T-037 | todo |
+| T-038 | Settings v2: deployment `profile` field + env overrides (`ENGLISH_COACH_*`), loopback check only in `local-offline`, configurable `models.yaml` path, secrets by env reference | NFR-015, D-14 | agent (`composer-2.5`) | T-037 | **done** 2026-12-07 — `4d471ab`; ruff clean, **504** passed + 1 skipped |
 | T-039 | `models.yaml` v2 role schema + typed loader (Pydantic); remove raw YAML reads in `conversation/engine.py`, `analysis/grammar.py`, `models_config.py`; same values, no behaviour change | NFR-016, ADR-016 | agent (`composer-2.5`) | T-038 | todo |
 | T-040 | Provider registry: providers built from injected role config; entry key (provider, model, endpoint) — `analysis_llm` honours its own model; capability declarations for current local providers | NFR-016, ADR-016 | agent (`composer-2.5`) | T-039 | todo |
 | T-041 | Neutral LLM contract: `LLMOptions` + `extra`, `Usage`, optional `prewarm`, structured-output abstraction; Ollama adapter; engine/grammar/review read capabilities, not Ollama fields | NFR-016, ADR-016, ADR-004 | agent (`composer-2.5`) | T-040 | todo |
@@ -2017,6 +2017,13 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | todo |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054 | todo |
+
+### Later — not in the current sequence
+> Do not start these before the one-week Play Store submission. Not part of the T-038…T-055 order.
+
+| ID | Task | Req/Decision | Owner | Depends | Status |
+|---|---|---|---|---|---|
+| T-057 | Evaluate LangChain or LiteLLM so any LLM (Ollama, OpenAI, Anthropic/Claude, others) swaps by config without a custom client per vendor. **Now:** `LLMProvider` in `backend/providers/base.py`, Ollama in `llm_ollama.py`, OpenAI-compatible in `llm_openai.py`, selected by `ENGLISH_COACH_LLM_PROVIDER`. **Why:** less custom code per vendor, many vendors already supported. **Tradeoff:** a new dependency, and its HTTP stack may bypass or fight the offline guard in `backend/core/offline.py`. | NFR-016, ADR-016 | agent | after Play Store submission (T-055) | **todo** — deferred; do not start until after the one-week Play Store submission |
 
 ### Brief — T-038 Settings v2 (profile + env)
 ```
