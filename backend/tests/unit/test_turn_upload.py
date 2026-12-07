@@ -6,17 +6,30 @@ import wave
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
+from backend.auth.google import GoogleIdTokenVerifier
+from backend.auth.tokens import TokenService
 from backend.core.clock import FixedClock
 from backend.main import create_app
 from backend.storage.db import create_engine_for_settings, run_migrations
 from backend.storage.models import Session as SessionRow
 from backend.storage.models import Turn, User
+from backend.storage.s3blob import S3BlobStore
 from backend.tests.unit.test_api_rest import _API_BASE, _auth_headers, _test_settings
-from backend.tests.unit.test_auth import _ORIGIN, _bearer, _google_id, _hosted_client
+from backend.tests.unit.test_auth import (
+    _AUTH_SECRET,
+    _CLIENT_ID,
+    _ORIGIN,
+    _TEST_HMAC,
+    _bearer,
+    _google_id,
+    _hosted_client,
+    _hosted_settings,
+)
 
 _MAX_UPLOAD = 8 * 1024 * 1024
 
@@ -166,6 +179,83 @@ def test_upload_validation_and_auth(upload_client) -> None:
 
     foreign_upload = _upload(client, token, foreign_id, _wav_bytes())
     assert foreign_upload.status_code == 404
+
+
+def test_hosted_s3_upload_and_presigned_get(tmp_path: Path) -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    storage: dict[str, bytes] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "PUT":
+            key = request.url.path.removeprefix("/coach-audio/")
+            storage[key] = request.content
+            return httpx.Response(200)
+        return httpx.Response(404)
+
+    client_http = httpx.Client(
+        transport=httpx.MockTransport(handler),
+        follow_redirects=False,
+    )
+    settings = _hosted_settings(data_dir=tmp_path).model_copy(
+        update={
+            "blob_endpoint": "https://blob.test.local",
+            "blob_bucket": "coach-audio",
+            "blob_region": "us-east-1",
+            "blob_access_key_id": "AKIDTEST",
+            "blob_secret_access_key": "secret-for-signing",
+        }
+    )
+    run_migrations(settings)
+    app = create_app(settings)
+    app.state.clock = clock
+    app.state.token_service = TokenService(_AUTH_SECRET, clock)
+    app.state.google_id_token_verifier = GoogleIdTokenVerifier(
+        client_id=_CLIENT_ID,
+        hmac_key=_TEST_HMAC,
+        clock=clock,
+    )
+    with TestClient(app, base_url=_API_BASE) as client:
+        client.app.state.blobs = S3BlobStore(
+            settings.blob_endpoint or "",
+            settings.blob_bucket or "",
+            settings.blob_region,
+            settings.blob_access_key_id or "",
+            settings.blob_secret_access_key or "",
+            client=client_http,
+        )
+        sign_in = client.post(
+            "/api/auth/google",
+            json={"id_token": _google_id(clock)},
+            headers={"Origin": _ORIGIN},
+        )
+        assert sign_in.status_code == 200
+        access = sign_in.json()["access_token"]
+        created = client.post(
+            "/api/v1/sessions",
+            headers=_bearer(access),
+            json={"mode": "conversation"},
+        )
+        assert created.status_code == 201
+        session_id = int(created.json()["id"])
+        uploaded = client.post(
+            f"/api/v1/sessions/{session_id}/turns",
+            headers=_bearer(access),
+            files={"file": ("clip.wav", _wav_bytes(), "audio/wav")},
+        )
+        assert uploaded.status_code == 201
+        body = uploaded.json()
+        user_id = int(body["audio_path"].split("/")[1])
+        assert body["audio_path"] == f"audio/{user_id}/{session_id}/0.wav"
+        assert f"audio/{user_id}/{session_id}/0.wav" in storage
+        turn_id = int(body["id"])
+        signed = client.get(f"/api/v1/audio/{turn_id}", headers=_bearer(access))
+        assert signed.status_code == 200
+        signed_body = signed.json()
+        assert signed_body["expires_in"] == 120
+        url = signed_body["url"]
+        assert f"audio/{user_id}/{session_id}/0.wav" in url
+        assert "secret-for-signing" not in url
+        assert "X-Amz-Expires=120" in url
 
 
 def test_hosted_signed_audio_url(tmp_path: Path) -> None:

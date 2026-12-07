@@ -24,7 +24,7 @@ from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_dura
 from backend.auth.context import learner_for_request, request_user_id
 from backend.auth.refresh_store import revoke_all_for_user
 from backend.core.clock import Clock
-from backend.core.errors import NotFound, PayloadTooLarge
+from backend.core.errors import CoachError, NotFound, PayloadTooLarge
 from backend.jobs.runner import JobRunner, JobView, _parse_payload
 from backend.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
 from backend.learner.service import LearnerService
@@ -360,6 +360,26 @@ def _audio_upload_key(session_id: int, turn_idx: int) -> str:
     return f"audio/{session_id}/{turn_idx}.wav"
 
 
+def _hosted_audio_upload_key(user_id: int, session_id: int, turn_idx: int) -> str:
+    return f"audio/{user_id}/{session_id}/{turn_idx}.wav"
+
+
+def _blob_store_presigns(blobs: BlobStore) -> bool:
+    signed = getattr(blobs, "signed_url", None)
+    return callable(signed)
+
+
+def _audio_upload_key_for_store(
+    blobs: BlobStore,
+    user_id: int,
+    session_id: int,
+    turn_idx: int,
+) -> str:
+    if _blob_store_presigns(blobs):
+        return _hosted_audio_upload_key(user_id, session_id, turn_idx)
+    return _audio_upload_key(session_id, turn_idx)
+
+
 def _next_turn_idx(db: Session, session_id: int) -> int:
     current = db.scalar(select(func.max(Turn.idx)).where(Turn.session_id == session_id))
     return 0 if current is None else int(current) + 1
@@ -413,7 +433,7 @@ def _persist_uploaded_turn_sync(
         if session_row.status != "active":
             raise Conflict("session is not active")
         idx = _next_turn_idx(db, session_id)
-        audio_key = _audio_upload_key(session_id, idx)
+        audio_key = _audio_upload_key_for_store(blobs, user_id, session_id, idx)
         blobs.put(audio_key, wav_bytes)
         turn = Turn(
             session_id=session_id,
@@ -469,10 +489,45 @@ def _turn_owner_user_id(session_factory: sessionmaker[Session], turn_id: int) ->
         return int(session_row.user_id)
 
 
+def _presigned_turn_audio_sync(
+    session_factory: sessionmaker[Session],
+    blobs: BlobStore,
+    turn_id: int,
+    user_id: int,
+) -> str:
+    with session_factory() as db:
+        turn = db.get(Turn, turn_id)
+        if turn is None or turn.speaker != "learner" or not turn.audio_path:
+            raise NotFound(f"audio not found: {turn_id}")
+        session_row = db.get(SessionRow, int(turn.session_id))
+        if session_row is None or int(session_row.user_id) != user_id:
+            raise NotFound(f"audio not found: {turn_id}")
+    signed = getattr(blobs, "signed_url", None)
+    if not callable(signed):
+        msg = "blob store cannot presign"
+        raise CoachError(msg)
+    return str(signed(turn.audio_path, expires_in=_AUDIO_SIGNED_URL_TTL_S))
+
+
 @router.get("/audio/{turn_id}", response_model=None)
 async def get_turn_audio(request: Request, turn_id: int) -> FileResponse | JSONResponse:
     settings = request.app.state.settings
     user_id = request_user_id(request)
+    blobs: BlobStore = request.app.state.blobs
+    if _blob_store_presigns(blobs):
+        url = await asyncio.to_thread(
+            _presigned_turn_audio_sync,
+            request.app.state.db,
+            blobs,
+            turn_id,
+            user_id,
+        )
+        body = schemas.AudioSignedUrlResponse(
+            url=url,
+            expires_in=_AUDIO_SIGNED_URL_TTL_S,
+        )
+        _LOG.info("GET %s status=200 presigned", request.url.path)
+        return JSONResponse(body.model_dump())
     path = await asyncio.to_thread(
         _get_turn_audio_sync,
         request.app.state.db,

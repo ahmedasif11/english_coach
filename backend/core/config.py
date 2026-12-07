@@ -4,6 +4,7 @@ import ipaddress
 import os
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 import yaml
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
@@ -21,6 +22,12 @@ _ALLOWED_HOSTS_ENV = "ENGLISH_COACH_ALLOWED_HOSTS"
 _CORS_ORIGINS_ENV = "ENGLISH_COACH_CORS_ORIGINS"
 _EMBED_WORKER_ENV = "ENGLISH_COACH_EMBED_WORKER"
 _RETENTION_INTERVAL_ENV = "ENGLISH_COACH_RETENTION_INTERVAL_S"
+_BLOB_ENDPOINT_ENV = "ENGLISH_COACH_BLOB_ENDPOINT"
+_BLOB_BUCKET_ENV = "ENGLISH_COACH_BLOB_BUCKET"
+_BLOB_REGION_ENV = "ENGLISH_COACH_BLOB_REGION"
+_BLOB_ACCESS_KEY_ID_ENV = "ENGLISH_COACH_BLOB_ACCESS_KEY_ID"
+_BLOB_SECRET_ACCESS_KEY_ENV = "ENGLISH_COACH_BLOB_SECRET_ACCESS_KEY"
+_DEFAULT_BLOB_REGION = "us-east-1"
 DeploymentProfile = Literal["local-offline", "hosted"]
 _DEFAULT_DATABASE_URL = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -55,6 +62,56 @@ def _embed_worker_from_environ(environ: dict[str, str]) -> bool:
     if raw is None:
         return True
     return raw.strip().lower() not in ("0", "false", "no")
+
+
+def _optional_env_str(environ: dict[str, str], name: str) -> str | None:
+    raw = environ.get(name)
+    if raw is None:
+        return None
+    value = raw.strip()
+    return value or None
+
+
+def _blob_settings_from_environ(environ: dict[str, str]) -> dict[str, Any]:
+    endpoint = _optional_env_str(environ, _BLOB_ENDPOINT_ENV)
+    bucket = _optional_env_str(environ, _BLOB_BUCKET_ENV)
+    region = _optional_env_str(environ, _BLOB_REGION_ENV) or _DEFAULT_BLOB_REGION
+    access_key_id = _optional_env_str(environ, _BLOB_ACCESS_KEY_ID_ENV)
+    secret_access_key = _optional_env_str(environ, _BLOB_SECRET_ACCESS_KEY_ENV)
+    return {
+        "blob_endpoint": endpoint,
+        "blob_bucket": bucket,
+        "blob_region": region,
+        "blob_access_key_id": access_key_id,
+        "blob_secret_access_key": secret_access_key,
+    }
+
+
+def _validate_blob_configuration(settings: Settings) -> None:
+    endpoint = settings.blob_endpoint
+    if not endpoint:
+        return
+    host = urlparse(endpoint).hostname
+    if settings.profile == "local-offline":
+        if host and not _is_loopback_host(host):
+            msg = (
+                "profile local-offline does not allow non-loopback blob endpoint; "
+                f"got host {host!r}"
+            )
+            raise ConfigError(msg)
+        return
+    missing: list[str] = []
+    if not settings.blob_bucket:
+        missing.append(_BLOB_BUCKET_ENV)
+    if not settings.blob_access_key_id:
+        missing.append(_BLOB_ACCESS_KEY_ID_ENV)
+    if not settings.blob_secret_access_key:
+        missing.append(_BLOB_SECRET_ACCESS_KEY_ENV)
+    if missing:
+        raise ConfigError(
+            f"hosted blob storage requires {', '.join(missing)} when "
+            f"{_BLOB_ENDPOINT_ENV} is set"
+        )
 
 
 def _retention_interval_from_environ(environ: dict[str, str]) -> int:
@@ -174,6 +231,14 @@ class Settings(BaseModel):
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
     embed_worker: bool = True
     retention_interval_s: int = Field(default=86400, ge=1)
+    blob_endpoint: str | None = None
+    blob_bucket: str | None = None
+    blob_region: str = _DEFAULT_BLOB_REGION
+    blob_access_key_id: str | None = None
+    blob_secret_access_key: str | None = None
+
+    def hosted_blob_storage_enabled(self) -> bool:
+        return self.profile == "hosted" and bool(self.blob_endpoint)
 
     @field_validator("database_url")
     @classmethod
@@ -281,7 +346,11 @@ def load_settings(
     except ValueError as exc:
         raise ConfigError(str(exc)) from exc
 
+    data.update(_blob_settings_from_environ(environ))
+
     try:
-        return Settings.model_validate(data)
+        settings = Settings.model_validate(data)
     except ValidationError as exc:
         raise ConfigError(f"invalid configuration: {exc}") from exc
+    _validate_blob_configuration(settings)
+    return settings

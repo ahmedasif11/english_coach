@@ -88,6 +88,7 @@ async def _run_worker(settings: Settings) -> int:
             profile=settings.profile,
             endpoints=endpoints,
             environ=os.environ,
+            blob_endpoint=settings.blob_endpoint,
         )
         install_offline_guard(extra_hosts=extra_hosts)
 

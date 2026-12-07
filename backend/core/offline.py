@@ -85,9 +85,14 @@ def resolve_egress_extra_hosts(
     profile: DeploymentProfile,
     endpoints: Iterable[str | None],
     environ: dict[str, str] | None = None,
+    blob_endpoint: str | None = None,
 ) -> tuple[str, ...]:
     """Extra allow-list hostnames for the socket guard (non-loopback only)."""
     remote = set(_non_loopback_endpoint_hosts(endpoints))
+    if blob_endpoint:
+        blob_host = _hostname_from_endpoint(blob_endpoint)
+        if blob_host and not _hostname_is_loopback(blob_host):
+            remote.add(blob_host)
     if profile == "local-offline":
         if llm_provider_name(environ) == "openai":
             parsed = urlparse(openai_base_url(environ))

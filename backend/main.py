@@ -49,6 +49,7 @@ from backend.storage.blobs import FileBlobStore
 from backend.storage.db import open_database
 from backend.storage.local_user import ensure_local_user_and_profile
 from backend.storage.retention import sweep_audio
+from backend.storage.s3blob import S3BlobStore
 from backend.voice.events import AudioEvent, VoiceEvent
 from backend.voice.loop import VoiceLoop
 
@@ -158,7 +159,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             except Exception:
                 _LOG.exception("audio retention sweep failed at startup")
         app.state.audio_store = AudioStore(resolved.data_dir)
-        app.state.blobs = FileBlobStore(resolved.data_dir)
+        if resolved.hosted_blob_storage_enabled():
+            app.state.blobs = S3BlobStore(
+                resolved.blob_endpoint or "",
+                resolved.blob_bucket or "",
+                resolved.blob_region,
+                resolved.blob_access_key_id or "",
+                resolved.blob_secret_access_key or "",
+            )
+        else:
+            app.state.blobs = FileBlobStore(resolved.data_dir)
 
         def _voice_loop_factory(
             session_id: int,
@@ -197,6 +207,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 profile=resolved.profile,
                 endpoints=endpoints,
                 environ=os.environ,
+                blob_endpoint=resolved.blob_endpoint,
             )
             install_offline_guard(extra_hosts=extra_hosts)
         try:
