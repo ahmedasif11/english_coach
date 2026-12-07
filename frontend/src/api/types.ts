@@ -47,7 +47,7 @@ export type ProfileUpdate = {
 };
 
 export type SessionCreateResponse = {
-  id: string;
+  id: number;
   ws_url: string;
 };
 
@@ -177,4 +177,21 @@ export type DeleteAllDataBody = {
 export type ExportDownload = {
   blob: Blob;
   filename: string;
+};
+
+export type TokenResponse = {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  token_type: string;
+};
+
+export type WsTicketResponse = {
+  ticket: string;
+  expires_in: number;
+};
+
+export type AudioSignedUrlResponse = {
+  url: string;
+  expires_in: number;
 };

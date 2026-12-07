@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ApiError,
+  apiGet,
   createFact,
   createSession,
   deleteAllData,
@@ -18,10 +19,26 @@ import {
   listFacts,
   listSessions,
   patchFact,
+  loginWithGoogleIdToken,
   putProfile,
   wsProtocols,
 } from "@/api/client";
-import { CoachTokenError, readToken, resetTokenCacheForTests } from "@/api/token";
+import {
+  PATH_API_V1_DATA,
+  PATH_API_V1_EXPORT,
+  PATH_API_V1_HEALTH,
+  PATH_API_V1_META,
+  PATH_API_V1_PROFILE,
+  PATH_API_V1_PROFILE_FACTS,
+  PATH_API_V1_SESSIONS,
+} from "../../../clients/ts/api_v1";
+import {
+  CoachTokenError,
+  getAccessToken,
+  readToken,
+  resetAuthStateForTests,
+  resetTokenCacheForTests,
+} from "@/api/token";
 
 function setCoachTokenMeta(content: string) {
   document.head.innerHTML = `<meta name="coach-token" content="${content}" />`;
@@ -31,6 +48,8 @@ describe("readToken", () => {
   afterEach(() => {
     document.head.innerHTML = "";
     resetTokenCacheForTests();
+    resetAuthStateForTests();
+    vi.unstubAllEnvs();
   });
 
   it("returns token when meta is set", () => {
@@ -92,6 +111,9 @@ describe("api client", () => {
     vi.restoreAllMocks();
     document.head.innerHTML = "";
     resetTokenCacheForTests();
+    resetAuthStateForTests();
+    sessionStorage.clear();
+    vi.unstubAllEnvs();
   });
 
   it("getHealth does not send X-Coach-Token", async () => {
@@ -195,7 +217,7 @@ describe("api client", () => {
 
     await putProfile({ l1: "Urdu", goals: ["speak clearly"] });
 
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile");
+    expect(fetchMock.mock.calls[0][0]).toBe(PATH_API_V1_PROFILE);
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("PUT");
     const headers = init.headers as Headers;
@@ -218,10 +240,15 @@ describe("api client", () => {
 
     const session = await createSession();
 
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/sessions");
+    expect(fetchMock.mock.calls[0][0]).toBe(PATH_API_V1_SESSIONS);
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("POST");
     expect(init.body).toBe(JSON.stringify({ mode: "conversation" }));
+    const headers = init.headers as Headers;
+    const idem = headers.get("Idempotency-Key");
+    expect(idem).not.toBeNull();
+    expect(idem!.length).toBeGreaterThanOrEqual(16);
+    expect(idem!.length).toBeLessThanOrEqual(64);
     expect(session).toEqual({ id: "sess-1", ws_url: "/ws/session/sess-1" });
   });
 
@@ -236,7 +263,7 @@ describe("api client", () => {
 
     await listSessions(50, 0);
 
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/sessions?limit=50&offset=0");
+    expect(fetchMock.mock.calls[0][0]).toBe(`${PATH_API_V1_SESSIONS}?limit=50&offset=0`);
     const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
     expect(headers.get("X-Coach-Token")).toBe("abc");
   });
@@ -257,7 +284,7 @@ describe("api client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const review = await getReview(3);
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/sessions/3/review");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/sessions/3/review");
     expect(review.session_id).toBe(3);
   });
 
@@ -298,7 +325,7 @@ describe("api client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const job = await getJob(9);
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/jobs/9");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/jobs/9");
     expect(job.id).toBe(9);
   });
 
@@ -313,7 +340,7 @@ describe("api client", () => {
 
     await disputeObservation(5, { reason: "not_an_error", note: "fine" });
 
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/observations/5/dispute");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/observations/5/dispute");
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("POST");
     expect(init.body).toBe(JSON.stringify({ reason: "not_an_error", note: "fine" }));
@@ -325,12 +352,13 @@ describe("api client", () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
+      headers: new Headers({ "content-type": "audio/wav" }),
       blob: async () => blob,
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await fetchTurnAudio(12);
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/audio/12");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/audio/12");
     const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
     expect(headers.get("X-Coach-Token")).toBe("abc");
     expect(result).toBe(blob);
@@ -346,7 +374,7 @@ describe("api client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await listFacts();
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile/facts");
+    expect(fetchMock.mock.calls[0][0]).toBe(PATH_API_V1_PROFILE_FACTS);
     const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
     expect(headers.get("X-Coach-Token")).toBe("abc");
   });
@@ -371,7 +399,7 @@ describe("api client", () => {
 
     await createFact({ key: "city", value: "Lahore", pinned: true });
 
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile/facts");
+    expect(fetchMock.mock.calls[0][0]).toBe(PATH_API_V1_PROFILE_FACTS);
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("POST");
     expect(init.body).toBe(JSON.stringify({ key: "city", value: "Lahore", pinned: true }));
@@ -397,7 +425,7 @@ describe("api client", () => {
 
     await patchFact(2, { value: "Karachi", pinned: false });
 
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile/facts/2");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/profile/facts/2");
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("PATCH");
     expect(init.body).toBe(JSON.stringify({ value: "Karachi", pinned: false }));
@@ -413,7 +441,7 @@ describe("api client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await deleteFact(3);
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/profile/facts/3");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/profile/facts/3");
     expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe("DELETE");
     expect(result).toBeNull();
   });
@@ -428,7 +456,7 @@ describe("api client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await deleteSession(9);
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/sessions/9");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/sessions/9");
     expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe("DELETE");
   });
 
@@ -442,7 +470,7 @@ describe("api client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await deleteAllData({ confirm: "DELETE" });
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/data");
+    expect(fetchMock.mock.calls[0][0]).toBe(PATH_API_V1_DATA);
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("DELETE");
     expect(init.body).toBe(JSON.stringify({ confirm: "DELETE" }));
@@ -463,10 +491,93 @@ describe("api client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await downloadExport();
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/export");
+    expect(fetchMock.mock.calls[0][0]).toBe(PATH_API_V1_EXPORT);
     const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Headers;
     expect(headers.get("X-Coach-Token")).toBe("abc");
     expect(result.blob).toBe(blob);
     expect(result.filename).toBe("english_coach_export_20250101.zip");
+  });
+
+  it("getMeta does not send X-Coach-Token", async () => {
+    setCoachTokenMeta("t");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          protocol: 1,
+          min_client_version: "1.0.0",
+          voices: ["af_sarah"],
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiGet(PATH_API_V1_META);
+
+    expect(fetchMock.mock.calls[0][0]).toBe(PATH_API_V1_META);
+    const headers = fetchMock.mock.calls[0][1].headers as Headers;
+    expect(headers.get("X-Coach-Token")).toBeNull();
+  });
+
+  it("login stores refresh token only in sessionStorage", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE", "https://api.example.com");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          access_token: "access-1",
+          refresh_token: "refresh-1",
+          expires_in: 900,
+          token_type: "bearer",
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loginWithGoogleIdToken("id-token-value");
+
+    expect(sessionStorage.getItem("coach.refresh")).toBe("refresh-1");
+    expect(getAccessToken()).toBe("access-1");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.com/api/v1/auth/google");
+  });
+
+  it("fetchTurnAudio follows JSON signed url without auth headers", async () => {
+    setCoachTokenMeta("abc");
+    const wav = new Blob(["wav-bytes"], { type: "audio/wav" });
+  const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({ url: "https://cdn.example/audio.wav", expires_in: 60 }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        blob: async () => wav,
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchTurnAudio(4);
+    expect(result).toBe(wav);
+    const secondHeaders = (fetchMock.mock.calls[1][1] as RequestInit | undefined)?.headers;
+    if (secondHeaders instanceof Headers) {
+      expect(secondHeaders.get("Authorization")).toBeNull();
+      expect(secondHeaders.get("X-Coach-Token")).toBeNull();
+    }
+  });
+});
+
+describe("readToken hosted build", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetTokenCacheForTests();
+  });
+
+  it("throws when hosted build is active", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE", "https://api.example.com");
+    setCoachTokenMeta("secret");
+    expect(() => readToken()).toThrow(CoachTokenError);
   });
 });

@@ -2012,7 +2012,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-049 | Turn audio upload over HTTP + decode at ingest; blob-store interface (files / object storage) | NFR-014, ADR-017, D-16 | agent (`composer-2.5`) | T-048 | **done** (`f86154b`, **581** passed + **1** skipped `[M]`) |
 | T-050 | Runtime split: worker entrypoint, per-user live slot, scheduled retention, migration CLI step | ADR-019, NFR-015 | agent (`composer-2.5`) | T-046 | **done** 2026-12-07 — `a26ef8c`, `dc0440b`; **589** passed + 1 skipped `[M]`; ruff clean |
 | T-051 | Hosted S3-compatible audio store (Postgres + `tsvector` already shipped in T-056) | D-16, NFR-015 | agent (`composer-2.5`) | T-050, D-16 ✓ | **done** — **598** passed + **1** skipped `[M]`; ruff clean |
-| T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | todo |
+| T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | done (599 pytest) |
 | T-053 | Containers, compose, TLS proxy, secrets, backups, CI image build, deploy runbook | NFR-015, D-15 | agent (`composer-2.5`) | T-050, D-15 ✓ | todo |
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | todo |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
@@ -2407,5 +2407,45 @@ Rules:
   Secrets. Never write access keys into config YAML, logs, OpenAPI, or the client packages. Do not regenerate clients unless the response schema changes (it should not).
 Verify:      uv run pytest -q and uv run ruff check . green. Tests: put/get/delete against a mock transport use path-style URLs and a signed Authorization header; signed_url contains the key and an expiry and does not contain the secret; local-offline plus a non-loopback blob endpoint raises ConfigError; hosted with endpoint and missing key raises ConfigError; hosted upload with the mock store writes audio/<user_id>/<session_id>/<idx>.wav and GET returns that presigned URL; local-offline upload key and byte GET are unchanged; no new dependency in pyproject.toml.
 Depends on:  T-049, T-050, D-16        Risks: presign used on local-offline; secret logged; hosted tests that assumed every hosted GET uses the HMAC /file route when no blob endpoint is set (those must keep working)
+```
+
+### Brief — T-052 Web client on v1
+```
+T-052 Web client on v1 + hosted sign-in
+What:        The Next.js app calls `/api/v1` and `/ws/v1` (hello + v1 TTS header). `local-offline` still serves the static UI and injects the launch token. `hosted` does not serve the UI. A separate build talks to an API origin with bearer tokens. The unversioned API stays.
+Requirements: NFR-014, NFR-001, NFR-003     Decisions/ADRs: ADR-017, D-14, D-17, ADR-014
+Docs to read: ADR-017; doc 07 §9 clients row; doc 10 §10 API v1 and WS v1 paragraphs; doc 11 §6 sign-in and web-origin rows; contracts/ws.v1.md; frontend/src/api/{client,token}.ts; frontend/src/components/TalkScreen.tsx; backend/api/static_ui.py; clients/ts/api_v1.ts
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). coach-verify after. Do not edit PROJECT_STATUS.md, HANDOFF.md, DECISIONS.md, ROADMAP.md, or docs/*. The parent session updates those. Do update this task's status cell when verify passes. Commit per D-12 after tests pass (explicit paths, never --no-verify). Leave unrelated dirty files unstaged.
+Files/components touched:
+  frontend/src/api/client.ts, token.ts, types.ts, client.test.ts
+  frontend/src/components/TalkScreen.tsx, TalkScreen.test.tsx
+  frontend/src/components/ReviewScreen.tsx (audio URL when JSON)
+  frontend/src/components/SettingsScreen.tsx + test (account delete only on the hosted build)
+  frontend/src/components/SignInScreen.tsx + test (new)
+  frontend/src/app/page.tsx (gate)
+  frontend/next.config.ts only if a public env needs declaring (no new dependency)
+  .cursor/rules/frontend-nextjs.mdc — one paragraph: v1 paths; launch token only when the API base is empty; hosted build uses the bearer and does not call Google
+  backend/api/static_ui.py — skip serving when profile is hosted
+  backend/tests/unit/test_static_ui.py — hosted returns 404 and does not inject a token
+  Do not edit backend/app/. Do not stage Untitled, evals/reports/, or personal data. No new package in frontend/package.json or pyproject.toml.
+Out of scope:
+  containers, TLS, compose (T-053)
+  Flutter (T-054)
+  loading Google's script, accounts.google.com, or any origin other than the API base
+  changing unversioned /api or /ws/session/{id}
+  changing auth, CORS, or token lifetimes on the server
+  HTTP turn upload from the browser
+  regenerating OpenAPI or the generated clients
+Rules:
+  Paths. REST paths in frontend/src/api/client.ts are the PATH_* constants imported from clients/ts/api_v1.ts (fill {id} in code). Do not copy those path strings. Do not import the generated file from a second copy. WS URL is the absolute ws_url from POST /api/v1/sessions. Send Idempotency-Key (16–64 visible ASCII, new value per click) on that create. GET /api/v1/health and GET /api/v1/meta send no token.
+  Two builds, one export. NEXT_PUBLIC_API_BASE empty (default, local-offline): fetch and WebSocket stay same-origin relative paths; X-Coach-Token from the coach-token meta (placeholder __COACH_TOKEN__ still means "not served by the backend"). NEXT_PUBLIC_API_BASE set (hosted UI, baked at build): prefix every REST and WS URL with that origin (no trailing slash). No launch token. Authorization: Bearer <access>. Missing or 401 on a personal route shows the sign-in screen. Do not call any host other than that origin (presigned audio URLs returned by the API may be fetched as returned; do not add other origins).
+  Sign-in (hosted build only). A form with one field, the Google-shaped ID token, posted as JSON {id_token} to /api/v1/auth/google. No Google JS, no popup, no accounts.google.com. Access token stays in memory. Refresh token stays in sessionStorage under coach.refresh (not a cookie, not localStorage). On 401, POST /api/v1/auth/refresh once with {refresh_token} and retry the original call once. A failed refresh clears storage and shows sign-in. Logout calls POST /api/v1/auth/logout then clears storage. Never log tokens. local-offline build has no sign-in screen and still 404s /api/auth if someone calls it.
+  Talk. After the socket opens, the first client text frame is {"t":"hello","v":1,"audio_in":"pcm16_16k","audio_out":["pcm16_24k"],"resume_after":null}. Send mode only after hello_ok. Hosted socket auth: POST /api/v1/auth/ws-ticket and put that ticket in coach.token.<ticket>. local-offline still uses the launch token in that subprotocol. Server TTS on v1 is one binary message: 1 byte codec (1 = pcm16_24k), uint32 BE turn, uint32 BE seq, then PCM16. Play the PCM after those 9 bytes. Do not wait for {"t":"audio"}. resume_after stays null (no reconnect replay in this task).
+  Audio in Review. local-offline GET /api/v1/audio/{id} is still WAV bytes. Hosted GET is JSON {url, expires_in}. When the body is JSON, fetch url with no Authorization and no X-Coach-Token and play that response. A non-OK url fetch is the existing audio error.
+  Settings. local-offline build keeps typed delete-all (DELETE /api/v1/data). Hosted build hides delete-all and offers typed account deletion (DELETE /api/v1/me, bearer). Do not add a voice or retention editor.
+  Static files. local-offline still mounts the UI, injects the launch token into HTML, and 503s when frontend/out is missing. hosted does not serve HTML, JS, or the token. GET / on a hosted app is 404. /api/v1/health still answers. Existing local-offline static tests stay green.
+  Tests use fake fetch / a fake WebSocket. No live Google call, no real model, no browser against a running server required for the suite.
+Verify:      uv run pytest -q and uv run ruff check . green. In frontend/: pnpm typecheck && pnpm test && pnpm build green. Tests: client calls /api/v1 not /api; Talk sends hello before mode and plays PCM from a 9-byte-header binary; hosted static GET / is 404 and the HTML placeholder is absent; local-offline still injects a real token and GET /api/health behaviour on the unversioned path is unchanged; sign-in stores the refresh token only in sessionStorage; no new dependency in package.json or pyproject.toml.
+Depends on:  T-047, T-048        Risks: sending the launch token to a hosted API; serving injected HTML from hosted; treating v1 binary audio as the old JSON-tagged PCM and dropping every chunk; a Google script that leaves the machine
 ```
 

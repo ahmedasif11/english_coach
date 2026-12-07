@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import {
   ApiError,
   createFact,
+  deleteAccount,
   deleteAllData,
   deleteFact,
   deleteSession,
@@ -14,6 +15,7 @@ import {
   listSessions,
   patchFact,
 } from "@/api/client";
+import { isHostedBuild } from "@/api/token";
 import type { HealthResponse, ProfileFact, SessionSummary } from "@/api/types";
 
 const KEY_MAX = 60;
@@ -60,6 +62,11 @@ export function SettingsScreen() {
   const [deleteAllInput, setDeleteAllInput] = useState("");
   const [deleteAllBusy, setDeleteAllBusy] = useState(false);
   const [deleteAllSuccess, setDeleteAllSuccess] = useState(false);
+  const [deleteAccountInput, setDeleteAccountInput] = useState("");
+  const [deleteAccountBusy, setDeleteAccountBusy] = useState(false);
+  const [deleteAccountSuccess, setDeleteAccountSuccess] = useState(false);
+
+  const hosted = isHostedBuild();
 
   useEffect(() => {
     let cancelled = false;
@@ -198,6 +205,23 @@ export function SettingsScreen() {
     }
   }
 
+  async function handleDeleteAccount() {
+    setActionError(null);
+    setDeleteAccountSuccess(false);
+    setDeleteAccountBusy(true);
+    try {
+      await deleteAccount();
+      setDeleteAccountSuccess(true);
+      setFactsState({ kind: "ok", facts: [] });
+      setSessionsState({ kind: "ok", sessions: [] });
+      setDeleteAccountInput("");
+    } catch (err) {
+      setActionError(asMessage(err));
+    } finally {
+      setDeleteAccountBusy(false);
+    }
+  }
+
   async function handleDeleteAll() {
     setActionError(null);
     setDeleteAllSuccess(false);
@@ -216,6 +240,7 @@ export function SettingsScreen() {
   }
 
   const deleteAllEnabled = deleteAllInput === "DELETE" && !deleteAllBusy;
+  const deleteAccountEnabled = deleteAccountInput === "DELETE" && !deleteAccountBusy;
 
   return (
     <main className="settings-screen">
@@ -397,25 +422,49 @@ export function SettingsScreen() {
         )}
       </section>
 
-      <section aria-labelledby="delete-all-heading">
-        <h2 id="delete-all-heading">Delete all data</h2>
-        <p>
-          This removes sessions, audio, facts, and the profile. Type DELETE to confirm, then use the button.
-        </p>
-        <label htmlFor="delete-all-confirm">Confirmation</label>
-        <input
-          id="delete-all-confirm"
-          value={deleteAllInput}
-          onChange={(ev) => setDeleteAllInput(ev.target.value)}
-          autoComplete="off"
-        />
-        <p>
-          <button type="button" disabled={!deleteAllEnabled} onClick={() => void handleDeleteAll()}>
-            Delete all data
-          </button>
-        </p>
-        {deleteAllSuccess && <p>All personal data deleted</p>}
-      </section>
+      {!hosted && (
+        <section aria-labelledby="delete-all-heading">
+          <h2 id="delete-all-heading">Delete all data</h2>
+          <p>
+            This removes sessions, audio, facts, and the profile. Type DELETE to confirm, then use the button.
+          </p>
+          <label htmlFor="delete-all-confirm">Confirmation</label>
+          <input
+            id="delete-all-confirm"
+            value={deleteAllInput}
+            onChange={(ev) => setDeleteAllInput(ev.target.value)}
+            autoComplete="off"
+          />
+          <p>
+            <button type="button" disabled={!deleteAllEnabled} onClick={() => void handleDeleteAll()}>
+              Delete all data
+            </button>
+          </p>
+          {deleteAllSuccess && <p>All personal data deleted</p>}
+        </section>
+      )}
+
+      {hosted && (
+        <section aria-labelledby="delete-account-heading">
+          <h2 id="delete-account-heading">Delete account</h2>
+          <p>
+            This permanently deletes your account and personal data on the server. Type DELETE to confirm.
+          </p>
+          <label htmlFor="delete-account-confirm">Confirmation</label>
+          <input
+            id="delete-account-confirm"
+            value={deleteAccountInput}
+            onChange={(ev) => setDeleteAccountInput(ev.target.value)}
+            autoComplete="off"
+          />
+          <p>
+            <button type="button" disabled={!deleteAccountEnabled} onClick={() => void handleDeleteAccount()}>
+              Delete account
+            </button>
+          </p>
+          {deleteAccountSuccess && <p>Account deleted</p>}
+        </section>
+      )}
 
       {actionError && (
         <p className="status-error">

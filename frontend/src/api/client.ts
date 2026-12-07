@@ -1,5 +1,36 @@
-import { readToken } from "@/api/token";
+import {
+  PATH_API_V1_AUDIO_TURN_ID,
+  PATH_API_V1_AUTH_GOOGLE,
+  PATH_API_V1_AUTH_LOGOUT,
+  PATH_API_V1_AUTH_REFRESH,
+  PATH_API_V1_AUTH_WS_TICKET,
+  PATH_API_V1_DATA,
+  PATH_API_V1_EXPORT,
+  PATH_API_V1_HEALTH,
+  PATH_API_V1_JOBS_JOB_ID,
+  PATH_API_V1_ME,
+  PATH_API_V1_META,
+  PATH_API_V1_OBSERVATIONS_OBSERVATION_ID_DISPUTE,
+  PATH_API_V1_PROFILE,
+  PATH_API_V1_PROFILE_FACTS,
+  PATH_API_V1_PROFILE_FACTS_FACT_ID,
+  PATH_API_V1_SESSIONS,
+  PATH_API_V1_SESSIONS_SESSION_ID,
+  PATH_API_V1_SESSIONS_SESSION_ID_REVIEW,
+} from "../../../clients/ts/api_v1";
+import {
+  apiBaseUrl,
+  clearAuthStorage,
+  getAccessToken,
+  isHostedBuild,
+  notifyAuthRequired,
+  readRefreshToken,
+  readToken,
+  setAccessToken,
+  storeRefreshToken,
+} from "@/api/token";
 import type {
+  AudioSignedUrlResponse,
   DeleteAllDataBody,
   ExportDownload,
   HealthResponse,
@@ -15,6 +46,8 @@ import type {
   ReviewResponse,
   SessionCreateResponse,
   SessionListResponse,
+  TokenResponse,
+  WsTicketResponse,
 } from "@/api/types";
 
 export class ApiError extends Error {
@@ -32,8 +65,39 @@ export class ApiError extends Error {
   }
 }
 
-function healthPathWithoutToken(method: string, path: string): boolean {
-  return method === "GET" && path === "/api/health";
+export function fillApiPath(template: string, params: Record<string, string | number>): string {
+  return Object.entries(params).reduce(
+    (path, [key, value]) => path.replace(`{${key}}`, encodeURIComponent(String(value))),
+    template,
+  );
+}
+
+export function restUrl(path: string): string {
+  const base = apiBaseUrl();
+  return base ? `${base}${path}` : path;
+}
+
+export function resolveWsUrl(wsUrl: string): string {
+  if (/^wss?:\/\//i.test(wsUrl)) {
+    return wsUrl;
+  }
+  const base = apiBaseUrl();
+  if (base) {
+    const wsBase = base.replace(/^http:\/\//i, "ws://").replace(/^https:\/\//i, "wss://");
+    return `${wsBase}${wsUrl.startsWith("/") ? wsUrl : `/${wsUrl}`}`;
+  }
+  if (typeof window === "undefined") {
+    return wsUrl;
+  }
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${window.location.host}${wsUrl.startsWith("/") ? wsUrl : `/${wsUrl}`}`;
+}
+
+function pathOpenWithoutAuth(method: string, path: string): boolean {
+  if (method !== "GET") {
+    return false;
+  }
+  return path === PATH_API_V1_HEALTH || path === PATH_API_V1_META;
 }
 
 function parseApiError(status: number, body: unknown): ApiError {
@@ -67,11 +131,77 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+function authHeaders(): Headers {
+  const headers = new Headers();
+  if (isHostedBuild()) {
+    const access = getAccessToken();
+    if (access) {
+      headers.set("Authorization", `Bearer ${access}`);
+    }
+  } else {
+    headers.set("X-Coach-Token", readToken());
+  }
+  return headers;
+}
+
+let refreshInFlight: Promise<void> | null = null;
+
+async function refreshAccessToken(): Promise<void> {
+  if (refreshInFlight) {
+    await refreshInFlight;
+    return;
+  }
+  const refreshToken = readRefreshToken();
+  if (!refreshToken) {
+    throw new ApiError(401, "UNAUTHORIZED", "Not signed in", false);
+  }
+  refreshInFlight = (async () => {
+    let response: Response;
+    try {
+      response = await fetch(restUrl(PATH_API_V1_AUTH_REFRESH), {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+    } catch {
+      throw new ApiError(0, "NETWORK", "Network request failed", true);
+    }
+    const body = await readJson(response);
+    if (!response.ok) {
+      throw parseApiError(response.status, body);
+    }
+    const tokens = body as TokenResponse;
+    setAccessToken(tokens.access_token);
+    storeRefreshToken(tokens.refresh_token);
+  })();
+  try {
+    await refreshInFlight;
+  } finally {
+    refreshInFlight = null;
+  }
+}
+
+type RequestOptions = {
+  idempotencyKey?: string;
+  skipAuth?: boolean;
+  retried?: boolean;
+};
+
+async function request<T>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
-  if (!healthPathWithoutToken(method, path)) {
-    headers.set("X-Coach-Token", readToken());
+  if (!options.skipAuth && !pathOpenWithoutAuth(method, path)) {
+    for (const [key, value] of authHeaders().entries()) {
+      if (!headers.has(key)) {
+        headers.set(key, value);
+      }
+    }
+  }
+  if (options.idempotencyKey) {
+    headers.set("Idempotency-Key", options.idempotencyKey);
   }
   if (!headers.has("Accept")) {
     headers.set("Accept", "application/json");
@@ -86,13 +216,28 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   let response: Response;
   try {
-    response = await fetch(path, { ...init, method, headers });
+    response = await fetch(restUrl(path), { ...init, method, headers });
   } catch {
     throw new ApiError(0, "NETWORK", "Network request failed", true);
   }
 
   const body = await readJson(response);
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      isHostedBuild() &&
+      !options.skipAuth &&
+      !pathOpenWithoutAuth(method, path) &&
+      !options.retried
+    ) {
+      try {
+        await refreshAccessToken();
+        return request<T>(path, init, { ...options, retried: true });
+      } catch {
+        clearAuthStorage();
+        notifyAuthRequired();
+      }
+    }
     throw parseApiError(response.status, body);
   }
   return body as T;
@@ -109,11 +254,11 @@ export function apiPut<T>(path: string, json: unknown): Promise<T> {
   });
 }
 
-export function apiPost<T>(path: string, json: unknown): Promise<T> {
+export function apiPost<T>(path: string, json: unknown, options?: Pick<RequestOptions, "idempotencyKey">): Promise<T> {
   return request<T>(path, {
     method: "POST",
     body: JSON.stringify(json),
-  });
+  }, options);
 }
 
 export function apiPatch<T>(path: string, json: unknown): Promise<T> {
@@ -147,25 +292,41 @@ function exportFilenameFromDisposition(header: string | null): string | null {
   return null;
 }
 
+function newIdempotencyKey(): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const length = 32;
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  let key = "";
+  for (let i = 0; i < length; i += 1) {
+    key += alphabet[bytes[i]! % alphabet.length]!;
+  }
+  return key;
+}
+
 export function getHealth(): Promise<HealthResponse> {
-  return apiGet<HealthResponse>("/api/health");
+  return apiGet<HealthResponse>(PATH_API_V1_HEALTH);
 }
 
 export function getProfile(): Promise<ProfileResponse> {
-  return apiGet<ProfileResponse>("/api/profile");
+  return apiGet<ProfileResponse>(PATH_API_V1_PROFILE);
 }
 
 export function putProfile(body: ProfileUpdate): Promise<ProfileResponse> {
-  return apiPut<ProfileResponse>("/api/profile", body);
+  return apiPut<ProfileResponse>(PATH_API_V1_PROFILE, body);
 }
 
 export function createSession(): Promise<SessionCreateResponse> {
-  return apiPost<SessionCreateResponse>("/api/sessions", { mode: "conversation" });
+  return apiPost<SessionCreateResponse>(
+    PATH_API_V1_SESSIONS,
+    { mode: "conversation" },
+    { idempotencyKey: newIdempotencyKey() },
+  );
 }
 
 export function listSessions(limit = 50, offset = 0): Promise<SessionListResponse> {
   const q = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  return apiGet<SessionListResponse>(`/api/sessions?${q.toString()}`);
+  return apiGet<SessionListResponse>(`${PATH_API_V1_SESSIONS}?${q.toString()}`);
 }
 
 export type ReviewFetchResult =
@@ -173,12 +334,12 @@ export type ReviewFetchResult =
   | { state: "not_ready"; sessionStatus: string | null };
 
 export async function fetchReview(sessionId: number): Promise<ReviewFetchResult> {
-  const headers = new Headers();
-  headers.set("X-Coach-Token", readToken());
+  const path = fillApiPath(PATH_API_V1_SESSIONS_SESSION_ID_REVIEW, { session_id: sessionId });
+  const headers = authHeaders();
   headers.set("Accept", "application/json");
   let response: Response;
   try {
-    response = await fetch(`/api/sessions/${sessionId}/review`, { method: "GET", headers });
+    response = await fetch(restUrl(path), { method: "GET", headers });
   } catch {
     throw new ApiError(0, "NETWORK", "Network request failed", true);
   }
@@ -203,32 +364,51 @@ export async function fetchReview(sessionId: number): Promise<ReviewFetchResult>
 }
 
 export function getReview(sessionId: number): Promise<ReviewResponse> {
-  return apiGet<ReviewResponse>(`/api/sessions/${sessionId}/review`);
+  return apiGet<ReviewResponse>(
+    fillApiPath(PATH_API_V1_SESSIONS_SESSION_ID_REVIEW, { session_id: sessionId }),
+  );
 }
 
 export function getJob(jobId: number): Promise<JobView> {
-  return apiGet<JobView>(`/api/jobs/${jobId}`);
+  return apiGet<JobView>(fillApiPath(PATH_API_V1_JOBS_JOB_ID, { job_id: jobId }));
 }
 
 export function disputeObservation(
   observationId: number,
   body: ObservationDisputeBody,
 ): Promise<ObservationDisputeResponse> {
-  return apiPost<ObservationDisputeResponse>(`/api/observations/${observationId}/dispute`, body);
+  return apiPost<ObservationDisputeResponse>(
+    fillApiPath(PATH_API_V1_OBSERVATIONS_OBSERVATION_ID_DISPUTE, { observation_id: observationId }),
+    body,
+  );
 }
 
 export async function fetchTurnAudio(turnId: number): Promise<Blob> {
-  const headers = new Headers();
-  headers.set("X-Coach-Token", readToken());
+  const path = fillApiPath(PATH_API_V1_AUDIO_TURN_ID, { turn_id: turnId });
+  const headers = authHeaders();
   let response: Response;
   try {
-    response = await fetch(`/api/audio/${turnId}`, { method: "GET", headers });
+    response = await fetch(restUrl(path), { method: "GET", headers });
   } catch {
     throw new ApiError(0, "NETWORK", "Network request failed", true);
   }
   if (!response.ok) {
     const body = await readJson(response);
     throw parseApiError(response.status, body);
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json")) {
+    const signed = (await response.json()) as AudioSignedUrlResponse;
+    let audioResp: Response;
+    try {
+      audioResp = await fetch(signed.url);
+    } catch {
+      throw new ApiError(0, "NETWORK", "Network request failed", true);
+    }
+    if (!audioResp.ok) {
+      throw new ApiError(audioResp.status, `HTTP_${audioResp.status}`, "Could not load audio", false);
+    }
+    return audioResp.blob();
   }
   return response.blob();
 }
@@ -237,28 +417,86 @@ export function wsProtocols(token: string): string[] {
   return ["coach.v1", `coach.token.${token}`];
 }
 
+export async function fetchWsTicket(): Promise<WsTicketResponse> {
+  return apiPost<WsTicketResponse>(PATH_API_V1_AUTH_WS_TICKET, {});
+}
+
+export async function loginWithGoogleIdToken(idToken: string): Promise<void> {
+  const tokens = await request<TokenResponse>(
+    PATH_API_V1_AUTH_GOOGLE,
+    {
+      method: "POST",
+      body: JSON.stringify({ id_token: idToken }),
+    },
+    { skipAuth: true },
+  );
+  setAccessToken(tokens.access_token);
+  storeRefreshToken(tokens.refresh_token);
+}
+
+export async function tryRestoreSessionFromRefresh(): Promise<boolean> {
+  if (!isHostedBuild()) {
+    return true;
+  }
+  if (getAccessToken()) {
+    return true;
+  }
+  if (!readRefreshToken()) {
+    return false;
+  }
+  try {
+    await refreshAccessToken();
+    return true;
+  } catch {
+    clearAuthStorage();
+    return false;
+  }
+}
+
+export async function logout(): Promise<void> {
+  const refresh = readRefreshToken();
+  if (refresh) {
+    try {
+      await request(
+        PATH_API_V1_AUTH_LOGOUT,
+        {
+          method: "POST",
+          body: JSON.stringify({ refresh_token: refresh }),
+        },
+        { skipAuth: true },
+      );
+    } catch {
+      // Best-effort revoke on the server.
+    }
+  }
+  clearAuthStorage();
+  notifyAuthRequired();
+}
+
 export function listFacts(): Promise<ProfileFactListResponse> {
-  return apiGet<ProfileFactListResponse>("/api/profile/facts");
+  return apiGet<ProfileFactListResponse>(PATH_API_V1_PROFILE_FACTS);
 }
 
 export function createFact(body: ProfileFactCreateBody): Promise<ProfileFact> {
-  return apiPost<ProfileFact>("/api/profile/facts", body);
+  return apiPost<ProfileFact>(PATH_API_V1_PROFILE_FACTS, body);
 }
 
 export function patchFact(factId: number, body: ProfileFactPatchBody): Promise<ProfileFact> {
-  return apiPatch<ProfileFact>(`/api/profile/facts/${factId}`, body);
+  return apiPatch<ProfileFact>(
+    fillApiPath(PATH_API_V1_PROFILE_FACTS_FACT_ID, { fact_id: factId }),
+    body,
+  );
 }
 
 export function deleteFact(factId: number): Promise<null> {
-  return apiDelete<null>(`/api/profile/facts/${factId}`);
+  return apiDelete<null>(fillApiPath(PATH_API_V1_PROFILE_FACTS_FACT_ID, { fact_id: factId }));
 }
 
 export async function downloadExport(): Promise<ExportDownload> {
-  const headers = new Headers();
-  headers.set("X-Coach-Token", readToken());
+  const headers = authHeaders();
   let response: Response;
   try {
-    response = await fetch("/api/export", { method: "GET", headers });
+    response = await fetch(restUrl(PATH_API_V1_EXPORT), { method: "GET", headers });
   } catch {
     throw new ApiError(0, "NETWORK", "Network request failed", true);
   }
@@ -273,9 +511,13 @@ export async function downloadExport(): Promise<ExportDownload> {
 }
 
 export function deleteSession(sessionId: number): Promise<null> {
-  return apiDelete<null>(`/api/sessions/${sessionId}`);
+  return apiDelete<null>(fillApiPath(PATH_API_V1_SESSIONS_SESSION_ID, { session_id: sessionId }));
 }
 
 export function deleteAllData(body: DeleteAllDataBody): Promise<null> {
-  return apiDelete<null>("/api/data", body);
+  return apiDelete<null>(PATH_API_V1_DATA, body);
+}
+
+export function deleteAccount(): Promise<null> {
+  return apiDelete<null>(PATH_API_V1_ME);
 }

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from backend.core.config import Settings, load_settings
 from backend.main import create_app
+from backend.storage.db import run_migrations
 
 _API_BASE = "http://127.0.0.1:8765"
 _HOST_OK = {"Host": "127.0.0.1:8765"}
@@ -39,6 +40,23 @@ def _write_ui(
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
+
+
+def test_hosted_static_root_404_no_placeholder(tmp_path: Path) -> None:
+    ui = tmp_path / "ui"
+    _write_ui(ui)
+    settings = _test_settings(
+        ui,
+        profile="hosted",
+        auth_secret="hosted-auth-secret-at-least-16",
+        google_client_id="test-google-client-id",
+    )
+    run_migrations(settings)
+    app = create_app(settings)
+    with TestClient(app, base_url=_API_BASE) as client:
+        resp = client.get("/", headers=_HOST_OK)
+    assert resp.status_code == 404
+    assert "__COACH_TOKEN__" not in resp.text
 
 
 def test_root_injects_token_with_security_headers(tmp_path: Path) -> None:

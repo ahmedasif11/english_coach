@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createFact,
+  deleteAccount,
   deleteAllData,
   deleteSession,
   downloadExport,
@@ -26,6 +27,7 @@ vi.mock("@/api/client", async (importOriginal) => {
     downloadExport: vi.fn(),
     deleteSession: vi.fn(),
     deleteAllData: vi.fn(),
+    deleteAccount: vi.fn(),
   };
 });
 
@@ -64,6 +66,10 @@ const sampleSession: SessionSummary = {
 };
 
 describe("SettingsScreen", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     vi.mocked(getHealth).mockResolvedValue(healthOk);
     vi.mocked(listFacts).mockResolvedValue({ facts: [sampleFact] });
@@ -83,6 +89,7 @@ describe("SettingsScreen", () => {
     });
     vi.mocked(deleteSession).mockResolvedValue(null);
     vi.mocked(deleteAllData).mockResolvedValue(null);
+    vi.mocked(deleteAccount).mockResolvedValue(null);
     URL.createObjectURL = vi.fn(() => "blob:fake");
     URL.revokeObjectURL = vi.fn();
   });
@@ -146,6 +153,26 @@ describe("SettingsScreen", () => {
 
     await waitFor(() => expect(deleteSession).toHaveBeenCalledWith(42));
     expect(screen.queryByText(/42:/)).not.toBeInTheDocument();
+  });
+
+  it("hosted build shows delete account and hides delete all", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE", "https://api.example.com");
+    render(<SettingsScreen />);
+    await screen.findByText(/hobby:/);
+    expect(screen.getByRole("heading", { name: "Delete account" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Delete all data" })).not.toBeInTheDocument();
+  });
+
+  it("hosted delete account requires DELETE confirmation", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE", "https://api.example.com");
+    render(<SettingsScreen />);
+    await screen.findByText(/hobby:/);
+
+    const button = screen.getByRole("button", { name: "Delete account" });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Confirmation"), { target: { value: "DELETE" } });
+    fireEvent.click(button);
+    await waitFor(() => expect(deleteAccount).toHaveBeenCalled());
   });
 
   it("export button triggers downloadExport", async () => {

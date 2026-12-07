@@ -5,7 +5,7 @@ export const PATH_API_V1_AUDIO_TURN_ID_FILE = "/api/v1/audio/{turn_id}/file";
 export const PATH_API_V1_AUTH_GOOGLE = "/api/v1/auth/google";
 export const PATH_API_V1_AUTH_LOGOUT = "/api/v1/auth/logout";
 export const PATH_API_V1_AUTH_REFRESH = "/api/v1/auth/refresh";
-export const PATH_API_V1_AUTH_WS-TICKET = "/api/v1/auth/ws-ticket";
+export const PATH_API_V1_AUTH_WS_TICKET = "/api/v1/auth/ws-ticket";
 export const PATH_API_V1_DATA = "/api/v1/data";
 export const PATH_API_V1_EXPORT = "/api/v1/export";
 export const PATH_API_V1_HEALTH = "/api/v1/health";
@@ -23,53 +23,9 @@ export const PATH_API_V1_SESSIONS_SESSION_ID_END = "/api/v1/sessions/{session_id
 export const PATH_API_V1_SESSIONS_SESSION_ID_REVIEW = "/api/v1/sessions/{session_id}/review";
 export const PATH_API_V1_SESSIONS_SESSION_ID_TURNS = "/api/v1/sessions/{session_id}/turns";
 
-export type HTTPValidationError = {
-  detail?: ValidationError[];
-};
-
-export type HealthReadyResponse = {
-  ready: boolean;
-  reason?: unknown;
-};
-
-export type HealthResponse = {
-  jobs: Record<string, unknown>;
-  models: Record<string, unknown>;
-  profile: string;
-  providers: Record<string, unknown>;
-  status: string;
-  version: string;
-};
-
-export type JobView = {
-  attempts: number;
-  created_at?: unknown;
-  error?: unknown;
-  finished_at?: unknown;
-  id: number;
-  payload?: Record<string, unknown>;
-  started_at?: unknown;
-  status: string;
-  type: string;
-};
-
-export type MetaResponse = {
-  audio_in?: string[];
-  audio_out?: string[];
-  features?: MetaFeatures;
-  min_client_version?: string;
-  protocol?: number;
-  voices: string[];
-};
-
-export type ObservationDisputeResponse = {
-  dispute_id: number;
-  observation_id: number;
-  status?: string;
-};
-
-export type ProfileFactListResponse = {
-  facts: ProfileFactResponse[];
+export type MetaFeatures = {
+  practice?: boolean;
+  pronunciation?: boolean;
 };
 
 export type ProfileFactResponse = {
@@ -82,36 +38,6 @@ export type ProfileFactResponse = {
   value: string;
 };
 
-export type ProfileResponse = {
-  available_min_per_day?: unknown;
-  display_name?: unknown;
-  goals?: string[];
-  interests?: string[];
-  l1?: unknown;
-  level_estimate?: unknown;
-  self_level?: unknown;
-  settings?: Record<string, unknown>;
-  target_accent?: unknown;
-  updated_at?: unknown;
-};
-
-export type SessionCreatedResponse = {
-  id: number;
-  ws_url: string;
-};
-
-export type SessionEndResponse = {
-  job_id: number;
-  session_id: number;
-  status: string;
-};
-
-export type SessionListResponse = {
-  limit: number;
-  offset: number;
-  sessions: SessionSummary[];
-};
-
 export type SessionSummary = {
   concept_id?: unknown;
   ended_at?: unknown;
@@ -122,21 +48,10 @@ export type SessionSummary = {
   status?: unknown;
 };
 
-export type TokenResponse = {
-  access_token: string;
-  expires_in: number;
-  refresh_token: string;
-  token_type?: string;
-};
-
-export type TurnUploadResponse = {
-  audio_path: string;
-  duration_ms: number;
-  id: number;
-  idx: number;
-};
-
-export type WsTicketResponse = {
-  expires_in: number;
-  ticket: string;
+export type ValidationError = {
+  ctx?: Record<string, unknown>;
+  input?: unknown;
+  loc: unknown[];
+  msg: string;
+  type: string;
 };

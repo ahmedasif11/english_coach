@@ -128,6 +128,8 @@ def _cache_control_for(url_path: str) -> str:
 
 async def _serve_static(request: Request, url_path: str) -> Response:
     settings: Settings = request.app.state.settings
+    if settings.profile == "hosted":
+        raise HTTPException(status_code=404, detail="Not Found")
     host_err = check_host_header(
         request.headers.get("host"),
         settings.host,

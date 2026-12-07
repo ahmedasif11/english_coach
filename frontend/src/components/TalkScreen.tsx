@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { createSession, wsProtocols } from "@/api/client";
-import { readToken } from "@/api/token";
+import { createSession, fetchWsTicket, resolveWsUrl, wsProtocols } from "@/api/client";
+import { isHostedBuild, readToken } from "@/api/token";
 import type { MetricsFrame, VoiceState } from "@/api/types";
 import { float32ToPcm16Frames, isUplinkGateOpen, resetPcmCarry } from "@/audio/pcm";
 
@@ -20,9 +20,19 @@ function audioContextCtor(): AudioContextCtor | null {
   return webkit ?? null;
 }
 
-function sessionWsUrl(wsPath: string): string {
-  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${proto}//${window.location.host}${wsPath}`;
+const V1_AUDIO_HEADER_BYTES = 9;
+const PCM16_24K_SAMPLE_RATE = 24_000;
+
+function parseV1AudioBinary(buf: ArrayBuffer): { turn: number; pcm: ArrayBuffer } | null {
+  if (buf.byteLength < V1_AUDIO_HEADER_BYTES) {
+    return null;
+  }
+  const view = new DataView(buf);
+  if (view.getUint8(0) !== 1) {
+    return null;
+  }
+  const turn = view.getUint32(1, false);
+  return { turn, pcm: buf.slice(V1_AUDIO_HEADER_BYTES) };
 }
 
 const END_CLOSE_CODES = new Set([4409, 4404, 1013, 1011]);
@@ -91,6 +101,7 @@ export function TalkScreen() {
   const pttPressedRef = useRef(false);
   const endingRef = useRef(false);
   const socketErrorShownRef = useRef(false);
+  const helloOkRef = useRef(false);
 
   const stopMicTracks = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => {
@@ -230,6 +241,16 @@ export function TalkScreen() {
         coachPartialRef.current.delete(parsed.turn);
         return;
       }
+      if (t === "hello_ok") {
+        helloOkRef.current = true;
+        sendJson({ t: "mode", handsfree: handsFreeRef.current });
+        setPhase("live");
+        const ws = wsRef.current;
+        if (ws) {
+          void startMic(ws);
+        }
+        return;
+      }
       if (t === "audio" && typeof parsed.turn === "number" && typeof parsed.sr === "number") {
         pendingAudioTagRef.current = { turn: parsed.turn, sr: parsed.sr };
         return;
@@ -273,6 +294,14 @@ export function TalkScreen() {
 
   const handleWsBinary = useCallback(
     (buf: ArrayBuffer) => {
+      const v1 = parseV1AudioBinary(buf);
+      if (v1) {
+        pendingAudioTagRef.current = { turn: v1.turn, sr: PCM16_24K_SAMPLE_RATE };
+        playbackQueueRef.current.push(v1.pcm);
+        syncPlaybackHold();
+        void playNextChunk();
+        return;
+      }
       if (!pendingAudioTagRef.current) {
         return;
       }
@@ -372,6 +401,7 @@ export function TalkScreen() {
     setReviewNext(false);
     setAnalysisProgress(null);
     endingRef.current = false;
+    helloOkRef.current = false;
     let session;
     try {
       session = await createSession();
@@ -379,18 +409,33 @@ export function TalkScreen() {
       setSocketError("Could not start session.");
       return;
     }
-    const token = readToken();
-    const protocols = wsProtocols(token);
-    const ws = new WebSocket(sessionWsUrl(session.ws_url), protocols);
-    setSessionId(session.id);
+    let socketToken: string;
+    try {
+      if (isHostedBuild()) {
+        const ticket = await fetchWsTicket();
+        socketToken = ticket.ticket;
+      } else {
+        socketToken = readToken();
+      }
+    } catch {
+      setSocketError("Could not authorize WebSocket.");
+      return;
+    }
+    const protocols = wsProtocols(socketToken);
+    const ws = new WebSocket(resolveWsUrl(session.ws_url), protocols);
+    setSessionId(String(session.id));
     wsRef.current = ws;
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
-      sendJson({ t: "mode", handsfree: true });
       handsFreeRef.current = true;
       setHandsFree(true);
-      setPhase("live");
-      void startMic(ws);
+      sendJson({
+        t: "hello",
+        v: 1,
+        audio_in: "pcm16_16k",
+        audio_out: ["pcm16_24k"],
+        resume_after: null,
+      });
     };
     ws.onmessage = (event) => {
       if (typeof event.data === "string") {

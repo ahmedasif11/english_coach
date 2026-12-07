@@ -46,6 +46,33 @@ def _response_schema_names(spec: dict[str, Any]) -> list[str]:
     return sorted(n for n in names if n in schemas)
 
 
+def _collect_ref_schemas(spec: dict[str, Any], roots: list[str]) -> list[str]:
+    schemas = spec.get("components", {}).get("schemas", {})
+    seen: set[str] = set()
+    queue = list(roots)
+
+    def enqueue_ref(ref: str) -> None:
+        name = _schema_name(ref)
+        if name in schemas and name not in seen:
+            seen.add(name)
+            queue.append(name)
+
+    while queue:
+        name = queue.pop(0)
+        schema = schemas.get(name)
+        if not isinstance(schema, dict):
+            continue
+        for prop in schema.get("properties", {}).values():
+            if not isinstance(prop, dict):
+                continue
+            if "$ref" in prop:
+                enqueue_ref(prop["$ref"])
+            items = prop.get("items")
+            if isinstance(items, dict) and "$ref" in items:
+                enqueue_ref(items["$ref"])
+    return sorted(seen)
+
+
 def _ts_type(prop: dict[str, Any], required: bool) -> str:
     if "$ref" in prop:
         return _schema_name(prop["$ref"])
@@ -72,12 +99,12 @@ def _emit_ts(spec: dict[str, Any]) -> str:
     for path in _path_constants(spec):
         slug = path.strip("/").replace("/api/v1/", "").replace("/", "_")
         slug = slug.replace("{", "").replace("}", "").upper()
-        const = "PATH_" + slug
+        const = ("PATH_" + slug).replace("-", "_")
         lines.append(f'export const {const} = "{path}";')
     lines.append("")
 
     schemas = spec.get("components", {}).get("schemas", {})
-    for name in _response_schema_names(spec):
+    for name in _collect_ref_schemas(spec, _response_schema_names(spec)):
         schema = schemas[name]
         props = schema.get("properties", {})
         required = set(schema.get("required", []))
@@ -114,7 +141,9 @@ def _emit_dart(spec: dict[str, Any]) -> str:
     lines = ["// Generated from contracts/openapi.v1.json — do not edit.", ""]
     for path in _path_constants(spec):
         parts = path.strip("/").replace("api/v1/", "").replace("{", "").replace("}", "").split("/")
-        const = "path" + "".join(part.capitalize() for part in parts)
+        const = "path" + "".join(
+            "".join(word.capitalize() for word in part.split("-")) for part in parts
+        )
         lines.append(f"const String {const} = '{path}';")
     lines.append("")
 

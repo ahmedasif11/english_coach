@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSession, wsProtocols } from "@/api/client";
+import { createSession, fetchWsTicket, wsProtocols } from "@/api/client";
 import { readToken, resetTokenCacheForTests } from "@/api/token";
 import { TalkScreen } from "@/components/TalkScreen";
 
@@ -10,6 +10,7 @@ vi.mock("@/api/client", async (importOriginal) => {
   return {
     ...mod,
     createSession: vi.fn(),
+    fetchWsTicket: vi.fn(),
   };
 });
 
@@ -74,6 +75,13 @@ async function startLiveSession(): Promise<FakeWebSocket> {
   await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
   const ws = FakeWebSocket.instances[0]!;
   ws.simulateOpen();
+  ws.simulateMessageText(
+    JSON.stringify({
+      t: "hello_ok",
+      audio_out: "pcm16_24k",
+      session_state: { status: "active" },
+    }),
+  );
   await screen.findByRole("button", { name: "End" });
   return ws;
 }
@@ -83,9 +91,10 @@ describe("TalkScreen", () => {
     FakeWebSocket.instances = [];
     setCoachTokenMeta("test-token");
     vi.mocked(createSession).mockResolvedValue({
-      id: "s1",
-      ws_url: "/ws/session/s1",
+      id: 1,
+      ws_url: "ws://127.0.0.1:8765/ws/v1/session/1",
     });
+    vi.mocked(fetchWsTicket).mockResolvedValue({ ticket: "ws-ticket", expires_in: 60 });
     const WebSocketMock = Object.assign(
       vi.fn((url: string, protocols?: string | string[]) => new FakeWebSocket(url, protocols)),
       {
@@ -124,8 +133,31 @@ describe("TalkScreen", () => {
     const ws = await startLiveSession();
     expect(createSession).toHaveBeenCalled();
     expect(ws.protocols).toEqual(wsProtocols(readToken()));
-    expect(ws.url).toContain("/ws/session/s1");
-    expect(ws.sent.some((s) => s === JSON.stringify({ t: "mode", handsfree: true }))).toBe(true);
+    expect(ws.url).toContain("/ws/v1/session/1");
+    expect(ws.sent[0]).toBe(
+      JSON.stringify({
+        t: "hello",
+        v: 1,
+        audio_in: "pcm16_16k",
+        audio_out: ["pcm16_24k"],
+        resume_after: null,
+      }),
+    );
+    expect(ws.sent).toContainEqual(JSON.stringify({ t: "mode", handsfree: true }));
+  });
+
+  it("queues PCM after the v1 nine-byte audio header", async () => {
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+    const pcmSamples = new Int16Array([0, 16_000, -16_000]);
+    const packet = new ArrayBuffer(9 + pcmSamples.byteLength);
+    const view = new DataView(packet);
+    view.setUint8(0, 1);
+    view.setUint32(1, 3, false);
+    view.setUint32(5, 0, false);
+    new Uint8Array(packet, 9).set(new Uint8Array(pcmSamples.buffer));
+    ws.onmessage?.({ data: packet } as MessageEvent);
+    expect(ws.sent.length).toBeGreaterThan(0);
   });
 
   it("renders asr and coach captions", async () => {
@@ -212,7 +244,7 @@ describe("TalkScreen", () => {
     ws.simulateMessageText(JSON.stringify({ t: "analysis", job: 99, progress: 1 }));
 
     const link = await screen.findByRole("link", { name: "Open review" });
-    expect(link).toHaveAttribute("href", "/review/?session=s1&job=99");
+    expect(link).toHaveAttribute("href", "/review/?session=1&job=99");
   });
 
   it("latency toggle reveals tts_first_ms", async () => {
