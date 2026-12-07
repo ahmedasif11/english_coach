@@ -6,7 +6,7 @@
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14, phase PL) serves web + Flutter Android with per-role providers (local or paid API). **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**T-041 done** (`f3ac309`): `LLMOptions` is temperature, `max_tokens`, optional seed/stop, and `extra`. `Usage` (`last_usage`) replaces `last_stream_stats`. Conversation, grammar, and review branch on `ProviderCapabilities` for prewarm, seed, and structured output. Missing caps are recorded as stage-4 `provider_fallbacks`; findings get `seedless: true` when seed is absent. Ollama still declares seed, prewarm, and structured output, so the shipped path is unchanged. Suite **521** passed + 1 skipped `[M]`; ruff clean. Locked evals replay PASS `[M]` (`evals/reports/p1-eval-2026-12-07T13-29-56.337614+00-00.md`, GEC precision 0.8795). **Next code: T-042.**
+**T-041 done** (`f3ac309`): `LLMOptions` is temperature, `max_tokens`, optional seed/stop, and `extra`. `Usage` (`last_usage`) replaces `last_stream_stats`. Conversation, grammar, and review branch on `ProviderCapabilities` for prewarm, seed, and structured output. Missing caps are recorded as stage-4 `provider_fallbacks`; findings get `seedless: true` when seed is absent. Ollama still declares seed, prewarm, and structured output, so the shipped path is unchanged. Suite **521** passed + 1 skipped `[M]`; ruff clean. Locked evals replay PASS `[M]` (`evals/reports/p1-eval-2026-12-07T13-29-56.337614+00-00.md`, GEC precision 0.8795). **T-042 brief written** (still `todo`). Today `main.py` passes `llm_egress_hosts()` in every profile; the brief stops that for `local-offline`.
 **T-040 done** (`0401ea9`). **T-039 done** (`b388030`). **T-038 done** (`4d471ab`). **T-034 open.** UI through Settings.
 
 Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `[M]` (n=17). Job 7 **579 s**. Numbers: `evals/reports/t034-session18-2026-11-24.md`.
@@ -30,6 +30,6 @@ Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `
 - Untracked `Untitled` at repo root is not part of T-041. Leave it unstaged.
 
 ## Immediate next steps
-1. On owner go, implement **T-042** with `composer-2.5` (D-10): egress allow-list from configured providers; `local-offline` stays loopback-only; `/health` reports profile + provider per role. Then T-043.
+1. Implement **T-042** with `composer-2.5` (D-10) from the brief in `TASKS.md`. Then T-043.
 2. Owner: rate 20 confirmed flags over the week (valid / not / ASR).
 3. Delete-all stays unmeasured until the owner chooses to wipe the data dir.

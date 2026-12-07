@@ -2002,7 +2002,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-039 | `models.yaml` v2 role schema + typed loader (Pydantic); remove raw YAML reads in `conversation/engine.py`, `analysis/grammar.py`, `models_config.py`; same values, no behaviour change | NFR-016, ADR-016 | agent (`composer-2.5`) | T-038 | **done** 2026-12-07 — `b388030`; **512** passed + 1 skipped; ruff clean; run_evals locked S2/S3 PASS |
 | T-040 | Provider registry: providers built from injected role config; entry key (provider, model, endpoint) — `analysis_llm` honours its own model; capability declarations for current local providers | NFR-016, ADR-016 | agent (`composer-2.5`) | T-039 | **done** 2026-12-07 — provider_registry + entry keys; **519** passed + 1 skipped `[M]`; ruff clean |
 | T-041 | Neutral LLM contract: `LLMOptions` + `extra`, `Usage`, optional `prewarm`, structured-output abstraction; Ollama adapter; engine/grammar/review read capabilities, not Ollama fields | NFR-016, ADR-016, ADR-004 | agent (`composer-2.5`) | T-040 | **done** 2026-12-07 — neutral LLMOptions/Usage; engines use capabilities; **521** passed + 1 skipped `[M]`; ruff clean; locked evals replay PASS |
-| T-042 | Egress policy: offline guard → allow-list from configured providers; `local-offline` stays loopback-only; `/health` reports profile + provider per role instead of `offline=True` | NFR-001, NFR-003, D-14 | agent (`composer-2.5`) | T-040 | todo |
+| T-042 | Egress policy: offline guard → allow-list from configured providers; `local-offline` stays loopback-only; `/health` reports profile + provider per role instead of `offline=True` | NFR-001, NFR-003, D-14 | agent (`composer-2.5`) | T-040 | todo — brief 2026-12-07 |
 | T-043 | ModelManager split: local pool (budget/LRU) + remote clients (limits, timeout, retry, breaker); remove process-wide `use_profile`; VAD instance per stream | ADR-019, ADR-005 | agent (`composer-2.5`) | T-041 | todo |
 | T-044 | First remote LLM provider behind optional dep group `cloud` (vendor chosen at brief time); conformance tests on recorded responses; no live paid calls in CI | NFR-016, NFR-002 | agent (`composer-2.5`) | T-042, T-043 | todo |
 | T-045 | Evals per provider (`run_evals --role --provider`) + analysis capability fallbacks (doc 08 §10) recorded in checkpoints | NFR-007, NFR-016 | agent (`composer-2.5`) | T-044 | todo |
@@ -2075,6 +2075,37 @@ Files/components touched: backend/app/providers/{base,llm_ollama,fakes}.py, back
 Out of scope: new vendors; prompt text changes
 Verify:      pytest + ruff green; scripts/run_evals locked gates unchanged (GEC precision ≥ 0.85); engine/grammar/review import no Ollama-specific names (grep test); fake provider without seed/prewarm runs the full analyze pipeline with fallbacks recorded
 Depends on:  T-040        Risks: latency regression if prewarm stops firing for Ollama — check per-turn prompt_eval_count in a short local session
+```
+
+### Brief — T-042 Egress allow-list
+```
+T-042 Egress allow-list
+What:        The socket guard allows outbound TCP only to loopback plus hostnames taken from configured provider endpoints. `local-offline` refuses any non-loopback host at startup and installs the guard with an empty extra list. `GET /api/health` reports the deployment profile and the effective provider name per role, and drops `offline`.
+Requirements: NFR-001, NFR-003     Decisions/ADRs: D-14, ADR-016
+Docs to read: doc 07 §9 (network row); doc 10 §5 health row, §8, §10; doc 11 §4, §6; doc 04 NFR-001/003
+Workflow:    coach-implement, Agent mode; implementer `composer-2.5` (D-10). A non-Composer session does not write this code. coach-verify, then coach-docs-handoff.
+Files/components touched:
+  backend/core/offline.py — add egress host collection; do not change the socket patch (connect, connect_ex, create_connection, AF_UNIX passthrough, DNS expand of extra hosts)
+  backend/main.py — install the guard from that list, not from a bare llm_egress_hosts() call
+  backend/providers/llm_select.py — llm_egress_hosts() stays the OpenAI hostname helper; only the new collector calls it, and only in `hosted`
+  backend/api/schemas.py, backend/api/rest.py — HealthResponse
+  frontend/src/api/types.ts, client.test.ts, components/SetupScreen.tsx, SetupScreen.test.tsx, SettingsScreen.test.tsx — drop `offline`; badge reads profile
+  tests: backend/tests/unit/test_offline.py, test_llm_select.py, test_main.py, test_api_rest.py; backend/tests/integration/test_offline_runtime.py
+Out of scope:
+  ModelManager split, remote retry/breaker (T-043); a new vendor adapter (T-044); auth, CORS, TLS (T-047, T-053)
+  network-namespace / `docker --network none` E2E (doc 12; still unbuilt)
+  database host check (already loopback, D-18); changing shipped models.yaml values
+  ASR worker (`install_offline_guard()` with no extras — local weights only)
+  backend/app/ (stale tree)
+Allow-list (no new mechanism):
+  Hosts = urlparse.hostname of each role endpoint, plus the OpenAI base host when profile is `hosted` and ENGLISH_COACH_LLM_PROVIDER=openai. Missing endpoint adds nothing. Loopback (localhost, ::1, ipaddress.is_loopback) is already allowed by the guard and is not an extra host.
+  `local-offline`: any non-loopback host → ConfigError before install; extra_hosts=(). This includes ENGLISH_COACH_LLM_PROVIDER=openai and a non-loopback role endpoint. Today main.py passes llm_egress_hosts() in every profile — that must stop.
+  `hosted`: extra_hosts = those non-loopback names only. Every other destination still raises OfflineViolation.
+Health (do not reuse models.profile — that field is the RAM profile `live`/`analysis`):
+  Remove `offline`. Add top-level `profile`: settings.profile (`local-offline` | `hosted`). Add `providers`: {role → effective provider name}, the same names `_effective_provider_name` already uses (env override for the two LLM roles, else YAML `provider`). `version`, `models`, `jobs` unchanged.
+  Setup badge: `local-offline` → "Offline ready"; `hosted` → "Hosted". Same section; no layout change.
+Verify:      `uv run pytest -q` and `uv run ruff check .` green. In `frontend/`: `pnpm typecheck && pnpm test`. New cases: shipped `local-offline` blocks 203.0.113.1 and allows 127.0.0.1; health.profile is `local-offline`, providers.conversation_llm is `ollama`, no `offline` key. `local-offline` + openai env, and `local-offline` + a non-loopback endpoint, each raise ConfigError and do not widen the guard. `hosted` + one non-loopback endpoint allows that host and still blocks 203.0.113.1. No live paid call.
+Depends on:  T-038, T-040        Risks: leaving llm_egress_hosts() on the local-offline path; naming the deployment profile `models.profile` (that key is the RAM profile)
 ```
 
 ### Brief — T-056 local-offline on PostgreSQL
