@@ -79,7 +79,7 @@ def test_ollama_think_false_and_non_stream() -> None:
                 [Msg(role="user", content="Hi")],
                 schema={"type": "object"},
                 stream=False,
-                options=LLMOptions(temperature=0.0, num_predict=4),
+                options=LLMOptions(temperature=0.0, max_tokens=4),
             )
         assert out == "hello"
         assert captured["body"]["think"] is False
@@ -165,7 +165,9 @@ def test_ollama_stream_resets_stats_without_done_chunk() -> None:
         base = "http://127.0.0.1:11434"
         async with httpx.AsyncClient(transport=transport, base_url=base) as client:
             llm = OllamaLlmProvider(client=client, model="m", timeout_s=5.0)
-            llm.last_stream_stats = {"prompt_eval_count": 99, "eval_count": 99}
+            from backend.providers.base import Usage
+
+            llm.last_usage = Usage(input_tokens=99, output_tokens=99)
             stream = await llm.chat(
                 [Msg(role="user", content="x")],
                 stream=True,
@@ -173,7 +175,7 @@ def test_ollama_stream_resets_stats_without_done_chunk() -> None:
             )
             parts = [p async for p in stream]  # type: ignore[union-attr]
         assert parts == ["tok"]
-        assert llm.last_stream_stats is None
+        assert llm.last_usage is None
 
     asyncio.run(_run())
 

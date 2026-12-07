@@ -347,9 +347,9 @@ def test_stage6_typed_turn_confirmed_marker() -> None:
 def test_llm_options_num_ctx_matches_conversation() -> None:
     settings = load_settings()
     runtime = load_grammar_runtime(grammar_seeds=settings.grammar.seeds)
-    assert runtime.num_ctx == 4096
-    assert runtime.keep_alive == settings.conversation.keep_alive
-    assert runtime.keep_alive != "managed"
+    assert runtime.llm_extra.get("num_ctx") == 4096
+    assert runtime.llm_extra.get("keep_alive") == settings.conversation.keep_alive
+    assert runtime.llm_extra.get("keep_alive") != "managed"
 
 
 def test_acquire_unavailable_skips_gec(session_factory: sessionmaker[Session]) -> None:

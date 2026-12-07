@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 import httpx
 
 from backend.core.errors import ProviderTimeout, ProviderUnavailable
-from backend.providers.base import LLMOptions, Msg, ProviderCapabilities
+from backend.providers.base import LLMOptions, Msg, ProviderCapabilities, Usage
 from backend.providers.models_config import load_models_roles, parse_ollama_model
 from backend.providers.util import run_with_timeout
 
@@ -43,12 +43,15 @@ def _messages_payload(messages: list[Msg]) -> list[dict[str, str]]:
 
 def _options_payload(options: LLMOptions) -> dict[str, Any]:
     payload: dict[str, Any] = {"temperature": options.temperature}
-    if options.num_predict is not None:
-        payload["num_predict"] = options.num_predict
+    if options.max_tokens is not None:
+        payload["num_predict"] = options.max_tokens
     if options.seed is not None:
         payload["seed"] = options.seed
-    if options.num_ctx is not None:
-        payload["num_ctx"] = options.num_ctx
+    if options.stop:
+        payload["stop"] = list(options.stop)
+    extra = dict(options.extra or {})
+    if "num_ctx" in extra:
+        payload["num_ctx"] = extra["num_ctx"]
     return payload
 
 
@@ -76,7 +79,7 @@ class OllamaLlmProvider:
             base_url=self._base_url,
             timeout=httpx.Timeout(self._timeout_s),
         )
-        self.last_stream_stats: dict[str, int] | None = None
+        self.last_usage: Usage | None = None
 
     async def aclose(self) -> None:
         if self._owns_client:
@@ -90,17 +93,19 @@ class OllamaLlmProvider:
         stream: bool,
         options: LLMOptions,
     ) -> dict[str, Any]:
+        extra = dict(options.extra or {})
         body: dict[str, Any] = {
             "model": self._model,
             "messages": _messages_payload(messages),
             "stream": stream,
-            "think": False,
+            "think": bool(extra.get("think", False)),
             "options": _options_payload(options),
         }
         if schema is not None:
             body["format"] = schema
-        if options.keep_alive is not None:
-            body["keep_alive"] = options.keep_alive
+        keep_alive = extra.get("keep_alive")
+        if keep_alive is not None:
+            body["keep_alive"] = keep_alive
         return body
 
     async def chat(
@@ -115,7 +120,8 @@ class OllamaLlmProvider:
         if stream:
 
             async def _stream() -> AsyncIterator[str]:
-                self.last_stream_stats = None
+                self.last_usage = None
+                out_chars = 0
                 try:
                     async with self._client.stream("POST", "/api/chat", json=body) as resp:
                         resp.raise_for_status()
@@ -125,14 +131,14 @@ class OllamaLlmProvider:
                             chunk = json.loads(line)
                             delta = chunk.get("message", {}).get("content") or ""
                             if delta:
+                                out_chars += len(delta)
                                 yield delta
                             if chunk.get("done"):
-                                self.last_stream_stats = {
-                                    "prompt_eval_count": int(
-                                        chunk.get("prompt_eval_count") or 0
-                                    ),
-                                    "eval_count": int(chunk.get("eval_count") or 0),
-                                }
+                                self.last_usage = Usage(
+                                    input_tokens=int(chunk.get("prompt_eval_count") or 0),
+                                    output_tokens=int(chunk.get("eval_count") or 0),
+                                    characters=out_chars,
+                                )
                                 break
                 except httpx.TimeoutException as exc:
                     raise ProviderTimeout("Ollama chat stream timed out") from exc
@@ -153,7 +159,13 @@ class OllamaLlmProvider:
         except httpx.HTTPError as exc:
             raise ProviderUnavailable(f"Ollama chat failed: {exc}") from exc
         data = resp.json()
-        return str(data.get("message", {}).get("content") or "")
+        content = str(data.get("message", {}).get("content") or "")
+        self.last_usage = Usage(
+            input_tokens=int(data.get("prompt_eval_count") or 0),
+            output_tokens=int(data.get("eval_count") or 0),
+            characters=len(content),
+        )
+        return content
 
     def load(self) -> None:
         """Resident memory is in the Ollama runner; ModelManager accounts by estimate."""
@@ -182,10 +194,10 @@ class OllamaLlmProvider:
         base = options or LLMOptions(temperature=0.0)
         opts = LLMOptions(
             temperature=base.temperature,
-            num_predict=1,
+            max_tokens=1,
             seed=base.seed,
-            num_ctx=base.num_ctx,
-            keep_alive=base.keep_alive,
+            stop=base.stop,
+            extra=base.extra,
         )
         await self.chat(messages, stream=False, options=opts)
 

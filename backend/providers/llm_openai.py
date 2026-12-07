@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 
 from backend.core.errors import ProviderTimeout, ProviderUnavailable
-from backend.providers.base import LLMOptions, Msg
+from backend.providers.base import LLMOptions, Msg, Usage
 from backend.providers.util import run_with_timeout
 
 
@@ -29,8 +29,10 @@ def _chat_body(
         "temperature": options.temperature,
         "stream": stream,
     }
-    if options.num_predict is not None:
-        body["max_tokens"] = options.num_predict
+    if options.max_tokens is not None:
+        body["max_tokens"] = options.max_tokens
+    if options.stop:
+        body["stop"] = list(options.stop)
     if options.seed is not None:
         body["seed"] = options.seed
     if schema is not None:
@@ -60,6 +62,7 @@ class OpenAICompatibleLlmProvider:
             base_url=self._base_url,
             timeout=httpx.Timeout(self._timeout_s),
         )
+        self.last_usage: Usage | None = None
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._api_key}"}
@@ -134,6 +137,12 @@ class OpenAICompatibleLlmProvider:
         except httpx.HTTPError as exc:
             raise ProviderUnavailable("OpenAI-compatible chat failed") from exc
         data = resp.json()
+        usage_raw = data.get("usage") or {}
+        self.last_usage = Usage(
+            input_tokens=int(usage_raw.get("prompt_tokens") or 0),
+            output_tokens=int(usage_raw.get("completion_tokens") or 0),
+            cached_tokens=int(usage_raw.get("cached_tokens") or 0),
+        )
         choices = data.get("choices") or []
         if not choices:
             return ""
@@ -148,7 +157,9 @@ class OpenAICompatibleLlmProvider:
         base = options or LLMOptions(temperature=0.0)
         opts = LLMOptions(
             temperature=base.temperature,
-            num_predict=1,
+            max_tokens=1,
             seed=base.seed,
+            stop=base.stop,
+            extra=base.extra,
         )
         await self.chat(messages, stream=False, options=opts)

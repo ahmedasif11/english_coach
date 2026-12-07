@@ -69,10 +69,10 @@ def test_committed_models_yaml_v2_effective_values() -> None:
     from backend.analysis.grammar import load_grammar_runtime
 
     runtime = load_grammar_runtime(grammar_seeds=settings.grammar.seeds)
-    assert runtime.num_ctx == 4096
-    assert runtime.keep_alive == settings.conversation.keep_alive
-    assert runtime.keep_alive == "30m"
-    assert runtime.keep_alive != "managed"
+    assert runtime.llm_extra.get("num_ctx") == 4096
+    assert runtime.llm_extra.get("keep_alive") == settings.conversation.keep_alive
+    assert runtime.llm_extra.get("keep_alive") == "30m"
+    assert runtime.llm_extra.get("keep_alive") != "managed"
     assert runtime.analysis_model == "qwen3:4b-instruct"
     assert runtime.temperatures == (0.0, 0.5, 0.5)
 

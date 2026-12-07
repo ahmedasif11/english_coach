@@ -48,13 +48,24 @@ class ProviderCapabilities:
     voices: bool = False
 
 
+@dataclass(frozen=True)
+class Usage:
+    """Normalised token/audio usage (doc 10 §10); replaces vendor stream stats."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cached_tokens: int = 0
+    audio_seconds: float = 0.0
+    characters: int = 0
+
+
 @dataclass(frozen=True, kw_only=True)
 class LLMOptions:
     temperature: float = 0.0
-    num_predict: int | None = None
+    max_tokens: int | None = None
     seed: int | None = None
-    num_ctx: int | None = None
-    keep_alive: str | int | None = None
+    stop: tuple[str, ...] | None = None
+    extra: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)

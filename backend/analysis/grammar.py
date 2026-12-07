@@ -35,7 +35,7 @@ from backend.core.errors import (
     ProviderTimeout,
     ProviderUnavailable,
 )
-from backend.providers.base import LLMOptions, Msg
+from backend.providers.base import LLMOptions, Msg, ProviderCapabilities
 
 _LOG = logging.getLogger(__name__)
 
@@ -422,40 +422,58 @@ def parse_type_classifier_response(raw: str) -> TypeClassifierOutputModel | None
 @dataclass(frozen=True)
 class GrammarRuntime:
     temperatures: tuple[float, ...]
-    num_ctx: int
-    keep_alive: str
+    llm_extra: dict[str, object]
     analysis_model: str
+    capabilities: ProviderCapabilities
+
+
+def _llm_capability_fallbacks(caps: ProviderCapabilities) -> list[str]:
+    fallbacks: list[str] = []
+    if not caps.seed:
+        fallbacks.append("seed")
+    if not caps.structured_output:
+        fallbacks.append("structured_output")
+    if not caps.prewarm:
+        fallbacks.append("prewarm")
+    return fallbacks
 
 
 def load_grammar_runtime(*, grammar_seeds: list[int]) -> GrammarRuntime:
+    from backend.core.config import load_settings
+    from backend.providers.llm_select import (
+        effective_llm_provider_name,
+        llm_provider_name,
+        openai_model_name,
+    )
     from backend.providers.models_config import (
         analysis_llm_model_name,
         analysis_llm_temperatures,
-        conversation_num_ctx,
+        load_models_yaml,
     )
+    from backend.providers.provider_registry import default_provider_registry
 
-    num_ctx = conversation_num_ctx()
+    doc = load_models_yaml()
+    role = doc.provider_role("analysis_llm")
     temps_tuple = analysis_llm_temperatures()
     if len(temps_tuple) != len(grammar_seeds):
         raise ConfigError(
             "analysis_llm.options.temperature count must match grammar.seeds "
             f"({len(temps_tuple)} != {len(grammar_seeds)})"
         )
-    from backend.providers.llm_select import llm_provider_name, openai_model_name
-
     model = (
         openai_model_name() if llm_provider_name() == "openai" else analysis_llm_model_name()
     )
-    from backend.core.config import load_settings
-
     settings = load_settings()
-    # models.yaml keep_alive is a ModelManager policy token, not an Ollama duration.
-    keep_alive = settings.conversation.keep_alive
+    llm_extra = dict(role.options)
+    # App keep_alive drives the Ollama runner; models.yaml token is ModelManager policy only.
+    llm_extra["keep_alive"] = settings.conversation.keep_alive
+    provider_name = effective_llm_provider_name(role)
+    caps = default_provider_registry().get_capabilities(provider_name)
     return GrammarRuntime(
         temperatures=temps_tuple,
-        num_ctx=num_ctx,
-        keep_alive=keep_alive,
+        llm_extra=llm_extra,
         analysis_model=model,
+        capabilities=caps,
     )
 
 
@@ -524,16 +542,17 @@ async def _llm_chat_once(
     grammar: Any,
     runtime: GrammarRuntime,
 ) -> str:
+    seed_eff = seed if runtime.capabilities.seed else None
+    schema_for_provider = schema if runtime.capabilities.structured_output else None
     opts = LLMOptions(
         temperature=temperature,
-        seed=seed,
-        num_predict=grammar.num_predict,
-        num_ctx=runtime.num_ctx,
-        keep_alive=runtime.keep_alive,
+        seed=seed_eff,
+        max_tokens=grammar.num_predict,
+        extra=dict(runtime.llm_extra),
     )
     out = await llm.chat(
         [Msg(role="user", content=prompt)],
-        schema=schema,
+        schema=schema_for_provider,
         stream=False,
         options=opts,
     )
@@ -855,6 +874,7 @@ async def run_grammar_stage4(
         "skip_reason": skip_reason,
         "model": runtime.analysis_model,
         "prompt_version": prompts.version,
+        "provider_fallbacks": _llm_capability_fallbacks(runtime.capabilities),
     }
 
 
@@ -1004,6 +1024,7 @@ def run_grammar_stage6(
         (int(s["turn_id"]), int(s["sent_idx"])): s for s in (stage4.get("sentences") or [])
     }
     n_samples = len(grammar.seeds)
+    seedless = "seed" in (stage4.get("provider_fallbacks") or [])
     findings: list[dict[str, Any]] = []
     tier_counts: Counter = Counter()
     cat_counts: Counter = Counter()
@@ -1111,6 +1132,8 @@ def run_grammar_stage6(
             "span_conf": span_conf,
             "divergence_support": div,
         }
+        if seedless:
+            finding["seedless"] = True
         findings.append(finding)
         tier_counts[tier] += 1
         cat_counts[str(ed["category_id"])] += 1

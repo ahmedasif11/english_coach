@@ -586,17 +586,20 @@ async def run_review_stage(
                         (settings.review.seed, settings.review.seed + 1)
                     ):
                         prompt = prompts.summary_user.replace("{facts_json}", facts_json)
+                        seed_eff = seed if runtime.capabilities.seed else None
+                        schema_for_provider = (
+                            schema if runtime.capabilities.structured_output else None
+                        )
                         opts = LLMOptions(
                             temperature=settings.review.temperature,
-                            seed=seed,
-                            num_predict=settings.review.num_predict,
-                            num_ctx=runtime.num_ctx,
-                            keep_alive=runtime.keep_alive,
+                            seed=seed_eff,
+                            max_tokens=settings.review.num_predict,
+                            extra=dict(runtime.llm_extra),
                         )
                         try:
                             raw = await llm.chat(
                                 [Msg(role="user", content=prompt)],
-                                schema=schema,
+                                schema=schema_for_provider,
                                 stream=False,
                                 options=opts,
                             )

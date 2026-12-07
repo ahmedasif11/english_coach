@@ -479,13 +479,13 @@ def test_prewarm_uses_turn_num_ctx(tmp_path: Path) -> None:
         )
         await asyncio.wait_for(engine.start(), timeout=5.0)
         assert llm.last_prewarm_options is not None
-        assert llm.last_prewarm_options.num_predict == 1
+        assert llm.last_prewarm_options.max_tokens == 1
         await asyncio.wait_for(
             engine.reply(LearnerTurn(sid, 1, 1, "hello", time.monotonic())),
             timeout=5.0,
         )
         assert llm.last_options is not None
-        assert llm.last_prewarm_options.num_ctx == llm.last_options.num_ctx
+        assert llm.last_prewarm_options.extra == llm.last_options.extra
         await engine.close()
 
     asyncio.run(_run())

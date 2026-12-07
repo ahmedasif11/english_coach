@@ -5,7 +5,7 @@ import struct
 from collections.abc import AsyncIterator, Iterator
 
 from backend.core.errors import ProviderUnavailable
-from backend.providers.base import LLMOptions, Msg, Transcript, VADEvent, Word
+from backend.providers.base import LLMOptions, Msg, Transcript, Usage, VADEvent, Word
 from backend.providers.vad_segment import VadSegmentTracker
 
 
@@ -72,7 +72,7 @@ class FakeLLM:
         self.last_messages: list[Msg] | None = None
         self.last_schema: dict | None = None
         self.last_options: LLMOptions | None = None
-        self.last_stream_stats: dict[str, int] | None = None
+        self.last_usage: Usage | None = None
         self.prewarm_calls: int = 0
         self.last_prewarm_options: LLMOptions | None = None
 
@@ -96,7 +96,11 @@ class FakeLLM:
                 for part in content.split():
                     yield part + " "
 
-            self.last_stream_stats = {"prompt_eval_count": 1, "eval_count": len(content.split())}
+            self.last_usage = Usage(
+                input_tokens=1,
+                output_tokens=len(content.split()),
+                characters=len(content),
+            )
             return _gen()
         return content
 
@@ -171,10 +175,11 @@ class ScriptedFakeLLM(FakeLLM):
                 if part:
                     emitted += 1
                     yield part
-            self.last_stream_stats = {
-                "prompt_eval_count": 12,
-                "eval_count": max(1, emitted),
-            }
+            self.last_usage = Usage(
+                input_tokens=12,
+                output_tokens=max(1, emitted),
+                characters=sum(len(p) for p in parts[:emitted]),
+            )
 
         return _gen()
 

@@ -48,7 +48,7 @@ def test_fake_llm_stream_and_schema() -> None:
     async def _run() -> None:
         fake = FakeLLM()
         assert isinstance(fake, LLMProvider)
-        opts = LLMOptions(temperature=0.1, num_predict=8)
+        opts = LLMOptions(temperature=0.1, max_tokens=8)
         out = await fake.chat(
             [Msg(role="user", content="ping")],
             schema={"type": "object"},

@@ -23,8 +23,10 @@ from backend.core.clock import Clock, SystemClock
 from backend.core.config import Settings
 from backend.core.errors import ProviderTimeout, ProviderUnavailable
 from backend.models_mgr.manager import ModelHandle, ModelManager
-from backend.providers.base import LLMOptions, Msg
-from backend.providers.models_config import conversation_num_ctx, load_models_roles
+from backend.providers.base import LLMOptions, Msg, ProviderCapabilities, Usage
+from backend.providers.llm_select import effective_llm_provider_name
+from backend.providers.models_config import load_models_roles, load_models_yaml
+from backend.providers.provider_registry import default_provider_registry
 from backend.voice.chunker import SentenceChunker, sanitise_for_tts
 from backend.voice.events import (
     AudioEvent,
@@ -48,10 +50,6 @@ async def _aclose_async_iter(stream: object) -> None:
         return
     with suppress(Exception):
         await aclose()
-
-
-def _conversation_num_ctx() -> int:
-    return conversation_num_ctx()
 
 
 EmitFn = Callable[[VoiceEvent], Awaitable[None]]
@@ -86,15 +84,20 @@ class ConversationEngine:
         self._prewarm_task: asyncio.Task[None] | None = None
         self._tts_task: asyncio.Task[None] | None = None
         self._closed = False
-        self._num_ctx = _conversation_num_ctx()
+        conv_role = load_models_yaml().provider_role("conversation_llm")
+        self._llm_extra = dict(conv_role.options)
+        self._llm_extra["keep_alive"] = self._conv.keep_alive
+        provider_name = effective_llm_provider_name(conv_role)
+        self._llm_caps: ProviderCapabilities = default_provider_registry().get_capabilities(
+            provider_name
+        )
         self._llm_voice = load_models_roles().tts_default_voice
 
     def _turn_options(self) -> LLMOptions:
         return LLMOptions(
             temperature=self._conv.temperature,
-            num_predict=self._conv.num_predict,
-            num_ctx=self._num_ctx,
-            keep_alive=self._conv.keep_alive,
+            max_tokens=self._conv.num_predict,
+            extra=dict(self._llm_extra),
         )
 
     async def start(self) -> None:
@@ -230,7 +233,6 @@ class ConversationEngine:
             "total_ms": None,
             "tts_failed": False,
         }
-        stream_stats: dict[str, int] | None = None
         got_delta = False
         llm_failed = False
 
@@ -269,8 +271,8 @@ class ConversationEngine:
                 if delta:
                     return str(delta)
 
-        async def _consume_llm_stream(stream: object) -> tuple[str, dict[str, int] | None]:
-            nonlocal got_delta, llm_first_ms, stream_stats
+        async def _consume_llm_stream(stream: object) -> tuple[str, Usage | None]:
+            nonlocal got_delta, llm_first_ms
             accumulated: list[str] = []
             reply_deadline = time.monotonic() + self._conv.reply_timeout_s
             aiter = stream.__aiter__()  # type: ignore[union-attr]
@@ -307,16 +309,17 @@ class ConversationEngine:
                 if cleaned:
                     await audio_queue.put(cleaned)
             await _aclose_async_iter(stream)
-            stream_stats = getattr(llm, "last_stream_stats", None)
-            return "".join(accumulated), stream_stats
+            usage = getattr(llm, "last_usage", None)
+            return "".join(accumulated), usage
 
         text = ""
+        usage: Usage | None = None
         stream: object | None = None
         for attempt in range(2):
             try:
                 opts = self._turn_options()
                 stream = await llm.chat(messages, stream=True, options=opts)
-                text, stream_stats = await _consume_llm_stream(stream)
+                text, usage = await _consume_llm_stream(stream)
                 break
             except asyncio.CancelledError:
                 partial = "".join(reply_parts).strip()
@@ -374,9 +377,9 @@ class ConversationEngine:
             "total_ms": total_ms,
             "prefix_reset": prefix_reset,
         }
-        if stream_stats:
-            latency["prompt_eval_count"] = stream_stats.get("prompt_eval_count")
-            latency["eval_count"] = stream_stats.get("eval_count")
+        if isinstance(usage, Usage):
+            latency["prompt_eval_count"] = usage.input_tokens
+            latency["eval_count"] = usage.output_tokens
         if llm_failed:
             latency["error"] = "LLM_FAILED"
 
@@ -566,14 +569,15 @@ class ConversationEngine:
     def _start_prewarm(self, probe_history: ConversationHistory | None = None) -> None:
         if self._closed or self._llm_handle is None or self._history is None:
             return
+        if not self._llm_caps.prewarm:
+            return
         hist = probe_history or self._history
         messages = hist.to_messages()
         opts = self._turn_options()
         pre_opts = LLMOptions(
             temperature=opts.temperature,
-            num_predict=1,
-            num_ctx=opts.num_ctx,
-            keep_alive=opts.keep_alive,
+            max_tokens=1,
+            extra=dict(opts.extra or {}),
         )
         llm = self._llm_handle.provider
 

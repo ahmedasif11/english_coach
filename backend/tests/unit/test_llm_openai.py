@@ -36,7 +36,7 @@ def test_openai_non_stream_chat() -> None:
             out = await llm.chat(
                 [Msg(role="user", content="Hello")],
                 stream=False,
-                options=LLMOptions(temperature=0.0, num_predict=42, num_ctx=8192),
+                options=LLMOptions(temperature=0.0, max_tokens=42, extra={"num_ctx": 8192}),
             )
         assert out == "Hi there"
         assert captured["body"]["max_tokens"] == 42
