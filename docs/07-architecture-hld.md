@@ -114,4 +114,6 @@ Flutter Android app ────────┼─ HTTPS/WSS ─ API (stateless,
 | Network | loopback only (offline guard) | TLS in; egress allow-list from configured providers | D-14, doc 11 §6 |
 | Hosting | `scripts/run` | containers (D-15) | D-15 |
 
+**As built (T-050, 2026-12-07):** `local-offline` still starts the job loop inside the API (`ENGLISH_COACH_EMBED_WORKER` defaults true) and still migrates on start. `hosted` does not migrate on start. `python -m backend.migrate` applies Alembic head. `python -m backend.worker` runs the job loop and exits 1 with `migrations` on stderr when the schema is behind. `GET /api/health/ready` is open and returns 503 until the schema is at head. One live socket per user, held with Postgres advisory lock class `8401`.
+
 Invariants kept in both: Learner Model is the single writer (ADR-002); LLM proposes, code disposes (ADR-004); routes and engines talk to roles, never to a vendor SDK.
