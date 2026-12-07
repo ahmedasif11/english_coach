@@ -1,0 +1,10 @@
+{
+	auto_https disable_redirects
+}
+
+https://127.0.0.1:8443 {
+	tls internal
+	reverse_proxy 127.0.0.1:8765 {
+		header_up Host 127.0.0.1:8765
+	}
+}

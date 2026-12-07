@@ -26,6 +26,7 @@ node_modules/
 __pycache__/
 .env
 .env.*
+deploy/env
 .DS_Store
 # Tool caches
 .pytest_cache/

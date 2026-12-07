@@ -1,0 +1,115 @@
+name: english-coach-hosted
+
+x-app-environment: &app-environment
+  ENGLISH_COACH_PROFILE: ${ENGLISH_COACH_PROFILE}
+  ENGLISH_COACH_HOST: ${ENGLISH_COACH_HOST}
+  ENGLISH_COACH_PORT: ${ENGLISH_COACH_PORT}
+  ENGLISH_COACH_EMBED_WORKER: ${ENGLISH_COACH_EMBED_WORKER}
+  ENGLISH_COACH_DATABASE_URL: ${ENGLISH_COACH_DATABASE_URL}
+  ENGLISH_COACH_DATA_DIR: ${ENGLISH_COACH_DATA_DIR}
+  ENGLISH_COACH_AUTH_SECRET: ${ENGLISH_COACH_AUTH_SECRET}
+  ENGLISH_COACH_GOOGLE_CLIENT_ID: ${ENGLISH_COACH_GOOGLE_CLIENT_ID}
+  ENGLISH_COACH_CORS_ORIGINS: ${ENGLISH_COACH_CORS_ORIGINS:-}
+  ENGLISH_COACH_BLOB_ENDPOINT: ${ENGLISH_COACH_BLOB_ENDPOINT}
+  ENGLISH_COACH_BLOB_BUCKET: ${ENGLISH_COACH_BLOB_BUCKET}
+  ENGLISH_COACH_BLOB_REGION: ${ENGLISH_COACH_BLOB_REGION}
+  ENGLISH_COACH_BLOB_ACCESS_KEY_ID: ${ENGLISH_COACH_BLOB_ACCESS_KEY_ID}
+  ENGLISH_COACH_BLOB_SECRET_ACCESS_KEY: ${ENGLISH_COACH_BLOB_SECRET_ACCESS_KEY}
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: english-coach-hosted-postgres
+    ports:
+      - "127.0.0.1:5434:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  minio:
+    image: bitnamilegacy/minio:2024.11.7
+    container_name: english-coach-hosted-minio
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/bitnami/minio/data
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: english-coach-hosted-app
+    pull_policy: build
+    container_name: english-coach-hosted-migrate
+    network_mode: host
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - app_data:/data
+    environment: *app-environment
+    command: ["python", "-m", "backend.migrate"]
+
+  api:
+    image: english-coach-hosted-app
+    pull_policy: build
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: english-coach-hosted-api
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - app_data:/data
+    environment: *app-environment
+    command: ["python", "-m", "backend.main"]
+
+  worker:
+    image: english-coach-hosted-app
+    pull_policy: missing
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: english-coach-hosted-worker
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - app_data:/data
+    environment: *app-environment
+    command: ["python", "-m", "backend.worker"]
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: english-coach-hosted-caddy
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  postgres_data:
+  minio_data:
+  app_data:

@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+if ! docker info >/dev/null 2>&1; then
+  if DOCKER_CONTEXT=default docker info >/dev/null 2>&1; then
+    export DOCKER_CONTEXT=default
+  else
+    echo "compose_smoke: Docker is not available" >&2
+    exit 1
+  fi
+fi
+
+COMPOSE_PROJECT="english-coach-hosted"
+COMPOSE_FILE="$ROOT/deploy/compose.yaml"
+ENV_EXAMPLE="$ROOT/deploy/env.example"
+PORTS=(5434 8443 8765 9000 9001)
+
+cleanup() {
+  if [[ "${STACK_UP:-0}" == 1 ]]; then
+  docker compose -p "$COMPOSE_PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" down 2>/dev/null || true
+  fi
+}
+
+fail() {
+  echo "compose_smoke: $*" >&2
+  if [[ "${STACK_UP:-0}" == 1 ]]; then
+    echo "--- migrate logs ---" >&2
+    docker logs english-coach-hosted-migrate 2>&1 || true
+    echo "--- api logs ---" >&2
+    docker logs english-coach-hosted-api 2>&1 || true
+    echo "--- worker logs ---" >&2
+    docker logs english-coach-hosted-worker 2>&1 || true
+    docker compose -p "$COMPOSE_PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" down || true
+  fi
+  exit 1
+}
+
+trap cleanup EXIT
+
+port_bound() {
+  local port=$1
+  if command -v ss >/dev/null 2>&1; then
+    if ss -H -ltn 2>/dev/null | awk -v p=":${port}" '$4 ~ p"$" {found=1} END {exit !found}'; then
+      return 0
+    fi
+  fi
+  if (echo >/dev/tcp/127.0.0.1/"$port") 2>/dev/null; then
+    return 0
+  fi
+  return 1
+}
+
+for port in "${PORTS[@]}"; do
+  if port_bound "$port"; then
+    echo "compose_smoke: port $port is already bound; free it or stop the process using it" >&2
+    exit 1
+  fi
+done
+
+if [[ ! -f "$ENV_EXAMPLE" ]]; then
+  echo "compose_smoke: missing $ENV_EXAMPLE" >&2
+  exit 1
+fi
+
+ENV_FILE="$(mktemp)"
+cp "$ENV_EXAMPLE" "$ENV_FILE"
+
+STACK_UP=0
+docker compose -p "$COMPOSE_PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d --build
+STACK_UP=1
+
+echo "compose_smoke: waiting for migrate to finish..."
+deadline=$((SECONDS + 180))
+migrate_ok=0
+while (( SECONDS < deadline )); do
+  if ! docker inspect english-coach-hosted-migrate >/dev/null 2>&1; then
+    sleep 2
+    continue
+  fi
+  running="$(docker inspect -f '{{.State.Running}}' english-coach-hosted-migrate 2>/dev/null || echo false)"
+  if [[ "$running" == "false" ]]; then
+    exit_code="$(docker inspect -f '{{.State.ExitCode}}' english-coach-hosted-migrate)"
+    if [[ "$exit_code" == "0" ]]; then
+      migrate_ok=1
+      break
+    fi
+    fail "migrate container exited with code $exit_code"
+  fi
+  sleep 2
+done
+if [[ "$migrate_ok" != "1" ]]; then
+  fail "timeout waiting for migrate"
+fi
+echo "compose_smoke: migrate exited 0"
+
+curl_check() {
+  local url=$1
+  local body
+  body="$(curl --fail --silent --show-error --insecure -H "Host: 127.0.0.1:8765" "$url")"
+  echo "$body"
+}
+
+wait_http() {
+  local url=$1
+  local label=$2
+  local deadline=$((SECONDS + 120))
+  until curl --fail --silent --show-error --insecure -H "Host: 127.0.0.1:8765" "$url" >/dev/null 2>&1; do
+    if (( SECONDS >= deadline )); then
+      if docker inspect english-coach-hosted-api >/dev/null 2>&1; then
+        api_state="$(docker inspect -f '{{.State.Status}}' english-coach-hosted-api)"
+        if [[ "$api_state" == "exited" ]]; then
+          fail "API container exited (often missing speech model or config); see api logs above"
+        fi
+      fi
+      fail "timeout waiting for $label at $url"
+    fi
+    sleep 2
+  done
+}
+
+wait_http "http://127.0.0.1:8765/api/v1/health" "health"
+wait_http "http://127.0.0.1:8765/api/v1/health/ready" "ready"
+
+health_body="$(curl_check "http://127.0.0.1:8765/api/v1/health")"
+ready_body="$(curl_check "http://127.0.0.1:8765/api/v1/health/ready")"
+echo "compose_smoke: HTTP health: $health_body"
+echo "compose_smoke: HTTP ready: $ready_body"
+
+if ! grep -q '"profile"[[:space:]]*:[[:space:]]*"hosted"' <<<"$health_body"; then
+  fail "HTTP health body missing profile hosted"
+fi
+if ! grep -q '"ready"[[:space:]]*:[[:space:]]*true' <<<"$ready_body"; then
+  fail "HTTP ready body not ready"
+fi
+
+wait_http "https://127.0.0.1:8443/api/v1/health" "HTTPS health"
+wait_http "https://127.0.0.1:8443/api/v1/health/ready" "HTTPS ready"
+
+https_health="$(curl --fail --silent --show-error --insecure -H "Host: 127.0.0.1:8765" "https://127.0.0.1:8443/api/v1/health")"
+https_ready="$(curl --fail --silent --show-error --insecure -H "Host: 127.0.0.1:8765" "https://127.0.0.1:8443/api/v1/health/ready")"
+echo "compose_smoke: HTTPS health: $https_health"
+echo "compose_smoke: HTTPS ready: $https_ready"
+
+if ! grep -q '"profile"[[:space:]]*:[[:space:]]*"hosted"' <<<"$https_health"; then
+  fail "HTTPS health body missing profile hosted"
+fi
+if ! grep -q '"ready"[[:space:]]*:[[:space:]]*true' <<<"$https_ready"; then
+  fail "HTTPS ready body not ready"
+fi
+
+docker compose -p "$COMPOSE_PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" down
+STACK_UP=0
+rm -f "$ENV_FILE"
+
+echo "compose_smoke: ok"
