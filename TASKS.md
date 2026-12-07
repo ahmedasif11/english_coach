@@ -2006,7 +2006,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-043 | ModelManager split: local pool (budget/LRU) + remote clients (limits, timeout, retry, breaker); remove process-wide `use_profile`; VAD instance per stream | ADR-019, ADR-005 | agent (`composer-2.5`) | T-041 | **done** 2026-12-07 — `72eab67`, `b3ee0af`; **532** passed + 1 skipped `[M]`; ruff clean |
 | T-044 | First remote LLM provider behind optional dep group `cloud` (vendor chosen at brief time); conformance tests on recorded responses; no live paid calls in CI | NFR-016, NFR-002 | agent (`composer-2.5`) | T-042, T-043 | **done** 2026-12-07 — `278c3ee`; OpenAI chat from role config; **542** passed + 1 skipped `[M]`; ruff clean |
 | T-045 | Evals per provider (`run_evals --role --provider`) + analysis capability fallbacks (doc 08 §10) recorded in checkpoints | NFR-007, NFR-016 | agent (`composer-2.5`) | T-044 | **done** 2026-12-07 — `613f4e1`; locked pairs only; **547** passed + 1 skipped `[M]`; ruff clean |
-| T-046 | Per-user data: migration 003 (`user`, `user_id` everywhere), scoped Learner/recurrence/retention/export/delete queries, local auto-user; two-user isolation tests | NFR-017, ADR-018, FR-083 | agent (`composer-2.5`) | T-043 | todo |
+| T-046 | Per-user data: migration 003 (`user`, `user_id` everywhere), scoped Learner/recurrence/retention/export/delete queries, local auto-user; two-user isolation tests | NFR-017, ADR-018, FR-083 | agent (`composer-2.5`) | T-043 | **doing** 2026-12-07 — brief written |
 | T-047 | Auth for `hosted`: sign-in, access/refresh tokens, WS ticket, per-resource checks, configurable Host/Origin/CORS, rate limits | NFR-003, NFR-018, FR-083 | agent (`composer-2.5`) | T-046, D-17 ✓ | todo |
 | T-048 | API v1 + WS v1: `/api/v1`, `/meta`, OpenAPI + WS schema snapshot test, `hello`/resume, codec negotiation, idempotency keys, absolute URLs; generated TS/Dart clients | NFR-014, ADR-017 | agent (`composer-2.5`) | T-046 | todo |
 | T-049 | Turn audio upload over HTTP + decode at ingest; blob-store interface (files / object storage) | NFR-014, ADR-017, D-16 | agent (`composer-2.5`) | T-048 | todo |
@@ -2210,6 +2210,37 @@ Rules:
   Tests monkeypatch or inject the capability lookup. No torch, no model files, no network.
 Verify:      `uv run pytest -q` and `uv run ruff check .` green. `uv run python -m evals.harness` exits 0. `uv run python -m evals.harness --role analysis_llm --provider openai` exits 1 and does not contact the network. `uv run python -m evals.harness --role analysis_llm --provider ollama` exits 0.
 Depends on:  T-044        Risks: changing the default harness so the locked replay fails; skipping ASR-B on the shipped wav2vec2 role, which declares verbatim
+```
+
+### Brief — T-046 Per-user data
+```
+T-046 Per-user data
+What:        Every personal row belongs to a user. local-offline keeps a single auto-created user and needs no sign-in. A query for one user cannot read or delete another user's rows.
+Requirements: NFR-017, FR-083     Decisions/ADRs: ADR-018, ADR-002, D-18
+Docs to read: ADR-018; doc 09 §7 (migration 003 only); backend/storage/models.py; backend/learner/service.py promote_or_demote and delete_*; backend/storage/{export,retention}.py
+Workflow:    coach-implement, Agent mode; implementer `composer-2.5` (D-10). A non-Composer session does not write this code. coach-verify, then coach-docs-handoff.
+Files/components touched:
+  backend/storage/migrations/versions/003_user_scope.py (new)
+  backend/storage/models.py
+  backend/learner/service.py, backend/storage/export.py, backend/storage/retention.py
+  backend/api/rest.py — session start, export, session delete, delete-all use the auto-user
+  backend/tests/unit/test_user_scope.py (new) plus existing tests that insert Profile(id=1)
+  Do not edit backend/app/. Do not stage Untitled.
+Out of scope:
+  sign-in, tokens, CORS, rate limits (T-047)
+  usage and refresh_token tables (doc 09 §7 lists them for later)
+  object-storage keys, audio path layout (T-051)
+  lifting the one-live-WebSocket limit (SESSION_BUSY stays; T-050)
+  changing concept or model_asset (they stay global)
+Rules:
+  Migration 003, Postgres. New table user(id, created_at, display_email nullable, auth_subject nullable UNIQUE, deleted_at nullable). The migration inserts one user even when every personal table is empty. Existing personal rows get that user's id. Drop profile CHECK (id = 1). profile.user_id is NOT NULL and UNIQUE (one profile per user). Add user_id NOT NULL plus an index to profile_fact, session, observation, dispute, review, job. app_setting primary key becomes (user_id, key). turn has no user_id; it reaches the user through session. concept and model_asset are unchanged. Foreign keys point at user.id.
+  Auto-user. Lifespan ensures that user exists (the migration row, or insert one if a test DB skipped it) and that a profile row exists for that user. local-offline routes do not take a user id from the client. They use that single user. Profile.id is a normal key, not forced to 1.
+  Scope. promote_or_demote, review recurrence reads, retention sweep, export, session delete, and delete-all personal rows filter by user_id. Learner Model remains the only writer of observations. Session delete of user A returns 404 when the session belongs to user B.
+  One active session per user in the database: starting a second session while that user already has status active returns 409. Two users may each have an active session. Do not change the WebSocket one-socket rule.
+  Delete-all on local-offline deletes that auto-user's personal rows and audio files, then ensures an empty profile for the same user. Do not delete the user row. Do not VACUUM.
+  Tests. backend/tests/unit/test_user_scope.py creates two users. User A's recurrence promotion does not see user B's analyzed sessions. Export of A does not contain B's session or fact. Deleting A's session leaves B's session. Retention sweep for A does not remove B's audio. Fix existing Profile(id=1) fixtures so they use the auto-user; do not keep the single-row check.
+Verify:      `uv run pytest -q` and `uv run ruff check .` green. A test upgrades a database that already has migration 002 and still reads the old profile after 003, now owned by the migration user.
+Depends on:  T-043        Risks: a recurrence or export query that still scans every session; VACUUM on a shared Postgres; keeping CHECK (id = 1)
 ```
 
 ### Brief — T-056 local-offline on PostgreSQL

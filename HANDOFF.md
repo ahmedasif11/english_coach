@@ -1,18 +1,18 @@
 # HANDOFF
 
-> **Updated:** 2026-12-07 · **Phase:** P1 (owner exit open) + **PL Platform** (D-14, in progress) · **P0 exit:** D-13 · **T-045:** `613f4e1`
+> **Updated:** 2026-12-07 · **Phase:** P1 (owner exit open) + **PL Platform** (D-14, in progress) · **P0 exit:** D-13 · **T-045:** `613f4e1` · **T-046:** brief written, doing
 
 ## Project in one paragraph
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14, phase PL) serves web + Flutter Android with per-role providers (local or paid API). **Learner Model** (evidence → mastery) is the only state writer. **Conversation** (no live correction) + **Practice** (P2). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js static export (D-11/ADR-014). Personal data in `~/.local/share/english_coach/` only. HW: i5-11320H, 14 GB RAM, CPU.
 
 ## Where we are
-**T-045 done** (`613f4e1`): `--role --provider` replays a locked gate only for `analysis_llm`+`ollama` and `asr_a`+`parakeet`. Other pairs exit 1 with `no locked eval` and do not call a model. Default harness still exits 0. Missing ASR-B `verbatim` skips stage 2 (`no_verbatim`, no acquire). Missing `word_confidence` caps findings at `suspected`. Shipped wav2vec2 declares both, so that list is empty. Suite **547** passed + 1 skipped `[M]`; ruff clean. **T-046 has no brief yet.**
+**T-045 done** (`613f4e1`): `--role --provider` replays a locked gate only for `analysis_llm`+`ollama` and `asr_a`+`parakeet`. Other pairs exit 1 with `no locked eval` and do not call a model. Default harness still exits 0. Missing ASR-B `verbatim` skips stage 2 (`no_verbatim`, no acquire). Missing `word_confidence` caps findings at `suspected`. Shipped wav2vec2 declares both, so that list is empty. Suite **547** passed + 1 skipped `[M]`; ruff clean. **T-046 brief is in TASKS.md. Code not started.**
 **T-044 done** (`278c3ee`). **T-043 done** (`72eab67`, `b3ee0af`). **T-042 done** (`9d27e91`). **T-034 open.** UI through Settings.
 
 Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `[M]` (n=17). Job 7 **579 s**. Numbers: `evals/reports/t034-session18-2026-11-24.md`.
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` row **T-046** → 4. DECISIONS ADR-018 → 5. doc 09 §2.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` brief **T-046** → 4. DECISIONS ADR-018 → 5. doc 09 §7.
 
 ## Decisions that matter now
 - **D-14:** `local-offline` must stay free, local, and loopback. D-15, D-16, D-17 accepted. **D-18:** local Postgres.
@@ -32,6 +32,6 @@ Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `
 - Network-namespace / `docker --network none` E2E (doc 12) is still unbuilt.
 
 ## Immediate next steps
-1. Write the **T-046** brief (per-user data), then implement with `composer-2.5` (D-10).
+1. Implement **T-046** with `composer-2.5` (D-10) from the TASKS.md brief. Then T-047.
 2. Owner: rate 20 confirmed flags over the week (valid / not / ASR).
 3. Delete-all stays unmeasured until the owner chooses to wipe the data dir.
