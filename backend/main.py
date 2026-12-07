@@ -77,7 +77,11 @@ async def restart_job_runner(app: FastAPI) -> JobRunner:
         settings=settings,
         clock=clock,
     )
-    await runner.start()
+    await runner.start(
+        retention_interval_s=settings.retention_interval_s,
+        data_dir=settings.data_dir,
+        audio_retention_days=settings.audio_retention_days,
+    )
     app.state.job_runner = runner
     return runner
 

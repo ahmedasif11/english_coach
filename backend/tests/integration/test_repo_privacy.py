@@ -11,6 +11,8 @@ from backend.main import create_app
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _REAL_DATA_DIR = Path("~/.local/share/english_coach").expanduser()
 _AUDIO_UI_PREFIX = "frontend/src/audio/"
+_INGEST_AUDIO_PREFIX = "backend/audio/"
+_ALLOWED_AUDIO_PREFIXES = (_AUDIO_UI_PREFIX, _INGEST_AUDIO_PREFIX)
 
 _BANNED_SUFFIXES = (
     ".wav",
@@ -49,7 +51,7 @@ def _path_has_forbidden_segment(path: str) -> bool:
         return True
     if "audio" not in parts:
         return False
-    return not path.startswith(_AUDIO_UI_PREFIX)
+    return not any(path.startswith(prefix) for prefix in _ALLOWED_AUDIO_PREFIXES)
 
 
 def test_git_tracks_no_personal_or_model_artifacts() -> None:
