@@ -15,6 +15,7 @@ from backend.api.security import (
     check_host_header,
     check_origin_header,
     negotiate_ws_subprotocol,
+    negotiate_ws_subprotocol_ticket,
 )
 from backend.api.ws_schemas import (
     AnalysisEvent,
@@ -26,6 +27,7 @@ from backend.api.ws_schemas import (
 )
 from backend.core.errors import CoachError, Conflict, ModelUnavailable, NotFound
 from backend.jobs.runner import JobRunner
+from backend.storage.models import Session as SessionRow
 from backend.voice.events import AudioEvent, ErrorEvent, VoiceEvent
 from backend.voice.loop import VoiceLoop
 
@@ -176,18 +178,54 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
     settings = app.state.settings
     headers = websocket.headers
 
-    if check_host_header(headers.get("host"), settings.host, settings.port) is not None:
+    if (
+        check_host_header(
+            headers.get("host"),
+            settings.host,
+            settings.port,
+            profile=settings.profile,
+            extra_hosts=settings.allowed_hosts,
+        )
+        is not None
+    ):
         await _reject_upgrade(websocket)
         return
-    if check_origin_header(headers.get("origin"), settings.port) is not None:
+    if (
+        check_origin_header(
+            headers.get("origin"),
+            settings.port,
+            profile=settings.profile,
+            cors_origins=settings.cors_origins,
+        )
+        is not None
+    ):
         await _reject_upgrade(websocket)
         return
 
     offered = websocket.scope.get("subprotocols") or []
-    subproto = negotiate_ws_subprotocol(offered, getattr(app.state, "api_token", ""))
-    if subproto is None:
-        await _reject_upgrade(websocket)
-        return
+    ws_user_id = int(app.state.user_id)
+    if settings.profile == "hosted":
+        token_service = app.state.token_service
+        subproto, ticket_user = negotiate_ws_subprotocol_ticket(
+            offered,
+            token_service.verify_ws_ticket,
+        )
+        if subproto is None or ticket_user is None:
+            await _reject_upgrade(websocket)
+            return
+        ws_user_id = ticket_user
+    else:
+        subproto = negotiate_ws_subprotocol(offered, getattr(app.state, "api_token", ""))
+        if subproto is None:
+            await _reject_upgrade(websocket)
+            return
+
+    session_factory = app.state.db
+    with session_factory() as db:
+        owned = db.get(SessionRow, session_id)
+        if owned is not None and int(owned.user_id) != ws_user_id:
+            await _reject_upgrade(websocket)
+            return
 
     await websocket.accept(subprotocol=subproto)
 
@@ -299,7 +337,7 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
                         app.state.db,
                         app.state.clock,
                         runner,
-                        app.state.user_id,
+                        ws_user_id,
                         session_id,
                     )
                 except CoachError as exc:

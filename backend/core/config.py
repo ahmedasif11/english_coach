@@ -15,6 +15,10 @@ _CONFIG_ENV = "ENGLISH_COACH_CONFIG"
 _DATA_DIR_ENV = "ENGLISH_COACH_DATA_DIR"
 _DATABASE_URL_ENV = "ENGLISH_COACH_DATABASE_URL"
 _PROFILE_ENV = "ENGLISH_COACH_PROFILE"
+_AUTH_SECRET_ENV = "ENGLISH_COACH_AUTH_SECRET"
+_GOOGLE_CLIENT_ID_ENV = "ENGLISH_COACH_GOOGLE_CLIENT_ID"
+_ALLOWED_HOSTS_ENV = "ENGLISH_COACH_ALLOWED_HOSTS"
+_CORS_ORIGINS_ENV = "ENGLISH_COACH_CORS_ORIGINS"
 DeploymentProfile = Literal["local-offline", "hosted"]
 _DEFAULT_DATABASE_URL = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -36,6 +40,12 @@ def _default_database_url() -> str:
 
 def _database_url_from_environ(environ: dict[str, str]) -> str:
     return environ.get(_DATABASE_URL_ENV, _DEFAULT_DATABASE_URL)
+
+
+def _csv_tuple(value: str | None) -> tuple[str, ...]:
+    if not value:
+        return ()
+    return tuple(part.strip() for part in value.split(",") if part.strip())
 
 
 def _validate_database_url(value: str) -> str:
@@ -131,6 +141,10 @@ class Settings(BaseModel):
     frontend_dir: Path = Field(default_factory=lambda: _REPO_ROOT / "frontend" / "out")
     log_level: str = "INFO"
     offline_guard: bool = True
+    auth_secret: str | None = None
+    google_client_id: str | None = None
+    allowed_hosts: tuple[str, ...] = ()
+    cors_origins: tuple[str, ...] = ()
     audio_retention_days: int | None = 90
     asr_conf_floor: float = 0.40
     turn_policy: TurnPolicySettings = Field(default_factory=TurnPolicySettings)
@@ -159,6 +173,18 @@ class Settings(BaseModel):
                 f"host must be loopback (127.0.0.0/8, ::1, or localhost) "
                 f"when profile is local-offline; got {self.host!r}"
             )
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def hosted_requires_auth_config(self) -> Settings:
+        if self.profile != "hosted":
+            return self
+        if not self.auth_secret:
+            msg = "auth_secret is required when profile is hosted"
+            raise ValueError(msg)
+        if not self.google_client_id:
+            msg = "google_client_id is required when profile is hosted"
             raise ValueError(msg)
         return self
 
@@ -213,6 +239,19 @@ def load_settings(
         data["profile"] = profile_override
 
     data["database_url"] = _database_url_from_environ(environ)
+
+    auth_secret = environ.get(_AUTH_SECRET_ENV)
+    if auth_secret:
+        data["auth_secret"] = auth_secret
+    google_client_id = environ.get(_GOOGLE_CLIENT_ID_ENV)
+    if google_client_id:
+        data["google_client_id"] = google_client_id
+    allowed_hosts = _csv_tuple(environ.get(_ALLOWED_HOSTS_ENV))
+    if allowed_hosts:
+        data["allowed_hosts"] = allowed_hosts
+    cors_origins = _csv_tuple(environ.get(_CORS_ORIGINS_ENV))
+    if cors_origins:
+        data["cors_origins"] = cors_origins
 
     try:
         return Settings.model_validate(data)

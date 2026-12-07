@@ -83,6 +83,9 @@ def test_hosted_profile_allows_configured_remote_host(
             "profile": "hosted",
             "host": "0.0.0.0",
             "data_dir": tmp_path,
+            "auth_secret": "integration-test-secret",
+            "google_client_id": "integration-client",
+            "allowed_hosts": ("127.0.0.1", "localhost"),
         }
     )
     app = create_app(settings)

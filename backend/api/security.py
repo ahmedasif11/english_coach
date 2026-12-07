@@ -7,13 +7,22 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from backend.core.errors import CoachError
+from backend.core.config import DeploymentProfile
+from backend.core.errors import CoachError, NotFound
 from backend.core.errors import Conflict as Conflict  # noqa: F401 — re-export
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
-_ALLOWED_HOST_NAMES = frozenset({"127.0.0.1", "localhost", "[::1]"})
+_LOCAL_HOST_NAMES = frozenset({"127.0.0.1", "localhost", "[::1]"})
+
+_AUTH_PUBLIC_PATHS = frozenset(
+    {
+        "/api/auth/google",
+        "/api/auth/refresh",
+        "/api/auth/logout",
+    }
+)
 
 
 class Unauthorized(CoachError):
@@ -29,6 +38,11 @@ class ForbiddenHost(CoachError):
 class ForbiddenOrigin(CoachError):
     code = "FORBIDDEN_ORIGIN"
     http_status = 403
+
+
+class TooManyRequests(CoachError):
+    code = "RATE_LIMITED"
+    http_status = 429
 
 
 class NotImplementedYet(CoachError):
@@ -73,7 +87,7 @@ def _parse_host_header(host_header: str | None) -> tuple[str | None, int | None]
     return host, None
 
 
-def _host_allowed(
+def _local_host_allowed(
     host_name: str | None,
     port: int | None,
     settings_host: str,
@@ -81,13 +95,28 @@ def _host_allowed(
 ) -> bool:
     if host_name is None:
         return False
-    allowed_names = _ALLOWED_HOST_NAMES | {settings_host}
+    allowed_names = _LOCAL_HOST_NAMES | {settings_host}
     if host_name not in allowed_names:
         return False
     return port is None or port == settings_port
 
 
-def _origin_allowed(origin: str, settings_port: int) -> bool:
+def _hosted_host_allowed(
+    host_name: str | None,
+    port: int | None,
+    settings_host: str,
+    settings_port: int,
+    extra_hosts: tuple[str, ...],
+) -> bool:
+    if host_name is None:
+        return False
+    allowed_names = {settings_host, *extra_hosts}
+    if host_name not in allowed_names:
+        return False
+    return port is None or port == settings_port
+
+
+def _local_origin_allowed(origin: str, settings_port: int) -> bool:
     labels = ("127.0.0.1", "localhost")
     return any(origin == f"http://{label}:{settings_port}" for label in labels)
 
@@ -96,15 +125,34 @@ def check_host_header(
     host_header: str | None,
     settings_host: str,
     settings_port: int,
+    *,
+    profile: DeploymentProfile = "local-offline",
+    extra_hosts: tuple[str, ...] = (),
 ) -> ForbiddenHost | None:
     host_name, port = _parse_host_header(host_header)
-    if not _host_allowed(host_name, port, settings_host, settings_port):
+    if profile == "hosted":
+        allowed = _hosted_host_allowed(host_name, port, settings_host, settings_port, extra_hosts)
+    else:
+        allowed = _local_host_allowed(host_name, port, settings_host, settings_port)
+    if not allowed:
         return ForbiddenHost("host not allowed")
     return None
 
 
-def check_origin_header(origin: str | None, settings_port: int) -> ForbiddenOrigin | None:
-    if origin is not None and not _origin_allowed(origin, settings_port):
+def check_origin_header(
+    origin: str | None,
+    settings_port: int,
+    *,
+    profile: DeploymentProfile = "local-offline",
+    cors_origins: tuple[str, ...] = (),
+) -> ForbiddenOrigin | None:
+    if origin is None:
+        return None
+    if profile == "hosted":
+        if origin not in cors_origins:
+            return ForbiddenOrigin("origin not allowed")
+        return None
+    if not _local_origin_allowed(origin, settings_port):
         return ForbiddenOrigin("origin not allowed")
     return None
 
@@ -115,6 +163,15 @@ def check_api_token_header(token_header: str, expected: str) -> Unauthorized | N
     return None
 
 
+def _bearer_token(authorization: str | None) -> str | None:
+    if not authorization:
+        return None
+    scheme, _, rest = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not rest:
+        return None
+    return rest.strip()
+
+
 _WS_PROTO_V1 = "coach.v1"
 _WS_TOKEN_PREFIX = "coach.token."
 
@@ -123,7 +180,7 @@ def negotiate_ws_subprotocol(
     offered: list[str] | None,
     expected_token: str,
 ) -> str | None:
-    """Return ``coach.v1`` when ``coach.v1`` and one valid token subprotocol are offered."""
+    """Return ``coach.v1`` when ``coach.v1`` and one valid launch token subprotocol are offered."""
     if not offered:
         return None
     has_v1 = False
@@ -141,6 +198,47 @@ def negotiate_ws_subprotocol(
     return _WS_PROTO_V1
 
 
+def negotiate_ws_subprotocol_ticket(
+    offered: list[str] | None,
+    verify_ticket: object,
+) -> tuple[str | None, int | None]:
+    """Hosted WebSocket: validate a WS ticket subprotocol; return subprotocol and user id."""
+    if not offered:
+        return None, None
+    has_v1 = False
+    tickets: list[str] = []
+    for proto in offered:
+        if proto == _WS_PROTO_V1:
+            has_v1 = True
+        elif proto.startswith(_WS_TOKEN_PREFIX):
+            tickets.append(proto[len(_WS_TOKEN_PREFIX) :])
+    if not has_v1 or len(tickets) != 1:
+        return None, None
+    ticket = tickets[0]
+    user_id = verify_ticket(ticket)  # type: ignore[operator]
+    if user_id is None:
+        return None, None
+    return _WS_PROTO_V1, int(user_id)
+
+
+def _cors_headers(origin: str) -> dict[str, str]:
+    return {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Coach-Token",
+        "Vary": "Origin",
+    }
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",", 1)[0].strip()
+    if request.client is not None:
+        return request.client.host
+    return "unknown"
+
+
 class ApiSecurityMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: FastAPI) -> None:
         super().__init__(app)
@@ -151,20 +249,79 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         settings = request.app.state.settings
-        host_err = check_host_header(request.headers.get("host"), settings.host, settings.port)
+        profile = settings.profile
+        host_err = check_host_header(
+            request.headers.get("host"),
+            settings.host,
+            settings.port,
+            profile=profile,
+            extra_hosts=settings.allowed_hosts,
+        )
         if host_err is not None:
             return _coach_error_response(host_err)
 
-        origin_err = check_origin_header(request.headers.get("origin"), settings.port)
+        origin = request.headers.get("origin")
+        origin_err = check_origin_header(
+            origin,
+            settings.port,
+            profile=profile,
+            cors_origins=settings.cors_origins,
+        )
         if origin_err is not None:
             return _coach_error_response(origin_err)
 
+        if profile == "hosted" and request.method == "OPTIONS":
+            if origin is not None and origin in settings.cors_origins:
+                return Response(status_code=204, headers=_cors_headers(origin))
+            return Response(status_code=204)
+
+        if profile == "local-offline" and (
+            path.startswith("/api/auth/") or path == "/api/me"
+        ):
+            return _coach_error_response(NotFound("not found"))
+
         if request.method == "GET" and path == "/api/health":
+            response = await call_next(request)
+        elif profile == "hosted":
+            response = await self._dispatch_hosted(request, call_next, path, origin)
+        else:
+            expected = getattr(request.app.state, "api_token", "")
+            token_err = check_api_token_header(request.headers.get("x-coach-token", ""), expected)
+            if token_err is not None:
+                return _coach_error_response(token_err)
+            response = await call_next(request)
+
+        if profile == "hosted" and origin is not None and origin in settings.cors_origins:
+            for key, value in _cors_headers(origin).items():
+                response.headers.setdefault(key, value)
+        return response
+
+    async def _dispatch_hosted(
+        self,
+        request: Request,
+        call_next: RequestResponseEndpoint,
+        path: str,
+        origin: str | None,
+    ) -> Response:
+        if path in _AUTH_PUBLIC_PATHS:
+            if path == "/api/auth/google":
+                limiter = request.app.state.rate_limiter
+                if not limiter.allow_sign_in(_client_ip(request)):
+                    return _coach_error_response(TooManyRequests("rate limit exceeded"))
             return await call_next(request)
 
-        expected = getattr(request.app.state, "api_token", "")
-        token_err = check_api_token_header(request.headers.get("x-coach-token", ""), expected)
-        if token_err is not None:
-            return _coach_error_response(token_err)
+        bearer = _bearer_token(request.headers.get("authorization"))
+        if not bearer:
+            return _coach_error_response(Unauthorized("missing or invalid token"))
 
+        token_service = request.app.state.token_service
+        user_id = token_service.verify_access(bearer)
+        if user_id is None:
+            return _coach_error_response(Unauthorized("missing or invalid token"))
+
+        limiter = request.app.state.rate_limiter
+        if not limiter.allow_user(user_id):
+            return _coach_error_response(TooManyRequests("rate limit exceeded"))
+
+        request.state.user_id = user_id
         return await call_next(request)

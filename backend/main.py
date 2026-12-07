@@ -23,6 +23,10 @@ from backend.api.rest import router as api_router
 from backend.api.security import ApiSecurityMiddleware
 from backend.api.static_ui import router as static_ui_router
 from backend.api.ws import router as ws_router
+from backend.auth.google import GoogleIdTokenVerifier
+from backend.auth.rate_limit import RateLimiter
+from backend.auth.routes import router as auth_router
+from backend.auth.tokens import TokenService
 from backend.conversation.engine import ConversationEngine
 from backend.core.clock import Clock, SystemClock
 from backend.core.config import Settings, load_settings
@@ -123,7 +127,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = resolved
-        app.state.clock = SystemClock()
+        if getattr(app.state, "clock", None) is None:
+            app.state.clock = SystemClock()
         engine, session_factory = open_database(resolved)
         app.state.db = session_factory
         clock = app.state.clock
@@ -233,9 +238,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     app.state.settings = resolved
-    app.state.api_token = secrets.token_urlsafe(32)
+    if resolved.profile == "hosted":
+        clock_for_auth = SystemClock()
+        app.state.token_service = TokenService(resolved.auth_secret or "", clock_for_auth)
+        app.state.google_id_token_verifier = GoogleIdTokenVerifier(
+            client_id=resolved.google_client_id or "",
+            hmac_key=(resolved.auth_secret or "").encode("utf-8"),
+            clock=clock_for_auth,
+        )
+        app.state.rate_limiter = RateLimiter()
+    else:
+        app.state.api_token = secrets.token_urlsafe(32)
     app.add_middleware(ApiSecurityMiddleware)
     app.include_router(api_router)
+    app.include_router(auth_router)
     app.include_router(ws_router)
     app.include_router(static_ui_router)
 

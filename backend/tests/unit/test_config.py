@@ -95,13 +95,24 @@ def test_hosted_profile_allows_non_loopback_host(tmp_path: Path) -> None:
         yaml.dump({"profile": "hosted", "host": "0.0.0.0", "port": 8765}),
         encoding="utf-8",
     )
-    settings = load_settings(cfg, env={})
+    settings = load_settings(
+        cfg,
+        env={
+            "ENGLISH_COACH_AUTH_SECRET": "test-secret",
+            "ENGLISH_COACH_GOOGLE_CLIENT_ID": "test-client",
+        },
+    )
     assert settings.profile == "hosted"
     assert settings.host == "0.0.0.0"
 
 
 def test_hosted_profile_via_settings_model() -> None:
-    settings = Settings(profile="hosted", host="0.0.0.0")
+    settings = Settings(
+        profile="hosted",
+        host="0.0.0.0",
+        auth_secret="test-secret",
+        google_client_id="test-client",
+    )
     assert settings.host == "0.0.0.0"
 
 
@@ -128,7 +139,14 @@ def test_profile_env_overrides_yaml_to_hosted(tmp_path: Path) -> None:
         yaml.dump({"profile": "local-offline", "host": "0.0.0.0", "port": 8765}),
         encoding="utf-8",
     )
-    settings = load_settings(cfg, env={"ENGLISH_COACH_PROFILE": "hosted"})
+    settings = load_settings(
+        cfg,
+        env={
+            "ENGLISH_COACH_PROFILE": "hosted",
+            "ENGLISH_COACH_AUTH_SECRET": "test-secret",
+            "ENGLISH_COACH_GOOGLE_CLIENT_ID": "test-client",
+        },
+    )
     assert settings.profile == "hosted"
     assert settings.host == "0.0.0.0"
 

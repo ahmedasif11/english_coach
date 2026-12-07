@@ -295,4 +295,24 @@ class AppSetting(Base):
     value_json: Mapped[str | None] = mapped_column(Text)
 
 
+class RefreshToken(Base):
+    __tablename__ = "refresh_token"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    expires_at: Mapped[str] = mapped_column(Text, nullable=False)
+    revoked_at: Mapped[str | None] = mapped_column(Text)
+    replaced_by: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("refresh_token.id"),
+        nullable=True,
+    )
+
+
 # turn_fts (SQLite FTS5) and turn.text_search (Postgres tsvector) are migration-only, not ORM.

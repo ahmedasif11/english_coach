@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.api import schemas
 from backend.api.security import Conflict
+from backend.auth.context import learner_for_request, request_user_id
+from backend.auth.refresh_store import revoke_all_for_user
 from backend.core.clock import Clock
 from backend.core.errors import NotFound
 from backend.jobs.runner import JobRunner, JobView, _parse_payload
@@ -26,7 +28,7 @@ from backend.providers.llm_select import effective_llm_provider_name
 from backend.providers.models_config import load_models_yaml
 from backend.storage.export import build_export_zip, clear_exports_dir
 from backend.storage.local_user import clear_local_profile
-from backend.storage.models import AppSetting, Job, Profile, Review, Turn
+from backend.storage.models import AppSetting, Job, Profile, Review, Turn, User
 from backend.storage.models import Session as SessionRow
 from backend.storage.retention import delete_all_turn_fts, turn_fts_exists
 
@@ -331,10 +333,14 @@ def _get_turn_audio_sync(
     session_factory: sessionmaker[Session],
     turn_id: int,
     data_dir: Path,
+    user_id: int,
 ) -> Path:
     with session_factory() as db:
         turn = db.get(Turn, turn_id)
         if turn is None or turn.speaker != "learner" or not turn.audio_path:
+            raise NotFound(f"audio not found: {turn_id}")
+        session_row = db.get(SessionRow, int(turn.session_id))
+        if session_row is None or int(session_row.user_id) != user_id:
             raise NotFound(f"audio not found: {turn_id}")
         resolved = _resolve_audio_file(data_dir, turn.audio_path)
         if resolved is None:
@@ -350,6 +356,7 @@ async def get_turn_audio(request: Request, turn_id: int) -> FileResponse:
         request.app.state.db,
         turn_id,
         settings.data_dir,
+        request_user_id(request),
     )
     _LOG.info("GET /api/audio/%s status=200", turn_id)
     return FileResponse(path, media_type="audio/wav")
@@ -389,7 +396,7 @@ async def get_profile(request: Request) -> schemas.ProfileResponse:
     return await asyncio.to_thread(
         _get_profile_sync,
         request.app.state.db,
-        request.app.state.user_id,
+        request_user_id(request),
     )
 
 
@@ -402,7 +409,7 @@ async def put_profile(
         _upsert_profile_sync,
         request.app.state.db,
         request.app.state.clock,
-        request.app.state.user_id,
+        request_user_id(request),
         body,
     )
 
@@ -416,7 +423,7 @@ async def create_session(
         _create_session_sync,
         request.app.state.db,
         request.app.state.clock,
-        request.app.state.user_id,
+        request_user_id(request),
         body,
     )
     _LOG.info("POST /api/sessions status=201 id=%s", created.id)
@@ -430,14 +437,14 @@ async def list_sessions(
     offset: int = Query(0, ge=0),
 ) -> schemas.SessionListResponse:
     return await asyncio.to_thread(
-        _list_sessions_sync, request.app.state.db, request.app.state.user_id, limit, offset
+        _list_sessions_sync, request.app.state.db, request_user_id(request), limit, offset
     )
 
 
 @router.get("/sessions/{session_id}", response_model=schemas.SessionSummary)
 async def get_session(request: Request, session_id: int) -> schemas.SessionSummary:
     return await asyncio.to_thread(
-        _get_session_sync, request.app.state.db, request.app.state.user_id, session_id
+        _get_session_sync, request.app.state.db, request_user_id(request), session_id
     )
 
 
@@ -452,7 +459,7 @@ async def end_session(request: Request, session_id: int) -> schemas.SessionEndRe
     runner: JobRunner = request.app.state.job_runner
 
     job_id = await end_session_and_enqueue(
-        session_factory, clock, runner, request.app.state.user_id, session_id
+        session_factory, clock, runner, request_user_id(request), session_id
     )
 
     _LOG.info("POST /api/sessions/%s/end status=202 job_id=%s", session_id, job_id)
@@ -462,7 +469,7 @@ async def end_session(request: Request, session_id: int) -> schemas.SessionEndRe
 @router.get("/sessions/{session_id}/review", response_model=None)
 async def get_review(request: Request, session_id: int) -> schemas.ReviewResponse | JSONResponse:
     result = await asyncio.to_thread(
-        _get_review_sync, request.app.state.db, request.app.state.user_id, session_id
+        _get_review_sync, request.app.state.db, request_user_id(request), session_id
     )
     if isinstance(result, tuple):
         code, status = result
@@ -507,7 +514,7 @@ def _fact_to_schema(fact: ProfileFactView) -> schemas.ProfileFactResponse:
 
 @router.get("/profile/facts", response_model=schemas.ProfileFactListResponse)
 async def list_profile_facts(request: Request) -> schemas.ProfileFactListResponse:
-    learner: LearnerService = request.app.state.learner
+    learner = learner_for_request(request)
     facts = await asyncio.to_thread(learner.list_facts)
     return schemas.ProfileFactListResponse(facts=[_fact_to_schema(f) for f in facts])
 
@@ -521,7 +528,7 @@ async def create_profile_fact(
     request: Request,
     body: schemas.ProfileFactCreateRequest,
 ) -> schemas.ProfileFactResponse:
-    learner: LearnerService = request.app.state.learner
+    learner = learner_for_request(request)
     created = await asyncio.to_thread(
         learner.add_fact,
         AddFactInput(
@@ -545,7 +552,7 @@ async def patch_profile_fact(
     fact_id: int,
     body: schemas.ProfileFactPatchRequest,
 ) -> schemas.ProfileFactResponse:
-    learner: LearnerService = request.app.state.learner
+    learner = learner_for_request(request)
     updated = await asyncio.to_thread(
         learner.update_fact,
         fact_id,
@@ -561,7 +568,7 @@ async def patch_profile_fact(
 
 @router.delete("/profile/facts/{fact_id}", status_code=204)
 async def delete_profile_fact(request: Request, fact_id: int) -> None:
-    learner: LearnerService = request.app.state.learner
+    learner = learner_for_request(request)
     await asyncio.to_thread(learner.delete_fact, fact_id)
     _LOG.info("DELETE /api/profile/facts/%s status=204", fact_id)
 
@@ -575,7 +582,7 @@ async def dispute_observation(
     observation_id: int,
     body: schemas.ObservationDisputeRequest,
 ) -> schemas.ObservationDisputeResponse:
-    learner: LearnerService = request.app.state.learner
+    learner = learner_for_request(request)
     result = await asyncio.to_thread(
         learner.dispute,
         observation_id,
@@ -695,6 +702,61 @@ def _delete_all_db_sync(
     _LOG.info("delete_all_personal committed user_id=%s", user_id)
 
 
+def _delete_hosted_account_sync(
+    session_factory: sessionmaker[Session],
+    learner: LearnerService,
+    clock: Clock,
+    user_id: int,
+    data_dir: Path,
+) -> None:
+    now = clock.now().isoformat().replace("+00:00", "Z")
+    session_ids: list[int] = []
+    with session_factory() as db:
+        learner.delete_all_personal(db, user_id)
+        session_ids = list(
+            db.scalars(select(SessionRow.id).where(SessionRow.user_id == user_id)).all()
+        )
+        if session_ids:
+            db.execute(delete(Turn).where(Turn.session_id.in_(session_ids)))
+        db.execute(delete(Review).where(Review.user_id == user_id))
+        db.execute(delete(SessionRow).where(SessionRow.user_id == user_id))
+        db.execute(delete(Job).where(Job.user_id == user_id))
+        db.execute(delete(AppSetting).where(AppSetting.user_id == user_id))
+        engine = db.get_bind()
+        if turn_fts_exists(engine):
+            db.execute(text("INSERT INTO turn_fts(turn_fts) VALUES ('rebuild')"))
+        user = db.get(User, user_id)
+        if user is not None:
+            user.deleted_at = now
+        db.commit()
+    audio_root = (data_dir / "audio").resolve()
+    for sid in session_ids:
+        audio_dir = (data_dir / "audio" / str(sid)).resolve()
+        if audio_dir.is_dir() and audio_dir.is_relative_to(audio_root):
+            shutil.rmtree(audio_dir)
+    revoke_all_for_user(session_factory, user_id, clock)
+    _LOG.info("delete_hosted_account committed user_id=%s", user_id)
+
+
+@router.delete("/me", status_code=204, response_class=Response)
+async def delete_me(request: Request) -> Response:
+    if request.app.state.settings.profile != "hosted":
+        raise NotFound("not found")
+    if request.app.state.live_ws_session_id is not None:
+        raise Conflict("live session in progress")
+    user_id = request_user_id(request)
+    await asyncio.to_thread(
+        _delete_hosted_account_sync,
+        request.app.state.db,
+        learner_for_request(request),
+        request.app.state.clock,
+        user_id,
+        request.app.state.settings.data_dir,
+    )
+    _LOG.info("DELETE /api/me status=204 user_id=%s", user_id)
+    return Response(status_code=204)
+
+
 @router.get("/export")
 async def export_data(request: Request) -> FileResponse:
     settings = request.app.state.settings
@@ -703,7 +765,7 @@ async def export_data(request: Request) -> FileResponse:
         build_export_zip,
         request.app.state.db,
         settings.data_dir,
-        user_id=request.app.state.user_id,
+        user_id=request_user_id(request),
         now=clock.now(),
     )
     _LOG.info("GET /api/export status=200 sessions=%s bytes=%s", sessions, byte_size)
@@ -716,6 +778,8 @@ async def export_data(request: Request) -> FileResponse:
 
 @router.delete("/data", status_code=204, response_class=Response)
 async def delete_all_data(request: Request, body: schemas.DeleteDataRequest) -> Response:
+    if request.app.state.settings.profile == "hosted":
+        raise NotFound("not found")
     if request.app.state.live_ws_session_id is not None:
         raise Conflict("live session in progress")
     session_factory: sessionmaker[Session] = request.app.state.db
@@ -753,7 +817,7 @@ async def delete_session(request: Request, session_id: int) -> Response:
     session_factory = request.app.state.db
     with session_factory() as db:
         row = db.get(SessionRow, session_id)
-        if row is None or int(row.user_id) != request.app.state.user_id:
+        if row is None or int(row.user_id) != request_user_id(request):
             raise NotFound(f"session not found: {session_id}")
         if row.status == "active":
             raise Conflict("session is active")
@@ -761,9 +825,9 @@ async def delete_session(request: Request, session_id: int) -> Response:
     await asyncio.to_thread(
         _delete_session_sync,
         session_factory,
-        request.app.state.learner,
+        learner_for_request(request),
         request.app.state.settings.data_dir,
-        request.app.state.user_id,
+        request_user_id(request),
         session_id,
     )
     _LOG.info("DELETE /api/sessions/%s status=204", session_id)
