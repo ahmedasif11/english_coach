@@ -77,6 +77,24 @@ def b_text_from_words(b_words: list[dict[str, Any]]) -> str:
     return " ".join(str(w.get("w", "")) for w in b_words)
 
 
+def stage3_aggregate_result(
+    *,
+    turns: list[dict[str, Any]],
+    raw_total: int,
+    kept_total: int,
+    stage2: dict[str, Any],
+) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "turns": turns,
+        "raw_total": raw_total,
+        "kept_total": kept_total,
+    }
+    fallbacks = stage2.get("provider_fallbacks")
+    if isinstance(fallbacks, list) and fallbacks:
+        result["provider_fallbacks"] = list(fallbacks)
+    return result
+
+
 def stage3_process_turn(
     *,
     stage1_turn: dict[str, Any],

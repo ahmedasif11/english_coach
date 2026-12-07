@@ -13,7 +13,7 @@ from backend.analysis.audio_pcm import load_pcm16_mono
 from backend.analysis.fluency import run_fluency_stage
 from backend.analysis.grammar import run_grammar_stage4, run_grammar_stage5, run_grammar_stage6
 from backend.analysis.persist import run_persist_stage
-from backend.analysis.pipeline import stage1_turn_row, stage3_process_turn
+from backend.analysis.pipeline import stage1_turn_row, stage3_aggregate_result, stage3_process_turn
 from backend.analysis.review import ReviewCategoriesBundle, ReviewPromptBundle, run_review_stage
 from backend.analysis.vocab import run_vocab_stage
 from backend.core.clock import Clock
@@ -121,10 +121,42 @@ async def _transcribe_with_retry(
         return await transcribe(handle, pcm, sr)
 
 
+def _asr_b_capability_fallbacks() -> list[str]:
+    from backend.providers.models_config import load_models_yaml
+    from backend.providers.provider_registry import (
+        asr_capability_fallbacks,
+        default_provider_registry,
+    )
+
+    doc = load_models_yaml()
+    role = doc.provider_role("asr_b")
+    caps = default_provider_registry().get_capabilities(role.provider)
+    return asr_capability_fallbacks(caps)
+
+
 async def _run_stage2(deps: AnalyzeDeps, session_id: int, stage1: dict[str, Any]) -> dict[str, Any]:
     turn_rows: list[dict[str, Any]] = list(stage1.get("turns") or [])
+    provider_fallbacks = _asr_b_capability_fallbacks()
     if not turn_rows:
-        return {"turns": [], "asr_b_available": False}
+        empty: dict[str, Any] = {"turns": [], "asr_b_available": False}
+        if provider_fallbacks:
+            empty["provider_fallbacks"] = provider_fallbacks
+        return empty
+
+    if "verbatim" in provider_fallbacks:
+        skipped = [
+            _stage2_skipped_row(
+                row,
+                skip_reason="no_verbatim",
+                words_json=row.get("words_json"),
+            )
+            for row in turn_rows
+        ]
+        return {
+            "turns": skipped,
+            "asr_b_available": False,
+            "provider_fallbacks": provider_fallbacks,
+        }
 
     mm = deps.model_manager
     asr_b_failed = False
@@ -222,7 +254,10 @@ async def _run_stage2(deps: AnalyzeDeps, session_id: int, stage1: dict[str, Any]
         if handle is not None:
             await mm.release(handle)
 
-    return {"turns": results, "asr_b_available": not asr_b_failed}
+    out: dict[str, Any] = {"turns": results, "asr_b_available": not asr_b_failed}
+    if provider_fallbacks:
+        out["provider_fallbacks"] = provider_fallbacks
+    return out
 
 
 def _audio_path_for_turn(session_factory: sessionmaker[Session], turn_id: int) -> str | None:
@@ -303,11 +338,12 @@ def _run_stage3(
         raw_total,
         kept_total,
     )
-    return {
-        "turns": turn_results,
-        "raw_total": raw_total,
-        "kept_total": kept_total,
-    }
+    return stage3_aggregate_result(
+        turns=turn_results,
+        raw_total=raw_total,
+        kept_total=kept_total,
+        stage2=stage2,
+    )
 
 
 def _stage_result_from_payload(payload: dict[str, Any], stage: str) -> dict[str, Any] | None:

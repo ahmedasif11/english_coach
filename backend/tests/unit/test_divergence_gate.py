@@ -634,6 +634,50 @@ def _manager_no_asr_b() -> ModelManager:
     return ModelManager(registry=reg, initial_profile="live")
 
 
+def test_analyze_no_verbatim_capability_skips_asr_b(
+    session_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    from unittest.mock import patch
+
+    from backend.jobs import analyze as analyze_job
+
+    settings = load_settings().model_copy(update={"data_dir": tmp_path})
+    audio_rel = "audio/t0.wav"
+    wav_path = tmp_path / audio_rel
+    _write_wav(wav_path)
+    session_id, _turn_id = _session_with_turn(session_factory, audio_path=audio_rel)
+    fake = FakeAsrB()
+    mgr = _manager_with_asr(fake)
+    deps = AnalyzeDeps(
+        session_factory=session_factory,
+        model_manager=mgr,
+        data_dir=settings.data_dir,
+        **_default_grammar_deps(settings, session_factory=session_factory),
+    )
+
+    async def _run() -> None:
+        stages: dict[str, Any]
+        with patch.object(
+            analyze_job, "_asr_b_capability_fallbacks", return_value=["verbatim"]
+        ):
+            runner = JobRunner(session_factory)
+            runner.register("analyze_session", build_analyze_handler(deps))
+            await runner.start()
+            job_id = _enqueue_analyze(runner, session_id)
+            await _wait_until(lambda: runner.get(job_id).status == "done")
+            stages = runner.get(job_id).payload["stages"]
+            await runner.stop()
+        assert fake.calls == []
+        s2 = stages["2"]["result"]
+        assert s2.get("provider_fallbacks") == ["verbatim"]
+        assert stages["3"]["result"].get("provider_fallbacks") == ["verbatim"]
+        turn = s2["turns"][0]
+        assert turn["skip_reason"] == "no_verbatim"
+        assert turn["asr_b"] == "skipped"
+
+    asyncio.run(_run())
+
+
 def test_analyze_asr_b_unavailable(session_factory: sessionmaker[Session]) -> None:
     settings = load_settings()
     session_id, _turn_id = _session_with_turn(session_factory, audio_path=None)

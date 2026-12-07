@@ -45,6 +45,15 @@ WAV2VEC2_CAPABILITIES = ProviderCapabilities(
     audio_in=True,
 )
 
+
+def asr_capability_fallbacks(caps: ProviderCapabilities) -> list[str]:
+    fallbacks: list[str] = []
+    if not caps.verbatim:
+        fallbacks.append("verbatim")
+    if not caps.word_confidence:
+        fallbacks.append("word_confidence")
+    return fallbacks
+
 KOKORO_CAPABILITIES = ProviderCapabilities(
     audio_out=True,
     voices=True,

@@ -438,6 +438,17 @@ def _llm_capability_fallbacks(caps: ProviderCapabilities) -> list[str]:
     return fallbacks
 
 
+def _merge_provider_fallbacks(
+    llm_fallbacks: list[str],
+    stage3: dict[str, Any],
+) -> list[str]:
+    merged = list(llm_fallbacks)
+    for item in stage3.get("provider_fallbacks") or []:
+        if isinstance(item, str) and item not in merged:
+            merged.append(item)
+    return merged
+
+
 def load_grammar_runtime(*, grammar_seeds: list[int]) -> GrammarRuntime:
     from backend.core.config import load_settings
     from backend.providers.llm_select import (
@@ -865,7 +876,10 @@ async def run_grammar_stage4(
         "skip_reason": skip_reason,
         "model": runtime.analysis_model,
         "prompt_version": prompts.version,
-        "provider_fallbacks": _llm_capability_fallbacks(runtime.capabilities),
+        "provider_fallbacks": _merge_provider_fallbacks(
+            _llm_capability_fallbacks(runtime.capabilities),
+            stage3,
+        ),
     }
 
 
@@ -1077,6 +1091,11 @@ def run_grammar_stage6(
         else:
             confirmed_by.append("asr_conf_ok")
             asr_pass = True
+
+        if "word_confidence" in (stage4.get("provider_fallbacks") or []):
+            if "word_confidence" not in demoted_by:
+                demoted_by.append("word_confidence")
+            tier = "suspected"
 
         if demoted_by:
             tier = "suspected"

@@ -211,3 +211,49 @@ def test_locked_reports_shape() -> None:
     payload = evaluate_offline(DEFAULT_S3_REPORT, DEFAULT_S2_REPORT)
     prec = payload["gec"]["edit_strict_confirmed_tier"]["precision"]
     assert prec >= GEC_PRECISION_GATE
+
+
+def test_role_without_provider_exits_2() -> None:
+    assert main(["--role", "analysis_llm"]) == 2
+
+
+def test_openai_pair_no_locked_eval_exits_1(tmp_path: Path) -> None:
+    def guard_connect(self, address):  # type: ignore[no-untyped-def]
+        raise AssertionError(f"unexpected socket connect to {address}")
+
+    with patch.object(socket.socket, "connect", guard_connect):
+        code = main(
+            [
+                "--role",
+                "analysis_llm",
+                "--provider",
+                "openai",
+                "--reports-dir",
+                str(tmp_path / "reports"),
+            ]
+        )
+    assert code == 1
+
+
+def test_ollama_provider_replay_passes(tmp_path: Path) -> None:
+    s3 = DEFAULT_S3_REPORT.resolve()
+    if not s3.is_file():
+        pytest.skip("locked S3 report missing")
+    code = main(
+        [
+            "--role",
+            "analysis_llm",
+            "--provider",
+            "ollama",
+            "--reports-dir",
+            str(tmp_path / "reports"),
+        ]
+    )
+    assert code == 0
+    reports = list((tmp_path / "reports").glob("p1-eval-*.json"))
+    assert reports
+    data = json.loads(reports[-1].read_text(encoding="utf-8"))
+    assert data.get("role") == "analysis_llm"
+    assert data.get("provider") == "ollama"
+    assert data.get("gec") is not None
+    assert data.get("s2_engines") == []

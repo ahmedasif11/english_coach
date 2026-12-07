@@ -310,6 +310,43 @@ def test_stage6_votes_and_allowlist() -> None:
     assert "allowlist" in out["findings"][0]["demoted_by"]
 
 
+def test_stage6_word_confidence_fallback_demotes() -> None:
+    settings = load_settings()
+    text = "Yesterday I go home."
+    tokens = ["yesterday", "i", "go", "home"]
+    turn = _turn_row(text, tokens, words_conf=[0.95, 0.95, 0.95, 0.95])
+    stage4 = _stage4_payload(turn, [_sent_blob(text)])
+    stage4["provider_fallbacks"] = ["word_confidence"]
+    stage5 = {
+        "edits": [
+            {
+                "turn_id": 1,
+                "idx": 0,
+                "sent_idx": 0,
+                "start": 12,
+                "end": 14,
+                "original": "go",
+                "replacement": "went",
+                "op": "R",
+                "votes": 3,
+                "corrected": "Yesterday I went home.",
+                "type": "VERB:TENSE",
+                "category_id": "R:VERB:TENSE",
+                "classifier_conf": 0.95,
+            }
+        ]
+    }
+    out = run_grammar_stage6(
+        grammar=settings.grammar,
+        grammar_map=load_grammar_map(),
+        stage4=stage4,
+        stage5=stage5,
+    )
+    finding = out["findings"][0]
+    assert finding["tier"] == "suspected"
+    assert "word_confidence" in finding["demoted_by"]
+
+
 def test_stage6_typed_turn_confirmed_marker() -> None:
     settings = load_settings()
     text = "Yesterday I go home."

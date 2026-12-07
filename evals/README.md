@@ -26,4 +26,7 @@ Append new lines with unique `id` (e.g. `owner_001`), set `source` to your prove
 ```bash
 uv run python -m evals.harness          # offline gates; or ./scripts/run_evals
 ./scripts/run_evals --live --limit 2  # optional smoke (not a gate)
+uv run python -m evals.harness --role analysis_llm --provider ollama
+uv run python -m evals.harness --role asr_a --provider parakeet
 ```
+Per-provider replays one locked gate on the spike JSON only (no model calls). Pairs without a locked gate exit 1 with `no locked eval`.

@@ -21,6 +21,11 @@ DEFAULT_REPORTS_DIR = REPO_ROOT / "evals/reports"
 GEC_GATE_MODEL = "qwen3:4b-instruct"
 GEC_PRECISION_GATE = 0.85
 S2_SURFACING_GATE = 0.70
+PARAKEET_SURFACING_ENGINE = "sherpa-parakeet-tdt-0.6b-v2-int8"
+LOCKED_PROVIDER_EVALS: dict[tuple[str, str], str] = {
+    ("analysis_llm", "ollama"): "gec",
+    ("asr_a", "parakeet"): "s2_parakeet",
+}
 MEASUREMENT_LABEL = "[M] 2026-11-11 locked"
 LIVE_LIMIT_DEFAULT = 2
 LIVE_LIMIT_MAX = 5
@@ -134,6 +139,62 @@ def extract_s2_gates(data: dict[str, Any], *, path: Path) -> list[dict[str, Any]
     return engines
 
 
+def extract_s2_parakeet_gate(data: dict[str, Any], *, path: Path) -> list[dict[str, Any]]:
+    engines = extract_s2_gates(data, path=path)
+    matched = [e for e in engines if e["engine"] == PARAKEET_SURFACING_ENGINE]
+    if not matched:
+        raise HarnessInputError(
+            f"{path}: no results entry for engine {PARAKEET_SURFACING_ENGINE}"
+        )
+    return matched
+
+
+def evaluate_locked_provider(
+    role: str,
+    provider: str,
+    *,
+    s3_path: Path,
+    s2_path: Path,
+) -> dict[str, Any]:
+    key = (role, provider)
+    gate = LOCKED_PROVIDER_EVALS.get(key)
+    if gate is None:
+        raise ValueError("no locked eval")
+
+    gec: dict[str, Any] | None = None
+    s2_engines: list[dict[str, Any]] = []
+    passed = False
+
+    if gate == "gec":
+        gec = extract_gec_gate(_read_json(s3_path), path=s3_path)
+        passed = bool(gec["precision_pass"])
+    elif gate == "s2_parakeet":
+        s2_engines = extract_s2_parakeet_gate(_read_json(s2_path), path=s2_path)
+        passed = all(e["surfacing_pass"] for e in s2_engines)
+
+    return {
+        "harness": "p1-eval",
+        "created_at": datetime.now(UTC).isoformat(),
+        "measurement_label": MEASUREMENT_LABEL,
+        "role": role,
+        "provider": provider,
+        "passed": passed,
+        "exit_code": 0 if passed else 1,
+        "gec": gec,
+        "s2_engines": s2_engines,
+        "notes": {
+            "live_gec_run": False,
+            "confidence_floor_run": False,
+            "s3_report": str(s3_path.relative_to(REPO_ROOT))
+            if s3_path.is_relative_to(REPO_ROOT)
+            else str(s3_path),
+            "s2_report": str(s2_path.relative_to(REPO_ROOT))
+            if s2_path.is_relative_to(REPO_ROOT)
+            else str(s2_path),
+        },
+    }
+
+
 def evaluate_offline(
     s3_path: Path,
     s2_path: Path,
@@ -163,32 +224,46 @@ def evaluate_offline(
 
 
 def build_markdown_report(payload: dict[str, Any]) -> str:
-    gec = payload["gec"]
     lines = [
         "# P1 eval regression (T-033)",
         "",
         f"Created: {payload['created_at']}",
-        "",
-        "## GEC gate (locked S3)",
-        f"- Model: {gec['model']} {gec['measurement_label']}",
-        (
-            "- edit_strict_confirmed_tier precision: "
-            f"{gec['edit_strict_confirmed_tier']['precision']:.4f} "
-            f"(gate >= {gec['precision_gate']}) "
-            f"{'PASS' if gec['precision_pass'] else 'FAIL'}"
-        ),
-        f"- recall: {gec['edit_strict_confirmed_tier']['recall']:.4f} (informational, not gated)",
-        "",
-        "## S2 planted-error surfacing (locked owner report)",
     ]
-    for eng in payload["s2_engines"]:
-        lines.append(
-            f"- {eng['engine']}: surfacing {eng['a_b_surfacing_rate']:.4f} "
-            f"(gate >= {eng['surfacing_gate']}) "
-            f"{'PASS' if eng['surfacing_pass'] else 'FAIL'}; "
-            f"false_candidate_rate {eng['false_candidate_rate']:.4f} "
-            f"(informational) {eng['measurement_label']}"
+    role = payload.get("role")
+    provider = payload.get("provider")
+    if isinstance(role, str) and isinstance(provider, str):
+        lines.extend(["", f"- Role: {role}", f"- Provider: {provider}"])
+    gec = payload.get("gec")
+    if isinstance(gec, dict):
+        lines.extend(
+            [
+                "",
+                "## GEC gate (locked S3)",
+                f"- Model: {gec['model']} {gec['measurement_label']}",
+                (
+                    "- edit_strict_confirmed_tier precision: "
+                    f"{gec['edit_strict_confirmed_tier']['precision']:.4f} "
+                    f"(gate >= {gec['precision_gate']}) "
+                    f"{'PASS' if gec['precision_pass'] else 'FAIL'}"
+                ),
+                (
+                    "- recall: "
+                    f"{gec['edit_strict_confirmed_tier']['recall']:.4f} "
+                    "(informational, not gated)"
+                ),
+            ]
         )
+    s2_engines = list(payload.get("s2_engines") or [])
+    if s2_engines:
+        lines.extend(["", "## S2 planted-error surfacing (locked owner report)"])
+        for eng in s2_engines:
+            lines.append(
+                f"- {eng['engine']}: surfacing {eng['a_b_surfacing_rate']:.4f} "
+                f"(gate >= {eng['surfacing_gate']}) "
+                f"{'PASS' if eng['surfacing_pass'] else 'FAIL'}; "
+                f"false_candidate_rate {eng['false_candidate_rate']:.4f} "
+                f"(informational) {eng['measurement_label']}"
+            )
     lines.extend(
         [
             "",
@@ -348,6 +423,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=LIVE_LIMIT_DEFAULT,
         help=f"Max gold rows for --live (default {LIVE_LIMIT_DEFAULT}, hard cap {LIVE_LIMIT_MAX})",
     )
+    parser.add_argument(
+        "--role",
+        type=str,
+        default=None,
+        help="Provider role for a locked per-provider replay (requires --provider)",
+    )
+    parser.add_argument(
+        "--provider",
+        type=str,
+        default=None,
+        help="Provider name for a locked per-provider replay (requires --role)",
+    )
     return parser.parse_args(argv)
 
 
@@ -358,17 +445,45 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: --limit must be 1..{LIVE_LIMIT_MAX}", file=sys.stderr)
         return 2
 
-    try:
-        payload = evaluate_offline(args.s3_report.resolve(), args.s2_report.resolve())
-    except HarnessInputError as exc:
-        print(str(exc), file=sys.stderr)
+    role = args.role
+    provider = args.provider
+    if (role is None) ^ (provider is None):
+        print("error: --role and --provider must be used together", file=sys.stderr)
         return 2
+
+    s3_path = args.s3_report.resolve()
+    s2_path = args.s2_report.resolve()
+
+    if role is not None and provider is not None:
+        key = (role, provider)
+        if key not in LOCKED_PROVIDER_EVALS:
+            print(
+                f"no locked eval for role={role} provider={provider}",
+                file=sys.stderr,
+            )
+            return 1
+        try:
+            payload = evaluate_locked_provider(
+                role,
+                provider,
+                s3_path=s3_path,
+                s2_path=s2_path,
+            )
+        except HarnessInputError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+    else:
+        try:
+            payload = evaluate_offline(s3_path, s2_path)
+        except HarnessInputError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
     md_path, json_path = write_offline_reports(args.reports_dir.resolve(), payload)
     print(f"wrote {_display_path(md_path)}")
     print(f"wrote {_display_path(json_path)}")
 
-    if args.live:
+    if args.live and role is None:
         if not ollama_reachable():
             print("error: Ollama not reachable at 127.0.0.1:11434", file=sys.stderr)
             return 2
