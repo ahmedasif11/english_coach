@@ -2005,7 +2005,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-042 | Egress policy: offline guard → allow-list from configured providers; `local-offline` stays loopback-only; `/health` reports profile + provider per role instead of `offline=True` | NFR-001, NFR-003, D-14 | agent (`composer-2.5`) | T-040 | **done** 2026-12-07 — egress allow-list + health profile/providers; **529** passed + 1 skipped `[M]`; ruff clean; frontend **71** tests |
 | T-043 | ModelManager split: local pool (budget/LRU) + remote clients (limits, timeout, retry, breaker); remove process-wide `use_profile`; VAD instance per stream | ADR-019, ADR-005 | agent (`composer-2.5`) | T-041 | **done** 2026-12-07 — `72eab67`, `b3ee0af`; **532** passed + 1 skipped `[M]`; ruff clean |
 | T-044 | First remote LLM provider behind optional dep group `cloud` (vendor chosen at brief time); conformance tests on recorded responses; no live paid calls in CI | NFR-016, NFR-002 | agent (`composer-2.5`) | T-042, T-043 | **done** 2026-12-07 — `278c3ee`; OpenAI chat from role config; **542** passed + 1 skipped `[M]`; ruff clean |
-| T-045 | Evals per provider (`run_evals --role --provider`) + analysis capability fallbacks (doc 08 §10) recorded in checkpoints | NFR-007, NFR-016 | agent (`composer-2.5`) | T-044 | todo |
+| T-045 | Evals per provider (`run_evals --role --provider`) + analysis capability fallbacks (doc 08 §10) recorded in checkpoints | NFR-007, NFR-016 | agent (`composer-2.5`) | T-044 | **doing** 2026-12-07 — brief written |
 | T-046 | Per-user data: migration 003 (`user`, `user_id` everywhere), scoped Learner/recurrence/retention/export/delete queries, local auto-user; two-user isolation tests | NFR-017, ADR-018, FR-083 | agent (`composer-2.5`) | T-043 | todo |
 | T-047 | Auth for `hosted`: sign-in, access/refresh tokens, WS ticket, per-resource checks, configurable Host/Origin/CORS, rate limits | NFR-003, NFR-018, FR-083 | agent (`composer-2.5`) | T-046, D-17 ✓ | todo |
 | T-048 | API v1 + WS v1: `/api/v1`, `/meta`, OpenAPI + WS schema snapshot test, `hello`/resume, codec negotiation, idempotency keys, absolute URLs; generated TS/Dart clients | NFR-014, ADR-017 | agent (`composer-2.5`) | T-046 | todo |
@@ -2175,6 +2175,41 @@ Rules:
   Conformance (recorded only, httpx.MockTransport or a fixture body). No socket to api.openai.com. Cover: non-stream text; stream deltas then [DONE]; json_schema response_format; seed and stop copied onto the body; vendor keys such as num_ctx are not sent; usage prompt_tokens/completion_tokens land on Usage; timeout raises ProviderTimeout; HTTP error raises ProviderUnavailable; prewarm sends max_tokens 1. Existing tests that already assert these stay; do not duplicate them.
 Verify:      `uv run pytest -q` and `uv run ruff check .` green. A test builds an openai role from YAML fields without ENGLISH_COACH_LLM_PROVIDER and without a network call. Grep shows no `import openai` and no live api.openai.com client in tests (MockTransport is fine).
 Depends on:  T-042, T-043        Risks: effective_llm_provider_name ignoring the YAML provider, so a hosted openai role still builds Ollama; putting the official SDK on the default install
+```
+
+### Brief — T-045 Evals per provider
+```
+T-045 Evals per provider
+What:        `scripts/run_evals --role --provider` replays the locked gate that belongs to that pair, and refuses a pair that has no locked gate, without calling a model. Analysis records a missing ASR `verbatim` or `word_confidence` capability in the job checkpoint and follows doc 08 §10.
+Requirements: NFR-007, NFR-016     Decisions/ADRs: ADR-016, ADR-004, D-13
+Docs to read: doc 08 §10 capability table; doc 12 §1 provider-conformance row and §2 as-built; evals/harness.py parse_args; backend/jobs/analyze.py stage 2; backend/analysis/grammar.py provider_fallbacks
+Workflow:    coach-implement, Agent mode; implementer `composer-2.5` (D-10). A non-Composer session does not write this code. coach-verify, then coach-docs-handoff.
+Files/components touched:
+  evals/harness.py, tests/evals/test_harness.py, evals/README.md (≤8 added lines)
+  backend/jobs/analyze.py — stage 2 fallback list and the verbatim skip
+  backend/analysis/pipeline.py — copy provider_fallbacks onto the stage 3 result
+  backend/analysis/grammar.py — cap findings when word_confidence is listed
+  backend/tests/unit/test_divergence_gate.py or test_grammar_stages.py — one test each
+  Do not edit backend/app/. Do not stage Untitled. Do not edit the locked spike JSON files.
+Out of scope:
+  a new gold run, a live OpenAI or Ollama call, retuning thresholds, pronunciation
+  LLM fallbacks already stored as stage-4 provider_fallbacks (seed, structured_output, prewarm) — leave that code
+  the YAML fallback: key (not this task)
+Rules:
+  Default CLI (no --role and no --provider) is unchanged: both locked gates, exit 0 on the current files, no socket. Existing harness tests stay green.
+  --role and --provider are accepted only together. One without the other exits 2.
+  Pairs that replay locked evidence, and nothing else:
+    analysis_llm + ollama → the S3 confirmed-edit precision gate only (the locked file is qwen3:4b-instruct). Recall printed, not a gate.
+    asr_a + parakeet → the S2 filtered surfacing gate for engine sherpa-parakeet-tdt-0.6b-v2-int8 only (≥ 0.70). False-candidate rate printed, not a gate.
+  Any other pair (including analysis_llm + openai, asr_b + wav2vec2_worker, conversation_llm + ollama) exits 1 with a line "no locked eval" and does not open a socket and does not start Ollama.
+  The report names the role and provider when the flags are set. No sentence text, no transcripts.
+  ASR checkpoint. Read asr_b capabilities from the provider registry (shipped wav2vec2_worker declares verbatim and word_confidence, so the list is empty and stage 2 still acquires the worker).
+    Missing verbatim: do not acquire asr_b. Every turn uses the existing skipped row with skip_reason no_verbatim. Stage 2 result includes provider_fallbacks: ["verbatim"].
+    Missing word_confidence: still transcribe. provider_fallbacks includes "word_confidence". Stage 6 sets every finding tier to suspected and appends word_confidence to demoted_by, even when span confidence is high.
+    Stage 3 copies provider_fallbacks from stage 2.
+  Tests monkeypatch or inject the capability lookup. No torch, no model files, no network.
+Verify:      `uv run pytest -q` and `uv run ruff check .` green. `uv run python -m evals.harness` exits 0. `uv run python -m evals.harness --role analysis_llm --provider openai` exits 1 and does not contact the network. `uv run python -m evals.harness --role analysis_llm --provider ollama` exits 0.
+Depends on:  T-044        Risks: changing the default harness so the locked replay fails; skipping ASR-B on the shipped wav2vec2 role, which declares verbatim
 ```
 
 ### Brief — T-056 local-offline on PostgreSQL
