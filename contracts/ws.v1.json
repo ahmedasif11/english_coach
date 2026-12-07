@@ -1,0 +1,37 @@
+{
+  "protocol": 1,
+  "path": "/ws/v1/session/{session_id}",
+  "auth": {
+    "local_offline": "subprotocol coach.v1 plus coach.token.<launch_token>",
+    "hosted": "subprotocol coach.v1 plus coach.token.<60s_ws_ticket>"
+  },
+  "client_frames": {
+    "hello": {
+      "t": "hello",
+      "v": 1,
+      "audio_in": "pcm16_16k",
+      "audio_out": ["pcm16_24k"],
+      "resume_after": null
+    },
+    "after_hello": ["binary_pcm16_16k_20ms", "ptt", "mode", "text", "end"]
+  },
+  "server_frames": {
+    "hello_ok": {
+      "t": "hello_ok",
+      "audio_out": "pcm16_24k",
+      "session_state": {"status": "<session status>"}
+    },
+    "resume_coach": ["coach", "coach_done"],
+    "errors": {
+      "BAD_MESSAGE": "invalid frame before hello or malformed payload",
+      "UNSUPPORTED_VERSION": "hello v other than 1; close 1003",
+      "UNSUPPORTED_CODEC": "audio_in not pcm16_16k or audio_out missing pcm16_24k; close 1003"
+    }
+  },
+  "binary_audio_header": {
+    "description": "Server TTS on v1: one WebSocket binary message per chunk",
+    "layout_bytes": "1 byte codec, uint32 BE turn, uint32 BE seq, PCM16 payload",
+    "codec_pcm16_24k": 1,
+    "seq": "starts at 0 per coach turn, increments per chunk"
+  }
+}

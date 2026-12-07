@@ -14,6 +14,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.api import schemas
+from backend.api.idempotency import remember_idempotency, replay_idempotency
 from backend.api.security import Conflict
 from backend.auth.context import learner_for_request, request_user_id
 from backend.auth.refresh_store import revoke_all_for_user
@@ -34,9 +35,27 @@ from backend.storage.retention import delete_all_turn_fts, turn_fts_exists
 
 _LOG = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api", tags=["api"])
+router = APIRouter(tags=["api"])
 
 _REVIEW_NOT_READY = "REVIEW_NOT_READY"
+
+
+def _is_v1_request(request: Request) -> bool:
+    return request.url.path.startswith("/api/v1/")
+
+
+def _absolute_ws_url(request: Request, session_id: int) -> str:
+    ws_scheme = "wss" if request.url.scheme == "https" else "ws"
+    host = request.headers.get("host")
+    if not host:
+        settings = request.app.state.settings
+        host = f"{settings.host}:{settings.port}"
+    return f"{ws_scheme}://{host}/ws/v1/session/{session_id}"
+
+
+def _coach_voice_from_config() -> str:
+    doc = load_models_yaml()
+    return str(doc.provider_role("tts_coach").options.get("voice") or "af_sarah")
 
 
 def _json_list(raw: str | None) -> list[str]:
@@ -375,6 +394,13 @@ def _effective_providers_by_role(environ: dict[str, str] | None = None) -> dict[
     return providers
 
 
+@router.get("/meta", response_model=schemas.MetaResponse)
+async def get_meta(request: Request) -> schemas.MetaResponse:
+    if not _is_v1_request(request):
+        raise NotFound("not found")
+    return schemas.MetaResponse(voices=[_coach_voice_from_config()])
+
+
 @router.get("/health", response_model=schemas.HealthResponse)
 async def get_health(request: Request) -> schemas.HealthResponse:
     settings = request.app.state.settings
@@ -418,14 +444,34 @@ async def put_profile(
 async def create_session(
     request: Request,
     body: schemas.SessionCreateRequest,
-) -> schemas.SessionCreatedResponse:
+) -> schemas.SessionCreatedResponse | JSONResponse:
+    user_id = request_user_id(request)
+    body_bytes = body.model_dump_json().encode()
+    if _is_v1_request(request):
+        replay = replay_idempotency(request, user_id=user_id, body_bytes=body_bytes)
+        if replay is not None:
+            return replay
     created = await asyncio.to_thread(
         _create_session_sync,
         request.app.state.db,
         request.app.state.clock,
-        request_user_id(request),
+        user_id,
         body,
     )
+    if _is_v1_request(request):
+        response = schemas.SessionCreatedResponse(
+            id=created.id,
+            ws_url=_absolute_ws_url(request, created.id),
+        )
+        remember_idempotency(
+            request,
+            user_id=user_id,
+            status_code=201,
+            body=response.model_dump(),
+            body_bytes=body_bytes,
+        )
+        _LOG.info("POST %s status=201 id=%s", request.url.path, created.id)
+        return response
     _LOG.info("POST /api/sessions status=201 id=%s", created.id)
     return created
 
@@ -453,17 +499,32 @@ async def get_session(request: Request, session_id: int) -> schemas.SessionSumma
     status_code=202,
     response_model=schemas.SessionEndResponse,
 )
-async def end_session(request: Request, session_id: int) -> schemas.SessionEndResponse:
+async def end_session(
+    request: Request, session_id: int
+) -> schemas.SessionEndResponse | JSONResponse:
+    user_id = request_user_id(request)
+    body_bytes = b"{}"
+    if _is_v1_request(request):
+        replay = replay_idempotency(request, user_id=user_id, body_bytes=body_bytes)
+        if replay is not None:
+            return replay
     session_factory = request.app.state.db
     clock = request.app.state.clock
     runner: JobRunner = request.app.state.job_runner
 
-    job_id = await end_session_and_enqueue(
-        session_factory, clock, runner, request_user_id(request), session_id
-    )
+    job_id = await end_session_and_enqueue(session_factory, clock, runner, user_id, session_id)
 
+    response = schemas.SessionEndResponse(session_id=session_id, status="analyzing", job_id=job_id)
+    if _is_v1_request(request):
+        remember_idempotency(
+            request,
+            user_id=user_id,
+            status_code=202,
+            body=response.model_dump(),
+            body_bytes=body_bytes,
+        )
     _LOG.info("POST /api/sessions/%s/end status=202 job_id=%s", session_id, job_id)
-    return schemas.SessionEndResponse(session_id=session_id, status="analyzing", job_id=job_id)
+    return response
 
 
 @router.get("/sessions/{session_id}/review", response_model=None)

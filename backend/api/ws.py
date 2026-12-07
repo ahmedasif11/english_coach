@@ -3,11 +3,14 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import struct
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import TypeAdapter, ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
 from starlette.websockets import WebSocketState
 
 from backend.api.rest import end_session_and_enqueue
@@ -28,6 +31,7 @@ from backend.api.ws_schemas import (
 from backend.core.errors import CoachError, Conflict, ModelUnavailable, NotFound
 from backend.jobs.runner import JobRunner
 from backend.storage.models import Session as SessionRow
+from backend.storage.models import Turn
 from backend.voice.events import AudioEvent, ErrorEvent, VoiceEvent
 from backend.voice.loop import VoiceLoop
 
@@ -41,6 +45,7 @@ router = APIRouter(tags=["ws"])
 _MAX_INCOMING_TEXT = 16 * 1024
 _ANALYSIS_POLL_S = 0.5
 _CLIENT_FRAME = TypeAdapter(ClientFrame)
+_V1_CODEC_PCM16_24K = 1
 
 VoiceLoopFactory = Callable[
     [int, Callable[[VoiceEvent], Awaitable[None]], Callable[[AudioEvent, bytes], Awaitable[None]]],
@@ -49,10 +54,12 @@ VoiceLoopFactory = Callable[
 
 
 class WsSender:
-    def __init__(self, websocket: WebSocket) -> None:
+    def __init__(self, websocket: WebSocket, *, v1_audio: bool = False) -> None:
         self._websocket = websocket
         self._lock = asyncio.Lock()
         self._gone = False
+        self._v1_audio = v1_audio
+        self._audio_seq: dict[int, int] = {}
 
     @property
     def gone(self) -> bool:
@@ -95,6 +102,14 @@ class WsSender:
         if self._gone or self._websocket.client_state != WebSocketState.CONNECTED:
             self._gone = True
             return False
+        if self._v1_audio:
+            turn = int(payload["turn"])
+            seq = self._audio_seq.get(turn, 0)
+            self._audio_seq[turn] = seq + 1
+            framed = (
+                struct.pack(">BII", _V1_CODEC_PCM16_24K, turn, seq) + data
+            )
+            return await self.send_bytes(framed)
         async with self._lock:
             if self._gone:
                 return False
@@ -172,8 +187,151 @@ async def _stream_analysis_progress(
         await asyncio.sleep(_ANALYSIS_POLL_S)
 
 
-@router.websocket("/ws/session/{session_id}")
-async def ws_session(websocket: WebSocket, session_id: int) -> None:
+def _coach_turns_after(
+    session_factory: sessionmaker[Session],
+    session_id: int,
+    resume_after: int,
+) -> list[Turn]:
+    with session_factory() as db:
+        return list(
+            db.scalars(
+                select(Turn)
+                .where(
+                    Turn.session_id == session_id,
+                    Turn.speaker == "coach",
+                    Turn.idx > resume_after,
+                )
+                .order_by(Turn.idx.asc())
+            ).all()
+        )
+
+
+async def _replay_coach_text(
+    sender: WsSender,
+    turns: list[Turn],
+) -> None:
+    for row in turns:
+        text = row.text_display or ""
+        if not await sender.send_json(
+            {"t": "coach", "delta": text, "turn": int(row.idx)},
+        ):
+            return
+        if not await sender.send_json({"t": "coach_done", "turn": int(row.idx)}):
+            return
+
+
+def _audio_out_offers_pcm16_24k(value: object) -> bool:
+    if isinstance(value, str):
+        return value == "pcm16_24k"
+    if isinstance(value, list):
+        return any(item == "pcm16_24k" for item in value)
+    return False
+
+
+async def _await_v1_hello(
+    websocket: WebSocket,
+    sender: WsSender,
+    *,
+    session_factory: sessionmaker[Session],
+    session_id: int,
+) -> bool:
+    """Read frames until a valid hello; return False if the socket closed."""
+    while True:
+        try:
+            message = await websocket.receive()
+        except WebSocketDisconnect:
+            return False
+
+        if message.get("type") == "websocket.disconnect":
+            return False
+
+        if message.get("bytes"):
+            await sender.send_json(
+                ErrorEvent(code="BAD_MESSAGE", message="expected hello").model_dump()
+            )
+            continue
+
+        raw = message.get("text")
+        if raw is None:
+            continue
+
+        if len(raw.encode("utf-8")) > _MAX_INCOMING_TEXT:
+            await sender.send_json(
+                ErrorEvent(code="BAD_MESSAGE", message="message too large").model_dump()
+            )
+            continue
+
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            await sender.send_json(
+                ErrorEvent(code="BAD_MESSAGE", message="invalid message").model_dump()
+            )
+            continue
+
+        if not isinstance(data, dict) or data.get("t") != "hello":
+            await sender.send_json(
+                ErrorEvent(code="BAD_MESSAGE", message="expected hello").model_dump()
+            )
+            continue
+
+        if data.get("v") != 1:
+            await _send_error_and_close(
+                sender,
+                websocket,
+                code="UNSUPPORTED_VERSION",
+                message="unsupported protocol version",
+                close_code=1003,
+            )
+            return False
+
+        if data.get("audio_in") != "pcm16_16k":
+            await _send_error_and_close(
+                sender,
+                websocket,
+                code="UNSUPPORTED_CODEC",
+                message="unsupported audio_in codec",
+                close_code=1003,
+            )
+            return False
+
+        if not _audio_out_offers_pcm16_24k(data.get("audio_out")):
+            await _send_error_and_close(
+                sender,
+                websocket,
+                code="UNSUPPORTED_CODEC",
+                message="unsupported audio_out codec",
+                close_code=1003,
+            )
+            return False
+
+        resume_after = data.get("resume_after")
+        if resume_after is not None:
+            if not isinstance(resume_after, int):
+                await sender.send_json(
+                    ErrorEvent(code="BAD_MESSAGE", message="invalid resume_after").model_dump()
+                )
+                continue
+            turns = _coach_turns_after(session_factory, session_id, resume_after)
+            await _replay_coach_text(sender, turns)
+
+        with session_factory() as db:
+            row = db.get(SessionRow, session_id)
+            status = row.status if row is not None else "active"
+
+        return await sender.send_json(
+            {
+                "t": "hello_ok",
+                "audio_out": "pcm16_24k",
+                "session_state": {"status": status},
+            }
+        )
+
+
+async def _authenticate_ws(
+    websocket: WebSocket,
+    session_id: int,
+) -> tuple[int, str] | None:
     app: FastAPI = websocket.scope["app"]
     settings = app.state.settings
     headers = websocket.headers
@@ -189,7 +347,7 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
         is not None
     ):
         await _reject_upgrade(websocket)
-        return
+        return None
     if (
         check_origin_header(
             headers.get("origin"),
@@ -200,7 +358,7 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
         is not None
     ):
         await _reject_upgrade(websocket)
-        return
+        return None
 
     offered = websocket.scope.get("subprotocols") or []
     ws_user_id = int(app.state.user_id)
@@ -212,20 +370,35 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
         )
         if subproto is None or ticket_user is None:
             await _reject_upgrade(websocket)
-            return
+            return None
         ws_user_id = ticket_user
     else:
         subproto = negotiate_ws_subprotocol(offered, getattr(app.state, "api_token", ""))
         if subproto is None:
             await _reject_upgrade(websocket)
-            return
+            return None
 
     session_factory = app.state.db
     with session_factory() as db:
         owned = db.get(SessionRow, session_id)
         if owned is not None and int(owned.user_id) != ws_user_id:
             await _reject_upgrade(websocket)
-            return
+            return None
+
+    return ws_user_id, subproto
+
+
+async def _run_live_session(
+    websocket: WebSocket,
+    session_id: int,
+    *,
+    require_hello: bool,
+) -> None:
+    app: FastAPI = websocket.scope["app"]
+    auth = await _authenticate_ws(websocket, session_id)
+    if auth is None:
+        return
+    ws_user_id, subproto = auth
 
     await websocket.accept(subprotocol=subproto)
 
@@ -243,10 +416,11 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
 
     app.state.live_ws_session_id = session_id
     slot_held = True
-    sender = WsSender(websocket)
+    sender = WsSender(websocket, v1_audio=require_hello)
     loop: VoiceLoop | None = None
     ended = False
     text_frames = 0
+    session_factory = app.state.db
 
     async def emit(ev: VoiceEvent) -> None:
         await sender.send_json(ev.model_dump())
@@ -256,6 +430,16 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
 
     factory: VoiceLoopFactory = app.state.voice_loop_factory
     try:
+        if require_hello:
+            hello_ok = await _await_v1_hello(
+                websocket,
+                sender,
+                session_factory=session_factory,
+                session_id=session_id,
+            )
+            if not hello_ok:
+                return
+
         loop = factory(session_id, emit, emit_audio)
         try:
             await loop.start()
@@ -384,3 +568,13 @@ async def ws_session(websocket: WebSocket, session_id: int) -> None:
             text_frames,
             ended,
         )
+
+
+@router.websocket("/ws/session/{session_id}")
+async def ws_session(websocket: WebSocket, session_id: int) -> None:
+    await _run_live_session(websocket, session_id, require_hello=False)
+
+
+@router.websocket("/ws/v1/session/{session_id}")
+async def ws_session_v1(websocket: WebSocket, session_id: int) -> None:
+    await _run_live_session(websocket, session_id, require_hello=True)

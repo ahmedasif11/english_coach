@@ -250,8 +250,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     else:
         app.state.api_token = secrets.token_urlsafe(32)
     app.add_middleware(ApiSecurityMiddleware)
-    app.include_router(api_router)
-    app.include_router(auth_router)
+    app.include_router(api_router, prefix="/api")
+    app.include_router(api_router, prefix="/api/v1")
+    app.include_router(auth_router, prefix="/api/auth")
+    app.include_router(auth_router, prefix="/api/v1/auth")
     app.include_router(ws_router)
     app.include_router(static_ui_router)
 

@@ -25,6 +25,15 @@ _AUTH_PUBLIC_PATHS = frozenset(
 )
 
 
+def api_path_without_version(path: str) -> str:
+    """Map /api/v1/... to /api/... for auth and open-route classification."""
+    if path == "/api/v1":
+        return "/api"
+    if path.startswith("/api/v1/"):
+        return "/api/" + path[len("/api/v1/") :]
+    return path
+
+
 class Unauthorized(CoachError):
     code = "UNAUTHORIZED"
     http_status = 401
@@ -225,7 +234,9 @@ def _cors_headers(origin: str) -> dict[str, str]:
     return {
         "Access-Control-Allow-Origin": origin,
         "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Coach-Token",
+        "Access-Control-Allow-Headers": (
+            "Authorization, Content-Type, X-Coach-Token, Idempotency-Key"
+        ),
         "Vary": "Origin",
     }
 
@@ -248,6 +259,7 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
         if not path.startswith("/api"):
             return await call_next(request)
 
+        logical_path = api_path_without_version(path)
         settings = request.app.state.settings
         profile = settings.profile
         host_err = check_host_header(
@@ -276,14 +288,14 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
             return Response(status_code=204)
 
         if profile == "local-offline" and (
-            path.startswith("/api/auth/") or path == "/api/me"
+            logical_path.startswith("/api/auth/") or logical_path == "/api/me"
         ):
             return _coach_error_response(NotFound("not found"))
 
-        if request.method == "GET" and path == "/api/health":
+        if request.method == "GET" and logical_path in ("/api/health", "/api/meta"):
             response = await call_next(request)
         elif profile == "hosted":
-            response = await self._dispatch_hosted(request, call_next, path, origin)
+            response = await self._dispatch_hosted(request, call_next, logical_path, origin)
         else:
             expected = getattr(request.app.state, "api_token", "")
             token_err = check_api_token_header(request.headers.get("x-coach-token", ""), expected)

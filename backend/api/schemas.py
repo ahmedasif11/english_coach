@@ -100,6 +100,20 @@ class HealthResponse(BaseModel):
     jobs: dict[str, Any]
 
 
+class MetaFeatures(BaseModel):
+    practice: bool = False
+    pronunciation: bool = False
+
+
+class MetaResponse(BaseModel):
+    protocol: Literal[1] = 1
+    min_client_version: Literal["1.0.0"] = "1.0.0"
+    audio_in: list[str] = Field(default_factory=lambda: ["pcm16_16k"])
+    audio_out: list[str] = Field(default_factory=lambda: ["pcm16_24k"])
+    voices: list[str]
+    features: MetaFeatures = Field(default_factory=MetaFeatures)
+
+
 class DeleteDataRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

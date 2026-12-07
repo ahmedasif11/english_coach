@@ -25,7 +25,7 @@ from backend.core.errors import NotFound
 
 _LOG = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/auth", tags=["auth"])
+router = APIRouter(tags=["auth"])
 
 
 def _unauthorized() -> Unauthorized:
