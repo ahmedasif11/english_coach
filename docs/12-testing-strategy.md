@@ -18,7 +18,7 @@
 | Provider conformance (PL) | every registered provider passes the same Protocol + capability tests on fakes or recorded responses; no live paid calls in CI | pytest | all providers green; analysis roles also pass `run_evals` gates per provider (NFR-016) |
 | Isolation & auth (PL) | two users, every endpoint and job; token expiry; WS ticket | pytest + httpx/websockets | zero cross-user reads (NFR-017) |
 | API contract (PL) | OpenAPI + WS schema snapshot; generated TS/Dart clients compile | pytest + codegen in CI | snapshot diff reviewed (NFR-014) |
-| Deploy smoke (PL) | compose up, migrate, health/readiness, one scripted session with fake providers | script | passes on a clean host (NFR-015) |
+| Deploy smoke (PL) | compose up, migrate, health/readiness, one scripted session with fake providers | script | passes on a clean host (NFR-015). **As built (T-053, 2026-12-07):** `scripts/compose_smoke` covers migrate plus HTTP and HTTPS health/ready only. The scripted session is still T-055. |
 | Human audit | Owner rates 20 random flags/week (valid / not / ASR error) | in-app dispute stats | NFR-007 trend; feeds threshold tuning |
 
 ## 2. Gold sets (see doc 08 §9)
