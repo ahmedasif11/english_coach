@@ -44,6 +44,7 @@ from backend.learner.service import LearnerService
 from backend.models_mgr import ModelManager
 from backend.providers.models_config import PROVIDER_ROLE_NAMES, load_models_yaml
 from backend.storage.audio_store import AudioStore
+from backend.storage.blobs import FileBlobStore
 from backend.storage.db import open_database
 from backend.storage.local_user import ensure_local_user_and_profile
 from backend.storage.models import Session as SessionRow
@@ -175,6 +176,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await job_runner.start()
         app.state.job_runner = job_runner
         app.state.audio_store = AudioStore(resolved.data_dir)
+        app.state.blobs = FileBlobStore(resolved.data_dir)
         app.state.live_ws_session_id = None
         try:
             await asyncio.to_thread(

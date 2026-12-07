@@ -49,3 +49,24 @@ class ProviderUnavailable(CoachError):
 class OfflineViolation(CoachError):
     code = "OFFLINE_VIOLATION"
     http_status = 503
+
+
+class PayloadTooLarge(CoachError):
+    code = "PAYLOAD_TOO_LARGE"
+    http_status = 413
+
+
+class UnsupportedAudio(CoachError):
+    code = "UNSUPPORTED_AUDIO"
+    http_status = 415
+
+
+class AudioTooLong(CoachError):
+    code = "AUDIO_TOO_LONG"
+    http_status = 422
+
+
+class DecoderUnavailable(CoachError):
+    code = "DECODER_UNAVAILABLE"
+    retryable = True
+    http_status = 503

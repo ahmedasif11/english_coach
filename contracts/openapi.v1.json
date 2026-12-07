@@ -894,6 +894,34 @@
         "title": "TokenResponse",
         "type": "object"
       },
+      "TurnUploadResponse": {
+        "properties": {
+          "audio_path": {
+            "title": "Audio Path",
+            "type": "string"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "idx": {
+            "title": "Idx",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "idx",
+          "duration_ms",
+          "audio_path"
+        ],
+        "title": "TurnUploadResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1014,6 +1042,64 @@
           }
         },
         "summary": "Get Turn Audio",
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/audio/{turn_id}/file": {
+      "get": {
+        "operationId": "get_turn_audio_file_api_audio__turn_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exp",
+            "required": true,
+            "schema": {
+              "title": "Exp",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sig",
+            "required": true,
+            "schema": {
+              "title": "Sig",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Turn Audio File",
         "tags": [
           "api"
         ]
@@ -1816,6 +1902,48 @@
         ]
       }
     },
+    "/api/sessions/{session_id}/turns": {
+      "post": {
+        "operationId": "upload_session_turn_api_sessions__session_id__turns_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Session Turn",
+        "tags": [
+          "api"
+        ]
+      }
+    },
     "/api/v1/audio/{turn_id}": {
       "get": {
         "operationId": "get_turn_audio_api_v1_audio__turn_id__get",
@@ -1851,6 +1979,64 @@
           }
         },
         "summary": "Get Turn Audio",
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/v1/audio/{turn_id}/file": {
+      "get": {
+        "operationId": "get_turn_audio_file_api_v1_audio__turn_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "title": "Turn Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exp",
+            "required": true,
+            "schema": {
+              "title": "Exp",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sig",
+            "required": true,
+            "schema": {
+              "title": "Sig",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Turn Audio File",
         "tags": [
           "api"
         ]
@@ -2648,6 +2834,48 @@
           }
         },
         "summary": "Get Review",
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/v1/sessions/{session_id}/turns": {
+      "post": {
+        "operationId": "upload_session_turn_api_v1_sessions__session_id__turns_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Session Turn",
         "tags": [
           "api"
         ]

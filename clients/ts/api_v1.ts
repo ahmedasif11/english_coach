@@ -1,6 +1,7 @@
 // Generated from contracts/openapi.v1.json — do not edit.
 
 export const PATH_API_V1_AUDIO_TURN_ID = "/api/v1/audio/{turn_id}";
+export const PATH_API_V1_AUDIO_TURN_ID_FILE = "/api/v1/audio/{turn_id}/file";
 export const PATH_API_V1_AUTH_GOOGLE = "/api/v1/auth/google";
 export const PATH_API_V1_AUTH_LOGOUT = "/api/v1/auth/logout";
 export const PATH_API_V1_AUTH_REFRESH = "/api/v1/auth/refresh";
@@ -19,6 +20,7 @@ export const PATH_API_V1_SESSIONS = "/api/v1/sessions";
 export const PATH_API_V1_SESSIONS_SESSION_ID = "/api/v1/sessions/{session_id}";
 export const PATH_API_V1_SESSIONS_SESSION_ID_END = "/api/v1/sessions/{session_id}/end";
 export const PATH_API_V1_SESSIONS_SESSION_ID_REVIEW = "/api/v1/sessions/{session_id}/review";
+export const PATH_API_V1_SESSIONS_SESSION_ID_TURNS = "/api/v1/sessions/{session_id}/turns";
 
 export type HTTPValidationError = {
   detail?: ValidationError[];
@@ -119,6 +121,13 @@ export type TokenResponse = {
   expires_in: number;
   refresh_token: string;
   token_type?: string;
+};
+
+export type TurnUploadResponse = {
+  audio_path: string;
+  duration_ms: number;
+  id: number;
+  idx: number;
 };
 
 export type WsTicketResponse = {

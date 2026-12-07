@@ -1,6 +1,7 @@
 // Generated from contracts/openapi.v1.json — do not edit.
 
 const String pathAudioTurn_id = '/api/v1/audio/{turn_id}';
+const String pathAudioTurn_idFile = '/api/v1/audio/{turn_id}/file';
 const String pathAuthGoogle = '/api/v1/auth/google';
 const String pathAuthLogout = '/api/v1/auth/logout';
 const String pathAuthRefresh = '/api/v1/auth/refresh';
@@ -19,6 +20,7 @@ const String pathSessions = '/api/v1/sessions';
 const String pathSessionsSession_id = '/api/v1/sessions/{session_id}';
 const String pathSessionsSession_idEnd = '/api/v1/sessions/{session_id}/end';
 const String pathSessionsSession_idReview = '/api/v1/sessions/{session_id}/review';
+const String pathSessionsSession_idTurns = '/api/v1/sessions/{session_id}/turns';
 
 class HTTPValidationError {
   final List<ValidationError> detail;
@@ -132,6 +134,14 @@ class TokenResponse {
   final required String refresh_token;
   final String token_type;
   const TokenResponse({required String access_token, required int expires_in, required String refresh_token, String token_type});
+}
+
+class TurnUploadResponse {
+  final required String audio_path;
+  final required int duration_ms;
+  final required int id;
+  final required int idx;
+  const TurnUploadResponse({required String audio_path, required int duration_ms, required int id, required int idx});
 }
 
 class WsTicketResponse {

@@ -34,6 +34,16 @@ def api_path_without_version(path: str) -> str:
     return path
 
 
+def is_signed_audio_file_route(path: str) -> bool:
+    """True for GET /api(/v1)/audio/{turn_id}/file (signed hosted playback)."""
+    logical = api_path_without_version(path)
+    if not logical.startswith("/api/audio/"):
+        return False
+    suffix = logical[len("/api/audio/") :]
+    parts = suffix.split("/")
+    return len(parts) == 2 and parts[0].isdigit() and parts[1] == "file"
+
+
 class Unauthorized(CoachError):
     code = "UNAUTHORIZED"
     http_status = 401
@@ -320,6 +330,9 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
                 limiter = request.app.state.rate_limiter
                 if not limiter.allow_sign_in(_client_ip(request)):
                     return _coach_error_response(TooManyRequests("rate limit exceeded"))
+            return await call_next(request)
+
+        if request.method == "GET" and is_signed_audio_file_route(path):
             return await call_next(request)
 
         bearer = _bearer_token(request.headers.get("authorization"))

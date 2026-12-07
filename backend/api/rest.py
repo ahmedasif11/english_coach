@@ -1,25 +1,29 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import json
 import logging
 import os
+import secrets
 import shutil
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.api import schemas
 from backend.api.idempotency import remember_idempotency, replay_idempotency
-from backend.api.security import Conflict
+from backend.api.security import Conflict, Unauthorized
+from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_duration_ms
 from backend.auth.context import learner_for_request, request_user_id
 from backend.auth.refresh_store import revoke_all_for_user
 from backend.core.clock import Clock
-from backend.core.errors import NotFound
+from backend.core.errors import NotFound, PayloadTooLarge
 from backend.jobs.runner import JobRunner, JobView, _parse_payload
 from backend.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
 from backend.learner.service import LearnerService
@@ -27,6 +31,7 @@ from backend.models_mgr.manager import ModelManager
 from backend.models_mgr.registry import ALL_ROLES, LLM_ROLES
 from backend.providers.llm_select import effective_llm_provider_name
 from backend.providers.models_config import load_models_yaml
+from backend.storage.blobs import BlobStore
 from backend.storage.export import build_export_zip, clear_exports_dir
 from backend.storage.local_user import clear_local_profile
 from backend.storage.models import AppSetting, Job, Profile, Review, Turn, User
@@ -38,6 +43,7 @@ _LOG = logging.getLogger(__name__)
 router = APIRouter(tags=["api"])
 
 _REVIEW_NOT_READY = "REVIEW_NOT_READY"
+_AUDIO_SIGNED_URL_TTL_S = 120
 
 
 def _is_v1_request(request: Request) -> bool:
@@ -348,6 +354,89 @@ def _resolve_audio_file(data_dir: Path, audio_path: str) -> Path | None:
     return resolved
 
 
+def _audio_upload_key(session_id: int, turn_idx: int) -> str:
+    return f"audio/{session_id}/{turn_idx}.wav"
+
+
+def _next_turn_idx(db: Session, session_id: int) -> int:
+    current = db.scalar(select(func.max(Turn.idx)).where(Turn.session_id == session_id))
+    return 0 if current is None else int(current) + 1
+
+
+def _audio_file_signature(turn_id: int, exp: int, auth_secret: str) -> str:
+    message = f"{turn_id}.{exp}"
+    return hmac.new(
+        auth_secret.encode("utf-8"),
+        message.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _verify_audio_file_signature(
+    turn_id: int,
+    exp: int,
+    sig: str,
+    auth_secret: str,
+    *,
+    now_ts: int,
+) -> None:
+    if exp < now_ts:
+        raise Unauthorized("missing or invalid token")
+    expected = _audio_file_signature(turn_id, exp, auth_secret)
+    if not secrets.compare_digest(sig, expected):
+        raise Unauthorized("missing or invalid token")
+
+
+def _absolute_audio_file_url(request: Request, turn_id: int, exp: int, sig: str) -> str:
+    scheme = request.url.scheme
+    host = request.headers.get("host")
+    if not host:
+        settings = request.app.state.settings
+        host = f"{settings.host}:{settings.port}"
+    return f"{scheme}://{host}/api/v1/audio/{turn_id}/file?exp={exp}&sig={sig}"
+
+
+def _persist_uploaded_turn_sync(
+    session_factory: sessionmaker[Session],
+    blobs: BlobStore,
+    session_id: int,
+    user_id: int,
+    wav_bytes: bytes,
+) -> schemas.TurnUploadResponse:
+    duration_ms = wav_duration_ms(wav_bytes)
+    with session_factory() as db:
+        session_row = db.get(SessionRow, session_id)
+        if session_row is None or int(session_row.user_id) != user_id:
+            raise NotFound(f"session not found: {session_id}")
+        if session_row.status != "active":
+            raise Conflict("session is not active")
+        idx = _next_turn_idx(db, session_id)
+        audio_key = _audio_upload_key(session_id, idx)
+        blobs.put(audio_key, wav_bytes)
+        turn = Turn(
+            session_id=session_id,
+            idx=idx,
+            speaker="learner",
+            text_display=None,
+            audio_path=audio_key,
+            asr_info_json=json.dumps({}),
+        )
+        db.add(turn)
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            blobs.delete(audio_key)
+            raise
+        db.refresh(turn)
+        return schemas.TurnUploadResponse(
+            id=turn.id,
+            idx=idx,
+            duration_ms=duration_ms,
+            audio_path=audio_key,
+        )
+
+
 def _get_turn_audio_sync(
     session_factory: sessionmaker[Session],
     turn_id: int,
@@ -367,18 +456,128 @@ def _get_turn_audio_sync(
         return resolved
 
 
-@router.get("/audio/{turn_id}")
-async def get_turn_audio(request: Request, turn_id: int) -> FileResponse:
+def _turn_owner_user_id(session_factory: sessionmaker[Session], turn_id: int) -> int:
+    with session_factory() as db:
+        turn = db.get(Turn, turn_id)
+        if turn is None:
+            raise NotFound(f"audio not found: {turn_id}")
+        session_row = db.get(SessionRow, int(turn.session_id))
+        if session_row is None:
+            raise NotFound(f"audio not found: {turn_id}")
+        return int(session_row.user_id)
+
+
+@router.get("/audio/{turn_id}", response_model=None)
+async def get_turn_audio(request: Request, turn_id: int) -> FileResponse | JSONResponse:
     settings = request.app.state.settings
+    user_id = request_user_id(request)
     path = await asyncio.to_thread(
         _get_turn_audio_sync,
         request.app.state.db,
         turn_id,
         settings.data_dir,
-        request_user_id(request),
+        user_id,
     )
+    if settings.profile == "hosted":
+        auth_secret = settings.auth_secret or ""
+        clock = request.app.state.clock
+        exp = int(clock.now().timestamp()) + _AUDIO_SIGNED_URL_TTL_S
+        sig = _audio_file_signature(turn_id, exp, auth_secret)
+        body = schemas.AudioSignedUrlResponse(
+            url=_absolute_audio_file_url(request, turn_id, exp, sig),
+            expires_in=_AUDIO_SIGNED_URL_TTL_S,
+        )
+        _LOG.info("GET %s status=200 signed_url", request.url.path)
+        return JSONResponse(body.model_dump())
     _LOG.info("GET /api/audio/%s status=200", turn_id)
     return FileResponse(path, media_type="audio/wav")
+
+
+@router.get("/audio/{turn_id}/file")
+async def get_turn_audio_file(
+    request: Request,
+    turn_id: int,
+    exp: int = Query(...),
+    sig: str = Query(...),
+) -> FileResponse:
+    settings = request.app.state.settings
+    if settings.profile != "hosted":
+        raise NotFound("not found")
+    auth_secret = settings.auth_secret or ""
+    clock = request.app.state.clock
+    await asyncio.to_thread(
+        _verify_audio_file_signature,
+        turn_id,
+        exp,
+        sig,
+        auth_secret,
+        now_ts=int(clock.now().timestamp()),
+    )
+    owner_id = await asyncio.to_thread(_turn_owner_user_id, request.app.state.db, turn_id)
+    path = await asyncio.to_thread(
+        _get_turn_audio_sync,
+        request.app.state.db,
+        turn_id,
+        settings.data_dir,
+        owner_id,
+    )
+    _LOG.info("GET %s status=200 file", request.url.path)
+    return FileResponse(path, media_type="audio/wav")
+
+
+@router.post(
+    "/sessions/{session_id}/turns",
+    status_code=201,
+    response_model=schemas.TurnUploadResponse,
+)
+async def upload_session_turn(
+    request: Request,
+    session_id: int,
+) -> schemas.TurnUploadResponse:
+    if not _is_v1_request(request):
+        raise NotFound("not found")
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            if int(content_length) > 8 * 1024 * 1024:
+                raise PayloadTooLarge("upload exceeds 8 MiB limit")
+        except ValueError:
+            pass
+    body = await request.body()
+    header_ct = request.headers.get("content-type")
+    if header_ct and "multipart/form-data" in header_ct.lower():
+        try:
+            raw, upload_ct = extract_multipart_file(body, header_ct)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    else:
+        raw = body
+        upload_ct = header_ct
+    if not raw:
+        raise HTTPException(status_code=422, detail="field required")
+    settings = request.app.state.settings
+    temp_dir = settings.data_dir / "tmp" / "ingest"
+    wav = await asyncio.to_thread(
+        ingest_upload,
+        upload_ct,
+        raw,
+        temp_dir=temp_dir,
+    )
+    blobs: BlobStore = request.app.state.blobs
+    created = await asyncio.to_thread(
+        _persist_uploaded_turn_sync,
+        request.app.state.db,
+        blobs,
+        session_id,
+        request_user_id(request),
+        wav,
+    )
+    _LOG.info(
+        "POST /api/v1/sessions/%s/turns status=201 turn_id=%s",
+        session_id,
+        created.id,
+    )
+    return created
 
 
 def _effective_providers_by_role(environ: dict[str, str] | None = None) -> dict[str, str]:

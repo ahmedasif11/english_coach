@@ -3,7 +3,7 @@ data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
-audio/
+/audio/
 !frontend/src/audio/
 !frontend/src/audio/**
 *.wav

@@ -163,3 +163,15 @@ class ObservationDisputeResponse(BaseModel):
     observation_id: int
     dispute_id: int
     status: Literal["disputed"] = "disputed"
+
+
+class TurnUploadResponse(BaseModel):
+    id: int
+    idx: int
+    duration_ms: int
+    audio_path: str
+
+
+class AudioSignedUrlResponse(BaseModel):
+    url: str
+    expires_in: Literal[120] = 120
