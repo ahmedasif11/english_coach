@@ -2011,7 +2011,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-048 | API v1 + WS v1: `/api/v1`, `/meta`, OpenAPI + WS schema snapshot test, `hello`/resume, codec negotiation, idempotency keys, absolute URLs; generated TS/Dart clients | NFR-014, ADR-017 | agent (`composer-2.5`) | T-046 | **done** 2026-12-07 — `addc2a6`; **572** passed + 1 skipped `[M]`; ruff clean |
 | T-049 | Turn audio upload over HTTP + decode at ingest; blob-store interface (files / object storage) | NFR-014, ADR-017, D-16 | agent (`composer-2.5`) | T-048 | **done** (`f86154b`, **581** passed + **1** skipped `[M]`) |
 | T-050 | Runtime split: worker entrypoint, per-user live slot, scheduled retention, migration CLI step | ADR-019, NFR-015 | agent (`composer-2.5`) | T-046 | **done** 2026-12-07 — `a26ef8c`, `dc0440b`; **589** passed + 1 skipped `[M]`; ruff clean |
-| T-051 | Postgres support + object storage + text-search interface; migrations tested on both DBs | D-16, NFR-015 | agent (`composer-2.5`) | T-050, D-16 ✓ | todo |
+| T-051 | Hosted S3-compatible audio store (Postgres + `tsvector` already shipped in T-056) | D-16, NFR-015 | agent (`composer-2.5`) | T-050, D-16 ✓ | **doing** |
 | T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | todo |
 | T-053 | Containers, compose, TLS proxy, secrets, backups, CI image build, deploy runbook | NFR-015, D-15 | agent (`composer-2.5`) | T-050, D-15 ✓ | todo |
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | todo |
@@ -2371,5 +2371,41 @@ Rules:
   local-offline behaviour that must stay: launch token, loopback guard, auto-user, one process via scripts/run, migrate on API start, jobs run inside the API, one live socket for that single user, DELETE /data.
 Verify:      uv run pytest -q and uv run ruff check . green. Tests: SKIP LOCKED claim leaves the second worker a different row or none; two users can hold live slots and the same user gets SESSION_BUSY; hosted create_app without a prior migrate leaves /api/health 200 and /api/health/ready 503, and python -m backend.migrate then makes ready 200; idempotency replay works across two engines; embed_worker false does not start the runner loop; worker exits 1 when the schema is behind and does not listen on a port. No new dependency in pyproject.toml.
 Depends on:  T-046, T-048, T-049        Risks: hosted tests that relied on create_app to migrate; a live-slot check that still reads a process-global id; advisory lock returned to the pool so a later request inherits it; retention loop firing inside the suite
+```
+
+### Brief — T-051 Hosted object storage
+```
+T-051 Hosted S3-compatible audio store
+What:        When profile is hosted and blob env is set, learner audio from POST /api/v1/sessions/{id}/turns is stored in an S3-compatible bucket and GET /audio/{turn_id} returns a presigned GET URL. local-offline stays on files. Postgres and turn text search are already done (T-056, migration 002, backend/storage/search.py); do not add a second database or rewrite search.
+Requirements: NFR-015, NFR-001, NFR-003     Decisions/ADRs: D-16, D-18, D-14, ADR-017
+Docs to read: D-16 and D-18 in DECISIONS.md; doc 09 §3 and §7 storage paragraph; doc 07 §9 storage row; doc 11 §6 stored-data row; backend/storage/blobs.py; backend/api/rest.py audio + upload handlers; backend/core/offline.py resolve_egress_extra_hosts; backend/core/config.py
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). coach-verify after. Do not edit PROJECT_STATUS.md, HANDOFF.md, DECISIONS.md, or docs/*. The parent session updates those. Do update this task's status cell when verify passes.
+Files/components touched:
+  backend/storage/s3blob.py (new) — path-style S3 client on httpx (already a dependency)
+  backend/storage/blobs.py — leave FileBlobStore and MemoryBlobStore; do not add signed_url to FileBlobStore
+  backend/core/config.py — blob settings from env
+  backend/core/offline.py — blob endpoint host joins the hosted allow-list; local-offline rejects a non-loopback blob host
+  backend/main.py — choose the store; pass the blob endpoint into resolve_egress_extra_hosts
+  backend/worker.py — same egress inputs if it installs the guard
+  backend/api/rest.py — hosted key + presign when the store can presign
+  backend/tests/unit/test_s3blob.py (new)
+  backend/tests/unit/test_turn_upload.py — one hosted case with a fake S3 transport
+  Do not edit backend/app/. Do not stage Untitled, evals/reports/, or personal data. No new package in pyproject.toml (cloud group stays empty).
+Out of scope:
+  a second database, SQLite, or a new text-search interface (T-056)
+  containers, MinIO, compose, TLS (T-053)
+  moving WebSocket PCM persist, retention, export, or session delete off AudioStore / the data-dir files (live Talk stays files)
+  changing the HMAC /file route used when the store cannot presign (T-049 hosted tests)
+  the Next.js client (T-052) and Flutter (T-054)
+  new tables or migrations
+  logging keys, audio bytes, or secrets
+Rules:
+  Config. Read only from the environment, never from YAML. ENGLISH_COACH_BLOB_ENDPOINT, ENGLISH_COACH_BLOB_BUCKET, ENGLISH_COACH_BLOB_REGION (default us-east-1), ENGLISH_COACH_BLOB_ACCESS_KEY_ID, ENGLISH_COACH_BLOB_SECRET_ACCESS_KEY. Unset endpoint means "no object storage". Hosted with an endpoint requires bucket and both keys, else ConfigError. local-offline always uses FileBlobStore. local-offline with a blob endpoint whose host is not loopback raises ConfigError before the guard installs (same shape as the LLM rule). A loopback blob endpoint in local-offline is ignored (files only) and is not an error. Hosted with no endpoint keeps FileBlobStore so existing hosted tests stay valid.
+  Store. S3BlobStore speaks path-style only: {endpoint}/{bucket}/{key}. put, get, delete match BlobStore. signed_url(key, expires_in) -> str is a presigned GET (query auth), default lifetime 120 seconds. Sign with AWS SigV4 (service s3) using the stdlib hmac/hashlib. Use httpx; no boto3. Keys that fail the existing blob key rules are CoachError and are not sent. Do not follow redirects. Timeout 30s [E].
+  Egress. Hosted adds the blob endpoint hostname to the socket-guard allow-list (non-loopback only). local-offline allow-list stays empty. Tests do not open a socket to a real cloud bucket: inject httpx.MockTransport or a client factory. A recorded PUT/GET/DELETE is enough.
+  Upload and playback. FileBlobStore upload keys stay audio/<session_id>/<turn_idx>.wav. When the app store has signed_url, the upload key is audio/<user_id>/<session_id>/<turn_idx>.wav (doc 09 §7) and GET /api/audio/{turn_id} and GET /api/v1/audio/{turn_id} return 200 JSON {url, expires_in: 120} where url is that presigned URL (not the app /file URL). The /file route stays for the FileBlobStore hosted path. local-offline GET still returns WAV bytes.
+  Secrets. Never write access keys into config YAML, logs, OpenAPI, or the client packages. Do not regenerate clients unless the response schema changes (it should not).
+Verify:      uv run pytest -q and uv run ruff check . green. Tests: put/get/delete against a mock transport use path-style URLs and a signed Authorization header; signed_url contains the key and an expiry and does not contain the secret; local-offline plus a non-loopback blob endpoint raises ConfigError; hosted with endpoint and missing key raises ConfigError; hosted upload with the mock store writes audio/<user_id>/<session_id>/<idx>.wav and GET returns that presigned URL; local-offline upload key and byte GET are unchanged; no new dependency in pyproject.toml.
+Depends on:  T-049, T-050, D-16        Risks: presign used on local-offline; secret logged; hosted tests that assumed every hosted GET uses the HMAC /file route when no blob endpoint is set (those must keep working)
 ```
 
