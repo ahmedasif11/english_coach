@@ -233,12 +233,14 @@ def test_review_unavailable_profile_uses_template(session_factory: sessionmaker[
     clock = FixedClock(datetime(2026, 6, 10, 12, tzinfo=UTC))
     mm = _manager_no_asr_b()
 
-    async def _boom(name: str) -> None:
-        if name == "analysis":
-            raise ModelUnavailable("down")
-        await mm.use_profile(name)
+    _real_acquire = mm.acquire
 
-    mm.use_profile = _boom  # type: ignore[method-assign]
+    async def _fail_acquire(role: str) -> object:
+        if role == "analysis_llm":
+            raise ModelUnavailable("down")
+        return await _real_acquire(role)  # type: ignore[arg-type]
+
+    mm.acquire = _fail_acquire  # type: ignore[method-assign]
     with session_factory() as db:
         s = SessionRow(
             mode="conversation",

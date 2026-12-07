@@ -127,18 +127,15 @@ async def _run_stage2(deps: AnalyzeDeps, session_id: int, stage1: dict[str, Any]
         return {"turns": [], "asr_b_available": False}
 
     mm = deps.model_manager
-    prev_profile = str(mm.health().get("profile", "live"))
     asr_b_failed = False
     failure_reason = "asr_b_unavailable"
     handle = None
 
     try:
-        await mm.use_profile("analysis")
-        try:
-            handle = await mm.acquire("asr_b")
-        except ModelUnavailable:
-            asr_b_failed = True
-    except (ModelUnavailable, ProviderUnavailable):
+        handle = await mm.acquire("asr_b")
+    except ModelUnavailable:
+        asr_b_failed = True
+    except ProviderUnavailable:
         asr_b_failed = True
 
     results: list[dict[str, Any]] = []
@@ -224,7 +221,6 @@ async def _run_stage2(deps: AnalyzeDeps, session_id: int, stage1: dict[str, Any]
     finally:
         if handle is not None:
             await mm.release(handle)
-        await mm.use_profile(prev_profile)
 
     return {"turns": results, "asr_b_available": not asr_b_failed}
 

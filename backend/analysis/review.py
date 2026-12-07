@@ -565,11 +565,9 @@ async def run_review_stage(
     if learner_turns > 0:
         runtime = load_grammar_runtime(grammar_seeds=settings.grammar.seeds)
         mm = model_manager
-        prev_profile = str(mm.health().get("profile", "live"))
         handle = None
         try:
             try:
-                await mm.use_profile("analysis")
                 try:
                     handle = await mm.acquire("analysis_llm")
                 except (ModelUnavailable, ProviderUnavailable, ProviderTimeout):
@@ -626,10 +624,6 @@ async def run_review_stage(
                     await mm.release(handle)
                 except (ModelUnavailable, ProviderUnavailable, ProviderTimeout, Exception):
                     _LOG.warning("review stage release failed")
-            try:
-                await mm.use_profile(prev_profile)
-            except (ModelUnavailable, ProviderUnavailable, ProviderTimeout, Exception):
-                _LOG.warning("review stage profile restore failed")
 
     plan_disclosure = None
     if session_row.plan_json:

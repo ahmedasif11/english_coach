@@ -81,7 +81,6 @@ def test_offline_guard_active_in_child(client: AsrWorkerClient) -> None:
 
 
 def test_model_manager_acquire_evict_frees_worker() -> None:
-    cfg = _test_config()
     holders: dict[RoleName, FakeProvider] = {}
 
     def create(role: RoleName) -> object:
@@ -101,8 +100,9 @@ def test_model_manager_acquire_evict_frees_worker() -> None:
         if callable(unload_fn):
             unload_fn()
 
-    reg = ModelRegistry(config=cfg, create=create, load=load, unload=unload)
-    mgr = ModelManager(registry=reg, initial_profile="analysis")
+    tight = _test_config(live_budget=4000)
+    reg = ModelRegistry(config=tight, create=create, load=load, unload=unload)
+    mgr = ModelManager(registry=reg)
 
     async def _run() -> None:
         handle = await mgr.acquire("asr_b")
@@ -112,8 +112,9 @@ def test_model_manager_acquire_evict_frees_worker() -> None:
         assert pid is not None
         await handle.provider.transcribe(_pcm())
         await mgr.release(handle)
-        await mgr.use_profile("live")
+        h_llm = await mgr.acquire("conversation_llm")
         assert not process_alive(pid)
+        await mgr.release(h_llm)
 
     asyncio.run(_run())
 

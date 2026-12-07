@@ -45,7 +45,7 @@ def destination_allowed(address: object) -> bool:
     return _is_allowed_destination(address)
 
 
-def _hostname_is_loopback(host: str) -> bool:
+def hostname_is_loopback(host: str) -> bool:
     if host in ("localhost", "::1"):
         return True
     try:
@@ -54,10 +54,21 @@ def _hostname_is_loopback(host: str) -> bool:
         return False
 
 
-def _hostname_from_endpoint(endpoint: str | None) -> str | None:
+_hostname_is_loopback = hostname_is_loopback
+
+
+def hostname_from_endpoint(endpoint: str | None) -> str | None:
     if endpoint is None or not str(endpoint).strip():
         return None
     return urlparse(str(endpoint)).hostname
+
+
+_hostname_from_endpoint = hostname_from_endpoint
+
+
+def endpoint_is_non_loopback(endpoint: str | None) -> bool:
+    host = hostname_from_endpoint(endpoint)
+    return bool(host and not hostname_is_loopback(host))
 
 
 def _non_loopback_endpoint_hosts(endpoints: Iterable[str | None]) -> frozenset[str]:

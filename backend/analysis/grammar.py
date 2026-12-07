@@ -705,20 +705,12 @@ async def run_grammar_stage4(
             all_tasks.append((row, sent, char_off, sto, sent_idx))
 
     mm = model_manager
-    prev_profile = str(mm.health().get("profile", "live"))
     handle = None
     llm = None
 
     try:
-        await mm.use_profile("analysis")
-        try:
-            handle = await mm.acquire("analysis_llm")
-            llm = handle.provider
-        except (ModelUnavailable, ProviderUnavailable):
-            acquire_failed = True
-            gec_status = "skipped"
-            skip_reason = "llm_unavailable"
-            llm_stop = True
+        handle = await mm.acquire("analysis_llm")
+        llm = handle.provider
     except (ModelUnavailable, ProviderUnavailable):
         acquire_failed = True
         gec_status = "skipped"
@@ -847,7 +839,6 @@ async def run_grammar_stage4(
     finally:
         if handle is not None:
             await mm.release(handle)
-        await mm.use_profile(prev_profile)
 
     _LOG.info(
         "analyze stage 4 sentences=%s gec=%s llm_calls=%s invalid=%s",
@@ -906,23 +897,14 @@ async def run_grammar_stage5(
             work.append((sent, ed))
 
     mm = model_manager
-    prev_profile = str(mm.health().get("profile", "live"))
     handle = None
     llm = None
     edits_out: list[dict[str, Any]] = []
     totals = Counter()
     try:
         try:
-            await mm.use_profile("analysis")
-            try:
-                handle = await mm.acquire("analysis_llm")
-                llm = handle.provider
-            except (ModelUnavailable, ProviderUnavailable):
-                return {
-                    "edits": [],
-                    "totals": {"llm_calls": 0, "dropped": 0, "llm_ms": 0},
-                    "skip_reason": "llm_unavailable",
-                }
+            handle = await mm.acquire("analysis_llm")
+            llm = handle.provider
         except (ModelUnavailable, ProviderUnavailable):
             return {
                 "edits": [],
@@ -990,7 +972,6 @@ async def run_grammar_stage5(
     finally:
         if handle is not None:
             await mm.release(handle)
-        await mm.use_profile(prev_profile)
 
     _LOG.info(
         "analyze stage 5 classified=%s dropped=%s llm_calls=%s",

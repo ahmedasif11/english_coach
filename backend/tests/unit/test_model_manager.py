@@ -43,12 +43,22 @@ class FakeProvider:
 @dataclass
 class FakePool:
     providers: dict[RoleName, FakeProvider] = field(default_factory=dict)
+    vad_instances: list[FakeProvider] = field(default_factory=list)
     create_counts: dict[RoleName, int] = field(default_factory=dict)
 
-    def get(self, role: RoleName) -> FakeProvider:
+    def create_for(self, role: RoleName) -> FakeProvider:
+        self.create_counts[role] = self.create_counts.get(role, 0) + 1
+        if role == "vad":
+            inst = FakeProvider(role=role)
+            self.vad_instances.append(inst)
+            return inst
         if role not in self.providers:
-            self.create_counts[role] = self.create_counts.get(role, 0) + 1
             self.providers[role] = FakeProvider(role=role)
+        return self.providers[role]
+
+    def get(self, role: RoleName) -> FakeProvider:
+        if role == "vad" and self.vad_instances:
+            return self.vad_instances[-1]
         return self.providers[role]
 
 
@@ -128,7 +138,7 @@ def _fake_registry(
     pool = FakePool()
 
     def create(role: RoleName) -> FakeProvider:
-        return pool.get(role)
+        return pool.create_for(role)
 
     def load(provider: Any, _role: RoleName) -> None:
         provider.load()
@@ -148,14 +158,13 @@ def _manager(
     return ModelManager(registry=reg, initial_profile=profile), pool
 
 
-def test_lazy_load_and_refcount() -> None:
+def test_lazy_load_vad_instance_per_acquire() -> None:
     async def _run() -> None:
         mgr, pool = _manager()
         h1 = await mgr.acquire("vad")
-        assert pool.get("vad").load_calls == 1
-        assert h1.provider is pool.get("vad")
         h2 = await mgr.acquire("vad")
-        assert pool.get("vad").load_calls == 1
+        assert pool.create_counts.get("vad", 0) == 2
+        assert h1.provider is not h2.provider
         assert mgr.health()["roles"]["vad"]["refcount"] == 2
         await mgr.release(h1)
         await mgr.release(h2)
@@ -190,12 +199,12 @@ def test_lru_evicts_oldest_idle_spares_newer_and_in_use() -> None:
         await asyncio.sleep(0.05)
         h_tts = await mgr.acquire("tts_coach")
         await mgr.release(h_tts)
-        assert pool.get("vad").loaded and pool.get("tts_coach").loaded
+        assert pool.vad_instances[-1].loaded and pool.get("tts_coach").loaded
         h_llm = await mgr.acquire("conversation_llm")
-        assert not pool.get("vad").loaded
+        assert not pool.vad_instances[-1].loaded
         assert pool.get("tts_coach").loaded
         assert pool.get("asr_a").loaded
-        assert pool.get("vad").unload_calls >= 1
+        assert pool.vad_instances[-1].unload_calls >= 1
         assert pool.get("tts_coach").unload_calls == 0
         await mgr.release(h_asr)
         await mgr.release(h_llm)
@@ -210,8 +219,8 @@ def test_handle_ids_unique_across_managers() -> None:
         h1 = await mgr1.acquire("vad")
         h2 = await mgr2.acquire("vad")
         assert h1.handle_id != h2.handle_id
-        assert h1.provider is pool1.get("vad")
-        assert h2.provider is pool2.get("vad")
+        assert h1.provider is pool1.vad_instances[0]
+        assert h2.provider is pool2.vad_instances[0]
         await mgr1.release(h1)
         await mgr2.release(h2)
 
@@ -230,44 +239,26 @@ def test_shutdown_invalidates_handle_provider() -> None:
     asyncio.run(_run())
 
 
-def test_acquire_rechecks_profile_after_waiting_for_lock() -> None:
+def test_in_use_never_evicted_raises_when_no_room() -> None:
     async def _run() -> None:
-        mgr, _pool = _manager()
-        proceed = asyncio.Event()
-        got_inner = asyncio.Event()
-
-        async def hold_lock() -> None:
-            async with mgr._lock:
-                got_inner.set()
-                await proceed.wait()
-
-        holder = asyncio.create_task(hold_lock())
-        await got_inner.wait()
-        profile_switch = asyncio.create_task(mgr.use_profile("analysis"))
-        await asyncio.sleep(0)
-        pending = asyncio.create_task(mgr.acquire("vad"))
-        proceed.set()
-        await holder
-        await profile_switch
-        with pytest.raises(ModelUnavailable, match="not in active profile"):
-            await pending
-
-    asyncio.run(_run())
-
-
-def test_in_use_never_evicted() -> None:
-    async def _run() -> None:
-        cfg = _test_config(live_budget=6500)
-        mgr, _pool = _manager(cfg)
+        cfg = _test_config(live_budget=200)
+        est = dict(cfg.est_rss_mb)
+        est["asr_a"] = 150
+        est["conversation_llm"] = 150
+        cfg2 = ManagerYamlConfig(
+            profiles=cfg.profiles,
+            budgets_mb={"live": 200, "analysis": cfg.budgets_mb["analysis"]},
+            est_rss_mb=est,  # type: ignore[arg-type]
+            llm_model=cfg.llm_model,
+            entry_keys=cfg.entry_keys,
+            role_configs=cfg.role_configs,
+        )
+        mgr, _pool = _manager(cfg2)
         h1 = await mgr.acquire("asr_a")
-        h2 = await mgr.acquire("conversation_llm")
-        h3 = await mgr.acquire("tts_coach")
-        h4 = await mgr.acquire("vad")
-        assert mgr.health()["charged_mb"] <= cfg.budgets_mb["live"]
+        with pytest.raises(ModelUnavailable, match="RAM budget") as raised:
+            await mgr.acquire("conversation_llm")
+        assert raised.value.retryable is True
         await mgr.release(h1)
-        await mgr.release(h2)
-        await mgr.release(h3)
-        await mgr.release(h4)
 
     asyncio.run(_run())
 
@@ -283,69 +274,48 @@ def test_over_budget_raises_retryable() -> None:
     asyncio.run(_run())
 
 
-def test_shared_llm_entry_across_roles_and_profiles() -> None:
-    async def _run() -> None:
-        mgr, pool = _manager()
-        h_live = await mgr.acquire("conversation_llm")
-        assert pool.create_counts.get("conversation_llm", 0) == 1
-        await mgr.use_profile("analysis")
-        h_ana = await mgr.acquire("analysis_llm")
-        assert pool.create_counts.get("analysis_llm", 0) == 0
-        assert h_live.provider is h_ana.provider
-        assert mgr.health()["charged_mb"] == 3860
-        await mgr.release(h_live)
-        await mgr.release(h_ana)
-
-    asyncio.run(_run())
-
-
-def test_profile_switch_evicts_idle_outside_profile() -> None:
+def test_shared_llm_entry_while_holding_other_roles() -> None:
     async def _run() -> None:
         mgr, pool = _manager()
         h_asr = await mgr.acquire("asr_a")
+        h_ana = await mgr.acquire("analysis_llm")
+        assert pool.create_counts.get("analysis_llm", 0) == 1
+        h_live = await mgr.acquire("conversation_llm")
+        assert pool.create_counts.get("conversation_llm", 0) == 0
+        assert h_live.provider is h_ana.provider
+        assert mgr.health()["charged_mb"] == 3860 + 1240
         await mgr.release(h_asr)
-        assert pool.get("asr_a").loaded
-        await mgr.use_profile("analysis")
-        assert not pool.get("asr_a").loaded
-        assert pool.get("asr_a").unload_calls >= 1
-
-    asyncio.run(_run())
-
-
-def test_acquire_outside_profile() -> None:
-    async def _run() -> None:
-        mgr, _pool = _manager(profile="analysis")
-        with pytest.raises(ModelUnavailable, match="not in active profile"):
-            await mgr.acquire("asr_a")
+        await mgr.release(h_ana)
+        await mgr.release(h_live)
 
     asyncio.run(_run())
 
 
 def test_analysis_llm_evicts_idle_asr_b() -> None:
     async def _run() -> None:
-        mgr, pool = _manager(profile="analysis")
+        mgr, pool = _manager(_test_config(live_budget=5000))
         h_b = await mgr.acquire("asr_b")
         await mgr.release(h_b)
         assert pool.get("asr_b").loaded
         h_llm = await mgr.acquire("analysis_llm")
         assert not pool.get("asr_b").loaded
-        assert pool.get("analysis_llm").loaded
+        assert pool.get("analysis_llm").loaded or h_llm.provider.loaded
         await mgr.release(h_llm)
 
     asyncio.run(_run())
 
 
-def test_concurrent_acquire_loads_once() -> None:
+def test_concurrent_acquire_loads_shared_once() -> None:
     async def _run() -> None:
         mgr, pool = _manager()
 
         async def one() -> None:
-            h = await mgr.acquire("vad")
+            h = await mgr.acquire("tts_coach")
             await asyncio.sleep(0.05)
             await mgr.release(h)
 
         await asyncio.gather(one(), one())
-        assert pool.get("vad").load_calls == 1
+        assert pool.get("tts_coach").load_calls == 1
 
     asyncio.run(_run())
 
@@ -357,9 +327,21 @@ def test_shutdown_unloads_all() -> None:
         h2 = await mgr.acquire("tts_coach")
         _ = h1, h2
         await mgr.shutdown()
-        assert pool.get("vad").unload_calls >= 1
+        assert pool.vad_instances[-1].unload_calls >= 1
         assert pool.get("tts_coach").unload_calls >= 1
         assert mgr.health()["charged_mb"] == 0
+
+    asyncio.run(_run())
+
+
+def test_health_profile_unscoped_and_placement() -> None:
+    async def _run() -> None:
+        mgr, _pool = _manager()
+        health = mgr.health()
+        assert health["profile"] == "unscoped"
+        assert health["budget_mb"] == 6500
+        for role in ALL_ROLES:
+            assert health["roles"][role]["placement"] == "local"
 
     asyncio.run(_run())
 
@@ -403,6 +385,7 @@ def test_main_lifespan_wires_model_manager_without_loading() -> None:
         assert isinstance(client.app.state.model_manager, ModelManager)
         h = client.app.state.model_manager.health()
         assert h["charged_mb"] == 0
+        assert h["profile"] == "unscoped"
         for role in ALL_ROLES:
             assert h["roles"][role]["loaded"] is False
         resp = client.get("/api/health")
