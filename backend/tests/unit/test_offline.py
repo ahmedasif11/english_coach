@@ -5,7 +5,11 @@ import socket
 import pytest
 
 from backend.core.errors import OfflineViolation
-from backend.core.offline import install_offline_guard, uninstall_offline_guard
+from backend.core.offline import (
+    destination_allowed,
+    install_offline_guard,
+    uninstall_offline_guard,
+)
 
 
 @pytest.fixture
@@ -43,3 +47,22 @@ def test_allows_loopback_connect(offline_guard: None) -> None:
 def test_create_connection_blocked(offline_guard: None) -> None:
     with pytest.raises(OfflineViolation):
         socket.create_connection(("203.0.113.1", 443), timeout=0.1)
+
+
+def test_extra_host_allowed_by_destination_check() -> None:
+    install_offline_guard(extra_hosts=("api.openai.com",))
+    try:
+        assert destination_allowed(("api.openai.com", 443))
+        assert not destination_allowed(("203.0.113.1", 80))
+    finally:
+        uninstall_offline_guard()
+
+
+def test_resolved_extra_host_ip_allowed() -> None:
+    install_offline_guard(extra_hosts=("api.openai.com",))
+    try:
+        resolved = socket.getaddrinfo("api.openai.com", 443, type=socket.SOCK_STREAM)[0][4][0]
+        assert destination_allowed((resolved, 443))
+        assert destination_allowed(("api.openai.com", 443))
+    finally:
+        uninstall_offline_guard()

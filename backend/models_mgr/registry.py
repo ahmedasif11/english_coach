@@ -135,12 +135,12 @@ class ModelRegistry:
 
 def _default_create(role: RoleName) -> Any:
     from backend.providers.asr_parakeet import ParakeetAsrProvider
-    from backend.providers.llm_ollama import OllamaLlmProvider
+    from backend.providers.llm_select import build_llm_provider
     from backend.providers.tts_kokoro import KokoroTtsProvider
     from backend.providers.vad_silero import SileroVadProvider
 
     if role == "conversation_llm" or role == "analysis_llm":
-        return OllamaLlmProvider()
+        return build_llm_provider()
     if role == "asr_a":
         return ParakeetAsrProvider()
     if role == "asr_b":

@@ -33,6 +33,7 @@ from backend.jobs.runner import JobRunner
 from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
 from backend.learner.service import LearnerService
 from backend.models_mgr import ModelManager
+from backend.providers.llm_select import llm_egress_hosts
 from backend.storage.audio_store import AudioStore
 from backend.storage.db import open_database
 from backend.storage.retention import sweep_audio
@@ -188,7 +189,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         app.state.voice_loop_factory = _voice_loop_factory
         if resolved.offline_guard:
-            install_offline_guard()
+            install_offline_guard(extra_hosts=llm_egress_hosts())
         try:
             yield
         finally:

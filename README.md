@@ -50,3 +50,21 @@ Then:
 Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/).
 
 Preflight only (no server): `./scripts/run --check`
+
+## LLM provider
+
+Conversation and analysis LLM calls default to **Ollama** on `127.0.0.1:11434` (no API key). `./scripts/run` is unchanged.
+
+Speech stacks (ASR, TTS, VAD) stay on the local models; only the chat/analysis LLM role switches.
+
+To use an OpenAI-compatible HTTP API instead:
+
+```bash
+export ENGLISH_COACH_LLM_PROVIDER=openai
+export OPENAI_API_KEY=...          # required; never commit this
+export OPENAI_BASE_URL=https://api.openai.com/v1   # optional
+export ENGLISH_COACH_LLM_MODEL=gpt-4o-mini         # optional
+./scripts/run
+```
+
+With `offline_guard` enabled (default in `config/app.yaml`), outbound TCP is still blocked except loopback and the hostname from `OPENAI_BASE_URL` while the OpenAI provider is selected (default `api.openai.com`). Every other host remains blocked.

@@ -8,6 +8,7 @@ from typing import Any
 from backend.core.errors import OfflineViolation
 
 _installed = False
+_extra_hosts: frozenset[str] = frozenset()
 _orig_connect: Callable[..., Any] | None = None
 _orig_connect_ex: Callable[..., Any] | None = None
 _orig_create_connection: Callable[..., Any] | None = None
@@ -26,12 +27,33 @@ def _is_allowed_destination(address: object) -> bool:
     host = _host_from_address(address)
     if host is None:
         return False
+    if host in _extra_hosts:
+        return True
     if host in ("localhost", "::1"):
         return True
     try:
         return ipaddress.ip_address(host).is_loopback
     except ValueError:
         return False
+
+
+def destination_allowed(address: object) -> bool:
+    """Whether the offline guard would permit a TCP connect to this address."""
+    return _is_allowed_destination(address)
+
+
+def _expand_extra_hosts(hosts: tuple[str, ...]) -> frozenset[str]:
+    expanded: set[str] = set(hosts)
+    for host in hosts:
+        try:
+            infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        except OSError:
+            continue
+        for info in infos:
+            sockaddr = info[4]
+            if sockaddr and isinstance(sockaddr[0], str):
+                expanded.add(sockaddr[0])
+    return frozenset(expanded)
 
 
 def _reject_if_not_loopback(address: object) -> None:
@@ -69,10 +91,11 @@ def offline_guard_active() -> bool:
     return _installed
 
 
-def install_offline_guard() -> None:
-    global _installed, _orig_connect, _orig_connect_ex, _orig_create_connection
+def install_offline_guard(extra_hosts: tuple[str, ...] = ()) -> None:
+    global _installed, _extra_hosts, _orig_connect, _orig_connect_ex, _orig_create_connection
     if _installed:
         return
+    _extra_hosts = _expand_extra_hosts(extra_hosts)
     _orig_connect = socket.socket.connect
     _orig_connect_ex = socket.socket.connect_ex
     _orig_create_connection = socket.create_connection
@@ -83,9 +106,10 @@ def install_offline_guard() -> None:
 
 
 def uninstall_offline_guard() -> None:
-    global _installed, _orig_connect, _orig_connect_ex, _orig_create_connection
+    global _installed, _extra_hosts, _orig_connect, _orig_connect_ex, _orig_create_connection
     if not _installed:
         return
+    _extra_hosts = frozenset()
     assert _orig_connect is not None
     assert _orig_connect_ex is not None
     assert _orig_create_connection is not None

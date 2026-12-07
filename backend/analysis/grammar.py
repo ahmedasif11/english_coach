@@ -448,11 +448,16 @@ def load_grammar_runtime(*, grammar_seeds: list[int]) -> GrammarRuntime:
             "analysis_llm.runtime.temperature count must match grammar.seeds "
             f"({len(temps_tuple)} != {len(grammar_seeds)})"
         )
-    primary = (roles.get("analysis_llm") or {}).get("primary") or "ollama:qwen3:4b-instruct"
-    if isinstance(primary, str) and primary.startswith("ollama:"):
-        model = primary.removeprefix("ollama:")
+    from backend.providers.llm_select import llm_provider_name, openai_model_name
+
+    if llm_provider_name() == "openai":
+        model = openai_model_name()
     else:
-        model = str(primary)
+        primary = (roles.get("analysis_llm") or {}).get("primary") or "ollama:qwen3:4b-instruct"
+        if isinstance(primary, str) and primary.startswith("ollama:"):
+            model = primary.removeprefix("ollama:")
+        else:
+            model = str(primary)
     from backend.core.config import load_settings
 
     settings = load_settings()
