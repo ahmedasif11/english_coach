@@ -32,6 +32,22 @@ class Msg:
     content: str
 
 
+@dataclass(frozen=True)
+class ProviderCapabilities:
+    """Declared engine features (doc 10 §10); engines read these in T-041+."""
+
+    streaming: bool = False
+    structured_output: bool = False
+    seed: bool = False
+    prewarm: bool = False
+    word_timestamps: bool = False
+    word_confidence: bool = False
+    verbatim: bool = False
+    audio_in: bool = False
+    audio_out: bool = False
+    voices: bool = False
+
+
 @dataclass(frozen=True, kw_only=True)
 class LLMOptions:
     temperature: float = 0.0

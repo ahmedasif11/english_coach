@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 import httpx
 
 from backend.core.errors import ProviderTimeout, ProviderUnavailable
-from backend.providers.base import LLMOptions, Msg
+from backend.providers.base import LLMOptions, Msg, ProviderCapabilities
 from backend.providers.models_config import load_models_roles, parse_ollama_model
 from backend.providers.util import run_with_timeout
 
@@ -53,17 +53,23 @@ def _options_payload(options: LLMOptions) -> dict[str, Any]:
 
 
 class OllamaLlmProvider:
+    CAPABILITIES = ProviderCapabilities(
+        streaming=True,
+        structured_output=True,
+        seed=True,
+        prewarm=True,
+    )
+
     def __init__(
         self,
         *,
         base_url: str = "http://127.0.0.1:11434",
-        model: str | None = None,
+        model: str,
         timeout_s: float = 120.0,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         self._base_url = validate_ollama_base_url(base_url)
-        roles = load_models_roles()
-        self._model = model or roles.conversation_llm
+        self._model = model
         self._timeout_s = timeout_s
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(

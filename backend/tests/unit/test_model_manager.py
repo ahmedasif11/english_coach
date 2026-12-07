@@ -20,6 +20,8 @@ from backend.models_mgr.registry import (
     RoleName,
 )
 from backend.providers.llm_ollama import OllamaLlmProvider
+from backend.providers.models_config import ProviderRole
+from backend.providers.provider_registry import provider_entry_key
 
 
 @dataclass
@@ -50,6 +52,42 @@ class FakePool:
         return self.providers[role]
 
 
+def _test_role_configs() -> dict[RoleName, ProviderRole]:
+    return {
+        "conversation_llm": ProviderRole(
+            provider="ollama",
+            model="qwen3:4b-instruct",
+            endpoint="http://127.0.0.1:11434",
+            est_rss_mb=3860,
+            options={"num_ctx": 4096},
+        ),
+        "analysis_llm": ProviderRole(
+            provider="ollama",
+            model="qwen3:4b-instruct",
+            endpoint="http://127.0.0.1:11434",
+            est_rss_mb=3860,
+            options={"temperature": [0.0, 0.5, 0.5]},
+        ),
+        "asr_a": ProviderRole(
+            provider="parakeet",
+            model="sherpa-parakeet-tdt-0.6b-v2-int8",
+            est_rss_mb=1240,
+        ),
+        "asr_b": ProviderRole(
+            provider="wav2vec2_worker",
+            model="wav2vec2-base-960h",
+            est_rss_mb=1300,
+        ),
+        "tts_coach": ProviderRole(
+            provider="kokoro",
+            model="kokoro-82m-onnx",
+            est_rss_mb=600,
+            options={"voice": "af_sarah"},
+        ),
+        "vad": ProviderRole(provider="silero", model="silero-vad-onnx", est_rss_mb=50),
+    }
+
+
 def _test_config(*, live_budget: int = 6500, analysis_budget: int = 5000) -> ManagerYamlConfig:
     est = {
         "conversation_llm": 3860,
@@ -60,13 +98,15 @@ def _test_config(*, live_budget: int = 6500, analysis_budget: int = 5000) -> Man
         "vad": 50,
     }
     llm = "qwen3:4b-instruct"
+    shared_llm = provider_entry_key("ollama", llm, "http://127.0.0.1:11434")
+    role_configs = _test_role_configs()
     entry_keys = {
-        "conversation_llm": f"llm:{llm}",
-        "analysis_llm": f"llm:{llm}",
-        "asr_a": "asr_a",
-        "asr_b": "asr_b",
-        "tts_coach": "tts_coach",
-        "vad": "vad",
+        "conversation_llm": shared_llm,
+        "analysis_llm": shared_llm,
+        "asr_a": provider_entry_key("parakeet", role_configs["asr_a"].model, None),
+        "asr_b": provider_entry_key("wav2vec2_worker", role_configs["asr_b"].model, None),
+        "tts_coach": provider_entry_key("kokoro", role_configs["tts_coach"].model, None),
+        "vad": provider_entry_key("silero", role_configs["vad"].model, None),
     }
     return ManagerYamlConfig(
         profiles={
@@ -77,6 +117,7 @@ def _test_config(*, live_budget: int = 6500, analysis_budget: int = 5000) -> Man
         est_rss_mb=est,  # type: ignore[arg-type]
         llm_model=llm,
         entry_keys=entry_keys,  # type: ignore[arg-type]
+        role_configs=role_configs,  # type: ignore[arg-type]
     )
 
 
@@ -140,6 +181,7 @@ def test_lru_evicts_oldest_idle_spares_newer_and_in_use() -> None:
             est_rss_mb=est,  # type: ignore[arg-type]
             llm_model=base.llm_model,
             entry_keys=base.entry_keys,
+            role_configs=base.role_configs,
         )
         mgr, pool = _manager(cfg)
         h_asr = await mgr.acquire("asr_a")

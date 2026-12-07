@@ -6,7 +6,7 @@ from typing import Protocol
 
 from backend.core.errors import ProviderUnavailable
 from backend.providers.base import VADEvent
-from backend.providers.models_config import default_vad_config
+from backend.providers.models_config import ProviderRole
 from backend.providers.paths import silero_vad_path
 from backend.providers.util import pcm16_to_float32, resolve_models_root
 from backend.providers.vad_segment import VadSegmentTracker
@@ -18,6 +18,15 @@ class VadConfig:
     min_segment_ms: int = 400
     sample_rate: int = 16_000
     threshold: float = 0.5
+
+
+def vad_config_from_role(role_cfg: ProviderRole) -> VadConfig:
+    opts = role_cfg.options
+    return VadConfig(
+        hangover_ms=int(opts.get("hangover_ms") or 2000),
+        min_segment_ms=int(opts.get("min_segment_ms") or 400),
+        threshold=float(opts.get("threshold") or 0.5),
+    )
 
 
 class _VadBackend(Protocol):
@@ -37,7 +46,7 @@ class SileroVadProvider:
         backend: _VadBackend | None = None,
     ) -> None:
         self._models_root = models_root or resolve_models_root()
-        self._config = config or default_vad_config()
+        self._config = config or VadConfig()
         self._backend_injected = backend is not None
         self._backend = backend
         self._tracker = VadSegmentTracker(

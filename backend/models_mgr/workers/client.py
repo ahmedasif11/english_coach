@@ -16,7 +16,7 @@ from backend.models_mgr.workers.asr_worker import (
     worker_main,
 )
 from backend.providers.base import Transcript
-from backend.providers.models_config import load_models_roles
+from backend.providers.models_config import ProviderRole
 from backend.providers.util import run_with_timeout
 
 logger = logging.getLogger(__name__)
@@ -31,12 +31,18 @@ class AsrWorkerClient:
     def __init__(
         self,
         *,
+        role_cfg: ProviderRole | None = None,
+        model: str | None = None,
         target_spec: str | None = None,
         timeout_s: float = 120.0,
         ready_timeout_s: float = _READY_TIMEOUT_S,
     ) -> None:
-        roles = load_models_roles()
-        self.name = roles.asr_b_id
+        if role_cfg is not None:
+            self.name = role_cfg.model
+        elif model is not None:
+            self.name = model
+        else:
+            self.name = "wav2vec2-base-960h"
         self._target_spec = target_spec or DEFAULT_WORKER_TARGET
         self._timeout_s = timeout_s
         self._ready_timeout_s = ready_timeout_s

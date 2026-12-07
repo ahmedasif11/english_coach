@@ -35,13 +35,14 @@ from backend.jobs.analyze import ANALYZE_STAGE_ORDER, AnalyzeDeps, build_analyze
 from backend.jobs.runner import JobRunner
 from backend.learner.concepts import load_concepts
 from backend.models_mgr.manager import ModelManager
-from backend.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
+from backend.models_mgr.registry import ModelRegistry, RoleName
 from backend.providers.base import LLMOptions, Msg
 from backend.providers.fakes import FakeLLM
 from backend.storage.db import create_engine_for_settings, run_migrations
 from backend.storage.models import Session as SessionRow
 from backend.storage.models import Turn
-from backend.tests.unit.test_divergence_gate import _ALL_ROLE_NAMES, FakeAsrB, _default_grammar_deps
+from backend.tests.unit.manager_yaml_stub import stub_manager_yaml_config
+from backend.tests.unit.test_divergence_gate import FakeAsrB, _default_grammar_deps
 
 
 class GecScriptedLLM(FakeLLM):
@@ -95,7 +96,6 @@ def _manager_with_gec_llm(
     include_asr: bool = False,
     fake_asr: FakeAsrB | None = None,
 ) -> ModelManager:
-    est = {r: 100 for r in _ALL_ROLE_NAMES}
     live = ("asr_a", "conversation_llm", "tts_coach", "vad")
     profiles: dict[str, tuple[str, ...]] = {
         "live": live,
@@ -103,20 +103,7 @@ def _manager_with_gec_llm(
     }
     if include_asr:
         profiles["analysis"] = ("asr_b", "analysis_llm")
-    cfg = ManagerYamlConfig(
-        profiles=profiles,
-        budgets_mb={"live": 6500, "analysis": 5000},
-        est_rss_mb=est,  # type: ignore[arg-type]
-        llm_model="qwen3:4b-instruct",
-        entry_keys={  # type: ignore[arg-type]
-            "conversation_llm": "llm:q",
-            "analysis_llm": "llm:q",
-            "asr_a": "asr_a",
-            "asr_b": "asr_b",
-            "tts_coach": "tts_coach",
-            "vad": "vad",
-        },
-    )
+    cfg = stub_manager_yaml_config(profiles=profiles)  # type: ignore[arg-type]
 
     def create(role: RoleName) -> Any:
         if role == "analysis_llm":

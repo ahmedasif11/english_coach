@@ -18,7 +18,7 @@ from backend.conversation.brief import (
 from backend.conversation.engine import ConversationEngine
 from backend.core.config import ConversationSettings, load_settings
 from backend.models_mgr.manager import ModelManager
-from backend.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
+from backend.models_mgr.registry import ModelRegistry, RoleName
 from backend.providers.fakes import (
     FakeTTS,
     FakeVAD,
@@ -28,6 +28,7 @@ from backend.providers.fakes import (
 from backend.storage.db import create_engine_for_settings, run_migrations
 from backend.storage.models import Profile, Turn
 from backend.storage.models import Session as SessionRow
+from backend.tests.unit.manager_yaml_stub import stub_manager_yaml_config
 from backend.tests.unit.test_voice_loop import SpyASR
 from backend.voice.events import (
     AudioEvent,
@@ -53,25 +54,7 @@ def _session_factory(tmp_path: Path) -> sessionmaker[Session]:
 def _manager(llm: Any, tts: FakeTTS) -> ModelManager:
     vad = FakeVAD(min_segment_ms=400)
     asr = SpyASR()
-    roles = ("conversation_llm", "analysis_llm", "asr_a", "asr_b", "tts_coach", "vad")
-    est = {r: 100 for r in roles}
-    cfg = ManagerYamlConfig(
-        profiles={
-            "live": ("asr_a", "conversation_llm", "tts_coach", "vad"),
-            "analysis": ("asr_b", "analysis_llm"),
-        },
-        budgets_mb={"live": 6500, "analysis": 5000},
-        est_rss_mb=est,  # type: ignore[arg-type]
-        llm_model="qwen3:4b-instruct",
-        entry_keys={  # type: ignore[arg-type]
-            "conversation_llm": "llm:q",
-            "analysis_llm": "llm:q",
-            "asr_a": "asr_a",
-            "asr_b": "asr_b",
-            "tts_coach": "tts",
-            "vad": "vad",
-        },
-    )
+    cfg = stub_manager_yaml_config()
 
     def create(role: RoleName) -> Any:
         if role == "vad":

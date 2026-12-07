@@ -1,12 +1,23 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 from backend.core.errors import ConfigError
-from backend.providers.models_config import load_models_roles, load_models_yaml, parse_ollama_model
+from backend.providers.llm_select import (
+    effective_llm_provider_name,
+    llm_entry_key,
+)
+from backend.providers.models_config import ProviderRole, load_models_yaml, parse_ollama_model
+from backend.providers.provider_registry import (
+    ProviderRegistry,
+    default_provider_registry,
+    provider_entry_key,
+    resolve_secrets,
+)
 from backend.providers.util import models_yaml_path
 
 RoleName = Literal[
@@ -27,6 +38,60 @@ ALL_ROLES: tuple[RoleName, ...] = (
     "vad",
 )
 
+LLM_ROLES: frozenset[RoleName] = frozenset({"conversation_llm", "analysis_llm"})
+
+
+def build_entry_keys(
+    role_configs: dict[RoleName, ProviderRole],
+    *,
+    environ: dict[str, str] | None = None,
+) -> dict[RoleName, str]:
+    keys: dict[RoleName, str] = {}
+    for role in ALL_ROLES:
+        role_cfg = role_configs[role]
+        if role in LLM_ROLES:
+            keys[role] = llm_entry_key(role_cfg, environ=environ)
+        else:
+            keys[role] = provider_entry_key(role_cfg.provider, role_cfg.model, role_cfg.endpoint)
+    return keys
+
+
+def _role_configs_from_doc(doc: Any) -> dict[RoleName, ProviderRole]:
+    return {role: doc.provider_role(role) for role in ALL_ROLES}  # type: ignore[arg-type]
+
+
+def _effective_provider_name(
+    role: RoleName,
+    role_cfg: ProviderRole,
+    *,
+    environ: dict[str, str] | None,
+) -> str:
+    if role in LLM_ROLES:
+        return effective_llm_provider_name(role_cfg, environ=environ)
+    return role_cfg.provider
+
+
+def _validate_provider_names(
+    role_configs: dict[RoleName, ProviderRole],
+    provider_registry: ProviderRegistry,
+    *,
+    environ: dict[str, str] | None,
+) -> None:
+    known = provider_registry.known_names()
+    for role in ALL_ROLES:
+        role_cfg = role_configs[role]
+        yaml_name = role_cfg.provider.strip().lower()
+        if yaml_name not in known:
+            raise ConfigError(
+                f"unknown provider {role_cfg.provider!r} for role {role!r} (not in registry)"
+            )
+        if role in LLM_ROLES:
+            env_name = _effective_provider_name(role, role_cfg, environ=environ)
+            if env_name not in known:
+                raise ConfigError(
+                    f"unknown provider {env_name!r} for role {role!r} (not in registry)"
+                )
+
 
 @dataclass(frozen=True)
 class ManagerYamlConfig:
@@ -35,30 +100,31 @@ class ManagerYamlConfig:
     est_rss_mb: dict[RoleName, int]
     llm_model: str
     entry_keys: dict[RoleName, str]
+    role_configs: dict[RoleName, ProviderRole]
 
 
-def load_manager_yaml(path: Path | None = None) -> ManagerYamlConfig:
+def load_manager_yaml(
+    path: Path | None = None,
+    *,
+    provider_registry: ProviderRegistry | None = None,
+    environ: dict[str, str] | None = None,
+) -> ManagerYamlConfig:
     cfg_path = path or models_yaml_path()
     doc = load_models_yaml(cfg_path)
     budgets = doc.budgets_mb
     profiles_raw = doc.profiles
 
+    role_configs = _role_configs_from_doc(doc)
+    preg = provider_registry or default_provider_registry()
+    _validate_provider_names(role_configs, preg, environ=environ)
+
     est: dict[RoleName, int] = {}
     for role in ALL_ROLES:
-        est[role] = int(doc.provider_role(role).est_rss_mb)  # type: ignore[arg-type]
+        est[role] = int(role_configs[role].est_rss_mb or 0)
 
-    roles_cfg = load_models_roles(cfg_path)
-    llm_model = roles_cfg.conversation_llm
-    llm_entry = f"llm:{llm_model}"
-
-    entry_keys: dict[RoleName, str] = {
-        "conversation_llm": llm_entry,
-        "analysis_llm": llm_entry,
-        "asr_a": "asr_a",
-        "asr_b": "asr_b",
-        "tts_coach": "tts_coach",
-        "vad": "vad",
-    }
+    conv = role_configs["conversation_llm"]
+    llm_model = parse_ollama_model(conv.model)
+    entry_keys = build_entry_keys(role_configs, environ=environ)
 
     if profiles_raw:
         profiles: dict[str, tuple[RoleName, ...]] = {}
@@ -84,13 +150,13 @@ def load_manager_yaml(path: Path | None = None) -> ManagerYamlConfig:
         if pname not in budget_map:
             budget_map[pname] = live_budget
 
-    _ = parse_ollama_model(f"ollama:{llm_model}")
     return ManagerYamlConfig(
         profiles=profiles,
         budgets_mb=budget_map,
         est_rss_mb=est,
         llm_model=llm_model,
         entry_keys=entry_keys,
+        role_configs=role_configs,
     )
 
 
@@ -124,32 +190,33 @@ class ModelRegistry:
         return frozenset(r for r in ALL_ROLES if self.entry_key(r) == entry_key)
 
 
-def _default_create(role: RoleName) -> Any:
-    from backend.providers.asr_parakeet import ParakeetAsrProvider
+def _default_create_for_registry(
+    role_configs: dict[RoleName, ProviderRole],
+    provider_registry: ProviderRegistry,
+    *,
+    environ: dict[str, str] | None,
+) -> ProviderFactory:
     from backend.providers.llm_select import build_llm_provider
-    from backend.providers.tts_kokoro import KokoroTtsProvider
-    from backend.providers.vad_silero import SileroVadProvider
 
-    if role == "conversation_llm" or role == "analysis_llm":
-        return build_llm_provider()
-    if role == "asr_a":
-        return ParakeetAsrProvider()
-    if role == "asr_b":
-        from backend.models_mgr.workers.client import AsrWorkerClient
+    env = dict(os.environ) if environ is None else dict(environ)
 
-        return AsrWorkerClient()
-    if role == "tts_coach":
-        return KokoroTtsProvider()
-    if role == "vad":
-        return SileroVadProvider()
-    raise ConfigError(f"no factory for role {role!r}")
+    def create(role: RoleName) -> Any:
+        role_cfg = role_configs[role]
+        if role in LLM_ROLES:
+            return build_llm_provider(role_cfg=role_cfg, environ=env)
+        provider_name = _effective_provider_name(role, role_cfg, environ=env)
+        factory = provider_registry.get_factory(provider_name)
+        secrets = resolve_secrets(role_cfg, env)
+        return factory(role_cfg, secrets)
+
+    return create
 
 
 def _default_load(provider: Any, role: RoleName) -> None:
     load = getattr(provider, "load", None)
     if callable(load):
         load()
-    elif role in ("conversation_llm", "analysis_llm"):
+    elif role in LLM_ROLES:
         pass
     else:
         raise ConfigError(f"provider for {role!r} has no load()")
@@ -167,11 +234,18 @@ async def _default_unload(provider: Any, _role: RoleName) -> None:
         await asyncio.to_thread(unload)
 
 
-def default_registry(yaml_path: Path | None = None) -> ModelRegistry:
-    cfg = load_manager_yaml(yaml_path)
+def default_registry(
+    yaml_path: Path | None = None,
+    *,
+    provider_registry: ProviderRegistry | None = None,
+    environ: dict[str, str] | None = None,
+) -> ModelRegistry:
+    preg = provider_registry or default_provider_registry()
+    cfg = load_manager_yaml(yaml_path, provider_registry=preg, environ=environ)
+    create = _default_create_for_registry(cfg.role_configs, preg, environ=environ)
     return ModelRegistry(
         config=cfg,
-        create=_default_create,
+        create=create,
         load=_default_load,
         unload=_default_unload,
     )

@@ -5,7 +5,6 @@ from pathlib import Path
 from backend.core.errors import ProviderUnavailable
 from backend.providers.base import Transcript
 from backend.providers.ctc_words import mean_word_conf, words_from_ctc_logits
-from backend.providers.models_config import load_models_roles
 from backend.providers.paths import wav2vec_asr_dir
 from backend.providers.util import (
     pcm16_to_float32,
@@ -29,8 +28,7 @@ class Wav2Vec2AsrProvider:
         self._timeout_s = timeout_s
         self._model: object | None = None
         self._processor: object | None = None
-        roles = load_models_roles()
-        self.name = roles.asr_b_id
+        self.name = Wav2Vec2AsrProvider.name
 
     def load(self) -> None:
         self._ensure_loaded()

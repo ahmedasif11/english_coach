@@ -8,6 +8,8 @@ from backend.core.errors import ConfigError
 from backend.providers.base import LLMProvider
 from backend.providers.llm_ollama import OllamaLlmProvider
 from backend.providers.llm_openai import OpenAICompatibleLlmProvider
+from backend.providers.models_config import ProviderRole, parse_ollama_model
+from backend.providers.provider_registry import provider_entry_key
 
 _VALID_PROVIDERS = frozenset({"ollama", "openai"})
 _DEFAULT_OPENAI_BASE = "https://api.openai.com/v1"
@@ -58,17 +60,53 @@ def llm_egress_hosts(environ: dict[str, str] | None = None) -> tuple[str, ...]:
     return (host,)
 
 
+def effective_llm_provider_name(
+    role_cfg: ProviderRole,
+    *,
+    environ: dict[str, str] | None = None,
+) -> str:
+    """Env override for the two LLM roles; otherwise YAML provider."""
+    _ = role_cfg
+    return llm_provider_name(environ)
+
+
+def llm_entry_key(
+    role_cfg: ProviderRole,
+    *,
+    environ: dict[str, str] | None = None,
+) -> str:
+    if llm_provider_name(environ) == "openai":
+        return provider_entry_key(
+            "openai",
+            openai_model_name(environ),
+            openai_base_url(environ),
+        )
+    endpoint = role_cfg.endpoint or "http://127.0.0.1:11434"
+    model = parse_ollama_model(role_cfg.model)
+    return provider_entry_key("ollama", model, endpoint)
+
+
 def build_llm_provider(
     *,
+    role_cfg: ProviderRole | None = None,
     environ: dict[str, str] | None = None,
     client: Any = None,
 ) -> LLMProvider:
     name = llm_provider_name(environ)
-    if name == "ollama":
-        if client is not None:
-            return OllamaLlmProvider(client=client)
-        return OllamaLlmProvider()
     env = _environ_dict(environ)
+    if name == "ollama":
+        if role_cfg is not None:
+            base_url = role_cfg.endpoint or "http://127.0.0.1:11434"
+            model = parse_ollama_model(role_cfg.model)
+            if client is not None:
+                return OllamaLlmProvider(client=client, base_url=base_url, model=model)
+            return OllamaLlmProvider(base_url=base_url, model=model)
+        from backend.providers.llm_ollama import ollama_model_from_config
+
+        model = ollama_model_from_config()
+        if client is not None:
+            return OllamaLlmProvider(client=client, model=model)
+        return OllamaLlmProvider(model=model)
     api_key = env.get("OPENAI_API_KEY", "").strip()
     if not api_key:
         raise ConfigError("OPENAI_API_KEY is required when ENGLISH_COACH_LLM_PROVIDER=openai")

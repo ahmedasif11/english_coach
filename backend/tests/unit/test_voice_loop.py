@@ -16,13 +16,14 @@ from backend.analysis.audio_pcm import load_pcm16_mono
 from backend.core.config import TurnPolicySettings, load_settings
 from backend.core.errors import Conflict, ProviderTimeout, ProviderUnavailable
 from backend.models_mgr.manager import ModelManager
-from backend.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
+from backend.models_mgr.registry import ModelRegistry, RoleName
 from backend.providers.base import Transcript, Word
 from backend.providers.fakes import FakeLLM, FakeTTS, FakeVAD
 from backend.storage.audio_store import AudioStore
 from backend.storage.db import create_engine_for_settings, run_migrations
 from backend.storage.models import Session as SessionRow
 from backend.storage.models import Turn
+from backend.tests.unit.manager_yaml_stub import stub_manager_yaml_config
 from backend.voice.events import AsrEvent, ErrorEvent, StateEvent
 from backend.voice.loop import LearnerTurn, VoiceLoop
 
@@ -164,25 +165,7 @@ def _manager(
 ) -> ModelManager:
     llm = llm or FakeLLM()
     tts = tts or FakeTTS()
-    roles = ("conversation_llm", "analysis_llm", "asr_a", "asr_b", "tts_coach", "vad")
-    est = {r: 100 for r in roles}
-    cfg = ManagerYamlConfig(
-        profiles={
-            "live": ("asr_a", "conversation_llm", "tts_coach", "vad"),
-            "analysis": ("asr_b", "analysis_llm"),
-        },
-        budgets_mb={"live": 6500, "analysis": 5000},
-        est_rss_mb=est,  # type: ignore[arg-type]
-        llm_model="qwen3:4b-instruct",
-        entry_keys={  # type: ignore[arg-type]
-            "conversation_llm": "llm:q",
-            "analysis_llm": "llm:q",
-            "asr_a": "asr_a",
-            "asr_b": "asr_b",
-            "tts_coach": "tts",
-            "vad": "vad",
-        },
-    )
+    cfg = stub_manager_yaml_config()
 
     def create(role: RoleName) -> Any:
         if role == "vad":

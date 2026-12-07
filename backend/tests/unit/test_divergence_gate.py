@@ -33,12 +33,13 @@ from backend.jobs.runner import JobRunner
 from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
 from backend.learner.service import LearnerService
 from backend.models_mgr.manager import ModelManager
-from backend.models_mgr.registry import ManagerYamlConfig, ModelRegistry, RoleName
+from backend.models_mgr.registry import ModelRegistry, RoleName
 from backend.providers.base import Transcript, Word
 from backend.providers.fakes import FakeLLM
 from backend.storage.db import create_engine_for_settings, run_migrations
 from backend.storage.models import Session as SessionRow
 from backend.storage.models import Turn
+from backend.tests.unit.manager_yaml_stub import stub_manager_yaml_config
 
 _ALL_ROLE_NAMES = (
     "conversation_llm",
@@ -439,24 +440,7 @@ def _default_grammar_deps(
 
 
 def _manager_with_asr(fake: FakeAsrB) -> ModelManager:
-    est = {r: 100 for r in _ALL_ROLE_NAMES}
-    cfg = ManagerYamlConfig(
-        profiles={
-            "live": ("asr_a", "conversation_llm", "tts_coach", "vad"),
-            "analysis": ("asr_b", "analysis_llm"),
-        },
-        budgets_mb={"live": 6500, "analysis": 5000},
-        est_rss_mb=est,  # type: ignore[arg-type]
-        llm_model="qwen3:4b-instruct",
-        entry_keys={  # type: ignore[arg-type]
-            "conversation_llm": "llm:q",
-            "analysis_llm": "llm:q",
-            "asr_a": "asr_a",
-            "asr_b": "asr_b",
-            "tts_coach": "tts_coach",
-            "vad": "vad",
-        },
-    )
+    cfg = stub_manager_yaml_config()
 
     def create(role: RoleName) -> Any:
         if role == "asr_b":
@@ -631,23 +615,11 @@ def test_analyze_no_audio_and_codec_skip(
 
 
 def _manager_no_asr_b() -> ModelManager:
-    est = {r: 100 for r in _ALL_ROLE_NAMES}
-    cfg = ManagerYamlConfig(
+    cfg = stub_manager_yaml_config(
         profiles={
             "live": ("asr_a", "conversation_llm", "tts_coach", "vad"),
             "analysis": ("analysis_llm",),
-        },
-        budgets_mb={"live": 6500, "analysis": 5000},
-        est_rss_mb=est,  # type: ignore[arg-type]
-        llm_model="qwen3:4b-instruct",
-        entry_keys={  # type: ignore[arg-type]
-            "conversation_llm": "llm:q",
-            "analysis_llm": "llm:q",
-            "asr_a": "asr_a",
-            "asr_b": "asr_b",
-            "tts_coach": "tts_coach",
-            "vad": "vad",
-        },
+        }
     )
 
     def create(role: RoleName) -> Any:

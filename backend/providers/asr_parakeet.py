@@ -4,7 +4,7 @@ from pathlib import Path
 
 from backend.core.errors import ProviderUnavailable
 from backend.providers.base import Transcript
-from backend.providers.models_config import load_models_roles
+from backend.providers.models_config import ProviderRole
 from backend.providers.paths import pick_onnx, sherpa_asr_dir, tokens_path
 from backend.providers.sherpa_words import mean_word_conf, sherpa_result_to_words
 from backend.providers.util import (
@@ -21,6 +21,8 @@ class ParakeetAsrProvider:
     def __init__(
         self,
         *,
+        role_cfg: ProviderRole | None = None,
+        model: str | None = None,
         models_root: Path | None = None,
         timeout_s: float = 120.0,
         model_dir: Path | None = None,
@@ -29,8 +31,12 @@ class ParakeetAsrProvider:
         self._model_dir = model_dir
         self._timeout_s = timeout_s
         self._recognizer: object | None = None
-        roles = load_models_roles()
-        self.name = roles.asr_a_id
+        if role_cfg is not None:
+            self.name = role_cfg.model
+        elif model is not None:
+            self.name = model
+        else:
+            self.name = ParakeetAsrProvider.name
 
     def load(self) -> None:
         self._ensure_loaded()

@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from backend.core.errors import ProviderUnavailable
-from backend.providers.models_config import load_models_roles
+from backend.providers.models_config import ProviderRole
 from backend.providers.paths import kokoro_paths
 from backend.providers.util import (
     float32_to_pcm16_bytes,
@@ -20,6 +20,7 @@ class KokoroTtsProvider:
     def __init__(
         self,
         *,
+        role_cfg: ProviderRole | None = None,
         models_root: Path | None = None,
         timeout_s: float = 120.0,
         default_voice: str | None = None,
@@ -27,8 +28,12 @@ class KokoroTtsProvider:
         self._models_root = models_root or resolve_models_root()
         self._timeout_s = timeout_s
         self._kokoro: object | None = None
-        roles = load_models_roles()
-        self._default_voice = default_voice or roles.tts_default_voice
+        if default_voice is not None:
+            self._default_voice = default_voice
+        elif role_cfg is not None:
+            self._default_voice = str(role_cfg.options.get("voice") or "af_sarah")
+        else:
+            self._default_voice = "af_sarah"
 
     def load(self) -> None:
         self._ensure_loaded()
