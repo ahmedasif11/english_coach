@@ -228,6 +228,38 @@ def test_local_offline_launch_token_and_forbidden_host() -> None:
         assert resp.status_code == 403
 
 
+def test_rate_limit_sign_in_counts_bad_tokens() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    bad = sign_test_google_id_token(
+        hmac_key=_TEST_HMAC,
+        client_id=_CLIENT_ID,
+        sub="x",
+        bad_signature=True,
+    )
+    with _hosted_client(clock, rate_limit=2)[0] as client:
+        h = {"Origin": _ORIGIN}
+        first = client.post("/api/auth/google", json={"id_token": bad}, headers=h)
+        second = client.post("/api/auth/google", json={"id_token": _google_id(clock)}, headers=h)
+        third = client.post("/api/auth/google", json={"id_token": bad}, headers=h)
+        assert first.status_code == 401
+        assert second.status_code == 200
+        assert third.status_code == 429
+
+
+def test_rate_limit_authenticated_one_slot_per_request() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock, rate_limit=2)[0] as client:
+        tokens = client.post(
+            "/api/auth/google",
+            json={"id_token": _google_id(clock)},
+            headers={"Origin": _ORIGIN},
+        ).json()
+        bearer = _bearer(tokens["access_token"])
+        assert client.get("/api/profile", headers=bearer).status_code == 200
+        assert client.get("/api/profile", headers=bearer).status_code == 200
+        assert client.get("/api/profile", headers=bearer).status_code == 429
+
+
 def test_local_offline_ws_rejects_launch_token_as_hosted_ticket() -> None:
     """Hosted ticket verifier is not used in local-offline profile."""
     settings = load_settings().model_copy(update={"offline_guard": False})

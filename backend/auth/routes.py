@@ -5,7 +5,7 @@ import logging
 
 from fastapi import APIRouter, Request, Response
 
-from backend.api.security import TooManyRequests, Unauthorized
+from backend.api.security import Unauthorized
 from backend.auth.context import request_user_id
 from backend.auth.refresh_store import (
     load_valid_refresh,
@@ -81,10 +81,6 @@ async def refresh_tokens(request: Request, body: RefreshRequest) -> TokenRespons
         raise _unauthorized()
     old_row_id, user_id = loaded
 
-    limiter = request.app.state.rate_limiter
-    if not limiter.allow_user(user_id):
-        raise TooManyRequests("rate limit exceeded")
-
     tokens = request.app.state.token_service
     access, expires_in = tokens.issue_access(user_id)
     new_raw = tokens.new_refresh_raw()
@@ -122,9 +118,6 @@ async def ws_ticket(request: Request) -> WsTicketResponse:
     if request.app.state.settings.profile != "hosted":
         raise NotFound("not found")
     user_id = request_user_id(request)
-    limiter = request.app.state.rate_limiter
-    if not limiter.allow_user(user_id):
-        raise TooManyRequests("rate limit exceeded")
     tokens = request.app.state.token_service
     ticket, expires_in = tokens.issue_ws_ticket(user_id)
     return WsTicketResponse(ticket=ticket, expires_in=expires_in)
