@@ -123,6 +123,72 @@ def test_retry_once_on_timeout() -> None:
     asyncio.run(_run())
 
 
+def test_half_open_allows_one_trial_then_closes_or_reopens() -> None:
+    t = [0.0]
+
+    def clock() -> float:
+        return t[0]
+
+    policy = RemotePolicy(max_retries=0, backoff_s=0.0, breaker_failures=2, breaker_reset_s=30.0)
+    gate = RemoteEntryGate(entry_key="half", policy=policy, _clock=clock)
+    calls = {"n": 0}
+
+    async def ok() -> str:
+        calls["n"] += 1
+        return "ok"
+
+    async def fail() -> str:
+        calls["n"] += 1
+        raise ProviderUnavailable("down")
+
+    async def _run() -> None:
+        for _ in range(2):
+            with pytest.raises(ProviderUnavailable):
+                await gate.invoke(fail)
+        assert calls["n"] == 2
+        t[0] = 5.0
+        with pytest.raises(ProviderUnavailable, match="circuit breaker"):
+            await gate.invoke(ok)
+        assert calls["n"] == 2
+
+        t[0] = 31.0
+        trial_entered = asyncio.Event()
+        trial_release = asyncio.Event()
+
+        async def slow_ok() -> str:
+            calls["n"] += 1
+            trial_entered.set()
+            await trial_release.wait()
+            return "ok"
+
+        trial = asyncio.create_task(gate.invoke(slow_ok))
+        await trial_entered.wait()
+        with pytest.raises(ProviderUnavailable, match="circuit breaker"):
+            await gate.invoke(ok)
+        trial_release.set()
+        assert await trial == "ok"
+        assert calls["n"] == 3
+
+        t[0] = 32.0
+        assert await gate.invoke(ok) == "ok"
+        assert calls["n"] == 4
+
+        t[0] = 40.0
+        for _ in range(2):
+            with pytest.raises(ProviderUnavailable):
+                await gate.invoke(fail)
+        assert calls["n"] == 6
+        with pytest.raises(ProviderUnavailable, match="circuit breaker"):
+            await gate.invoke(ok)
+        assert calls["n"] == 6
+
+        t[0] = 71.0
+        assert await gate.invoke(ok) == "ok"
+        assert calls["n"] == 7
+
+    asyncio.run(_run())
+
+
 def test_breaker_opens_after_failures() -> None:
     policy = RemotePolicy(max_retries=0, backoff_s=0.0, breaker_failures=3)
     gate = RemoteEntryGate(entry_key="k3", policy=policy)
