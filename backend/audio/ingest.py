@@ -39,7 +39,8 @@ def check_upload_size(raw: bytes) -> None:
 
 
 def check_content_type(content_type: str | None) -> None:
-    if content_type is None or content_type.split(";", 1)[0].strip().lower() not in ACCEPTED_AUDIO_TYPES:
+    kind = content_type.split(";", 1)[0].strip().lower() if content_type else None
+    if kind is None or kind not in ACCEPTED_AUDIO_TYPES:
         raise UnsupportedAudio("unsupported audio content type")
 
 

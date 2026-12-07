@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import threading
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -16,6 +18,7 @@ from backend.core.errors import CoachError
 from backend.storage.local_user import ensure_local_user
 from backend.storage.models import Job
 from backend.storage.models import Session as SessionRow
+from backend.storage.retention import sweep_audio
 
 _LOG = logging.getLogger(__name__)
 
@@ -86,6 +89,10 @@ class JobRunner:
         self._stopping = False
         self._payload_lock = threading.Lock()
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._retention_task: asyncio.Task[None] | None = None
+        self._data_dir: Path | None = None
+        self._audio_retention_days: int | None = None
+        self._retention_interval_s: int | None = None
 
     def register(self, job_type: str, handler: Handler) -> None:
         self._handlers[job_type] = handler
@@ -171,17 +178,37 @@ class JobRunner:
         else:
             loop.call_soon_threadsafe(self._wake.set)
 
-    async def start(self) -> None:
+    async def start(
+        self,
+        *,
+        retention_interval_s: int | None = None,
+        data_dir: Path | None = None,
+        audio_retention_days: int | None = None,
+    ) -> None:
         self._loop = asyncio.get_running_loop()
         self._stopping = False
+        self._retention_interval_s = retention_interval_s
+        self._data_dir = data_dir
+        self._audio_retention_days = audio_retention_days
         await asyncio.to_thread(self._recover_interrupted)
         if self._worker_task is None or self._worker_task.done():
             self._wake.set()
             self._worker_task = asyncio.create_task(self._worker_loop())
+        if (
+            retention_interval_s is not None
+            and data_dir is not None
+            and (self._retention_task is None or self._retention_task.done())
+        ):
+            self._retention_task = asyncio.create_task(self._retention_loop())
 
     async def stop(self) -> None:
         self._stopping = True
         self._wake.set()
+        if self._retention_task is not None:
+            self._retention_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._retention_task
+            self._retention_task = None
         if self._worker_task is not None:
             await self._worker_task
             self._worker_task = None
@@ -255,10 +282,38 @@ class JobRunner:
         if rows:
             self._wake.set()
 
+    async def _retention_loop(self) -> None:
+        interval = self._retention_interval_s
+        data_dir = self._data_dir
+        if interval is None or data_dir is None:
+            return
+        while not self._stopping:
+            try:
+                await asyncio.sleep(interval)
+            except asyncio.CancelledError:
+                return
+            if self._stopping:
+                return
+            try:
+                await asyncio.to_thread(
+                    sweep_audio,
+                    self._session_factory,
+                    data_dir,
+                    self._audio_retention_days,
+                    self._clock.now(),
+                    user_id=None,
+                )
+            except Exception:
+                _LOG.exception("scheduled audio retention sweep failed")
+
     def _claim_next(self) -> tuple[int, str, dict[str, Any], int] | None:
         with self._session_factory() as db:
             row = db.scalars(
-                select(Job).where(Job.status == _STATUS_QUEUED).order_by(Job.id).limit(1)
+                select(Job)
+                .where(Job.status == _STATUS_QUEUED)
+                .order_by(Job.id)
+                .limit(1)
+                .with_for_update(skip_locked=True)
             ).first()
             if row is None:
                 return None

@@ -2,29 +2,21 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session, sessionmaker
 
 from backend.core.errors import CoachError, Conflict
+from backend.storage.models import IdempotencyRecord
 
 if TYPE_CHECKING:
     from fastapi import Request
-
-_STORE_ATTR = "idempotency_store"
 
 
 class InvalidIdempotencyKey(CoachError):
     code = "BAD_REQUEST"
     http_status = 400
-
-
-@dataclass(frozen=True, slots=True)
-class IdempotencyRecord:
-    status_code: int
-    body: dict[str, Any]
-    body_hash: str
 
 
 def _visible_ascii_key(key: str) -> bool:
@@ -49,16 +41,28 @@ def _normalize_body(raw: bytes) -> bytes:
     return raw
 
 
-def idempotency_store(
-    request: Request,
-) -> dict[tuple[int, str, str, str], IdempotencyRecord]:
-    store: dict[tuple[int, str, str, str], IdempotencyRecord] | None = getattr(
-        request.app.state, _STORE_ATTR, None
-    )
-    if store is None:
-        store = {}
-        setattr(request.app.state, _STORE_ATTR, store)
-    return store
+def _session_factory_for(request: Request) -> sessionmaker[Session]:
+    return request.app.state.db
+
+
+def _load_record(
+    session_factory: sessionmaker[Session],
+    *,
+    user_id: int,
+    idem_key: str,
+    method: str,
+    path: str,
+) -> IdempotencyRecord | None:
+    with session_factory() as db:
+        return db.get(
+            IdempotencyRecord,
+            {
+                "user_id": user_id,
+                "idem_key": idem_key,
+                "method": method,
+                "path": path,
+            },
+        )
 
 
 def replay_idempotency(
@@ -74,13 +78,20 @@ def replay_idempotency(
         raise InvalidIdempotencyKey("invalid Idempotency-Key")
 
     digest = _body_hash(_normalize_body(body_bytes))
-    cache_key = (user_id, key, request.method, request.url.path)
-    existing = idempotency_store(request).get(cache_key)
+    factory = _session_factory_for(request)
+    existing = _load_record(
+        factory,
+        user_id=user_id,
+        idem_key=key,
+        method=request.method,
+        path=request.url.path,
+    )
     if existing is None:
         return None
     if existing.body_hash != digest:
         raise Conflict("idempotency key reused with different request body")
-    return JSONResponse(status_code=existing.status_code, content=existing.body)
+    body = json.loads(existing.body_json)
+    return JSONResponse(status_code=existing.status_code, content=body)
 
 
 def remember_idempotency(
@@ -95,9 +106,19 @@ def remember_idempotency(
     if not key:
         return
     digest = _body_hash(_normalize_body(body_bytes))
-    cache_key = (user_id, key, request.method, request.url.path)
-    idempotency_store(request)[cache_key] = IdempotencyRecord(
-        status_code=status_code,
-        body=body,
-        body_hash=digest,
-    )
+    created_at = request.app.state.clock.now().isoformat().replace("+00:00", "Z")
+    factory = _session_factory_for(request)
+    with factory() as db:
+        db.merge(
+            IdempotencyRecord(
+                user_id=user_id,
+                idem_key=key,
+                method=request.method,
+                path=request.url.path,
+                body_hash=digest,
+                status_code=status_code,
+                body_json=json.dumps(body, separators=(",", ":")),
+                created_at=created_at,
+            )
+        )
+        db.commit()

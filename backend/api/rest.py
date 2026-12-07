@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.api import schemas
 from backend.api.idempotency import remember_idempotency, replay_idempotency
+from backend.api.live_slot import session_is_live_sync, user_is_live_sync
 from backend.api.security import Conflict, Unauthorized
 from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_duration_ms
 from backend.auth.context import learner_for_request, request_user_id
@@ -32,9 +33,10 @@ from backend.models_mgr.registry import ALL_ROLES, LLM_ROLES
 from backend.providers.llm_select import effective_llm_provider_name
 from backend.providers.models_config import load_models_yaml
 from backend.storage.blobs import BlobStore
+from backend.storage.db import schema_at_head
 from backend.storage.export import build_export_zip, clear_exports_dir
 from backend.storage.local_user import clear_local_profile
-from backend.storage.models import AppSetting, Job, Profile, Review, Turn, User
+from backend.storage.models import AppSetting, IdempotencyRecord, Job, Profile, Review, Turn, User
 from backend.storage.models import Session as SessionRow
 from backend.storage.retention import delete_all_turn_fts, turn_fts_exists
 
@@ -616,6 +618,17 @@ async def get_health(request: Request) -> schemas.HealthResponse:
     )
 
 
+@router.get("/health/ready", response_model=schemas.HealthReadyResponse)
+async def get_health_ready(request: Request) -> JSONResponse | schemas.HealthReadyResponse:
+    settings = request.app.state.settings
+    if await asyncio.to_thread(schema_at_head, settings):
+        return schemas.HealthReadyResponse(ready=True)
+    return JSONResponse(
+        status_code=503,
+        content=schemas.HealthReadyResponse(ready=False, reason="migrations").model_dump(),
+    )
+
+
 @router.get("/profile", response_model=schemas.ProfileResponse)
 async def get_profile(request: Request) -> schemas.ProfileResponse:
     return await asyncio.to_thread(
@@ -956,6 +969,7 @@ def _delete_all_db_sync(
         db.execute(delete(Review).where(Review.user_id == user_id))
         db.execute(delete(SessionRow).where(SessionRow.user_id == user_id))
         db.execute(delete(Job).where(Job.user_id == user_id))
+        db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.user_id == user_id))
         db.execute(delete(AppSetting).where(AppSetting.user_id == user_id))
         clear_local_profile(db, user_id, clock)
         db.commit()
@@ -981,6 +995,7 @@ def _delete_hosted_account_sync(
         db.execute(delete(Review).where(Review.user_id == user_id))
         db.execute(delete(SessionRow).where(SessionRow.user_id == user_id))
         db.execute(delete(Job).where(Job.user_id == user_id))
+        db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.user_id == user_id))
         db.execute(delete(AppSetting).where(AppSetting.user_id == user_id))
         engine = db.get_bind()
         if turn_fts_exists(engine):
@@ -1002,9 +1017,10 @@ def _delete_hosted_account_sync(
 async def delete_me(request: Request) -> Response:
     if request.app.state.settings.profile != "hosted":
         raise NotFound("not found")
-    if request.app.state.live_ws_session_id is not None:
-        raise Conflict("live session in progress")
     user_id = request_user_id(request)
+    engine = request.app.state.db_engine
+    if await asyncio.to_thread(user_is_live_sync, engine, user_id):
+        raise Conflict("live session in progress")
     await asyncio.to_thread(
         _delete_hosted_account_sync,
         request.app.state.db,
@@ -1040,7 +1056,9 @@ async def export_data(request: Request) -> FileResponse:
 async def delete_all_data(request: Request, body: schemas.DeleteDataRequest) -> Response:
     if request.app.state.settings.profile == "hosted":
         raise NotFound("not found")
-    if request.app.state.live_ws_session_id is not None:
+    engine = request.app.state.db_engine
+    user_id = int(request.app.state.user_id)
+    if await asyncio.to_thread(user_is_live_sync, engine, user_id):
         raise Conflict("live session in progress")
     session_factory: sessionmaker[Session] = request.app.state.db
     learner: LearnerService = request.app.state.learner
@@ -1069,12 +1087,20 @@ async def delete_all_data(request: Request, body: schemas.DeleteDataRequest) -> 
 
 @router.delete("/sessions/{session_id}", status_code=204, response_class=Response)
 async def delete_session(request: Request, session_id: int) -> Response:
-    if request.app.state.live_ws_session_id == session_id:
+    user_id = request_user_id(request)
+    engine = request.app.state.db_engine
+    session_factory = request.app.state.db
+    if await asyncio.to_thread(
+        session_is_live_sync,
+        session_factory,
+        engine,
+        user_id=user_id,
+        session_id=session_id,
+    ):
         raise Conflict("session has live websocket")
-    if _analyze_jobs_blocking(request.app.state.db, session_id):
+    if _analyze_jobs_blocking(session_factory, session_id):
         raise Conflict("analyze job in progress")
 
-    session_factory = request.app.state.db
     with session_factory() as db:
         row = db.get(SessionRow, session_id)
         if row is None or int(row.user_id) != request_user_id(request):

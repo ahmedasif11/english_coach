@@ -100,6 +100,11 @@ class HealthResponse(BaseModel):
     jobs: dict[str, Any]
 
 
+class HealthReadyResponse(BaseModel):
+    ready: bool
+    reason: Literal["migrations"] | None = None
+
+
 class MetaFeatures(BaseModel):
     practice: bool = False
     pronunciation: bool = False

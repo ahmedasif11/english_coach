@@ -302,7 +302,11 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
         ):
             return _coach_error_response(NotFound("not found"))
 
-        if request.method == "GET" and logical_path in ("/api/health", "/api/meta"):
+        if request.method == "GET" and logical_path in (
+            "/api/health",
+            "/api/health/ready",
+            "/api/meta",
+        ):
             response = await call_next(request)
         elif profile == "hosted":
             response = await self._dispatch_hosted(request, call_next, logical_path, origin)

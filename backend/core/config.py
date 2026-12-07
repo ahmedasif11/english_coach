@@ -19,6 +19,8 @@ _AUTH_SECRET_ENV = "ENGLISH_COACH_AUTH_SECRET"
 _GOOGLE_CLIENT_ID_ENV = "ENGLISH_COACH_GOOGLE_CLIENT_ID"
 _ALLOWED_HOSTS_ENV = "ENGLISH_COACH_ALLOWED_HOSTS"
 _CORS_ORIGINS_ENV = "ENGLISH_COACH_CORS_ORIGINS"
+_EMBED_WORKER_ENV = "ENGLISH_COACH_EMBED_WORKER"
+_RETENTION_INTERVAL_ENV = "ENGLISH_COACH_RETENTION_INTERVAL_S"
 DeploymentProfile = Literal["local-offline", "hosted"]
 _DEFAULT_DATABASE_URL = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -46,6 +48,24 @@ def _csv_tuple(value: str | None) -> tuple[str, ...]:
     if not value:
         return ()
     return tuple(part.strip() for part in value.split(",") if part.strip())
+
+
+def _embed_worker_from_environ(environ: dict[str, str]) -> bool:
+    raw = environ.get(_EMBED_WORKER_ENV)
+    if raw is None:
+        return True
+    return raw.strip().lower() not in ("0", "false", "no")
+
+
+def _retention_interval_from_environ(environ: dict[str, str]) -> int:
+    raw = environ.get(_RETENTION_INTERVAL_ENV)
+    if raw is None:
+        return 86400
+    value = int(raw)
+    if value < 1:
+        msg = "ENGLISH_COACH_RETENTION_INTERVAL_S must be >= 1"
+        raise ValueError(msg)
+    return value
 
 
 def _validate_database_url(value: str) -> str:
@@ -152,6 +172,8 @@ class Settings(BaseModel):
     fluency: FluencySettings = Field(default_factory=FluencySettings)
     review: ReviewSettings = Field(default_factory=ReviewSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
+    embed_worker: bool = True
+    retention_interval_s: int = Field(default=86400, ge=1)
 
     @field_validator("database_url")
     @classmethod
@@ -252,6 +274,12 @@ def load_settings(
     cors_origins = _csv_tuple(environ.get(_CORS_ORIGINS_ENV))
     if cors_origins:
         data["cors_origins"] = cors_origins
+
+    data["embed_worker"] = _embed_worker_from_environ(environ)
+    try:
+        data["retention_interval_s"] = _retention_interval_from_environ(environ)
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
 
     try:
         return Settings.model_validate(data)

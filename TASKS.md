@@ -2010,7 +2010,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-047 | Auth for `hosted`: sign-in, access/refresh tokens, WS ticket, per-resource checks, configurable Host/Origin/CORS, rate limits | NFR-003, NFR-018, FR-083 | agent (`composer-2.5`) | T-046, D-17 ✓ | **done** 2026-12-07 — `ddc42d0`, `11a6a0d` (559 passed + 1 skipped) |
 | T-048 | API v1 + WS v1: `/api/v1`, `/meta`, OpenAPI + WS schema snapshot test, `hello`/resume, codec negotiation, idempotency keys, absolute URLs; generated TS/Dart clients | NFR-014, ADR-017 | agent (`composer-2.5`) | T-046 | **done** 2026-12-07 — `addc2a6`; **572** passed + 1 skipped `[M]`; ruff clean |
 | T-049 | Turn audio upload over HTTP + decode at ingest; blob-store interface (files / object storage) | NFR-014, ADR-017, D-16 | agent (`composer-2.5`) | T-048 | **done** (`f86154b`, **581** passed + **1** skipped `[M]`) |
-| T-050 | Runtime split: worker entrypoint, per-user live slot, scheduled retention, migration CLI step | ADR-019, NFR-015 | agent (`composer-2.5`) | T-046 | todo |
+| T-050 | Runtime split: worker entrypoint, per-user live slot, scheduled retention, migration CLI step | ADR-019, NFR-015 | agent (`composer-2.5`) | T-046 | **done** |
 | T-051 | Postgres support + object storage + text-search interface; migrations tested on both DBs | D-16, NFR-015 | agent (`composer-2.5`) | T-050, D-16 ✓ | todo |
 | T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | todo |
 | T-053 | Containers, compose, TLS proxy, secrets, backups, CI image build, deploy runbook | NFR-015, D-15 | agent (`composer-2.5`) | T-050, D-15 ✓ | todo |
@@ -2327,5 +2327,49 @@ Rules:
   Contract. Regenerate contracts/openapi.v1.json from app.openapi() and regenerate the TS/Dart clients with scripts/gen_api_clients.py. Do not import those clients from frontend/.
 Verify:      uv run pytest -q and uv run ruff check . green. Tests: 16 kHz mono WAV upload stores a learner turn and returns 201; stereo or 48 kHz WAV and a tiny ogg/opus or m4a fixture decode to 16 kHz mono when ffmpeg is on PATH, else that one test skips; >30 s and >8 MiB are rejected and store nothing; wrong type is 415; ended session is 409; other user is 404; unversioned POST is 404; local-offline GET /audio/{id} is still bytes; hosted GET returns a signed URL that fetches the WAV once and 401s after exp; no new dependency in pyproject.toml.
 Depends on:  T-048        Risks: ffmpeg absent in CI (skip the compressed fixture, do not skip the WAV path); signed file route accidentally public without a valid sig; upload path calling the conversation engine
+```
+
+### Brief — T-050 Runtime split
+```
+T-050 Runtime split
+What:        The analysis job loop can run in its own process. A second user can hold a live WebSocket while the first is connected. Retention also runs on a timer. Migrations have a CLI step. Hosted does not migrate during app start. Idempotency keys are visible to a second process (the wait T-048 left here).
+Requirements: NFR-015, NFR-014     Decisions/ADRs: ADR-019, ADR-018, ADR-017, D-14
+Docs to read: ADR-019; doc 07 §9 process row; doc 10 §6 SESSION_BUSY sentence and §10 idempotency sentence; doc 09 §3 retention paragraph and §7; NFR-015; backend/main.py lifespan; backend/jobs/runner.py; backend/api/{ws,idempotency,security}.py; backend/storage/{db,retention}.py
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). coach-verify after. Do not edit PROJECT_STATUS.md, HANDOFF.md, DECISIONS.md, or docs/*. The parent session updates those. Do update this task's status cell when verify passes.
+Files/components touched:
+  backend/migrate.py (new) — python -m backend.migrate
+  backend/worker.py (new) — python -m backend.worker
+  backend/jobs/wiring.py (new) — move _register_analyze_handler here; main and worker both call it
+  backend/jobs/runner.py — SKIP LOCKED claim; retention loop
+  backend/main.py — embed flag; hosted skips migrate
+  backend/storage/db.py — open_database(migrate=); schema_at_head()
+  backend/storage/models.py — IdempotencyRecord, LiveSlot
+  backend/storage/migrations/versions/005_runtime_split.py (new)
+  backend/api/live_slot.py (new)
+  backend/api/{ws,rest,idempotency,security,schemas}.py
+  backend/core/config.py — embed_worker, retention_interval_s from env
+  contracts/openapi.v1.json, clients/ts/api_v1.ts, clients/dart/api_v1.dart
+  tests: backend/tests/unit/test_runtime_split.py (new); fix tests that set app.state.live_ws_session_id; hosted create_app callers call run_migrations first
+  Do not edit backend/app/. Do not stage Untitled, evals/reports/, or personal data.
+Out of scope:
+  containers, compose, TLS, backups, CI image (T-053)
+  Postgres object storage and a second database (T-051)
+  moving the Next.js app to v1 (T-052)
+  changing scripts/run or scripts/bootstrap (local-offline stays one process)
+  new packages
+  a retention-days settings API
+  changing SESSION_BUSY close code 4409 or the error code string
+  lifting the one-active-session-per-user DB rule (409 stays)
+Rules:
+  Worker. `python -m backend.worker` loads settings, installs the same offline guard as the API when offline_guard is on, opens the database, refuses to start (exit 1, stderr line `migrations`) when the schema is not at Alembic head, and does not run migrations itself. It registers the analyze handler, starts JobRunner, sweeps retention once, then waits until SIGINT/SIGTERM. It does not call uvicorn. Unknown job types stay an error. Two workers must not claim the same queued row: `_claim_next` uses `SELECT … FOR UPDATE SKIP LOCKED` inside the transaction that sets status to running.
+  Embed. Settings.embed_worker from ENGLISH_COACH_EMBED_WORKER. Default true when unset. `0`, `false`, and `no` (any case) are false. When true, lifespan starts the runner as today (local-offline and current tests stay one process). When false, lifespan does not start or stop a runner and does not sweep at startup; enqueue still inserts Job rows. `restart_job_runner` is unchanged for the embed-true delete-all path. Worker and API must not both be required for local-offline `scripts/run`.
+  Migrations. `python -m backend.migrate` calls the existing run_migrations and exits 0. local-offline `open_database` still migrates on start. hosted `open_database` does not. Hosted tests that call create_app (`_hosted_client`, the hosted case in test_offline_runtime.py, and any other hosted create_app) call run_migrations(settings) before create_app. Add schema_at_head(settings) -> bool (alembic_version matches the script head; missing table is false).
+  Readiness (NFR-015). GET /api/health and GET /api/v1/health stay as they are, including when the schema is behind. New GET /api/health/ready and GET /api/v1/health/ready are open in both profiles (no launch token, no bearer), same Host/Origin rules as health. 200 `{"ready": true}` when schema_at_head. 503 `{"ready": false, "reason": "migrations"}` otherwise. Add `/api/health/ready` to the security open set next to `/api/health`. Regenerate the OpenAPI snapshot and the TS/Dart clients. Do not import those clients from frontend/.
+  Live slot. One live socket per user, not per process (ADR-018, ADR-019). A second socket for the same user still gets error SESSION_BUSY and close 4409, including a second socket on the same session. Two users may both be connected. Hold a dedicated DB connection for the socket lifetime (do not return it to the pool). On it: pg_try_advisory_lock(8401, user_id). If it returns false, SESSION_BUSY and do not keep the connection. If true, upsert live_slot(user_id PK, session_id NOT NULL, acquired_at text) and commit, then leave the connection open so the lock stays. Release on the way out (delete the row, pg_advisory_unlock, close), including hello failure and start failure. Process death drops the connection and the lock. REST treats a user as live only when that advisory lock is granted; a leftover row with no lock is not live. DELETE /data and DELETE /me conflict only when that user is live. DELETE /sessions/{id} conflicts only when that session is the granted live session. Remove app.state.live_ws_session_id. Tests that assigned it call the live-slot helper or open a real socket. Migration 005 creates live_slot. user_id fits in int4 (the two-argument advisory lock).
+  Idempotency. Replace the process-memory dict. Migration 005 creates idempotency_record(user_id, idem_key, method, path, body_hash, status_code, body_json, created_at) with primary key (user_id, idem_key, method, path). Same rules as T-048: header only on v1 session create and end; missing header unchanged; same user+key+path+body replays the stored status and body and does not create a second session or job; different body is 409; unversioned routes ignore the header. No TTL. A test uses two session factories on the same database URL and shows the second sees the first's key. Delete-all and hosted account delete remove that user's idempotency rows. Export does not include this table. Do not log keys or bodies.
+  Retention. Keep the sweep after a successful analyze_session (retention_days 0 still deletes then). Settings.retention_interval_s from ENGLISH_COACH_RETENTION_INTERVAL_S, default 86400 [E], minimum 1. The runner's loop waits that many seconds, then sweep_audio(..., user_id=None) for every user, and repeats until stop. Stop cancels the wait. The loop does not fire at t=0 (startup sweep stays the one immediate pass). Startup sweep runs only in the process that starts the runner (lifespan when embed_worker, worker entrypoint when not). Default 86400 must not fire during pytest.
+  local-offline behaviour that must stay: launch token, loopback guard, auto-user, one process via scripts/run, migrate on API start, jobs run inside the API, one live socket for that single user, DELETE /data.
+Verify:      uv run pytest -q and uv run ruff check . green. Tests: SKIP LOCKED claim leaves the second worker a different row or none; two users can hold live slots and the same user gets SESSION_BUSY; hosted create_app without a prior migrate leaves /api/health 200 and /api/health/ready 503, and python -m backend.migrate then makes ready 200; idempotency replay works across two engines; embed_worker false does not start the runner loop; worker exits 1 when the schema is behind and does not listen on a port. No new dependency in pyproject.toml.
+Depends on:  T-046, T-048, T-049        Risks: hosted tests that relied on create_app to migrate; a live-slot check that still reads a process-global id; advisory lock returned to the pool so a later request inherits it; retention loop firing inside the suite
 ```
 

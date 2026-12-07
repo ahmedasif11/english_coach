@@ -9,6 +9,7 @@ const String pathAuthWs-ticket = '/api/v1/auth/ws-ticket';
 const String pathData = '/api/v1/data';
 const String pathExport = '/api/v1/export';
 const String pathHealth = '/api/v1/health';
+const String pathHealthReady = '/api/v1/health/ready';
 const String pathJobsJob_id = '/api/v1/jobs/{job_id}';
 const String pathMe = '/api/v1/me';
 const String pathMeta = '/api/v1/meta';
@@ -25,6 +26,12 @@ const String pathSessionsSession_idTurns = '/api/v1/sessions/{session_id}/turns'
 class HTTPValidationError {
   final List<ValidationError> detail;
   const HTTPValidationError({List<ValidationError> detail});
+}
+
+class HealthReadyResponse {
+  final required bool ready;
+  final dynamic reason;
+  const HealthReadyResponse({required bool ready, dynamic reason});
 }
 
 class HealthResponse {

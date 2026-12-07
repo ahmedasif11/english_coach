@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 from sqlalchemy.orm import sessionmaker
 
+from backend.api.live_slot import acquire_live_slot_sync, release_live_slot_sync
 from backend.api.rest import _delete_session_sync
 from backend.core.clock import FixedClock
 from backend.core.config import Settings, load_settings
@@ -317,9 +318,19 @@ def test_session_delete_cascade_and_conflict_rules() -> None:
 
         assert client.delete("/api/sessions/99999", headers=h).status_code == 404
         assert client.delete(f"/api/sessions/{active_id}", headers=h).status_code == 409
-        app.state.live_ws_session_id = del_id
-        assert client.delete(f"/api/sessions/{del_id}", headers=h).status_code == 409
-        app.state.live_ws_session_id = None
+        engine = create_engine_for_settings(settings)
+        slot = acquire_live_slot_sync(
+            engine,
+            user_id=int(app.state.user_id),
+            session_id=del_id,
+            acquired_at="2026-06-01T12:00:00Z",
+        )
+        assert slot is not None
+        try:
+            assert client.delete(f"/api/sessions/{del_id}", headers=h).status_code == 409
+        finally:
+            release_live_slot_sync(slot, user_id=int(app.state.user_id))
+            engine.dispose()
         assert client.delete(f"/api/sessions/{queued_sid}", headers=h).status_code == 409
 
         assert client.delete(f"/api/sessions/{del_id}", headers=h).status_code == 204
@@ -374,10 +385,20 @@ def test_delete_all_wipes_personal_and_runner_restarts() -> None:
 
     h = _auth_headers(token)
     with TestClient(app, base_url=_API_BASE) as client:
-        app.state.live_ws_session_id = 1
-        blocked = client.request("DELETE", "/api/data", headers=h, json={"confirm": "DELETE"})
-        assert blocked.status_code == 409
-        app.state.live_ws_session_id = None
+        engine = create_engine_for_settings(settings)
+        slot = acquire_live_slot_sync(
+            engine,
+            user_id=int(app.state.user_id),
+            session_id=sid,
+            acquired_at="2026-06-01T12:00:00Z",
+        )
+        assert slot is not None
+        try:
+            blocked = client.request("DELETE", "/api/data", headers=h, json={"confirm": "DELETE"})
+            assert blocked.status_code == 409
+        finally:
+            release_live_slot_sync(slot, user_id=int(app.state.user_id))
+            engine.dispose()
 
         resp = client.request("DELETE", "/api/data", headers=h, json={"confirm": "DELETE"})
         assert resp.status_code == 204

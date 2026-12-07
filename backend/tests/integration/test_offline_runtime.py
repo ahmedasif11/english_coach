@@ -13,6 +13,7 @@ from backend.core.config import load_settings
 from backend.core.errors import ConfigError, OfflineViolation
 from backend.core.offline import offline_guard_active
 from backend.main import create_app, run
+from backend.storage.db import run_migrations
 
 _API_BASE = "http://127.0.0.1:8765"
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -88,6 +89,7 @@ def test_hosted_profile_allows_configured_remote_host(
             "allowed_hosts": ("127.0.0.1", "localhost"),
         }
     )
+    run_migrations(settings)
     app = create_app(settings)
     from backend.core.offline import destination_allowed
 

@@ -9,6 +9,7 @@ export const PATH_API_V1_AUTH_WS-TICKET = "/api/v1/auth/ws-ticket";
 export const PATH_API_V1_DATA = "/api/v1/data";
 export const PATH_API_V1_EXPORT = "/api/v1/export";
 export const PATH_API_V1_HEALTH = "/api/v1/health";
+export const PATH_API_V1_HEALTH_READY = "/api/v1/health/ready";
 export const PATH_API_V1_JOBS_JOB_ID = "/api/v1/jobs/{job_id}";
 export const PATH_API_V1_ME = "/api/v1/me";
 export const PATH_API_V1_META = "/api/v1/meta";
@@ -24,6 +25,11 @@ export const PATH_API_V1_SESSIONS_SESSION_ID_TURNS = "/api/v1/sessions/{session_
 
 export type HTTPValidationError = {
   detail?: ValidationError[];
+};
+
+export type HealthReadyResponse = {
+  ready: boolean;
+  reason?: unknown;
 };
 
 export type HealthResponse = {

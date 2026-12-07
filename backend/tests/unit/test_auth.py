@@ -47,6 +47,7 @@ def _hosted_client(
 ) -> tuple[TestClient, object]:
     fixed = clock or FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
     settings = _hosted_settings(**settings_updates)
+    run_migrations(settings)
     app = create_app(settings)
     app.state.clock = fixed
     app.state.token_service = TokenService(_AUTH_SECRET, fixed)

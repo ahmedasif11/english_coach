@@ -44,6 +44,31 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthReadyResponse": {
+        "properties": {
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "const": "migrations",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "ready"
+        ],
+        "title": "HealthReadyResponse",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "jobs": {
@@ -1316,6 +1341,27 @@
         ]
       }
     },
+    "/api/health/ready": {
+      "get": {
+        "operationId": "get_health_ready_api_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReadyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Health Ready",
+        "tags": [
+          "api"
+        ]
+      }
+    },
     "/api/jobs/{job_id}": {
       "get": {
         "operationId": "get_job_api_jobs__job_id__get",
@@ -2248,6 +2294,27 @@
           }
         },
         "summary": "Get Health",
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "operationId": "get_health_ready_api_v1_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReadyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Health Ready",
         "tags": [
           "api"
         ]

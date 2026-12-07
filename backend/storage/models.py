@@ -315,4 +315,37 @@ class RefreshToken(Base):
     )
 
 
+class IdempotencyRecord(Base):
+    __tablename__ = "idempotency_record"
+
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    idem_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    method: Mapped[str] = mapped_column(Text, primary_key=True)
+    path: Mapped[str] = mapped_column(Text, primary_key=True)
+    body_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    status_code: Mapped[int] = mapped_column(Integer, nullable=False)
+    body_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class LiveSlot(Base):
+    __tablename__ = "live_slot"
+
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    session_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("session.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    acquired_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 # turn_fts (SQLite FTS5) and turn.text_search (Postgres tsvector) are migration-only, not ORM.

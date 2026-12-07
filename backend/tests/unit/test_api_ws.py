@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.websockets import WebSocketDisconnect
 
+from backend.api.live_slot import user_is_live_sync
 from backend.conversation.engine import ConversationEngine
 from backend.core.config import Settings, TurnPolicySettings, load_settings
 from backend.core.errors import ModelUnavailable
@@ -248,7 +249,7 @@ def test_ws_reject_bad_host(tmp_path: Path) -> None:
             headers=_ws_headers(host="evil.test:8765"),
             subprotocols=_ws_subprotocols(token),
         )
-        assert client.app.state.live_ws_session_id is None
+        assert not user_is_live_sync(client.app.state.db_engine, int(client.app.state.user_id))
 
 
 def test_ws_reject_bad_origin(tmp_path: Path) -> None:
@@ -277,7 +278,7 @@ def test_ws_reject_missing_token_subprotocol(tmp_path: Path) -> None:
             headers=_ws_headers(),
             subprotocols=["coach.v1"],
         )
-        assert client.app.state.live_ws_session_id is None
+        assert not user_is_live_sync(client.app.state.db_engine, int(client.app.state.user_id))
 
 
 def test_ws_reject_wrong_token(tmp_path: Path) -> None:
@@ -526,7 +527,7 @@ def test_ws_end_persists_and_analysis_progress(tmp_path: Path) -> None:
         with factory() as db:
             turns = db.scalars(select(Turn).where(Turn.session_id == sid)).all()
         assert turns
-        assert client.app.state.live_ws_session_id is None
+        assert not user_is_live_sync(client.app.state.db_engine, int(client.app.state.user_id))
 
 
 def test_ws_disconnect_mid_turn_keeps_session_active(tmp_path: Path) -> None:
@@ -567,7 +568,7 @@ def test_ws_disconnect_mid_turn_keeps_session_active(tmp_path: Path) -> None:
         assert turn is not None and audio_path
         assert (tmp_path / audio_path).is_file()
         while time.monotonic() < slot_clear_deadline:
-            if client.app.state.live_ws_session_id is None:
+            if not user_is_live_sync(client.app.state.db_engine, int(client.app.state.user_id)):
                 break
             client.get("/api/health")
             time.sleep(0.02)
@@ -575,7 +576,7 @@ def test_ws_disconnect_mid_turn_keeps_session_active(tmp_path: Path) -> None:
             row = db.get(SessionRow, sid)
             assert row is not None
             assert row.status == "active"
-        assert client.app.state.live_ws_session_id is None
+        assert not user_is_live_sync(client.app.state.db_engine, int(client.app.state.user_id))
 
 
 def test_ws_conversation_greeting_and_three_turns(tmp_path: Path) -> None:

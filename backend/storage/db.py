@@ -5,7 +5,8 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, create_engine
+from alembic.script import ScriptDirectory
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.core.config import Settings
@@ -47,9 +48,44 @@ def run_migrations(settings: Settings) -> None:
     command.upgrade(cfg, "head")
 
 
-def open_database(settings: Settings) -> tuple[Engine, sessionmaker[Session]]:
-    """Ensure schema is current and return engine + session factory."""
-    run_migrations(settings)
+def _alembic_head_revision() -> str:
+    cfg = _alembic_config()
+    script = ScriptDirectory.from_config(cfg)
+    head = script.get_current_head()
+    if head is None:
+        msg = "no Alembic head revision"
+        raise RuntimeError(msg)
+    return head
+
+
+def schema_at_head(settings: Settings) -> bool:
+    """True when alembic_version matches the script head (missing table => false)."""
+    engine = create_engine_for_settings(settings)
+    try:
+        from sqlalchemy import inspect
+
+        with engine.connect() as conn:
+            if not inspect(conn).has_table("alembic_version"):
+                return False
+            row = conn.execute(text("SELECT version_num FROM alembic_version LIMIT 1")).first()
+            if row is None:
+                return False
+            current = str(row[0])
+    finally:
+        engine.dispose()
+    return current == _alembic_head_revision()
+
+
+def open_database(
+    settings: Settings,
+    *,
+    migrate: bool | None = None,
+) -> tuple[Engine, sessionmaker[Session]]:
+    """Open the database; migrate on start only for local-offline unless overridden."""
+    if migrate is None:
+        migrate = settings.profile == "local-offline"
+    if migrate:
+        run_migrations(settings)
     engine = create_engine_for_settings(settings)
     factory: sessionmaker[Session] = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     return engine, factory

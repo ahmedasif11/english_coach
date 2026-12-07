@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.websockets import WebSocketState
 
+from backend.api.live_slot import acquire_live_slot_sync, release_live_slot_sync
 from backend.api.rest import end_session_and_enqueue
 from backend.api.security import (
     check_host_header,
@@ -400,11 +401,37 @@ async def _run_live_session(
         return
     ws_user_id, subproto = auth
 
+    session_factory = app.state.db
+    with session_factory() as db:
+        session_row = db.get(SessionRow, session_id)
+    if session_row is None:
+        await websocket.accept(subprotocol=subproto)
+        sender = WsSender(websocket)
+        await _send_error_and_close(
+            sender,
+            websocket,
+            code="NOT_FOUND",
+            message=f"session not found: {session_id}",
+            close_code=4404,
+        )
+        return
+
     await websocket.accept(subprotocol=subproto)
 
-    if app.state.live_ws_session_id is not None:
+    engine = app.state.db_engine
+    clock = app.state.clock
+    acquired_at = clock.now().isoformat().replace("+00:00", "Z")
+    slot_held = False
+    slot_conn = await asyncio.to_thread(
+        acquire_live_slot_sync,
+        engine,
+        user_id=ws_user_id,
+        session_id=session_id,
+        acquired_at=acquired_at,
+    )
+    if slot_conn is None:
         sender = WsSender(websocket)
-        _LOG.info("ws session=%s rejected busy", session_id)
+        _LOG.info("ws session=%s rejected busy user_id=%s", session_id, ws_user_id)
         await _send_error_and_close(
             sender,
             websocket,
@@ -414,13 +441,11 @@ async def _run_live_session(
         )
         return
 
-    app.state.live_ws_session_id = session_id
     slot_held = True
     sender = WsSender(websocket, v1_audio=require_hello)
     loop: VoiceLoop | None = None
     ended = False
     text_frames = 0
-    session_factory = app.state.db
 
     async def emit(ev: VoiceEvent) -> None:
         await sender.send_json(ev.model_dump())
@@ -560,8 +585,8 @@ async def _run_live_session(
             if loop is not None:
                 await loop.close()
         finally:
-            if slot_held and app.state.live_ws_session_id == session_id:
-                app.state.live_ws_session_id = None
+            if slot_held:
+                await asyncio.to_thread(release_live_slot_sync, slot_conn, user_id=ws_user_id)
         _LOG.info(
             "ws session=%s closed text_frames=%s ended=%s",
             session_id,
