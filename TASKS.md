@@ -2004,7 +2004,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-041 | Neutral LLM contract: `LLMOptions` + `extra`, `Usage`, optional `prewarm`, structured-output abstraction; Ollama adapter; engine/grammar/review read capabilities, not Ollama fields | NFR-016, ADR-016, ADR-004 | agent (`composer-2.5`) | T-040 | **done** 2026-12-07 — neutral LLMOptions/Usage; engines use capabilities; **521** passed + 1 skipped `[M]`; ruff clean; locked evals replay PASS |
 | T-042 | Egress policy: offline guard → allow-list from configured providers; `local-offline` stays loopback-only; `/health` reports profile + provider per role instead of `offline=True` | NFR-001, NFR-003, D-14 | agent (`composer-2.5`) | T-040 | **done** 2026-12-07 — egress allow-list + health profile/providers; **529** passed + 1 skipped `[M]`; ruff clean; frontend **71** tests |
 | T-043 | ModelManager split: local pool (budget/LRU) + remote clients (limits, timeout, retry, breaker); remove process-wide `use_profile`; VAD instance per stream | ADR-019, ADR-005 | agent (`composer-2.5`) | T-041 | **done** 2026-12-07 — `72eab67`, `b3ee0af`; **532** passed + 1 skipped `[M]`; ruff clean |
-| T-044 | First remote LLM provider behind optional dep group `cloud` (vendor chosen at brief time); conformance tests on recorded responses; no live paid calls in CI | NFR-016, NFR-002 | agent (`composer-2.5`) | T-042, T-043 | todo |
+| T-044 | First remote LLM provider behind optional dep group `cloud` (vendor chosen at brief time); conformance tests on recorded responses; no live paid calls in CI | NFR-016, NFR-002 | agent (`composer-2.5`) | T-042, T-043 | **doing** 2026-12-07 — vendor: OpenAI chat over existing httpx |
 | T-045 | Evals per provider (`run_evals --role --provider`) + analysis capability fallbacks (doc 08 §10) recorded in checkpoints | NFR-007, NFR-016 | agent (`composer-2.5`) | T-044 | todo |
 | T-046 | Per-user data: migration 003 (`user`, `user_id` everywhere), scoped Learner/recurrence/retention/export/delete queries, local auto-user; two-user isolation tests | NFR-017, ADR-018, FR-083 | agent (`composer-2.5`) | T-043 | todo |
 | T-047 | Auth for `hosted`: sign-in, access/refresh tokens, WS ticket, per-resource checks, configurable Host/Origin/CORS, rate limits | NFR-003, NFR-018, FR-083 | agent (`composer-2.5`) | T-046, D-17 ✓ | todo |
@@ -2142,6 +2142,39 @@ Rules:
     New test_remote_client.py (fakes only): a non-loopback endpoint is placement "remote" and charged_mb stays 0; the third concurrent call waits; one ProviderTimeout then success performs two attempts; three failures open the breaker and the next call does not hit the provider.
 Verify:      `uv run pytest -q` and `uv run ruff check .` green. No live paid call. Grep of backend/ (excluding backend/app/) finds no `use_profile`. Shipped local-offline still shares one LLM entry and still evicts an idle model that does not fit.
 Depends on:  T-041        Risks: charging a remote role against the 6500 MB ceiling; leaving a use_profile call that blocks asr_a; sharing one VAD instance across handles; treating models.profile as the deployment profile
+```
+
+### Brief — T-044 First remote LLM (OpenAI chat)
+```
+T-044 First remote LLM (OpenAI chat)
+What:        A hosted role with provider openai is built from that role's model, endpoint, and credentials_env, and it passes the LLM protocol on a recorded HTTP response. No new package. No live paid call. local-offline still refuses a non-loopback host.
+Requirements: NFR-016, NFR-002     Decisions/ADRs: ADR-016, D-14
+Docs to read: ADR-016; doc 08 §10 (LLM role may be a chat API); doc 10 §10 role sketch; doc 12 provider-conformance row; backend/providers/{llm_openai,llm_select,provider_registry}.py
+Workflow:    coach-implement, Agent mode; implementer `composer-2.5` (D-10). A non-Composer session does not write this code. coach-verify, then coach-docs-handoff.
+Vendor (chosen here): OpenAI Chat Completions, provider name `openai`, client `OpenAICompatibleLlmProvider` (already in the tree, httpx). Not Gemini, not Anthropic, not the official `openai` package. A second HTTP stack can bypass the socket guard (T-057). httpx stays a core dependency because Ollama uses it.
+Files/components touched:
+  backend/providers/llm_select.py — effective provider and entry key
+  backend/providers/provider_registry.py — `_factory_openai` reads the role
+  backend/providers/llm_openai.py — only if a recorded-response case needs a small gap filled
+  backend/tests/unit/test_llm_openai.py, test_llm_select.py, test_provider_registry.py
+  pyproject.toml — optional group `cloud` (see Rules). Do not edit uv.lock unless the group forces it.
+  Do not edit backend/app/. Do not stage `Untitled`.
+Out of scope:
+  per-provider eval gates (T-045); a `fallback:` route; Gemini/Anthropic; LangChain/LiteLLM (T-057)
+  changing shipped config/models.yaml (it stays ollama on loopback)
+  engines, grammar prompts, WS, REST, frontend
+  scripts/run and scripts/bootstrap must not gain `--group cloud`
+Rules:
+  Selection. `ENGLISH_COACH_LLM_PROVIDER`, when set, still wins for both LLM roles (ollama or openai only). When it is unset, the role's own `provider` is used. Shipped YAML is ollama, so the unset path stays ollama.
+  Construction. The provider class does not read the environment. The factory passes model, endpoint, and api key in.
+    Env override openai: model from ENGLISH_COACH_LLM_MODEL or OPENAI_MODEL, else gpt-4o-mini; endpoint from OPENAI_BASE_URL, else https://api.openai.com/v1; key from OPENAI_API_KEY. Do not send the YAML Ollama model name to OpenAI.
+    YAML provider openai (env unset): model and endpoint come from the role. Empty endpoint is ConfigError. Key comes from the env var named by credentials_env, else OPENAI_API_KEY. Missing key is ConfigError at build, not at import.
+  Entry key for an openai role is provider_entry_key("openai", that model, that endpoint). Do not run parse_ollama_model on it.
+  local-offline. A non-loopback endpoint, and ENGLISH_COACH_LLM_PROVIDER=openai, still raise ConfigError before the guard installs (T-042). Do not weaken those tests.
+  cloud group. Add `cloud = []` under [dependency-groups] with a comment that the OpenAI client uses core httpx and the group is intentionally empty. If `uv lock` rejects an empty group, delete the group and do not add a package.
+  Conformance (recorded only, httpx.MockTransport or a fixture body). No socket to api.openai.com. Cover: non-stream text; stream deltas then [DONE]; json_schema response_format; seed and stop copied onto the body; vendor keys such as num_ctx are not sent; usage prompt_tokens/completion_tokens land on Usage; timeout raises ProviderTimeout; HTTP error raises ProviderUnavailable; prewarm sends max_tokens 1. Existing tests that already assert these stay; do not duplicate them.
+Verify:      `uv run pytest -q` and `uv run ruff check .` green. A test builds an openai role from YAML fields without ENGLISH_COACH_LLM_PROVIDER and without a network call. Grep shows no `import openai` and no live api.openai.com client in tests (MockTransport is fine).
+Depends on:  T-042, T-043        Risks: effective_llm_provider_name ignoring the YAML provider, so a hosted openai role still builds Ollama; putting the official SDK on the default install
 ```
 
 ### Brief — T-056 local-offline on PostgreSQL
