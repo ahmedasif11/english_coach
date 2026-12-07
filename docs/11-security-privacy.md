@@ -48,3 +48,5 @@ Multi-user auth, remote access, TLS (loopback only), formal threat-model audit. 
 | Web origin | CSRF / cross-origin calls | Bearer tokens (no cookies) or SameSite cookies + CSRF token; CORS allow-list of the web origin only |
 | Operator logs | Personal data in logs | Structured logs without transcripts/audio; request IDs only; retention limit |
 Play Store: privacy policy URL, Data safety form, in-app and web account deletion, microphone permission rationale `[V]`.
+
+**Egress (T-042, 2026-12-07):** the socket guard’s extra hosts are non-loopback `urlparse.hostname` values from role endpoints. `local-offline` refuses any such host (and `ENGLISH_COACH_LLM_PROVIDER=openai`) with `ConfigError` before the guard installs, then installs with an empty extra list. `hosted` allows those names, plus the OpenAI base host only when that env is `openai`; every other destination still raises `OfflineViolation`. `GET /api/health` reports `profile` and per-role `providers` and no longer returns `offline`. The network-namespace E2E in §4 is still open.

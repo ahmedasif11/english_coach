@@ -96,7 +96,7 @@ Unit tests: monotonic sanity, AC-6 (S2/S3 only never > Improving), regression, d
 ## 5. REST API (JSON; all under `/api`, loopback only)
 | Method & path | Purpose | Phase |
 |---|---|---|
-| `GET /health` | server+models+ollama status, offline flag, RAM | P1 |
+| `GET /health` | `profile`, `providers` per role, models, jobs (no `offline`) | P1 |
 | `GET /models` / `POST /models/{role}/warm` | registry/health; manual warm | P1 |
 | `GET/PUT /profile` ; `GET/POST/PATCH/DELETE /profile/facts` | profile & personal memory | P1 |
 | `POST /sessions` `{mode, scenario?, concept_id?}` → `{id, ws_url}` | start | P1 |
@@ -123,6 +123,8 @@ Errors: `{ "error": {"code": "MODEL_UNAVAILABLE", "message": "...", "retryable":
 **As built (T-029, 2026-11-19):** `/history/` lists sessions. `/review/?session=<id>&job=<id>` loads `GET /sessions/{id}/review` (polls while `REVIEW_NOT_READY`) and `GET /jobs/{id}` when `job` is present (`failed`/`cancelled` stops the poll). Dispute is `POST /observations/{id}/dispute`. Learner audio is `GET /audio/{turn_id}` with the token header, then an object URL. No new API.
 
 **As built (T-030, 2026-11-19):** `/settings/` uses existing routes only: `GET /health` (role loaded flags), `GET/POST/PATCH/DELETE /profile/facts`, `GET /export` (token header, blob download), `DELETE /sessions/{id}`, `DELETE /data` with `{"confirm":"DELETE"}`. Voice, `audio_retention_days`, and the correction toggle are not writable from the UI.
+
+**As built (T-042, 2026-12-07):** `GET /api/health` returns `profile` (`local-offline` | `hosted`) and `providers` (role → effective name: env override for the two LLM roles, else YAML `provider`). The `offline` field is gone. Setup badge: `local-offline` → "Offline ready"; `hosted` → "Hosted". `models.profile` stays the RAM profile (`live` / `analysis`).
 
 ## 6. WebSocket `/ws/session/{id}` (JSON text frames + binary audio)
 **Client → server**
@@ -157,7 +159,7 @@ Origin and Host validated on upgrade (DNS-rebinding defence). One active session
 **As built (T-039, 2026-12-07):** `models.yaml` `version: 2`. Shipped roles use `{provider, model, endpoint?, options?, est_rss_mb}`. `load_models_yaml()` in `backend/providers/models_config.py` is the only production reader. Effective values: `qwen3:4b-instruct`, `num_ctx` 4096, TTS voice `af_sarah`, grammar temperatures `[0.0, 0.5, 0.5]`. Grammar `keep_alive` still comes from `app.yaml` `conversation.keep_alive` (`30m`), not from a ModelManager token. Deployment `profile` stays in `app.yaml`. RAM `profiles` and `budgets_mb` unchanged. Provider construction is T-040.
 
 ## 8. Error & resilience model
-`ProviderTimeout` → retry once → degrade (ASR-B skipped; TTS fallback to Piper; LLM fallback to smaller model; else text-only). Jobs: max 3 attempts, resumable stage checkpoints. Startup self-check refuses to run if any network egress is attempted (`NFR-001` guard in dev: socket monkey-patch allowing only loopback).
+`ProviderTimeout` → retry once → degrade (ASR-B skipped; TTS fallback to Piper; LLM fallback to smaller model; else text-only). Jobs: max 3 attempts, resumable stage checkpoints. Startup installs the socket guard (T-042): `local-offline` allows loopback only and raises `ConfigError` if a role endpoint or `ENGLISH_COACH_LLM_PROVIDER=openai` is non-loopback; `hosted` also allows hostnames from configured role endpoints (and the OpenAI base host only when that env is `openai`).
 
 ## 9. P2+ outline (to be detailed at phase start)
 Practice Engine stage machine and item generation/validation (doc 05 §7) · Content loader/validator CLI · Evaluator rubric schemas · Review prioritisation tests · Progress queries · Pronunciation provider + tips table · Lexicon/FSRS service · Express/Scenario engines.
