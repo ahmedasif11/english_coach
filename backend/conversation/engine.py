@@ -7,7 +7,6 @@ from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from typing import Any
 
-import yaml
 from sqlalchemy.orm import sessionmaker
 
 from backend.conversation.brief import Brief, build_brief, load_coach_prompt
@@ -25,8 +24,7 @@ from backend.core.config import Settings
 from backend.core.errors import ProviderTimeout, ProviderUnavailable
 from backend.models_mgr.manager import ModelHandle, ModelManager
 from backend.providers.base import LLMOptions, Msg
-from backend.providers.models_config import load_models_roles
-from backend.providers.util import models_yaml_path
+from backend.providers.models_config import conversation_num_ctx, load_models_roles
 from backend.voice.chunker import SentenceChunker, sanitise_for_tts
 from backend.voice.events import (
     AudioEvent,
@@ -53,11 +51,7 @@ async def _aclose_async_iter(stream: object) -> None:
 
 
 def _conversation_num_ctx() -> int:
-    path = models_yaml_path()
-    with path.open(encoding="utf-8") as fh:
-        data = yaml.safe_load(fh) or {}
-    runtime = (data.get("roles") or {}).get("conversation_llm", {}).get("runtime") or {}
-    return int(runtime.get("num_ctx") or 4096)
+    return conversation_num_ctx()
 
 
 EmitFn = Callable[[VoiceEvent], Awaitable[None]]

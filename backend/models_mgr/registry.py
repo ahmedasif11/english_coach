@@ -5,10 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-import yaml
-
 from backend.core.errors import ConfigError
-from backend.providers.models_config import load_models_roles, parse_ollama_model
+from backend.providers.models_config import load_models_roles, load_models_yaml, parse_ollama_model
 from backend.providers.util import models_yaml_path
 
 RoleName = Literal[
@@ -41,20 +39,13 @@ class ManagerYamlConfig:
 
 def load_manager_yaml(path: Path | None = None) -> ManagerYamlConfig:
     cfg_path = path or models_yaml_path()
-    if not cfg_path.is_file():
-        raise ConfigError(f"models config not found: {cfg_path}")
-    with cfg_path.open(encoding="utf-8") as fh:
-        data = yaml.safe_load(fh) or {}
-    roles = data.get("roles") or {}
-    budgets = data.get("budgets_mb") or {}
-    profiles_raw = data.get("profiles") or {}
+    doc = load_models_yaml(cfg_path)
+    budgets = doc.budgets_mb
+    profiles_raw = doc.profiles
 
     est: dict[RoleName, int] = {}
     for role in ALL_ROLES:
-        block = roles.get(role) or {}
-        if "est_rss_mb" not in block:
-            raise ConfigError(f"roles.{role}.est_rss_mb missing in models.yaml")
-        est[role] = int(block["est_rss_mb"])
+        est[role] = int(doc.provider_role(role).est_rss_mb)  # type: ignore[arg-type]
 
     roles_cfg = load_models_roles(cfg_path)
     llm_model = roles_cfg.conversation_llm

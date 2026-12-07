@@ -428,36 +428,24 @@ class GrammarRuntime:
 
 
 def load_grammar_runtime(*, grammar_seeds: list[int]) -> GrammarRuntime:
-    from backend.providers.util import models_yaml_path
+    from backend.providers.models_config import (
+        analysis_llm_model_name,
+        analysis_llm_temperatures,
+        conversation_num_ctx,
+    )
 
-    path = models_yaml_path()
-    with path.open(encoding="utf-8") as fh:
-        data = yaml.safe_load(fh) or {}
-    roles = data.get("roles") or {}
-    conv_rt = (roles.get("conversation_llm") or {}).get("runtime") or {}
-    analysis_rt = (roles.get("analysis_llm") or {}).get("runtime") or {}
-    if "num_ctx" not in conv_rt:
-        raise ConfigError("conversation_llm.runtime.num_ctx missing in models.yaml")
-    num_ctx = int(conv_rt["num_ctx"])
-    temps = analysis_rt.get("temperature")
-    if not isinstance(temps, list) or not temps:
-        raise ConfigError("analysis_llm.runtime.temperature must be a non-empty list")
-    temps_tuple = tuple(float(t) for t in temps)
+    num_ctx = conversation_num_ctx()
+    temps_tuple = analysis_llm_temperatures()
     if len(temps_tuple) != len(grammar_seeds):
         raise ConfigError(
-            "analysis_llm.runtime.temperature count must match grammar.seeds "
+            "analysis_llm.options.temperature count must match grammar.seeds "
             f"({len(temps_tuple)} != {len(grammar_seeds)})"
         )
     from backend.providers.llm_select import llm_provider_name, openai_model_name
 
-    if llm_provider_name() == "openai":
-        model = openai_model_name()
-    else:
-        primary = (roles.get("analysis_llm") or {}).get("primary") or "ollama:qwen3:4b-instruct"
-        if isinstance(primary, str) and primary.startswith("ollama:"):
-            model = primary.removeprefix("ollama:")
-        else:
-            model = str(primary)
+    model = (
+        openai_model_name() if llm_provider_name() == "openai" else analysis_llm_model_name()
+    )
     from backend.core.config import load_settings
 
     settings = load_settings()
