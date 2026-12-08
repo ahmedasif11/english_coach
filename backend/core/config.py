@@ -27,7 +27,11 @@ _BLOB_BUCKET_ENV = "ENGLISH_COACH_BLOB_BUCKET"
 _BLOB_REGION_ENV = "ENGLISH_COACH_BLOB_REGION"
 _BLOB_ACCESS_KEY_ID_ENV = "ENGLISH_COACH_BLOB_ACCESS_KEY_ID"
 _BLOB_SECRET_ACCESS_KEY_ENV = "ENGLISH_COACH_BLOB_SECRET_ACCESS_KEY"
+_SESSION_CAP_ENV = "ENGLISH_COACH_SESSION_CAP_S"
+_USAGE_ALERT_TOKENS_ENV = "ENGLISH_COACH_USAGE_ALERT_TOKENS"
 _DEFAULT_BLOB_REGION = "us-east-1"
+_DEFAULT_SESSION_CAP_S = 600
+_DEFAULT_USAGE_ALERT_TOKENS = 100_000
 DeploymentProfile = Literal["local-offline", "hosted"]
 _DEFAULT_DATABASE_URL = "postgresql+psycopg://coach:coach@127.0.0.1:5433/english_coach"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -45,6 +49,23 @@ def _is_loopback_host(host: str) -> bool:
 
 def _default_database_url() -> str:
     return os.environ.get(_DATABASE_URL_ENV, _DEFAULT_DATABASE_URL)
+
+
+def _non_negative_int_env(
+    environ: dict[str, str],
+    key: str,
+    default: int,
+) -> int:
+    raw = environ.get(key, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ConfigError(f"{key} must be a non-negative integer; got {raw!r}") from exc
+    if value < 0:
+        raise ConfigError(f"{key} must be >= 0; got {value}")
+    return value
 
 
 def _database_url_from_environ(environ: dict[str, str]) -> str:
@@ -236,6 +257,8 @@ class Settings(BaseModel):
     blob_region: str = _DEFAULT_BLOB_REGION
     blob_access_key_id: str | None = None
     blob_secret_access_key: str | None = None
+    session_cap_s: int = Field(default=_DEFAULT_SESSION_CAP_S, ge=0)
+    usage_alert_tokens: int = Field(default=_DEFAULT_USAGE_ALERT_TOKENS, ge=0)
 
     def hosted_blob_storage_enabled(self) -> bool:
         return self.profile == "hosted" and bool(self.blob_endpoint)
@@ -347,6 +370,12 @@ def load_settings(
         raise ConfigError(str(exc)) from exc
 
     data.update(_blob_settings_from_environ(environ))
+    data["session_cap_s"] = _non_negative_int_env(
+        environ, _SESSION_CAP_ENV, _DEFAULT_SESSION_CAP_S
+    )
+    data["usage_alert_tokens"] = _non_negative_int_env(
+        environ, _USAGE_ALERT_TOKENS_ENV, _DEFAULT_USAGE_ALERT_TOKENS
+    )
 
     try:
         settings = Settings.model_validate(data)

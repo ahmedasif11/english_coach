@@ -177,6 +177,11 @@ class TurnUploadResponse(BaseModel):
     audio_path: str
 
 
+class UsageResponse(BaseModel):
+    tokens_today: int
+    alert: bool
+
+
 class AudioSignedUrlResponse(BaseModel):
     url: str
     expires_in: Literal[120] = 120

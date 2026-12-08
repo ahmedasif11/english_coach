@@ -17,6 +17,7 @@ from backend.providers.base import Transcript
 from backend.providers.models_config import load_models_roles
 from backend.storage.audio_store import AudioStore
 from backend.storage.models import Session as SessionRow
+from backend.usage.meter import session_over_cap_sync
 from backend.voice.events import AsrEvent, ErrorEvent, StateEvent, VoiceEvent
 from backend.voice.persist import (
     persist_learner_turn_audio,
@@ -316,10 +317,35 @@ class VoiceLoop:
         asr_ms = int((time.monotonic() - t0) * 1000)
         return transcript, asr_ms, False
 
+    async def _learner_turn_blocked_by_cap(self) -> bool:
+        if self._settings.profile != "hosted":
+            return False
+        cap = self._settings.session_cap_s
+        if cap <= 0:
+            return False
+        over = await asyncio.to_thread(
+            session_over_cap_sync,
+            self._session_factory,
+            self._session_id,
+            self._clock.now(),
+            cap,
+        )
+        if not over:
+            return False
+        await self._emit(
+            ErrorEvent(
+                code="SESSION_CAP_EXCEEDED",
+                message="session time limit reached",
+            )
+        )
+        return True
+
     async def _process_audio_turn(self, utterance: CompletedUtterance) -> None:
         end_mono = time.monotonic()
         idx = -1
         try:
+            if await self._learner_turn_blocked_by_cap():
+                return
             await self._emit(StateEvent(v="transcribing"))
             audio_ms = utterance.ended_ms - utterance.started_ms
             turn_id, idx, _path = await asyncio.wait_for(
@@ -385,6 +411,8 @@ class VoiceLoop:
         end_mono = time.monotonic()
         idx = -1
         try:
+            if await self._learner_turn_blocked_by_cap():
+                return
             await self._emit(StateEvent(v="transcribing"))
             turn_id, idx = await asyncio.wait_for(
                 persist_typed_turn(

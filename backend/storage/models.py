@@ -348,4 +348,22 @@ class LiveSlot(Base):
     acquired_at: Mapped[str] = mapped_column(Text, nullable=False)
 
 
+class Usage(Base):
+    __tablename__ = "usage"
+    __table_args__ = (Index("ix_usage_user_ts", "user_id", "ts"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    ts: Mapped[str] = mapped_column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    units: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_kind: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 # turn_fts (SQLite FTS5) and turn.text_search (Postgres tsvector) are migration-only, not ORM.

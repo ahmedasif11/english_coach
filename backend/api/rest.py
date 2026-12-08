@@ -24,6 +24,7 @@ from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_dura
 from backend.auth.context import learner_for_request, request_user_id
 from backend.auth.refresh_store import revoke_all_for_user
 from backend.core.clock import Clock
+from backend.core.config import Settings
 from backend.core.errors import CoachError, NotFound, PayloadTooLarge
 from backend.jobs.runner import JobRunner, JobView, _parse_payload
 from backend.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
@@ -36,9 +37,23 @@ from backend.storage.blobs import BlobStore
 from backend.storage.db import schema_at_head
 from backend.storage.export import build_export_zip, clear_exports_dir
 from backend.storage.local_user import clear_local_profile
-from backend.storage.models import AppSetting, IdempotencyRecord, Job, Profile, Review, Turn, User
+from backend.storage.models import (
+    AppSetting,
+    IdempotencyRecord,
+    Job,
+    Profile,
+    Review,
+    Turn,
+    Usage,
+    User,
+)
 from backend.storage.models import Session as SessionRow
 from backend.storage.retention import delete_all_turn_fts, turn_fts_exists
+from backend.usage.meter import (
+    assert_session_not_capped_sync,
+    maybe_log_usage_alert,
+    tokens_today_for_user_sync,
+)
 
 _LOG = logging.getLogger(__name__)
 
@@ -424,6 +439,9 @@ def _persist_uploaded_turn_sync(
     session_id: int,
     user_id: int,
     wav_bytes: bytes,
+    *,
+    settings: Settings,
+    clock: Clock,
 ) -> schemas.TurnUploadResponse:
     duration_ms = wav_duration_ms(wav_bytes)
     with session_factory() as db:
@@ -432,6 +450,13 @@ def _persist_uploaded_turn_sync(
             raise NotFound(f"session not found: {session_id}")
         if session_row.status != "active":
             raise Conflict("session is not active")
+    assert_session_not_capped_sync(
+        session_factory,
+        session_id,
+        settings=settings,
+        now=clock.now(),
+    )
+    with session_factory() as db:
         idx = _next_turn_idx(db, session_id)
         audio_key = _audio_upload_key_for_store(blobs, user_id, session_id, idx)
         blobs.put(audio_key, wav_bytes)
@@ -628,6 +653,8 @@ async def upload_session_turn(
         session_id,
         request_user_id(request),
         wav,
+        settings=settings,
+        clock=request.app.state.clock,
     )
     _LOG.info(
         "POST /api/v1/sessions/%s/turns status=201 turn_id=%s",
@@ -1053,6 +1080,7 @@ def _delete_hosted_account_sync(
         db.execute(delete(Job).where(Job.user_id == user_id))
         db.execute(delete(IdempotencyRecord).where(IdempotencyRecord.user_id == user_id))
         db.execute(delete(AppSetting).where(AppSetting.user_id == user_id))
+        db.execute(delete(Usage).where(Usage.user_id == user_id))
         engine = db.get_bind()
         if turn_fts_exists(engine):
             db.execute(text("INSERT INTO turn_fts(turn_fts) VALUES ('rebuild')"))
@@ -1067,6 +1095,35 @@ def _delete_hosted_account_sync(
             shutil.rmtree(audio_dir)
     revoke_all_for_user(session_factory, user_id, clock)
     _LOG.info("delete_hosted_account committed user_id=%s", user_id)
+
+
+@router.get("/me/usage", response_model=schemas.UsageResponse)
+async def get_my_usage(request: Request) -> schemas.UsageResponse:
+    if not _is_v1_request(request):
+        raise NotFound("not found")
+    settings: Settings = request.app.state.settings
+    if settings.profile != "hosted":
+        raise NotFound("not found")
+    user_id = request_user_id(request)
+    clock = request.app.state.clock
+    tokens_today = await asyncio.to_thread(
+        tokens_today_for_user_sync,
+        request.app.state.db,
+        user_id,
+        clock.now(),
+    )
+    alert = maybe_log_usage_alert(
+        user_id,
+        tokens_today,
+        settings.usage_alert_tokens,
+    )
+    _LOG.info(
+        "GET /api/v1/me/usage status=200 user_id=%s tokens_today=%s alert=%s",
+        user_id,
+        tokens_today,
+        alert,
+    )
+    return schemas.UsageResponse(tokens_today=tokens_today, alert=alert)
 
 
 @router.delete("/me", status_code=204, response_class=Response)

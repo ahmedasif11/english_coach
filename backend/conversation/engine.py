@@ -27,6 +27,7 @@ from backend.providers.base import LLMOptions, Msg, ProviderCapabilities, Usage
 from backend.providers.llm_select import effective_llm_provider_name
 from backend.providers.models_config import load_models_roles, load_models_yaml
 from backend.providers.provider_registry import default_provider_registry
+from backend.usage.meter import maybe_record_conversation_llm_usage
 from backend.voice.chunker import SentenceChunker, sanitise_for_tts
 from backend.voice.events import (
     AudioEvent,
@@ -380,6 +381,14 @@ class ConversationEngine:
         if isinstance(usage, Usage):
             latency["prompt_eval_count"] = usage.input_tokens
             latency["eval_count"] = usage.output_tokens
+            await asyncio.to_thread(
+                maybe_record_conversation_llm_usage,
+                session_factory=self._session_factory,
+                settings=self._settings,
+                session_id=self._session_id,
+                usage=usage,
+                clock=self._clock,
+            )
         if llm_failed:
             latency["error"] = "LLM_FAILED"
 
