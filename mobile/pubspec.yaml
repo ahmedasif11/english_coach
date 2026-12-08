@@ -40,7 +40,6 @@ dependencies:
   flutter_pcm_sound: ^3.3.3
   http: ^1.6.0
   web_socket_channel: ^3.0.3
-  uuid: ^4.6.0
   stream_channel: ^2.1.4
 
 dev_dependencies:

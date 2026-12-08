@@ -121,6 +121,11 @@ void main() {
     final resumeHellos = talk.textFramesSent.where((s) => s.contains('resume_after'));
     expect(resumeHellos.length, greaterThanOrEqualTo(1));
     expect(resumeHellos.last, contains('"resume_after":3'));
+    expect(FakeWsHarness.connectUris.length, 2);
+    expect(
+      FakeWsHarness.connectUris.last.path,
+      FakeWsHarness.connectUris.first.path,
+    );
 
     talk.noteCloseCode(1006);
     FakeWsHarness.serverClose();

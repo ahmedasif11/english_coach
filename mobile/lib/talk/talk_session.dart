@@ -59,6 +59,7 @@ class TalkSession {
   int? analysisProgressPct;
   bool reviewReady = false;
   int? sessionId;
+  String? sessionWsUrl;
 
   int get playbackHold =>
       playback.queuedChunkCount + (playback.isPlaying ? 1 : 0);
@@ -101,6 +102,7 @@ class TalkSession {
     final session = await api.createSession();
     sessionId = session['id'] as int;
     final wsUrl = session['ws_url'] as String;
+    sessionWsUrl = wsUrl;
     final ticket = (await api.fetchWsTicket())['ticket'] as String;
     await _openSocket(wsUrl, ticket, resumeAfter: resumeAfter);
   }
@@ -267,12 +269,12 @@ class TalkSession {
     try {
       final ticketBody = await api.fetchWsTicket();
       final ticket = ticketBody['ticket'] as String;
-      if (sessionId == null) {
+      final wsUrl = sessionWsUrl;
+      if (wsUrl == null || wsUrl.isEmpty) {
         socketError ??= 'closed ($code)';
         return;
       }
-      final wsPath = '/ws/v1/session/$sessionId';
-      final uri = Uri.parse(ApiConfig.resolveWsUrl(wsPath));
+      final uri = Uri.parse(ApiConfig.resolveWsUrl(wsUrl));
       lastCloseCode = 1000;
       _channel = _connect(uri, wsProtocols(ticket));
       _subscription = _channel!.stream.listen(

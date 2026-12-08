@@ -41,7 +41,10 @@ class FakePlayback implements PcmPlayback {
 
 class FakeWsHarness {
   static StreamChannelController<dynamic>? controller;
+  static final List<Uri> connectUris = [];
+
   static StreamChannel<dynamic> connect(Uri uri, Iterable<String> protocols) {
+    connectUris.add(uri);
     controller = StreamChannelController<dynamic>(sync: true);
     return controller!.local;
   }
@@ -56,6 +59,7 @@ class FakeWsHarness {
 
   static void reset() {
     controller = null;
+    connectUris.clear();
   }
 }
 

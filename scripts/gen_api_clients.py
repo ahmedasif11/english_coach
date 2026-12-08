@@ -12,6 +12,7 @@ _REPO = Path(__file__).resolve().parents[1]
 _OPENAPI = _REPO / "contracts" / "openapi.v1.json"
 _TS_OUT = _REPO / "clients" / "ts" / "api_v1.ts"
 _DART_OUT = _REPO / "clients" / "dart" / "api_v1.dart"
+_DART_LIB_OUT = _REPO / "clients" / "dart" / "lib" / "api_v1.dart"
 
 
 def _load_openapi() -> dict[str, Any]:
@@ -182,8 +183,13 @@ def main() -> int:
     spec = _load_openapi()
     _TS_OUT.parent.mkdir(parents=True, exist_ok=True)
     _DART_OUT.parent.mkdir(parents=True, exist_ok=True)
+    _DART_LIB_OUT.parent.mkdir(parents=True, exist_ok=True)
     _TS_OUT.write_text(_emit_ts(spec), encoding="utf-8")
-    _DART_OUT.write_text(_emit_dart(spec), encoding="utf-8")
+    dart_src = _emit_dart(spec)
+    if _DART_LIB_OUT.exists() and _DART_LIB_OUT.samefile(_DART_OUT):
+        _DART_LIB_OUT.unlink()
+    _DART_OUT.write_text(dart_src, encoding="utf-8")
+    _DART_LIB_OUT.write_text(dart_src, encoding="utf-8")
     return 0
 
 

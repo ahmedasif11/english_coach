@@ -11,6 +11,14 @@ import 'package:english_coach_mobile/api/token_store.dart';
 void main() {
   const base = 'https://coach.test';
 
+  test('newIdempotencyKey yields different keys per call', () {
+    final a = ApiClient.newIdempotencyKey();
+    final b = ApiClient.newIdempotencyKey();
+    expect(a, isNot(equals(b)));
+    expect(a.length, inInclusiveRange(16, 64));
+    expect(b.length, inInclusiveRange(16, 64));
+  });
+
   test('sign-in posts only to the API base', () async {
     String? authUrl;
     final client = ApiClient(

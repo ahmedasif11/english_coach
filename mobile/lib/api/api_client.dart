@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:english_coach_api/api_v1.dart';
 import 'package:http/http.dart' as http;
@@ -187,15 +188,12 @@ class ApiClient {
     throw parseApiError(response.statusCode, parsed);
   }
 
-  static String newIdempotencyKey() {
+  static String newIdempotencyKey({Random? random}) {
     const alphabet =
         'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-    final bytes = List<int>.generate(24, (i) => (i * 17 + 31) % 256);
-    final buf = StringBuffer();
-    for (final b in bytes) {
-      buf.write(alphabet[b % alphabet.length]);
-    }
-    return buf.toString();
+    final rng = random ?? Random.secure();
+    final length = 16 + rng.nextInt(49);
+    return List.generate(length, (_) => alphabet[rng.nextInt(alphabet.length)]).join();
   }
 
   Future<void> loginWithIdToken(String idToken) async {
