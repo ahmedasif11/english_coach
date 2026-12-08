@@ -11,8 +11,9 @@ from backend.main import create_app
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _REAL_DATA_DIR = Path("~/.local/share/english_coach").expanduser()
 _AUDIO_UI_PREFIX = "frontend/src/audio/"
+_MOBILE_AUDIO_UI_PREFIX = "mobile/lib/audio/"
 _INGEST_AUDIO_PREFIX = "backend/audio/"
-_ALLOWED_AUDIO_PREFIXES = (_AUDIO_UI_PREFIX, _INGEST_AUDIO_PREFIX)
+_ALLOWED_AUDIO_PREFIXES = (_AUDIO_UI_PREFIX, _MOBILE_AUDIO_UI_PREFIX, _INGEST_AUDIO_PREFIX)
 
 _BANNED_SUFFIXES = (
     ".wav",
