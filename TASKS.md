@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; next code T-061)
+> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open)
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2017,10 +2017,10 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-058 | Encrypted Postgres backup, least-privilege DB role, CI image build, deploy runbook (TLS publish, key rotation) | NFR-015, doc 11 §6 | agent (`composer-2.5`) | T-053 | **done** 2026-12-08 — `33c87e9`; `compose_smoke` exit 0 `[M]`; `scripts/backup` decrypt contains `alembic_version` `[M]`; ruff clean |
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | **done** 2026-12-08 — `2ba98ca`, `049989e`; `flutter test` 14 passed `[M]`; OpenAPI client pytest + ruff clean |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
-| T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **doing** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Suite **599** passed, **1** skipped `[M]` 2026-12-08 after T-059. Evals PASS. Exit not closed. Next code gaps: T-060, T-061. |
+| T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **doing** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Suite **599** passed, **1** skipped `[M]` 2026-12-08 after T-059. Evals PASS. Exit not closed. Remaining gaps: device/TLS, load test, metering, Play Store (not T-060/T-061). |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
 | T-060 | Pytest for hosted `DELETE /api/me`: 204, other user kept, refresh revoked, live session 409, `local-offline` 404 | FR-083, doc 11 §6 | agent (`composer-2.5`) | T-047, T-050 | **done** 2026-12-08 — `test_auth.py` **14** passed `[M]`; ruff clean. No product change. |
-| T-061 | Two-user HTTP tests for review, jobs, audio, turn upload, and facts. Scope a handler only when its new test shows a leak | NFR-017, ADR-018 | agent (`composer-2.5`) | T-060 | **todo** |
+| T-061 | Two-user HTTP tests for review, jobs, audio, turn upload, and facts. Scope a handler only when its new test shows a leak | NFR-017, ADR-018 | agent (`composer-2.5`) | T-060 | **done** 2026-12-08 — `test_user_a_cross_user_review_jobs_audio_turns_facts` in `test_auth.py`. **15** passed `[M]`; ruff clean. Product: `GET /jobs/{id}` passes `user_id` into `JobRunner.get`. |
 
 ### Later — not in the current sequence
 > Do not start these before the one-week Play Store submission. Not part of the T-038…T-055 order.

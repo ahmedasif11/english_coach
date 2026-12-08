@@ -133,10 +133,10 @@ class JobRunner:
         self._signal_wake()
         return job_id
 
-    def get(self, job_id: int) -> JobView:
+    def get(self, job_id: int, *, user_id: int | None = None) -> JobView:
         with self._session_factory() as db:
             row = db.get(Job, job_id)
-            if row is None:
+            if row is None or (user_id is not None and int(row.user_id) != user_id):
                 msg = f"job not found: {job_id}"
                 raise KeyError(msg)
             return _row_to_view(row)

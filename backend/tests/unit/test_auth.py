@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import io
+import json
+import wave
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
@@ -18,7 +21,7 @@ from backend.core.clock import FixedClock
 from backend.core.config import Settings, load_settings
 from backend.main import create_app
 from backend.storage.db import create_engine_for_settings, run_migrations
-from backend.storage.models import ProfileFact, User
+from backend.storage.models import Job, ProfileFact, Review, Turn, User
 from backend.storage.models import Session as SessionRow
 
 _API_BASE = "http://127.0.0.1:8765"
@@ -174,6 +177,179 @@ def test_ws_ticket_expired_rejected() -> None:
         ):
             pass
         assert exc_info.value.code == 1008
+
+
+def _minimal_wav_bytes() -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16_000)
+        wf.writeframes(b"\x00\x00" * 160)
+    return buf.getvalue()
+
+
+def _seed_user_b_cross_user_rows(
+    app: object,
+) -> tuple[int, int, int, int, int, str]:
+    """Returns B's session ids, job, turn, fact ids, and review JSON."""
+    run_migrations(app.state.settings)  # type: ignore[attr-defined]
+    engine = create_engine_for_settings(app.state.settings)  # type: ignore[attr-defined]
+    review_json = json.dumps({"summary": "user-b-only"})
+    with OrmSession(engine) as db:
+        user_b = db.scalars(select(User).where(User.auth_subject == "user-b")).first()
+        assert user_b is not None
+        uid_b = int(user_b.id)
+        session_analyzed = SessionRow(
+            mode="conversation",
+            status="analyzed",
+            started_at="2026-06-01T12:00:00Z",
+            ended_at="2026-06-01T12:05:00Z",
+            user_id=uid_b,
+        )
+        session_active = SessionRow(
+            mode="conversation",
+            status="active",
+            started_at="2026-06-01T12:20:00Z",
+            user_id=uid_b,
+        )
+        db.add_all([session_analyzed, session_active])
+        db.flush()
+        sid_analyzed = int(session_analyzed.id)
+        sid_active = int(session_active.id)
+        db.add(
+            Review(
+                user_id=uid_b,
+                session_id=sid_analyzed,
+                content_json=review_json,
+                generated_at="2026-06-01T12:06:00Z",
+            )
+        )
+        db.add(
+            Job(
+                user_id=uid_b,
+                type="analyze_session",
+                payload_json=json.dumps(
+                    {"session_id": sid_analyzed, "stages": {}, "progress": 1.0}
+                ),
+                status="done",
+                attempts=1,
+                created_at="2026-06-01T12:05:00Z",
+            )
+        )
+        db.add(
+            Turn(
+                session_id=sid_analyzed,
+                idx=0,
+                speaker="learner",
+                audio_path=f"audio/{uid_b}/{sid_analyzed}/0.wav",
+            )
+        )
+        db.add(
+            ProfileFact(
+                user_id=uid_b,
+                key="only-b",
+                value="secret",
+                deleted=0,
+                updated_at="2026-06-01T12:00:00Z",
+            )
+        )
+        db.flush()
+        job_id = int(
+            db.scalars(select(Job.id).where(Job.user_id == uid_b)).one()
+        )
+        turn_id = int(
+            db.scalars(select(Turn.id).where(Turn.session_id == sid_analyzed)).one()
+        )
+        fact_id = int(
+            db.scalars(
+                select(ProfileFact.id).where(
+                    ProfileFact.user_id == uid_b,
+                    ProfileFact.key == "only-b",
+                )
+            ).one()
+        )
+        db.commit()
+    return sid_analyzed, sid_active, job_id, turn_id, fact_id, review_json
+
+
+def test_user_a_cross_user_review_jobs_audio_turns_facts() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    client, app = _hosted_client(clock)
+    with client:
+        tokens_a = client.post(
+            "/api/auth/google",
+            json={"id_token": _google_id(clock, sub="user-a")},
+            headers={"Origin": _ORIGIN},
+        ).json()
+        tokens_b = client.post(
+            "/api/auth/google",
+            json={"id_token": _google_id(clock, sub="user-b")},
+            headers={"Origin": _ORIGIN},
+        ).json()
+        bearer_a = _bearer(tokens_a["access_token"])
+        bearer_b = _bearer(tokens_b["access_token"])
+        sid_analyzed, sid_active, job_id, turn_id, fact_id, review_json = (
+            _seed_user_b_cross_user_rows(app)
+        )
+
+        review_denied = client.get(
+            f"/api/sessions/{sid_analyzed}/review",
+            headers=bearer_a,
+        )
+        assert review_denied.status_code == 404
+
+        job_denied = client.get(f"/api/jobs/{job_id}", headers=bearer_a)
+        assert job_denied.status_code == 404
+
+        audio_denied = client.get(f"/api/audio/{turn_id}", headers=bearer_a)
+        assert audio_denied.status_code == 404
+        assert "url" not in audio_denied.text.lower()
+
+        turn_before = client.post(
+            f"/api/v1/sessions/{sid_active}/turns",
+            headers={**bearer_a, "Content-Type": "audio/wav"},
+            content=_minimal_wav_bytes(),
+        )
+        assert turn_before.status_code == 404
+
+        listed = client.get("/api/profile/facts", headers=bearer_a).json()
+        assert all(f.get("key") != "only-b" for f in listed.get("facts", []))
+
+        patch_denied = client.patch(
+            f"/api/profile/facts/{fact_id}",
+            headers=bearer_a,
+            json={"value": "hacked"},
+        )
+        assert patch_denied.status_code == 404
+
+        delete_denied = client.delete(f"/api/profile/facts/{fact_id}", headers=bearer_a)
+        assert delete_denied.status_code == 404
+
+        job_ok = client.get(f"/api/jobs/{job_id}", headers=bearer_b)
+        assert job_ok.status_code == 200
+        assert job_ok.json()["id"] == job_id
+
+        fact_ok = client.get("/api/profile/facts", headers=bearer_b).json()
+        assert any(f["id"] == fact_id and f["value"] == "secret" for f in fact_ok["facts"])
+
+        engine = create_engine_for_settings(app.state.settings)
+        with OrmSession(engine) as db:
+            review = db.scalars(
+                select(Review).where(Review.session_id == sid_analyzed)
+            ).one()
+            assert review.content_json == review_json
+            job = db.get(Job, job_id)
+            assert job is not None
+            assert job.status == "done"
+            fact = db.get(ProfileFact, fact_id)
+            assert fact is not None
+            assert fact.value == "secret"
+            assert fact.deleted == 0
+            turn_count = db.scalar(
+                select(func.count()).select_from(Turn).where(Turn.session_id == sid_active)
+            )
+            assert turn_count == 0
 
 
 def test_user_a_cannot_delete_user_b_session() -> None:

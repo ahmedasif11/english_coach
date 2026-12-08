@@ -818,10 +818,11 @@ async def get_review(request: Request, session_id: int) -> schemas.ReviewRespons
 @router.get("/jobs/{job_id}", response_model=JobView)
 async def get_job(request: Request, job_id: int) -> JobView:
     runner: JobRunner = request.app.state.job_runner
+    user_id = request_user_id(request)
 
     def _get() -> JobView:
         try:
-            return runner.get(job_id)
+            return runner.get(job_id, user_id=user_id)
         except KeyError as exc:
             raise NotFound(f"job not found: {job_id}") from exc
 
