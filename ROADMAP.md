@@ -1,7 +1,7 @@
 # ROADMAP
 
 > **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
-> **Updated:** 2026-12-07 · **Current phase:** **P1 — Talk & Review** (owner exit week open) **in parallel with PL — Platform** (D-14) — see PROJECT_STATUS.md. Eval harness (T-033) gates the locked S2/S3 numbers. Session 18 (2026-11-24) is the latest analyzed talk: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. T-034 is not passed. The owner week and delete-all are still open. Offline on session 18 is owner-stated. PL code: T-038–T-053 done (`b9f712a` compose smoke); next T-058 (T-054 also unblocked).
+> **Updated:** 2026-12-08 · **Current phase:** **P1 — Talk & Review** (owner exit week open) **in parallel with PL — Platform** (D-14) — see PROJECT_STATUS.md. Eval harness (T-033) gates the locked S2/S3 numbers. Session 18 (2026-11-24) is the latest analyzed talk: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. T-034 is not passed. The owner week and delete-all are still open. Offline on session 18 is owner-stated. PL code: T-038–T-053 and T-058 done (`33c87e9` backup, app DB role, image CI); next T-054.
 
 ```
 P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Master ══ MVP ══► P3 Pronunciation & Listening ─► P4 Vocabulary·Expression·Scenarios ─► P5 Depth & Polish
@@ -20,8 +20,8 @@ P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Mast
 - **Deliverables:** running app (Setup, Onboarding, Conversation, Review, History, Settings/Data); migrations 001; analysis pipeline stages 1–8,10,11; eval reports; offline test.
 - **Exit criteria:** AC-1, AC-2, AC-7 pass; AC-3 (persistence/disputes); 1 week of owner daily use; owner audit ≥85% valid confirmed flags; all P1 tests green.
 
-## PL — Platform: several clients, deployed backend, swappable providers  *(status: **in progress** 2026-12-07, D-14; T-038–T-053 done, next T-058)*
-- **Objective:** the web app and a Flutter Android app share one versioned backend; the backend can be deployed; every model role can point at a local model or a paid API by config. `local-offline` stays the default profile. **2026-12-07:** T-053 smoke passed (`b9f712a`): Compose on loopback, migrate then ready. T-058 (backup, CI image, runbook) is next. T-054 is unblocked.
+## PL — Platform: several clients, deployed backend, swappable providers  *(status: **in progress** 2026-12-08, D-14; T-038–T-053 and T-058 done, next T-054)*
+- **Objective:** the web app and a Flutter Android app share one versioned backend; the backend can be deployed; every model role can point at a local model or a paid API by config. `local-offline` stays the default profile. **2026-12-08:** T-058 done (`33c87e9`): encrypted backup, app DB role, CI image build, `docs/deploy.md`. `compose_smoke` exit 0 `[M]`. **T-054** (Flutter) is next.
 - **Features:** FR-083; NFR-001…003 (profile-scoped), NFR-014…018; ADR-016…019.
 - **Depends on:** D-14 ✓. Owner decisions D-15 (hosting), D-16 (hosted storage), D-17 (sign-in) block only their own tasks. Runs alongside the P1 owner week (T-034); code tasks start with config and providers, which do not change P1 behaviour.
 - **Order:** config v2 → provider registry + neutral LLM contract → egress policy → ModelManager split → first remote provider + per-provider evals → per-user data → auth → API v1 + WS v1 + uploads → runtime split → Postgres/object storage → web client on v1 → containers/TLS/CI → Flutter client → exit verify (TASKS T-038…T-055).
