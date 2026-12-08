@@ -11,11 +11,11 @@ Voice-first English coach; default `local-offline` profile is offline and free, 
 Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `[M]` (n=17). Job 7 **579 s**.
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` **T-055** → 4. `evals/reports/t055-pl-exit-2026-12-08.md`.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` **T-060** (then T-061) → 4. `evals/reports/t055-pl-exit-2026-12-08.md`.
 
 ## Decisions that matter now
 - **D-14:** `local-offline` stays free, local, and loopback. D-15, D-16, D-17 accepted. **D-18:** local Postgres.
-- **T-055:** do not mark PL exited. Open: device Talk → Review over TLS, load test, scripted Compose session, `DELETE /api/me` pytest, usage metering and spend alerts, Play Store submission.
+- **T-055:** do not mark PL exited. Next code: **T-060**, then **T-061**. Still open after those: device Talk → Review over TLS, load test, scripted Compose session, usage metering and spend alerts, Play Store submission.
 - **T-034:** the 20-flag week and delete-all are still open. **D-13:** no pronunciation stage 9 in P1.
 
 ## Gotchas
@@ -25,4 +25,6 @@ Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `
 - Flutter is at `/home/ahmed-asif/develop/flutter/bin/flutter`. Empty `API_BASE` shows an error.
 
 ## Immediate next steps
-1. **T-055** — close remaining PL exit gates (see report checklist); owner rate 20 confirmed flags over the week.
+1. **T-060** (Composer) — pytest for hosted `DELETE /api/me`. Tests only.
+2. **T-061** (Composer, after T-060) — two-user HTTP tests for review, jobs, audio, turn upload, and facts. Scope a handler only if the new test shows a leak (`JobRunner.get` is unscoped today).
+3. **T-055** stays open after those: device Talk → Review over TLS, load test, scripted Compose session, usage metering, Play Store. Owner: T-034 week audit.
