@@ -7,6 +7,13 @@ from typing import Any
 
 from backend.core.errors import ConfigError
 from backend.providers.base import ProviderCapabilities
+from backend.providers.fake_smoke import (
+    SMOKE_LLM_CAPABILITIES,
+    smoke_fake_provider,
+    smoke_fakes_enabled,
+    smoke_stub_asr,
+    smoke_stub_vad,
+)
 from backend.providers.models_config import ProviderRole, parse_ollama_model
 
 ProviderFactoryFn = Callable[[ProviderRole, dict[str, str]], Any]
@@ -117,6 +124,14 @@ def _secrets_for_role(role_cfg: ProviderRole, environ: dict[str, str]) -> dict[s
     return out
 
 
+def _environ_snapshot() -> dict[str, str]:
+    return dict(os.environ)
+
+
+def _factory_fake(role_cfg: ProviderRole, secrets: dict[str, str]) -> Any:
+    return smoke_fake_provider(role_cfg, secrets, environ=_environ_snapshot())
+
+
 def _factory_ollama(role_cfg: ProviderRole, secrets: dict[str, str]) -> Any:
     _ = secrets
     from backend.providers.llm_ollama import OllamaLlmProvider
@@ -147,6 +162,12 @@ def _factory_openai(role_cfg: ProviderRole, secrets: dict[str, str]) -> Any:
 
 def _factory_parakeet(role_cfg: ProviderRole, secrets: dict[str, str]) -> Any:
     _ = secrets
+    env = _environ_snapshot()
+    if (
+        env.get("ENGLISH_COACH_PROFILE", "").strip() == "hosted"
+        and smoke_fakes_enabled(env)
+    ):
+        return smoke_stub_asr(role_cfg)
     from backend.providers.asr_parakeet import ParakeetAsrProvider
 
     return ParakeetAsrProvider(role_cfg=role_cfg)
@@ -161,6 +182,12 @@ def _factory_kokoro(role_cfg: ProviderRole, secrets: dict[str, str]) -> Any:
 
 def _factory_silero(role_cfg: ProviderRole, secrets: dict[str, str]) -> Any:
     _ = secrets
+    env = _environ_snapshot()
+    if (
+        env.get("ENGLISH_COACH_PROFILE", "").strip() == "hosted"
+        and smoke_fakes_enabled(env)
+    ):
+        return smoke_stub_vad(role_cfg)
     from backend.providers.vad_silero import SileroVadProvider, vad_config_from_role
 
     return SileroVadProvider(config=vad_config_from_role(role_cfg))
@@ -177,6 +204,7 @@ def _build_default_registry() -> ProviderRegistry:
     reg = ProviderRegistry()
     reg.register("ollama", _factory_ollama, OLLAMA_CAPABILITIES)
     reg.register("openai", _factory_openai, OPENAI_CAPABILITIES)
+    reg.register("fake", _factory_fake, SMOKE_LLM_CAPABILITIES)
     reg.register("parakeet", _factory_parakeet, PARAKEET_CAPABILITIES)
     reg.register("kokoro", _factory_kokoro, KOKORO_CAPABILITIES)
     reg.register("silero", _factory_silero, SILERO_CAPABILITIES)

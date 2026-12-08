@@ -1,0 +1,77 @@
+# Hosted Compose smoke (ADR-020): fake conversation LLM + TTS only.
+# Use with ENGLISH_COACH_SMOKE_FAKES=1 and ENGLISH_COACH_MODELS_CONFIG pointing here.
+
+version: 2
+updated: "2026-12-08"
+
+profiles:
+  live:
+    roles: [asr_a, conversation_llm, tts_coach, vad]
+  analysis:
+    roles: [asr_b, analysis_llm]
+
+roles:
+  conversation_llm:
+    est_rss_mb: 1
+    provider: fake
+    model: smoke-llm
+    endpoint: http://127.0.0.1:11434
+    options:
+      think: false
+      num_ctx: 4096
+      keep_alive: 30m
+
+  analysis_llm:
+    est_rss_mb: 3860
+    provider: ollama
+    model: qwen3:4b-instruct
+    endpoint: http://127.0.0.1:11434
+    options:
+      think: false
+      num_ctx: 4096
+      temperature: [0.0, 0.5, 0.5]
+
+  asr_a:
+    est_rss_mb: 1
+    provider: parakeet
+    model: sherpa-parakeet-tdt-0.6b-v2-int8
+
+  asr_b:
+    est_rss_mb: 1300
+    provider: wav2vec2_worker
+    model: wav2vec2-base-960h
+    options:
+      hf_id: facebook/wav2vec2-base-960h
+
+  tts_coach:
+    est_rss_mb: 1
+    provider: fake
+    model: smoke-tts
+    options:
+      voice: af_sarah
+
+  vad:
+    est_rss_mb: 1
+    provider: silero
+    model: silero-vad-onnx
+    options:
+      hangover_ms: 2000
+      min_segment_ms: 400
+      threshold: 0.5
+
+  pronunciation:
+    status: deferred_s5_fail
+    provider: wav2vec2_worker
+    model: wav2vec2-lv-60-espeak-cv-ft
+    options:
+      hf_id: facebook/wav2vec2-lv-60-espeak-cv-ft
+
+  grammar:
+    status: adopted
+    pipeline: corrector_rewrite_then_code_diff
+    model: qwen3:4b-instruct
+
+budgets_mb:
+  live_stack_peak_observed: 5523
+  live_stack_target: 6500
+  analysis_sequential_max: 5000

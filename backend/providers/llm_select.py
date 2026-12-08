@@ -117,6 +117,9 @@ def llm_entry_key(
     if override is None and role_cfg.provider.strip().lower() == "openai":
         endpoint = _openai_role_endpoint(role_cfg)
         return provider_entry_key("openai", role_cfg.model, endpoint)
+    if override is None and role_cfg.provider.strip().lower() == "fake":
+        ep = role_cfg.endpoint or ""
+        return provider_entry_key("fake", role_cfg.model, ep or None)
     endpoint = role_cfg.endpoint or "http://127.0.0.1:11434"
     model = parse_ollama_model(role_cfg.model)
     return provider_entry_key("ollama", model, endpoint)

@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open; code T-062)
+> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open; code T-063). **T-064** is queued (GitHub shows only Emma); it is not `doing`.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2021,8 +2021,9 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
 | T-060 | Pytest for hosted `DELETE /api/me`: 204, other user kept, refresh revoked, live session 409, `local-offline` 404 | FR-083, doc 11 §6 | agent (`composer-2.5`) | T-047, T-050 | **done** 2026-12-08 — `test_auth.py` **14** passed `[M]`; ruff clean. No product change. |
 | T-061 | Two-user HTTP tests for review, jobs, audio, turn upload, and facts. Scope a handler only when its new test shows a leak | NFR-017, ADR-018 | agent (`composer-2.5`) | T-060 | **done** 2026-12-08 — `test_user_a_cross_user_review_jobs_audio_turns_facts` in `test_auth.py`. **15** passed `[M]`; ruff clean. Product: `GET /jobs/{id}` passes `user_id` into `JobRunner.get`. |
-| T-062 | Smoke `fake` LLM+TTS and one scripted text turn in `compose_smoke` (no `end`) | NFR-015, ADR-020 | agent (`composer-2.5`) | T-053 | **doing** |
+| T-062 | Smoke `fake` LLM+TTS and one scripted text turn in `compose_smoke` (no `end`) | NFR-015, ADR-020 | agent (`composer-2.5`) | T-053 | **done** 2026-12-08 — fake provider + `deploy/models.smoke.yaml`; `compose_smoke` sets smoke env; `scripts/compose_smoke_ws.py`; **4** unit tests + ruff green `[M]`; Compose not run (Docker down) |
 | T-063 | Hosted `usage` rows, 600 s session cap, `GET /api/v1/me/usage` alert | NFR-018, ADR-021 | agent (`composer-2.5`) | T-062 | **todo** |
+| T-064 | GitHub shows only Emma. New commits drop the Cursor co-author trailer. `.cursor/` stays on disk and leaves the published tree | D-12 | owner + agent | — | **todo** — do not start while T-062 is `doing` |
 
 ### Later — not in the current sequence
 > Do not start these before the one-week Play Store submission. Not part of the T-038…T-055 order.
@@ -2706,5 +2707,33 @@ Rules:
   Loopback providers write no row. The fake provider writes no row.
 Verify:      uv run pytest backend/tests/unit/test_usage_cap.py -q and uv run ruff check . green. Tests use a hosted client and a non-loopback stub. No live paid API.
 Depends on:  T-062        Risks: writing usage for local Ollama; a cap that applies to local-offline; an unauthenticated usage route
+```
+
+### Brief — T-064 GitHub shows only Emma
+```
+T-064 GitHub shows only Emma
+What:        On GitHub, new work is attributed to Emma only. The Cursor co-author line is gone from new commits, and the default branch file list no longer shows `.cursor/` or `.cursorignore`. Those files stay on this machine.
+Requirements: —          Decisions/ADRs: D-12
+Docs to read: .cursor/rules/git-workflow.mdc; scripts/git-hooks/pre-commit (add a sibling hook, do not weaken this one); docs/13 §1 and §3 (the workflow stays; only GitHub publication changes)
+Workflow:    coach-implement for the hook and ignore rules only. Implementer: composer-2.5 (D-10) because a git hook is a script. Owner turns off Cursor commit attribution in the IDE (agents cannot change that setting). Then coach-docs-handoff. Do not start while T-062 is doing. Do not mark T-055 done.
+Files/components touched:
+  scripts/git-hooks/commit-msg (new) — strip a trailer line that is exactly `Co-authored-by: Cursor <cursoragent@cursor.com>`
+  the hook installer already used for pre-commit (same path; do not invent a second install step)
+  .gitignore — ignore `.cursor/` and `.cursorignore`
+  git index only: `git rm -r --cached` for those paths so the next commit stops publishing them
+  TASKS.md, PROJECT_STATUS.md, HANDOFF.md when the work is done
+Out of scope:
+  Deleting or moving `.cursor/` on disk. Skills, rules, and agents stay where they are.
+  Rewriting, rebasing, or force-pushing history. Commits already on GitHub keep the Cursor co-author. Say that in the handoff. A history rewrite is a separate owner decision.
+  Changing git user.name, user.email, or the GitHub account. Emma stays the human author (`Ahmed Asif <ahmedasif2073@gmail.com>` today; GitHub shows that account as Emma).
+  Uninstalling the Cursor GitHub App. If Settings → Integrations still shows a Cursor app after the trailer is gone, stop and tell the owner. Do not remove apps yourself.
+  Product code, T-062, T-063.
+Rules:
+  Local check after the index change: `.cursor/skills/coach-implement/SKILL.md` still exists on disk, and `git ls-files .cursor .cursorignore` prints nothing.
+  The hook edits the commit message file in place and leaves every other trailer and every other line alone.
+  Do not use `git rm` without `--cached`. Do not use `git clean`, `git filter-branch`, or `--amend` of old commits.
+  Commit attribution in Cursor (the IDE switch that appends the Cursor co-author) is the owner's step. The hook is the repo backstop when that switch is still on.
+Verify:      A dry-run message that contains only the Cursor co-author line loses that line after the hook. A message with a different `Co-authored-by` is unchanged. `python3 scripts/docs_check.py` exits 0. `git status` shows `.cursor/` untracked or ignored, and the skill file is still readable on disk. `git log -1` on the commit that lands this task has no `cursoragent@cursor.com` line.
+Depends on:  —        Risks: a hook that strips every co-author; `git rm` without `--cached` deleting the workflow; treating old GitHub commits as fixed when they are not
 ```
 

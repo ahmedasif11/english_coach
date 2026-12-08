@@ -67,6 +67,10 @@ fi
 
 ENV_FILE="$(mktemp)"
 cp "$ENV_EXAMPLE" "$ENV_FILE"
+cat >>"$ENV_FILE" <<EOF
+ENGLISH_COACH_SMOKE_FAKES=1
+ENGLISH_COACH_MODELS_CONFIG=$ROOT/deploy/models.smoke.yaml
+EOF
 
 STACK_UP=0
 docker compose -p "$COMPOSE_PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d --build
@@ -149,6 +153,17 @@ if ! grep -q '"profile"[[:space:]]*:[[:space:]]*"hosted"' <<<"$https_health"; th
 fi
 if ! grep -q '"ready"[[:space:]]*:[[:space:]]*true' <<<"$https_ready"; then
   fail "HTTPS ready body not ready"
+fi
+
+# shellcheck source=/dev/null
+set -a
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+set +a
+
+echo "compose_smoke: scripted WebSocket text turn..."
+if ! uv run python "$ROOT/scripts/compose_smoke_ws.py"; then
+  fail "WebSocket smoke turn failed"
 fi
 
 docker compose -p "$COMPOSE_PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" down

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from backend.core.errors import ConfigError
+from backend.providers.fake_smoke import validate_smoke_fake_configuration
 from backend.providers.llm_select import (
     effective_llm_provider_name,
     llm_entry_key,
@@ -116,6 +117,7 @@ def load_manager_yaml(
 
     role_configs = _role_configs_from_doc(doc)
     preg = provider_registry or default_provider_registry()
+    validate_smoke_fake_configuration(role_configs, environ=environ)
     _validate_provider_names(role_configs, preg, environ=environ)
 
     est: dict[RoleName, int] = {}
@@ -203,6 +205,11 @@ def _default_create_for_registry(
     def create(role: RoleName) -> Any:
         role_cfg = role_configs[role]
         if role in LLM_ROLES:
+            provider_name = _effective_provider_name(role, role_cfg, environ=env)
+            if provider_name == "fake":
+                factory = provider_registry.get_factory("fake")
+                secrets = resolve_secrets(role_cfg, env)
+                return factory(role_cfg, secrets)
             return build_llm_provider(role_cfg=role_cfg, environ=env)
         provider_name = _effective_provider_name(role, role_cfg, environ=env)
         factory = provider_registry.get_factory(provider_name)
