@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open)
+> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open; code T-062)
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2017,10 +2017,12 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-058 | Encrypted Postgres backup, least-privilege DB role, CI image build, deploy runbook (TLS publish, key rotation) | NFR-015, doc 11 §6 | agent (`composer-2.5`) | T-053 | **done** 2026-12-08 — `33c87e9`; `compose_smoke` exit 0 `[M]`; `scripts/backup` decrypt contains `alembic_version` `[M]`; ruff clean |
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | **done** 2026-12-08 — `2ba98ca`, `049989e`; `flutter test` 14 passed `[M]`; OpenAPI client pytest + ruff clean |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
-| T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **doing** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Suite **599** passed, **1** skipped `[M]` 2026-12-08 after T-059. Evals PASS. Exit not closed. Remaining gaps: device/TLS, load test, metering, Play Store (not T-060/T-061). |
+| T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps: T-062 (scripted fake turn), T-063 (usage cap). No load-test script (no concurrency NFR). Still owner: device/TLS, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
 | T-060 | Pytest for hosted `DELETE /api/me`: 204, other user kept, refresh revoked, live session 409, `local-offline` 404 | FR-083, doc 11 §6 | agent (`composer-2.5`) | T-047, T-050 | **done** 2026-12-08 — `test_auth.py` **14** passed `[M]`; ruff clean. No product change. |
 | T-061 | Two-user HTTP tests for review, jobs, audio, turn upload, and facts. Scope a handler only when its new test shows a leak | NFR-017, ADR-018 | agent (`composer-2.5`) | T-060 | **done** 2026-12-08 — `test_user_a_cross_user_review_jobs_audio_turns_facts` in `test_auth.py`. **15** passed `[M]`; ruff clean. Product: `GET /jobs/{id}` passes `user_id` into `JobRunner.get`. |
+| T-062 | Smoke `fake` LLM+TTS and one scripted text turn in `compose_smoke` (no `end`) | NFR-015, ADR-020 | agent (`composer-2.5`) | T-053 | **doing** |
+| T-063 | Hosted `usage` rows, 600 s session cap, `GET /api/v1/me/usage` alert | NFR-018, ADR-021 | agent (`composer-2.5`) | T-062 | **todo** |
 
 ### Later — not in the current sequence
 > Do not start these before the one-week Play Store submission. Not part of the T-038…T-055 order.
@@ -2646,5 +2648,63 @@ Verify:      uv run pytest backend/tests/unit/test_auth.py -q && uv run ruff che
              PATCH and DELETE /api/profile/facts/{B} → 404, and B's fact row is unchanged
              B's own bearer still reads B's job and fact.
 Depends on:  T-060        Risks: "fixing" a leak by hiding the id in the client, or widening the edit past the one handler the test names. JobRunner.get is unscoped today; a 404 there is the expected product fix, not a new design.
+```
+
+### Brief — T-062 Smoke fake providers and one scripted turn
+```
+T-062 Smoke fake providers and one scripted turn
+What:        Hosted Compose can finish one coach reply with no speech models and no network. `compose_smoke` performs that turn after the existing health checks.
+Requirements: NFR-015          Decisions/ADRs: ADR-020, ADR-016, D-14
+Docs to read: ADR-020; doc 12 deploy-smoke row; T-053 brief (ports, host networking, no speech in the image); backend/providers/base.py LLMProvider and TTSProvider; backend/providers/provider_registry.py; backend/api/ws.py text-turn path
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff. Do not mark T-055 done. Do not start T-063.
+Files/components touched:
+  backend/providers/fake_smoke.py (new)
+  backend/providers/provider_registry.py
+  backend/core/config.py or the existing profile check that already raises ConfigError — only the fake gate
+  deploy/models.smoke.yaml (new; conversation_llm and tts provider fake; other roles unchanged names so the file still loads)
+  scripts/compose_smoke
+  backend/tests/unit/test_fake_smoke.py (new)
+  Do not edit shipped config/models.yaml. Do not edit frontend/, mobile/, or backend/app/.
+Out of scope:
+  analysis, GEC, ASR, VAD, sending WS end, Review becoming ready
+  usage rows and the session cap (T-063)
+  a load-test script
+  device, Play Store, switching the shipped YAML to OpenAI
+Rules:
+  fake is registered as a provider name. The factory runs only when profile is hosted and ENGLISH_COACH_SMOKE_FAKES=1. Otherwise ConfigError, including local-offline with the env set, and hosted YAML that names fake while the env is unset.
+  fake must not be accepted for analysis_llm or asr_b.
+  LLM chat returns one fixed sentence "Smoke coach reply." and does not open a socket. TTS yields one PCM16 chunk at the sample rate the live WebSocket path already expects. Capabilities: no prewarm, no seed, no structured output, no network.
+  The scripted check signs in with the existing HMAC Google seam (smoke auth secret and google client id already in deploy/env.example), creates a conversation session, opens /ws/v1, sends hello then mode then one text frame "hello", and requires a coach text frame containing "Smoke coach reply." plus one binary audio frame. Then it stops. It does not send end.
+  compose_smoke sets ENGLISH_COACH_SMOKE_FAKES=1 and ENGLISH_COACH_MODELS_CONFIG to deploy/models.smoke.yaml for the api service only. The worker may use the same file. Do not bake a second image.
+  Unit test covers the gate (local-offline rejects; hosted without the env rejects; hosted with the env returns the fixed sentence) and one in-process WebSocket text turn. No Docker in pytest.
+Verify:      uv run pytest backend/tests/unit/test_fake_smoke.py -q and uv run ruff check . green. bash scripts/compose_smoke if docker info works. If Docker is down, record that in the handoff and do not claim a Compose pass. python3 scripts/docs_check.py after doc edits.
+Depends on:  T-053        Risks: a fake that stays on when the env is unset; sending end and starting analysis without models; editing shipped models.yaml
+```
+
+### Brief — T-063 Hosted usage meter and session cap
+```
+T-063 Hosted usage meter and session cap
+What:        A hosted paid (non-loopback) provider call stores a usage row. A learner turn after 600 s is refused. The user can read whether today's tokens crossed the alert line.
+Requirements: NFR-018          Decisions/ADRs: ADR-021, ADR-018, D-14
+Docs to read: ADR-021; doc 09 usage sentence; backend/providers/base.py Usage; the LLM call site that already receives Usage
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff. Do not mark T-055 done. Do not start until T-062 is done.
+Files/components touched:
+  backend/storage/migrations/versions/006_usage.py (new)
+  backend/storage/models.py
+  the one call site that already handles LLM Usage (write the row there for hosted non-loopback only)
+  the HTTP turn route and the WS learner-turn path (cap check)
+  GET /api/v1/me/usage
+  backend/tests/unit/test_usage_cap.py (new)
+Out of scope:
+  email, webhooks, new egress, dollar prices, blocking the user at the token threshold
+  local-offline behaviour change other than 404 on the new route
+  fake provider (T-062), load tests, device, Play Store
+Rules:
+  usage(user_id, ts, role, provider, units, unit_kind). units = input_tokens + output_tokens. unit_kind = tokens. Scoped by user_id.
+  Cap uses session start wall clock. Default 600. Env ENGLISH_COACH_SESSION_CAP_S. 0 disables. Over the cap: HTTP turn upload 409, WS learner turn gets an error frame, session row unchanged. Coach playback already in flight is not cut.
+  GET /api/v1/me/usage bearer only. Body includes tokens_today and alert (true when tokens_today exceeds ENGLISH_COACH_USAGE_ALERT_TOKENS, default 100000). One warning log when the threshold is crossed, not on every request. local-offline returns 404. Missing bearer on hosted is 401.
+  Loopback providers write no row. The fake provider writes no row.
+Verify:      uv run pytest backend/tests/unit/test_usage_cap.py -q and uv run ruff check . green. Tests use a hosted client and a non-loopback stub. No live paid API.
+Depends on:  T-062        Risks: writing usage for local Ollama; a cap that applies to local-offline; an unauthenticated usage route
 ```
 
