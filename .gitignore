@@ -45,3 +45,6 @@ mobile/.dart_tool/
 npm-debug.log*
 # Spike scratch output
 spikes/out/
+# Cursor IDE config (local only; not published)
+.cursor/
+.cursorignore

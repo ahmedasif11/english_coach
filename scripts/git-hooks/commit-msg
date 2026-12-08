@@ -1,0 +1,19 @@
+#!/bin/sh
+# Remove only the Cursor agent co-author trailer from new commits (T-064).
+set -eu
+
+msgfile="${1:?commit message file required}"
+cursor_line='Co-authored-by: Cursor <cursoragent@cursor.com>'
+
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+
+while IFS= read -r line || [ -n "$line" ]; do
+  if [ "$line" = "$cursor_line" ]; then
+    continue
+  fi
+  printf '%s\n' "$line" >>"$tmp"
+done <"$msgfile"
+
+mv "$tmp" "$msgfile"
+trap - EXIT

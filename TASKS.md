@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open). **T-065** is **done** (topic packs, backend). **T-064** stays queued.
+> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open). **T-065** is **done** (topic packs, backend). **T-064** is **done** (GitHub attribution + `.cursor/` publish hygiene).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2023,7 +2023,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-061 | Two-user HTTP tests for review, jobs, audio, turn upload, and facts. Scope a handler only when its new test shows a leak | NFR-017, ADR-018 | agent (`composer-2.5`) | T-060 | **done** 2026-12-08 — `test_user_a_cross_user_review_jobs_audio_turns_facts` in `test_auth.py`. **15** passed `[M]`; ruff clean. Product: `GET /jobs/{id}` passes `user_id` into `JobRunner.get`. |
 | T-062 | Smoke `fake` LLM+TTS and one scripted text turn in `compose_smoke` (no `end`) | NFR-015, ADR-020 | agent (`composer-2.5`) | T-053 | **done** 2026-12-08 — fake provider + `deploy/models.smoke.yaml`; `compose_smoke` sets smoke env; `scripts/compose_smoke_ws.py`; **4** unit tests + ruff green `[M]`; Compose not run (Docker down) |
 | T-063 | Hosted `usage` rows, 600 s session cap, `GET /api/v1/me/usage` alert | NFR-018, ADR-021 | agent (`composer-2.5`) | T-062 | **done** 2026-12-08 — migration 006 `usage`; hosted non-loopback `Usage` rows from conversation LLM; session cap (default 600 s, env `ENGLISH_COACH_SESSION_CAP_S`, 0 off); `GET /api/v1/me/usage` bearer + alert log once; **8** tests `test_usage_cap.py` + ruff green `[M]`. Compose smoke not re-run (Docker down). |
-| T-064 | GitHub shows only Emma. New commits drop the Cursor co-author trailer. `.cursor/` stays on disk and leaves the published tree | D-12 | owner + agent | — | **todo** — do not start while another task is `doing` |
+| T-064 | GitHub shows only ahmedasif11. New commits drop the Cursor co-author trailer. `.cursor/` stays on disk and leaves the published tree | D-12 | owner + agent | — | **done** 2026-12-08 |
 | T-065 | Optional catalog topic on a conversation: `session.topic_id`, `POST /sessions`, one `TOPIC:` line in the brief | FR-020, ADR-022 | agent (`composer-2.5`) | T-063 | **done** 2026-12-08 — migration 007, `content/topics/packs.yaml`, brief TOPIC line; no UI |
 
 ### Later — not in the current sequence
@@ -2710,10 +2710,10 @@ Verify:      uv run pytest backend/tests/unit/test_usage_cap.py -q and uv run ru
 Depends on:  T-062        Risks: writing usage for local Ollama; a cap that applies to local-offline; an unauthenticated usage route
 ```
 
-### Brief — T-064 GitHub shows only Emma
+### Brief — T-064 GitHub shows only ahmedasif11
 ```
-T-064 GitHub shows only Emma
-What:        On GitHub, new work is attributed to Emma only. The Cursor co-author line is gone from new commits, and the default branch file list no longer shows `.cursor/` or `.cursorignore`. Those files stay on this machine.
+T-064 GitHub shows only ahmedasif11
+What:        On GitHub, new work is attributed to the ahmedasif11 account only. The Cursor co-author line is gone from new commits, and the default branch file list no longer shows `.cursor/` or `.cursorignore`. Those files stay on this machine. Commits already on GitHub are not rewritten; they keep the Cursor co-author trailer.
 Requirements: —          Decisions/ADRs: D-12
 Docs to read: .cursor/rules/git-workflow.mdc; scripts/git-hooks/pre-commit (add a sibling hook, do not weaken this one); docs/13 §1 and §3 (the workflow stays; only GitHub publication changes)
 Workflow:    coach-implement for the hook and ignore rules only. Implementer: composer-2.5 (D-10) because a git hook is a script. Owner turns off Cursor commit attribution in the IDE (agents cannot change that setting). Then coach-docs-handoff. Do not start while T-062 is doing. Do not mark T-055 done.
@@ -2726,7 +2726,7 @@ Files/components touched:
 Out of scope:
   Deleting or moving `.cursor/` on disk. Skills, rules, and agents stay where they are.
   Rewriting, rebasing, or force-pushing history. Commits already on GitHub keep the Cursor co-author. Say that in the handoff. A history rewrite is a separate owner decision.
-  Changing git user.name, user.email, or the GitHub account. Emma stays the human author (`Ahmed Asif <ahmedasif2073@gmail.com>` today; GitHub shows that account as Emma).
+  Changing git user.name, user.email, or the GitHub account. Local author stays `Ahmed Asif <ahmedasif2073@gmail.com>`; GitHub login is ahmedasif11.
   Uninstalling the Cursor GitHub App. If Settings → Integrations still shows a Cursor app after the trailer is gone, stop and tell the owner. Do not remove apps yourself.
   Product code, T-062, T-063.
 Rules:
