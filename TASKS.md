@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-07 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+)
+> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+)
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2015,7 +2015,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | done (599 pytest) |
 | T-053 | Hosted Compose: one image, API + worker + Postgres + MinIO + Caddy, env-only secrets, migrate-then-ready smoke | NFR-015, D-15 | agent (`composer-2.5`) | T-050, T-051, D-15 ✓ | **done** 2026-12-07 — `b9f712a`; `bash scripts/compose_smoke` exit 0 `[M]` |
 | T-058 | Encrypted Postgres backup, least-privilege DB role, CI image build, deploy runbook (TLS publish, key rotation) | NFR-015, doc 11 §6 | agent (`composer-2.5`) | T-053 | **done** 2026-12-08 — `33c87e9`; `compose_smoke` exit 0 `[M]`; `scripts/backup` decrypt contains `alembic_version` `[M]`; ruff clean |
-| T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | todo |
+| T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | todo — brief 2026-12-08 |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | todo |
 
@@ -2510,5 +2510,41 @@ Rules:
   Runbook (`docs/deploy.md`). Fresh Linux VM: install Docker, create `deploy/env` from `deploy/env.example` with real secrets, how to switch Caddy from `127.0.0.1:8443` / `tls internal` to public 443 with a real certificate, migrate-then-ready, backup and restore, rotation of `ENGLISH_COACH_AUTH_SECRET` and the blob keys (restart API and worker; clients sign in again). State that disk encryption is the operator's volume setup, not something the image does.
 Verify:      `bash scripts/compose_smoke` still exits 0 against the app role. `scripts/backup` writes a file outside the repo and `--decrypt` yields a dump containing `alembic_version`. `uv run ruff check .` green. Workflow YAML is valid enough to `docker build` locally. No new dependency in pyproject.toml.
 Depends on:  T-053        Risks: the app role missing DDL grants so migrate works but the API cannot read; a backup script that dumps the dev database on 5433; committing a passphrase
+```
+
+### Brief — T-054 Flutter Android client
+```
+T-054 Flutter Android client skeleton
+What:        An Android app in `mobile/` talks to a hosted API base with the generated Dart paths: sign-in, Talk (PCM in, PCM out, one resume), Review, and in-app account deletion. The server contract does not change.
+Requirements: NFR-014, FR-083, NFR-009     Decisions/ADRs: D-14, D-17, ADR-017, ADR-018
+Docs to read: ADR-017; D-17; doc 07 §9 clients row; doc 10 §5 (as-built T-028/T-029/T-030) and §6 client/server frames; doc 10 §10 API v1 and WS v1 paragraphs; doc 11 §6 sign-in paragraph; contracts/ws.v1.md; clients/dart/api_v1.dart; scripts/gen_api_clients.py `_emit_dart`; frontend/src/api/client.ts (bearer, refresh, deleteAccount); frontend/src/components/TalkScreen.tsx (hello, mode, 9-byte header); frontend/src/components/ReviewScreen.tsx and frontend/src/api/types.ts (review.v1 fields only)
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). coach-verify after. Do not edit PROJECT_STATUS.md, HANDOFF.md, DECISIONS.md, ROADMAP.md, or docs/*. The parent session updates those. Update this task's status cell when verify passes. Commit per D-12 after tests pass (explicit paths, never --no-verify). If `flutter` is not on PATH, stop and report; do not download an SDK.
+Files/components touched:
+  scripts/gen_api_clients.py (`_emit_dart` only) and the regenerated clients/dart/api_v1.dart
+  clients/dart/pubspec.yaml (path package so the app can import the generated file)
+  mobile/ (Android only: `flutter create --platforms=android`)
+  .gitignore — `mobile/build/`, `mobile/.dart_tool/`, `**/.flutter-plugins`, `**/.flutter-plugins-dependencies`
+  Do not edit backend/, frontend/, contracts/openapi.v1.json, contracts/ws.v1.md, or clients/ts/. Do not stage personal data or secrets.
+Out of scope:
+  a Google Sign-In SDK, accounts.google.com, Firebase, or any change to how the server checks ID tokens (T-047 HMAC seam stands)
+  iOS, web, or desktop Flutter targets
+  HTTP turn upload (POST .../turns)
+  Practice, onboarding, facts, export, voice or retention editors
+  local-offline launch tokens and token injection
+  custom TLS trust or a bad-certificate callback
+  regenerating the TypeScript client or the OpenAPI snapshot
+  Play Store listing, latency over a mobile network, and a scripted live Talk (T-055)
+Rules:
+  Generated Dart. The file on disk does not analyze: fields are emitted as `final required int id`, and nested schemas (ValidationError, MetaFeatures) are missing. Fix `_emit_dart` only. Field lines are `final Type name;` with no `required` on the field. Schema-required constructor params keep the `required` keyword. Optional fields are nullable (`Type?`) on the field and the constructor param. Emit the same schema set `_collect_ref_schemas` already uses for TypeScript, not response roots only. Keep path constant names. Regenerate by running the script; do not hand-edit the output. `clients/dart/pubspec.yaml` is a library package named `english_coach_api` with no dependencies. `mobile` depends on it by path (`../clients/dart`). The app imports path constants from that package and does not copy path strings.
+  API base. `--dart-define=API_BASE` is required, with no trailing slash. Every REST and WS URL is that origin plus a generated path (fill `{id}` in code). `GET` health and `GET` meta send no token. Personal routes send `Authorization: Bearer`. Access and refresh tokens stay in memory only. On 401, `POST` refresh once with `{refresh_token}` and retry the original call once. A failed refresh clears memory and shows sign-in. Never write tokens to disk, logs, or the repo. An empty API base shows an error; it does not call loopback or send `X-Coach-Token`.
+  Sign-in. One text field, the Google-shaped ID token, posted as JSON `{id_token}` to `pathAuthGoogle`. No Google plugin. Logout calls `pathAuthLogout` then clears memory. This matches the hosted web build. Real Google Sign-In waits until the server verifies Google certificates.
+  Talk. `POST` sessions with mode `conversation` and a new `Idempotency-Key` (16–64 visible ASCII). Open `ws_url` with subprotocols `coach.v1` and `coach.token.<ticket>` from `pathAuthWsTicket`. The first client text frame is `{"t":"hello","v":1,"audio_in":"pcm16_16k","audio_out":["pcm16_24k"],"resume_after":null}` on a fresh socket. Send `{"t":"mode","handsfree":true}` only after `hello_ok`. Capture is PCM16 mono 16 kHz in 20 ms frames (640 bytes) after `hello_ok`. Do not send capture while the server state is `speaking` or local playback is still queued. Server audio is one binary message: 1 byte codec (`1` = pcm16_24k), uint32 BE turn, uint32 BE seq, then PCM16 at 24 kHz. Play only the bytes after the 9-byte header. Show `asr` and `coach` captions. No correction UI on this screen. Headphones notice. Mic permission only after a user action. If capture is unavailable, send `{"t":"text"}` instead. `{"t":"end"}` then show analysis progress (`analysis` frames or `GET` job). A PTT control may send `{"t":"mode","handsfree":false}` and `{"t":"ptt","on":true|false}`.
+  Resume. Remember the highest `turn` on a `coach` frame. If the socket closes and the user did not end (and the close is not 1000, 4409, 1003, or 1008), take one new ticket and send hello with `resume_after` set to that turn. Show the replayed coach text. Do not play audio for the replay. A second failure stays on the error. Do not loop.
+  Review. `GET` sessions, then `GET` that session's review. `404` `REVIEW_NOT_READY` polls until ready or the job is `failed` or `cancelled`. Render `review.v1` the way the web screen does: `summary.text`, focus example sentences, positives. Dispute reasons are `not_an_error`, `did_not_say`, `asr_wrong`, `other`, posted to the generated dispute path. Learner audio: a WAV body plays as returned; a JSON `{url}` is fetched with no `Authorization` and no coach token. A non-OK url fetch is an audio error.
+  Account deletion. The button stays disabled until the field is exactly `DELETE`. Then `DELETE` `pathMe` with the bearer and no body. `204` clears tokens and shows sign-in. `409` shows that a live session is in progress and does not clear tokens.
+  Audio plugins. One capture plugin and one playback plugin, wired behind interfaces the tests replace. They may only record and play PCM on the device. Do not add speech-to-text, cloud TTS, analytics, or Firebase. Name the plugins in the commit body.
+  Tests use fakes. No live API, no model, no emulator required for `flutter test`.
+Verify:      `uv run pytest backend/tests/unit/test_api_v1.py::test_generated_clients_match_openapi -q` and `uv run ruff check scripts/gen_api_clients.py` green. `cd mobile && flutter test` green, and `dart analyze` on `clients/dart` and `mobile` exits 0. Tests must show: path constants come from the generated library; hello is the first text frame and mode follows `hello_ok`; a 9-byte header is stripped and the rest plays at 24 kHz; outbound capture frames are 640 bytes and are not sent during playback; after coach turn 3 and an unexpected close, the next hello has `resume_after` 3 and is not repeated after a second failure; sign-in posts only to the API base; refresh runs once; account delete is not called until the field is `DELETE`. No new Python dependency. Backend suite stays untouched.
+Depends on:  T-048, T-049, T-047        Risks: importing the generated file before it analyzes; a Google SDK whose tokens the HMAC seam will reject; sending PCM during coach playback; a resume loop; disabling TLS checks to reach Caddy
 ```
 

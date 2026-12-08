@@ -11,13 +11,14 @@ Voice-first English coach; default `local-offline` profile is offline and free, 
 Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `[M]` (n=17). Job 7 **579 s**. Numbers: `evals/reports/t034-session18-2026-11-24.md`.
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` **T-054** brief → 4. D-14, D-17, ADR-017 → 5. doc 10 API v1 / WS v1 sections the Flutter client calls.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` **Brief — T-054** → 4. D-14, D-17, ADR-017 → 5. `contracts/ws.v1.md` and doc 10 §10 API v1 / WS v1.
 
 ## Decisions that matter now
 - **D-14:** `local-offline` must stay free, local, and loopback. D-15, D-16, D-17 accepted. **D-18:** local Postgres.
 - **D-10:** application code is written by a Cursor Composer model.
 - **T-058:** app role is created only on an empty hosted Postgres volume (`deploy/initdb/01-app-role.sh`). Passphrase is `ENGLISH_COACH_BACKUP_PASSPHRASE` and is never committed. Backup targets port **5434** only.
 - **T-053:** database host stays loopback. Do not `compose down` the dev container `english-coach-pg`. Official `minio/minio` pull was denied; the stack uses `bitnamilegacy/minio:2024.11.7`.
+- **T-054:** the generated Dart file does not analyze (`final required` on fields; nested schemas missing). The brief's first step fixes `_emit_dart` only. Sign-in is a pasted ID token. No Google SDK. Tokens stay in memory. Do not disable TLS checks.
 - **T-052:** do not load Google's script. Hosted UI is a separate static build (`NEXT_PUBLIC_API_BASE`).
 - **T-034:** the 20-flag week and delete-all are still open. **D-13:** no pronunciation stage 9 in P1.
 
@@ -29,5 +30,5 @@ Session 18 (2026-11-24, offline **owner-stated**): first-audio p50 **5114 ms** `
 - Do not log blob secrets, auth tokens, or the backup passphrase.
 
 ## Immediate next steps
-1. Composer implements **T-054** (Flutter Android client in `mobile/`) from the brief.
+1. Composer implements **T-054** from **Brief — T-054** in `TASKS.md` (`mobile/`, Android only).
 2. Owner: rate 20 confirmed flags over the week (valid / not / ASR).
