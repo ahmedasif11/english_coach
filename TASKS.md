@@ -2017,7 +2017,8 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-058 | Encrypted Postgres backup, least-privilege DB role, CI image build, deploy runbook (TLS publish, key rotation) | NFR-015, doc 11 §6 | agent (`composer-2.5`) | T-053 | **done** 2026-12-08 — `33c87e9`; `compose_smoke` exit 0 `[M]`; `scripts/backup` decrypt contains `alembic_version` `[M]`; ruff clean |
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | **done** 2026-12-08 — `2ba98ca`, `049989e`; `flutter test` 14 passed `[M]`; OpenAPI client pytest + ruff clean |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
-| T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | todo |
+| T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **doing** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Suite **598** passed, **1** failed, **1** skipped `[M]` 2026-12-08 (`mobile/lib/audio/*.dart` vs the privacy allow-list). Evals PASS. Exit not closed. |
+| T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **todo** — suite blocker found in T-055 `[M]` 2026-12-08 |
 
 ### Later — not in the current sequence
 > Do not start these before the one-week Play Store submission. Not part of the T-038…T-055 order.
@@ -2546,5 +2547,60 @@ Rules:
   Tests use fakes. No live API, no model, no emulator required for `flutter test`.
 Verify:      `uv run pytest backend/tests/unit/test_api_v1.py::test_generated_clients_match_openapi -q` and `uv run ruff check scripts/gen_api_clients.py` green. `cd mobile && flutter test` green, and `dart analyze` on `clients/dart` and `mobile` exits 0. Tests must show: path constants come from the generated library; hello is the first text frame and mode follows `hello_ok`; a 9-byte header is stripped and the rest plays at 24 kHz; outbound capture frames are 640 bytes and are not sent during playback; after coach turn 3 and an unexpected close, the next hello has `resume_after` 3 and is not repeated after a second failure; sign-in posts only to the API base; refresh runs once; account delete is not called until the field is `DELETE`. No new Python dependency. Backend suite stays untouched.
 Depends on:  T-048, T-049, T-047        Risks: importing the generated file before it analyzes; a Google SDK whose tokens the HMAC seam will reject; sending PCM during coach playback; a resume loop; disabling TLS checks to reach Caddy
+```
+
+### Brief — T-055 PL exit verify
+```
+T-055 PL exit verify
+What:        Record evidence against the PL exit criteria. This task does not add features. A gate with no existing check stays open and is named as a follow-up, not built here.
+Requirements: NFR-014, NFR-015, NFR-016, NFR-017, NFR-018, FR-083     Decisions/ADRs: D-14, D-15, D-16, D-17, ADR-016, ADR-017, ADR-018, ADR-019
+Docs to read: ROADMAP PL exit criteria; doc 04 NFR-014…018 and FR-083; doc 11 §4 and §6; doc 12 §1 PL rows and §3; docs/deploy.md; contracts/ws.v1.md
+Workflow:    coach-verify, Agent mode. No application code (D-10). A gap that needs code is a later task for composer-2.5, not this brief. coach-docs-handoff after the evidence is written. Commit the brief and the evidence report per D-12.
+Files/components touched:
+  TASKS.md, PROJECT_STATUS.md, HANDOFF.md, ROADMAP.md progress note
+  evals/reports/t055-pl-exit-2026-12-08.md (evidence only)
+  Do not edit backend/, frontend/, mobile/, clients/, deploy/, or config/.
+Out of scope:
+  a phone or emulator, latency over a mobile network, and the Play Store submission
+  a live paid-API call, a new provider, or switching the shipped YAML to OpenAI
+  writing a scripted Talk session, a load-test tool, usage metering, or spend alerts
+  the P1 owner week (T-034): 20-flag audit and delete-all
+  T-057 (LangChain / LiteLLM)
+Verify (on this machine; label [M] with the date):
+  uv run pytest -q
+  uv run ruff check .
+  uv run python -m evals.harness
+  uv run python -m evals.harness --role analysis_llm --provider ollama
+  uv run python -m evals.harness --role asr_a --provider parakeet
+  uv run python -m evals.harness --role analysis_llm --provider openai   (expect exit 1, no locked eval, no model call)
+  cd frontend && pnpm test
+  Flutter: /home/ahmed-asif/develop/flutter/bin/flutter test in mobile/ (skip and record if the SDK is missing)
+  python3 scripts/docs_check.py
+  Re-read doc 11 §4 and §6 against the existing tests. Do not mark a checkbox that this run did not exercise.
+  bash scripts/compose_smoke only if Docker is already usable; if it fails or Docker is down, record that and do not change deploy/.
+Exit reading (do not close T-055 unless every line has evidence):
+  local-offline tests and the locked eval replay still pass
+  a paid role is config-only in the recorded-response tests already in the suite; a live paid switch is owner-run
+  analysis on an unlocked provider stays disabled (harness exit 1)
+  two-user tests in test_user_scope.py and test_auth.py pass
+  web and Flutter unit tests pass; Talk → Review over TLS on a device does not
+  account deletion: Flutter delete test and the web settings fake client; server DELETE /api/me has no pytest (found in this verify); a device run does not
+  NFR-018 rate limits are the in-memory 10/min and 60/min checks; session caps, usage rows, and spend alerts are not in the product (T-047 left them out) and stay an open exit gap
+  scripted Talk on compose (doc 12) and a load test do not exist; name them as open
+  Play Store checklist is written in the evidence report from doc 11 §6; submission stays with the owner
+Depends on:  T-051, T-052, T-053, T-054, T-058        Risks: marking the phase done because the suite is green while mobile, load, scripted Talk, and cost metering were never run
+```
+
+### Brief — T-059 Privacy allow-list for mobile audio source
+```
+T-059 Privacy allow-list for mobile audio source
+What:        `test_git_tracks_no_personal_or_model_artifacts` allows `mobile/lib/audio/` Dart sources the same way it allows `frontend/src/audio/`. Recordings and model weights stay banned.
+Requirements: doc 11 §4          Decisions/ADRs: D-14
+Docs to read: backend/tests/integration/test_repo_privacy.py; evals/reports/t055-pl-exit-2026-12-08.md
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Then coach-verify. No product behaviour change.
+Files/components touched: backend/tests/integration/test_repo_privacy.py only
+Out of scope: moving the Dart files, weakening the `*.wav` / model-weight suffix ban, T-055's other open gates
+Verify:      `uv run pytest backend/tests/integration/test_repo_privacy.py -q` and `uv run pytest -q` green. A tracked `mobile/lib/audio/clip.wav` would still fail (do not add one).
+Depends on:  T-054        Risks: allowing every path that contains the segment `audio`, including a future recordings directory
 ```
 
