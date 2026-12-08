@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+)
+> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; next code T-061)
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2019,7 +2019,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **doing** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Suite **599** passed, **1** skipped `[M]` 2026-12-08 after T-059. Evals PASS. Exit not closed. Next code gaps: T-060, T-061. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
-| T-060 | Pytest for hosted `DELETE /api/me`: 204, other user kept, refresh revoked, live session 409, `local-offline` 404 | FR-083, doc 11 §6 | agent (`composer-2.5`) | T-047, T-050 | **todo** |
+| T-060 | Pytest for hosted `DELETE /api/me`: 204, other user kept, refresh revoked, live session 409, `local-offline` 404 | FR-083, doc 11 §6 | agent (`composer-2.5`) | T-047, T-050 | **done** 2026-12-08 — `test_auth.py` **14** passed `[M]`; ruff clean. No product change. |
 | T-061 | Two-user HTTP tests for review, jobs, audio, turn upload, and facts. Scope a handler only when its new test shows a leak | NFR-017, ADR-018 | agent (`composer-2.5`) | T-060 | **todo** |
 
 ### Later — not in the current sequence

@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as OrmSession
 from starlette.websockets import WebSocketDisconnect
 
+import backend.api.rest as rest_api
+from backend.api.live_slot import acquire_live_slot_sync, release_live_slot_sync
 from backend.auth.google import GoogleIdTokenVerifier, sign_test_google_id_token
 from backend.auth.rate_limit import RateLimiter
 from backend.auth.tokens import WS_TICKET_LIFETIME_S, TokenService
@@ -15,8 +18,8 @@ from backend.core.clock import FixedClock
 from backend.core.config import Settings, load_settings
 from backend.main import create_app
 from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import ProfileFact, User
 from backend.storage.models import Session as SessionRow
-from backend.storage.models import User
 
 _API_BASE = "http://127.0.0.1:8765"
 _ORIGIN = "http://127.0.0.1:8765"
@@ -267,3 +270,165 @@ def test_local_offline_ws_rejects_launch_token_as_hosted_ticket() -> None:
     app = create_app(settings)
     with TestClient(app, base_url=_API_BASE) as client:
         assert client.post("/api/auth/ws-ticket").status_code == 404
+
+
+def _seed_two_user_sessions(
+    app: object,
+    *,
+    sub_a: str = "user-a",
+    sub_b: str = "user-b",
+) -> tuple[int, int, int, int]:
+    run_migrations(app.state.settings)  # type: ignore[attr-defined]
+    engine = create_engine_for_settings(app.state.settings)  # type: ignore[attr-defined]
+    with OrmSession(engine) as db:
+        user_a = db.scalars(select(User).where(User.auth_subject == sub_a)).first()
+        user_b = db.scalars(select(User).where(User.auth_subject == sub_b)).first()
+        assert user_a is not None and user_b is not None
+        uid_a = int(user_a.id)
+        uid_b = int(user_b.id)
+        row_a = SessionRow(
+            mode="conversation",
+            status="analyzed",
+            started_at="2026-06-01T12:00:00Z",
+            ended_at="2026-06-01T12:05:00Z",
+            user_id=uid_a,
+        )
+        row_b = SessionRow(
+            mode="conversation",
+            status="analyzed",
+            started_at="2026-06-01T12:10:00Z",
+            ended_at="2026-06-01T12:15:00Z",
+            user_id=uid_b,
+        )
+        db.add_all([row_a, row_b])
+        db.flush()
+        db.add(ProfileFact(user_id=uid_a, key="only-a", value="x", deleted=0))
+        db.commit()
+        return uid_a, uid_b, int(row_a.id), int(row_b.id)
+
+
+@pytest.mark.parametrize("delete_path", ["/api/me", "/api/v1/me"])
+def test_hosted_delete_me_wipes_personal_rows_and_revokes_refresh(delete_path: str) -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    client, app = _hosted_client(clock)
+    with client:
+        tokens_a = client.post(
+            "/api/auth/google",
+            json={"id_token": _google_id(clock, sub="user-a")},
+            headers={"Origin": _ORIGIN},
+        ).json()
+        client.post(
+            "/api/auth/google",
+            json={"id_token": _google_id(clock, sub="user-b")},
+            headers={"Origin": _ORIGIN},
+        )
+        uid_a, uid_b, _sid_a, sid_b = _seed_two_user_sessions(app)
+        bearer_a = _bearer(tokens_a["access_token"])
+
+        vacuum_forbidden = AssertionError("VACUUM must not run")
+        with patch.object(rest_api, "_vacuum_sync", side_effect=vacuum_forbidden):
+            deleted = client.delete(delete_path, headers=bearer_a)
+        assert deleted.status_code == 204
+
+        engine = create_engine_for_settings(app.state.settings)
+        with OrmSession(engine) as db:
+            user_a = db.get(User, uid_a)
+            assert user_a is not None
+            assert user_a.deleted_at is not None
+            assert (
+                db.scalar(
+                    select(func.count())
+                    .select_from(SessionRow)
+                    .where(SessionRow.user_id == uid_a)
+                )
+                == 0
+            )
+            assert (
+                db.scalar(
+                    select(func.count())
+                    .select_from(ProfileFact)
+                    .where(ProfileFact.user_id == uid_a)
+                )
+                == 0
+            )
+            assert db.get(SessionRow, sid_b) is not None
+
+        refresh = client.post(
+            "/api/auth/refresh",
+            json={"refresh_token": tokens_a["refresh_token"]},
+            headers={"Origin": _ORIGIN},
+        )
+        assert refresh.status_code == 401
+        assert client.get("/api/profile", headers=bearer_a).status_code == 200
+
+
+def test_hosted_delete_me_live_slot_returns_409_and_keeps_rows() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    client, app = _hosted_client(clock)
+    with client:
+        tokens = client.post(
+            "/api/auth/google",
+            json={"id_token": _google_id(clock, sub="solo-user")},
+            headers={"Origin": _ORIGIN},
+        ).json()
+        engine = create_engine_for_settings(app.state.settings)
+        with OrmSession(engine) as db:
+            user = db.scalars(select(User).where(User.auth_subject == "solo-user")).first()
+            assert user is not None
+            uid_a = int(user.id)
+            row = SessionRow(
+                mode="conversation",
+                status="analyzed",
+                started_at="2026-06-01T12:00:00Z",
+                ended_at="2026-06-01T12:05:00Z",
+                user_id=uid_a,
+            )
+            db.add(row)
+            db.commit()
+            db.refresh(row)
+            sid_a = int(row.id)
+
+        engine = create_engine_for_settings(app.state.settings)
+        slot = acquire_live_slot_sync(
+            engine,
+            user_id=uid_a,
+            session_id=sid_a,
+            acquired_at="2026-06-01T12:00:00Z",
+        )
+        assert slot is not None
+        try:
+            blocked = client.delete("/api/me", headers=_bearer(tokens["access_token"]))
+            assert blocked.status_code == 409
+        finally:
+            release_live_slot_sync(slot, user_id=uid_a)
+            engine.dispose()
+
+        with OrmSession(create_engine_for_settings(app.state.settings)) as db:
+            assert db.get(SessionRow, sid_a) is not None
+            user = db.get(User, uid_a)
+            assert user is not None
+            assert user.deleted_at is None
+
+
+def test_hosted_delete_me_requires_bearer() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        client.post(
+            "/api/auth/google",
+            json={"id_token": _google_id(clock)},
+            headers={"Origin": _ORIGIN},
+        )
+        no_auth = client.delete("/api/me", headers={"Origin": _ORIGIN})
+        assert no_auth.status_code == 401
+        bad = client.delete("/api/me", headers=_bearer("not-a-valid-access-token"))
+        assert bad.status_code == 401
+
+
+@pytest.mark.parametrize("delete_path", ["/api/me", "/api/v1/me"])
+def test_local_offline_delete_me_not_found(delete_path: str) -> None:
+    settings = load_settings().model_copy(update={"offline_guard": False})
+    app = create_app(settings)
+    launch = app.state.api_token
+    headers = {"X-Coach-Token": launch, "Origin": _ORIGIN}
+    with TestClient(app, base_url=_API_BASE) as client:
+        assert client.delete(delete_path, headers=headers).status_code == 404
