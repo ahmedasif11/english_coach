@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { disputeObservation, fetchReview, getJob } from "@/api/client";
+import { disputeObservation, endSession, fetchReview, getJob } from "@/api/client";
 import type { ReviewResponse } from "@/api/types";
 import { ReviewScreen } from "@/components/ReviewScreen";
 
@@ -11,6 +11,7 @@ vi.mock("@/api/client", async (importOriginal) => {
     ...mod,
     fetchReview: vi.fn(),
     getJob: vi.fn(),
+    endSession: vi.fn(),
     disputeObservation: vi.fn(),
     fetchTurnAudio: vi.fn(),
   };
@@ -119,6 +120,35 @@ describe("ReviewScreen", () => {
     vi.mocked(fetchReview).mockResolvedValue({ state: "not_ready", sessionStatus: "analyzing" });
     render(<ReviewScreen />);
     expect(await screen.findByText(/analyzing/)).toBeInTheDocument();
+  });
+
+  it("shows End session when review not ready and session active", async () => {
+    vi.mocked(fetchReview).mockResolvedValue({ state: "not_ready", sessionStatus: "active" });
+    vi.mocked(endSession).mockResolvedValue({ session_id: 1, status: "analyzing", job_id: 9 });
+    vi.mocked(getJob).mockResolvedValue({
+      id: 9,
+      type: "analyze_session",
+      status: "running",
+      attempts: 1,
+      error: null,
+      payload: {},
+      created_at: null,
+      started_at: null,
+      finished_at: null,
+    });
+    render(<ReviewScreen />);
+    expect(await screen.findByRole("button", { name: "End session" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    await waitFor(() => expect(endSession).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "End session" })).toBeNull());
+  });
+
+  it("hides End session when session is analyzing", async () => {
+    vi.mocked(fetchReview).mockResolvedValue({ state: "not_ready", sessionStatus: "analyzing" });
+    render(<ReviewScreen />);
+    expect(await screen.findByText(/analyzing/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "End session" })).toBeNull();
   });
 
   it("stops on failed job when job query is set", async () => {

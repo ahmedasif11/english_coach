@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   disputeObservation,
+  endSession,
   fetchReview,
   fetchTurnAudio,
   getJob,
@@ -474,19 +475,41 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
 }
 
 export function ReviewScreen() {
-  const [{ sessionId, jobId }] = useState(() => parseQuery());
+  const [{ sessionId, jobId: queryJobId }] = useState(() => parseQuery());
+  const [pollJobId, setPollJobId] = useState<number | null>(null);
+  const effectiveJobId = queryJobId ?? pollJobId;
   const [phase, setPhase] = useState<ScreenPhase>(() =>
     sessionId === null ? { kind: "need_session" } : { kind: "loading" },
   );
+  const [endBusy, setEndBusy] = useState(false);
+  const [endError, setEndError] = useState<string | null>(null);
   const stoppedRef = useRef(false);
+
+  const handleEndSession = useCallback(async () => {
+    if (sessionId === null) {
+      return;
+    }
+    setEndBusy(true);
+    setEndError(null);
+    try {
+      const res = await endSession(sessionId);
+      setPollJobId(res.job_id);
+      setPhase({ kind: "analyzing", status: res.status });
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : "Could not end session.";
+      setEndError(message);
+    } finally {
+      setEndBusy(false);
+    }
+  }, [sessionId]);
 
   const pollOnce = useCallback(async () => {
     if (sessionId === null || stoppedRef.current) {
       return;
     }
-  if (jobId !== null) {
+    if (effectiveJobId !== null) {
       try {
-        const job = await getJob(jobId);
+        const job = await getJob(effectiveJobId);
         if (job.status === "failed" || job.status === "cancelled") {
           stoppedRef.current = true;
           setPhase({
@@ -514,7 +537,11 @@ export function ReviewScreen() {
         setPhase({ kind: "ready", review: result.review });
         return;
       }
-      setPhase({ kind: "analyzing", status: result.sessionStatus });
+      let status = result.sessionStatus;
+      if (pollJobId !== null && status === "active") {
+        status = "analyzing";
+      }
+      setPhase({ kind: "analyzing", status });
     } catch (err) {
       if (stoppedRef.current) {
         return;
@@ -523,7 +550,7 @@ export function ReviewScreen() {
       stoppedRef.current = true;
       setPhase({ kind: "error", message });
     }
-  }, [jobId, sessionId]);
+  }, [effectiveJobId, pollJobId, sessionId]);
 
   useEffect(() => {
     if (sessionId === null) {
@@ -565,9 +592,23 @@ export function ReviewScreen() {
       )}
 
       {phase.kind === "analyzing" && (
-        <p aria-live="polite">
-          <span className="status-label">Status:</span> {phase.status ?? "analyzing"} — review not ready yet.
-        </p>
+        <>
+          <p aria-live="polite">
+            <span className="status-label">Status:</span> {phase.status ?? "analyzing"} — review not ready yet.
+          </p>
+          {phase.status === "active" && (
+            <p>
+              <button type="button" disabled={endBusy} onClick={() => void handleEndSession()}>
+                End session
+              </button>
+            </p>
+          )}
+          {endError && (
+            <p className="status-error">
+              <span className="status-label">Error:</span> {endError}
+            </p>
+          )}
+        </>
       )}
 
       {phase.kind === "job_failed" && (

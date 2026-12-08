@@ -5,6 +5,7 @@ import {
   apiGet,
   createFact,
   createSession,
+  endSession,
   deleteAllData,
   deleteFact,
   deleteSession,
@@ -31,6 +32,7 @@ import {
   PATH_API_V1_PROFILE,
   PATH_API_V1_PROFILE_FACTS,
   PATH_API_V1_SESSIONS,
+  PATH_API_V1_SESSIONS_SESSION_ID_END,
 } from "../../../clients/ts/api_v1";
 import {
   CoachTokenError,
@@ -227,6 +229,30 @@ describe("api client", () => {
 
   it("wsProtocols shape", () => {
     expect(wsProtocols("tok")).toEqual(["coach.v1", "coach.token.tok"]);
+  });
+
+  it("endSession posts empty body with idempotency key", async () => {
+    setCoachTokenMeta("abc");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 202,
+      text: async () =>
+        JSON.stringify({ session_id: 2, status: "analyzing", job_id: 7 }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const path = PATH_API_V1_SESSIONS_SESSION_ID_END.replace("{session_id}", "2");
+    const result = await endSession(2);
+
+    expect(fetchMock.mock.calls[0][0]).toBe(path);
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(JSON.stringify({}));
+    const headers = init.headers as Headers;
+    const idem = headers.get("Idempotency-Key");
+    expect(idem).not.toBeNull();
+    expect(idem!.length).toBeGreaterThanOrEqual(16);
+    expect(result).toEqual({ session_id: 2, status: "analyzing", job_id: 7 });
   });
 
   it("createSession posts conversation mode", async () => {

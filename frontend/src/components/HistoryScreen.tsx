@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { ApiError, listSessions } from "@/api/client";
+import { ApiError, endSession, listSessions } from "@/api/client";
 import type { SessionSummary } from "@/api/types";
 
 type LoadState =
@@ -16,6 +16,8 @@ function reviewHref(sessionId: number): string {
 
 export function HistoryScreen() {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
+  const [endingId, setEndingId] = useState<number | null>(null);
+  const [endError, setEndError] = useState<{ sessionId: number; message: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,6 +39,30 @@ export function HistoryScreen() {
       cancelled = true;
     };
   }, []);
+
+  async function handleEndSession(sessionId: number) {
+    setEndingId(sessionId);
+    setEndError(null);
+    try {
+      await endSession(sessionId);
+      setState((prev) => {
+        if (prev.kind !== "ok") {
+          return prev;
+        }
+        return {
+          kind: "ok",
+          sessions: prev.sessions.map((s) =>
+            s.id === sessionId ? { ...s, status: "analyzing" } : s,
+          ),
+        };
+      });
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : "Could not end session.";
+      setEndError({ sessionId, message });
+    } finally {
+      setEndingId(null);
+    }
+  }
 
   return (
     <main className="history-screen">
@@ -67,6 +93,23 @@ export function HistoryScreen() {
                 Session {s.id}: {s.mode ?? "unknown"} — {s.status ?? "unknown"}
                 {s.started_at ? ` (${s.started_at})` : ""}
               </a>
+              {s.status === "active" && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    disabled={endingId === s.id}
+                    onClick={() => void handleEndSession(s.id)}
+                  >
+                    End session
+                  </button>
+                </>
+              )}
+              {endError?.sessionId === s.id && (
+                <p className="status-error">
+                  <span className="status-label">Error:</span> {endError.message}
+                </p>
+              )}
             </li>
           ))}
         </ul>

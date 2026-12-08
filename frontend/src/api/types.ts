@@ -51,6 +51,12 @@ export type SessionCreateResponse = {
   ws_url: string;
 };
 
+export type SessionEndResponse = {
+  session_id: number;
+  status: "analyzing";
+  job_id: number;
+};
+
 export type SessionSummary = {
   id: number;
   mode: string | null;

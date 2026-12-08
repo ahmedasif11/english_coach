@@ -16,6 +16,7 @@ import {
   PATH_API_V1_PROFILE_FACTS_FACT_ID,
   PATH_API_V1_SESSIONS,
   PATH_API_V1_SESSIONS_SESSION_ID,
+  PATH_API_V1_SESSIONS_SESSION_ID_END,
   PATH_API_V1_SESSIONS_SESSION_ID_REVIEW,
 } from "../../../clients/ts/api_v1";
 import {
@@ -45,6 +46,7 @@ import type {
   ProfileUpdate,
   ReviewResponse,
   SessionCreateResponse,
+  SessionEndResponse,
   SessionListResponse,
   TokenResponse,
   WsTicketResponse,
@@ -320,6 +322,14 @@ export function createSession(): Promise<SessionCreateResponse> {
   return apiPost<SessionCreateResponse>(
     PATH_API_V1_SESSIONS,
     { mode: "conversation" },
+    { idempotencyKey: newIdempotencyKey() },
+  );
+}
+
+export function endSession(sessionId: number): Promise<SessionEndResponse> {
+  return apiPost<SessionEndResponse>(
+    fillApiPath(PATH_API_V1_SESSIONS_SESSION_ID_END, { session_id: sessionId }),
+    {},
     { idempotencyKey: newIdempotencyKey() },
   );
 }
