@@ -1,0 +1,7 @@
+name: english_coach_api
+description: Generated API v1 path constants and types for English Coach.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0

@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import 'account_screen.dart';
+import 'review_screen.dart';
+import 'talk_screen.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key, required this.appState});
+
+  final AppState appState;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('English Coach'),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await appState.api.logout();
+              appState.signedOut();
+            },
+            child: const Text('Log out'),
+          ),
+        ],
+      ),
+      body: ListView(
+        children: [
+          ListTile(
+            title: const Text('Conversation'),
+            subtitle: const Text('Talk with the coach'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TalkScreen(appState: appState),
+              ),
+            ),
+          ),
+          ListTile(
+            title: const Text('Review'),
+            subtitle: const Text('Session review'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ReviewScreen(appState: appState),
+              ),
+            ),
+          ),
+          ListTile(
+            title: const Text('Account'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AccountScreen(appState: appState),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

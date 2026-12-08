@@ -148,19 +148,24 @@ def _emit_dart(spec: dict[str, Any]) -> str:
     lines.append("")
 
     schemas = spec.get("components", {}).get("schemas", {})
-    for name in _response_schema_names(spec):
+    for name in _collect_ref_schemas(spec, _response_schema_names(spec)):
         schema = schemas[name]
         props = schema.get("properties", {})
         required = set(schema.get("required", []))
         lines.append(f"class {name} {{")
+        def optional_field_type(dart_t: str) -> str:
+            return dart_t if dart_t == "dynamic" else f"{dart_t}?"
+
         for key, prop in props.items():
             dart_t = _dart_type(prop)
-            req = "required " if key in required else ""
-            lines.append(f"  final {req}{dart_t} {key};")
+            if key in required:
+                lines.append(f"  final {dart_t} {key};")
+            else:
+                lines.append(f"  final {optional_field_type(dart_t)} {key};")
         if props:
             ctor_args = ", ".join(
-                f"{('required ' if k in required else '')}{_dart_type(v)} {k}"
-                for k, v in props.items()
+                (f"required this.{k}" if k in required else f"this.{k}")
+                for k in props
             )
             lines.append(f"  const {name}({{{ctor_args}}});")
         else:

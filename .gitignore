@@ -37,6 +37,10 @@ htmlcov/
 # Next.js frontend build output
 .next/
 frontend/out/
+mobile/build/
+mobile/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
 *.tsbuildinfo
 npm-debug.log*
 # Spike scratch output

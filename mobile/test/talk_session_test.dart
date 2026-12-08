@@ -1,0 +1,132 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:english_coach_api/api_v1.dart';
+
+import 'package:english_coach_mobile/api/api_client.dart';
+import 'package:english_coach_mobile/api/token_store.dart';
+import 'package:english_coach_mobile/audio/pcm.dart';
+import 'package:english_coach_mobile/talk/talk_session.dart';
+
+import 'fakes.dart';
+
+void main() {
+  const base = 'https://coach.test';
+
+  ApiClient makeApi() {
+    var ticketCalls = 0;
+    final tokens = TokenStore()..setTokens(access: 'access', refresh: 'refresh');
+    return ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == pathSessions && request.method == 'POST') {
+          return http.Response(
+            jsonEncode({
+              'id': 1,
+              'ws_url': '/ws/v1/session/1',
+            }),
+            200,
+          );
+        }
+        if (request.url.path == pathAuthWsTicket) {
+          ticketCalls++;
+          return http.Response(jsonEncode({'ticket': 'ticket-$ticketCalls', 'expires_in': 60}), 200);
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+  }
+
+  setUp(FakeWsHarness.reset);
+
+  test('hello is the first text frame and mode follows hello_ok', () async {
+    final playback = FakePlayback();
+    final talk = TalkSession(
+      api: makeApi(),
+      playback: playback,
+      connect: FakeWsHarness.connect,
+    );
+    await talk.startAndConnect();
+    expect(talk.textFramesSent.first, contains('"t":"hello"'));
+    FakeWsHarness.serverSend(jsonEncode({
+      't': 'hello_ok',
+      'audio_out': 'pcm16_24k',
+      'session_state': {'status': 'active'},
+    }));
+    await Future<void>.delayed(Duration.zero);
+    expect(talk.textFramesSent.any((s) => s.contains('"t":"mode"')), isTrue);
+  });
+
+  test('nine-byte header is stripped and rest plays at 24 kHz', () async {
+    final playback = FakePlayback();
+    final talk = TalkSession(
+      api: makeApi(),
+      playback: playback,
+      connect: FakeWsHarness.connect,
+    );
+    await talk.startAndConnect();
+    FakeWsHarness.serverSend(jsonEncode({'t': 'hello_ok', 'audio_out': 'pcm16_24k'}));
+    final pcm = [9, 8, 7, 6, 5, 4];
+    final packet = <int>[
+      1,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      ...pcm,
+    ];
+    FakeWsHarness.serverSend(packet);
+    await Future<void>.delayed(Duration.zero);
+    expect(playback.played, hasLength(1));
+    expect(playback.played.first, pcm);
+  });
+
+  test('outbound capture frames are 640 bytes and not sent during playback', () {
+    final playback = FakePlayback()..setHold(queued: 1, playing: false);
+    final talk = TalkSession(
+      api: makeApi(),
+      playback: playback,
+      connect: FakeWsHarness.connect,
+    );
+    talk.helloOk = true;
+    talk.serverState = 'listening';
+    final frame = List<int>.filled(frameBytes, 1);
+    talk.maybeSendCaptureFrame(frame);
+    expect(talk.binaryFramesSent, isEmpty);
+
+    playback.setHold(queued: 0, playing: false);
+    talk.maybeSendCaptureFrame(frame);
+    expect(talk.binaryFramesSent.single, hasLength(640));
+  });
+
+  test('after coach turn 3 and unexpected close, next hello has resume_after 3 once', () async {
+    final playback = FakePlayback();
+    final talk = TalkSession(
+      api: makeApi(),
+      playback: playback,
+      connect: FakeWsHarness.connect,
+    );
+    await talk.startAndConnect();
+    FakeWsHarness.serverSend(jsonEncode({'t': 'coach', 'delta': 'Hi', 'turn': 3}));
+    talk.noteCloseCode(1006);
+    FakeWsHarness.serverClose();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    final resumeHellos = talk.textFramesSent.where((s) => s.contains('resume_after'));
+    expect(resumeHellos.length, greaterThanOrEqualTo(1));
+    expect(resumeHellos.last, contains('"resume_after":3'));
+
+    talk.noteCloseCode(1006);
+    FakeWsHarness.serverClose();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    final resumeCount = talk.textFramesSent.where((s) => s.contains('"resume_after":3')).length;
+    expect(resumeCount, 1);
+    expect(talk.socketError, isNotNull);
+  });
+}

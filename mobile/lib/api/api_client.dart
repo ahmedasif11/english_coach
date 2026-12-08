@@ -1,0 +1,354 @@
+import 'dart:convert';
+
+import 'package:english_coach_api/api_v1.dart';
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
+import 'api_errors.dart';
+import 'path_util.dart';
+import 'token_store.dart';
+
+typedef HttpClientFactory = http.Client Function();
+
+class ApiClient {
+  ApiClient({
+    required this.tokens,
+    http.Client? httpClient,
+    HttpClientFactory? httpClientFactory,
+    void Function()? onAuthRequired,
+    String? baseUrl,
+  })  : _http = httpClient ?? (httpClientFactory?.call() ?? http.Client()),
+        _ownsClient = httpClient == null && httpClientFactory == null,
+        onAuthRequired = onAuthRequired,
+        _baseUrl = baseUrl;
+
+  final TokenStore tokens;
+  void Function()? onAuthRequired;
+  final http.Client _http;
+  final bool _ownsClient;
+  final String? _baseUrl;
+
+  String _restUrl(String path) {
+    final base = _baseUrl ?? ApiConfig.base;
+    if (base.isEmpty) {
+      return path;
+    }
+    return '$base$path';
+  }
+
+  bool _refreshInFlight = false;
+
+  void dispose() {
+    if (_ownsClient) {
+      _http.close();
+    }
+  }
+
+  static bool pathOpenWithoutAuth(String method, String path) {
+    if (method.toUpperCase() != 'GET') {
+      return false;
+    }
+    return path == pathHealth || path == pathMeta;
+  }
+
+  ApiException parseApiError(int status, dynamic body) {
+    if (body is Map && body['error'] is Map) {
+      final err = body['error'] as Map;
+      return ApiException(
+        status: status,
+        code: err['code']?.toString() ?? 'HTTP_$status',
+        message: err['message']?.toString() ?? 'Request failed',
+        retryable: err['retryable'] == true,
+      );
+    }
+    return ApiException(
+      status: status,
+      code: 'HTTP_$status',
+      message: 'Request failed',
+    );
+  }
+
+  Future<void> refreshAccessToken() async {
+    if (_refreshInFlight) {
+      return;
+    }
+    final refresh = tokens.refreshToken;
+    if (refresh == null || refresh.isEmpty) {
+      throw ApiException(status: 401, code: 'UNAUTHORIZED', message: 'Not signed in');
+    }
+    _refreshInFlight = true;
+    try {
+      final uri = Uri.parse(_restUrl(pathAuthRefresh));
+      final response = await _http.post(
+        uri,
+        headers: const {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'refresh_token': refresh}),
+      );
+      final body = response.body.isEmpty ? null : jsonDecode(response.body);
+      if (response.statusCode != 200) {
+        throw parseApiError(response.statusCode, body);
+      }
+      final map = body as Map<String, dynamic>;
+      tokens.setTokens(
+        access: map['access_token'] as String,
+        refresh: map['refresh_token'] as String,
+      );
+    } finally {
+      _refreshInFlight = false;
+    }
+  }
+
+  Future<dynamic> request(
+    String path, {
+    String method = 'GET',
+    Object? jsonBody,
+    Map<String, String>? extraHeaders,
+    bool skipAuth = false,
+    bool retried = false,
+    String? idempotencyKey,
+  }) async {
+    final hasBase = (_baseUrl ?? ApiConfig.base).isNotEmpty;
+    if (!hasBase && !skipAuth && !pathOpenWithoutAuth(method, path)) {
+      throw ApiException(
+        status: 0,
+        code: 'NO_API_BASE',
+        message: 'API_BASE is not configured',
+      );
+    }
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      ...?extraHeaders,
+    };
+    if (!skipAuth && !pathOpenWithoutAuth(method, path)) {
+      final access = tokens.accessToken;
+      if (access == null || access.isEmpty) {
+        throw ApiException(status: 401, code: 'UNAUTHORIZED', message: 'Not signed in');
+      }
+      headers['Authorization'] = 'Bearer $access';
+    }
+    if (idempotencyKey != null) {
+      headers['Idempotency-Key'] = idempotencyKey;
+    }
+    String? bodyText;
+    if (jsonBody != null) {
+      headers['Content-Type'] = 'application/json';
+      bodyText = jsonEncode(jsonBody);
+    }
+    final uri = Uri.parse(_restUrl(path));
+    late http.Response response;
+    switch (method.toUpperCase()) {
+      case 'GET':
+        response = await _http.get(uri, headers: headers);
+      case 'POST':
+        response = await _http.post(uri, headers: headers, body: bodyText);
+      case 'PUT':
+        response = await _http.put(uri, headers: headers, body: bodyText);
+      case 'PATCH':
+        response = await _http.patch(uri, headers: headers, body: bodyText);
+      case 'DELETE':
+        response = await _http.delete(uri, headers: headers, body: bodyText);
+      default:
+        throw ApiException(status: 0, code: 'BAD_METHOD', message: method);
+    }
+    dynamic parsed;
+    if (response.body.isNotEmpty) {
+      try {
+        parsed = jsonDecode(response.body);
+      } catch (_) {
+        parsed = response.body;
+      }
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return parsed;
+    }
+    if (response.statusCode == 401 &&
+        !skipAuth &&
+        !pathOpenWithoutAuth(method, path) &&
+        !retried) {
+      try {
+        await refreshAccessToken();
+        return await request(
+          path,
+          method: method,
+          jsonBody: jsonBody,
+          extraHeaders: extraHeaders,
+          skipAuth: skipAuth,
+          retried: true,
+          idempotencyKey: idempotencyKey,
+        );
+      } catch (_) {
+        tokens.clear();
+        onAuthRequired?.call();
+      }
+    }
+    throw parseApiError(response.statusCode, parsed);
+  }
+
+  static String newIdempotencyKey() {
+    const alphabet =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    final bytes = List<int>.generate(24, (i) => (i * 17 + 31) % 256);
+    final buf = StringBuffer();
+    for (final b in bytes) {
+      buf.write(alphabet[b % alphabet.length]);
+    }
+    return buf.toString();
+  }
+
+  Future<void> loginWithIdToken(String idToken) async {
+    final body = await request(
+      pathAuthGoogle,
+      method: 'POST',
+      jsonBody: {'id_token': idToken},
+      skipAuth: true,
+    ) as Map<String, dynamic>;
+    tokens.setTokens(
+      access: body['access_token'] as String,
+      refresh: body['refresh_token'] as String,
+    );
+  }
+
+  Future<void> logout() async {
+    try {
+      await request(pathAuthLogout, method: 'POST', jsonBody: {});
+    } finally {
+      tokens.clear();
+    }
+  }
+
+  Future<Map<String, dynamic>> createSession() async {
+    final body = await request(
+      pathSessions,
+      method: 'POST',
+      jsonBody: {'mode': 'conversation'},
+      idempotencyKey: newIdempotencyKey(),
+    );
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> fetchWsTicket() async {
+    final body = await request(pathAuthWsTicket, method: 'POST', jsonBody: {});
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> listSessions({int limit = 50, int offset = 0}) async {
+    final path = '$pathSessions?limit=$limit&offset=$offset';
+    final body = await request(path);
+    return body as Map<String, dynamic>;
+  }
+
+  Future<ReviewFetchResult> fetchReview(int sessionId) async {
+    final path = fillApiPath(pathSessionsSession_idReview, {
+      'session_id': sessionId.toString(),
+    });
+    final uri = Uri.parse(_restUrl(path));
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Authorization': 'Bearer ${tokens.accessToken}',
+    };
+    final response = await _http.get(uri, headers: headers);
+    dynamic parsed;
+    if (response.body.isNotEmpty) {
+      parsed = jsonDecode(response.body);
+    }
+    if (response.statusCode == 200) {
+      return ReviewFetchResult.ready(parsed as Map<String, dynamic>);
+    }
+    if (response.statusCode == 404 &&
+        parsed is Map &&
+        parsed['error'] is Map &&
+        parsed['error']['code'] == 'REVIEW_NOT_READY') {
+      final status = parsed['status'];
+      return ReviewFetchResult.notReady(
+        sessionStatus: status is String ? status : null,
+      );
+    }
+    throw parseApiError(response.statusCode, parsed);
+  }
+
+  Future<Map<String, dynamic>> getJob(int jobId) async {
+    final path = fillApiPath(pathJobsJob_id, {'job_id': jobId.toString()});
+    final body = await request(path);
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> disputeObservation(
+    int observationId, {
+    required String reason,
+    String? note,
+  }) async {
+    final path = fillApiPath(pathObservationsObservation_idDispute, {
+      'observation_id': observationId.toString(),
+    });
+    final body = await request(
+      path,
+      method: 'POST',
+      jsonBody: {
+        'reason': reason,
+        if (note != null && note.isNotEmpty) 'note': note,
+      },
+    );
+    return body as Map<String, dynamic>;
+  }
+
+  Future<List<int>> fetchTurnAudioBytes(int turnId) async {
+    final path = fillApiPath(pathAudioTurn_id, {'turn_id': turnId.toString()});
+    final uri = Uri.parse(_restUrl(path));
+    final headers = <String, String>{
+      'Authorization': 'Bearer ${tokens.accessToken}',
+    };
+    final response = await _http.get(uri, headers: headers);
+    if (response.statusCode != 200) {
+      dynamic parsed;
+      if (response.body.isNotEmpty) {
+        parsed = jsonDecode(response.body);
+      }
+      throw parseApiError(response.statusCode, parsed);
+    }
+    final contentType = response.headers['content-type'] ?? '';
+    if (contentType.contains('application/json')) {
+      final signed = jsonDecode(response.body) as Map<String, dynamic>;
+      final url = signed['url'] as String;
+      final audioResp = await _http.get(Uri.parse(url));
+      if (audioResp.statusCode != 200) {
+        throw ApiException(
+          status: audioResp.statusCode,
+          code: 'HTTP_${audioResp.statusCode}',
+          message: 'Could not load audio',
+        );
+      }
+      return audioResp.bodyBytes;
+    }
+    return response.bodyBytes;
+  }
+
+  Future<void> deleteAccount() async {
+    await request(pathMe, method: 'DELETE');
+  }
+}
+
+class ReviewFetchResult {
+  ReviewFetchResult._({required this.state, this.review, this.sessionStatus});
+
+  factory ReviewFetchResult.ready(Map<String, dynamic> review) {
+    return ReviewFetchResult._(state: 'ready', review: review);
+  }
+
+  factory ReviewFetchResult.notReady({String? sessionStatus}) {
+    return ReviewFetchResult._(
+      state: 'not_ready',
+      sessionStatus: sessionStatus,
+    );
+  }
+
+  final String state;
+  final Map<String, dynamic>? review;
+  final String? sessionStatus;
+}
+
+List<String> wsProtocols(String ticket) {
+  return ['coach.v1', 'coach.token.$ticket'];
+}

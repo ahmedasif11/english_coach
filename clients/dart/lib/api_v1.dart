@@ -1,0 +1,61 @@
+// Generated from contracts/openapi.v1.json — do not edit.
+
+const String pathAudioTurn_id = '/api/v1/audio/{turn_id}';
+const String pathAudioTurn_idFile = '/api/v1/audio/{turn_id}/file';
+const String pathAuthGoogle = '/api/v1/auth/google';
+const String pathAuthLogout = '/api/v1/auth/logout';
+const String pathAuthRefresh = '/api/v1/auth/refresh';
+const String pathAuthWsTicket = '/api/v1/auth/ws-ticket';
+const String pathData = '/api/v1/data';
+const String pathExport = '/api/v1/export';
+const String pathHealth = '/api/v1/health';
+const String pathHealthReady = '/api/v1/health/ready';
+const String pathJobsJob_id = '/api/v1/jobs/{job_id}';
+const String pathMe = '/api/v1/me';
+const String pathMeta = '/api/v1/meta';
+const String pathObservationsObservation_idDispute = '/api/v1/observations/{observation_id}/dispute';
+const String pathProfile = '/api/v1/profile';
+const String pathProfileFacts = '/api/v1/profile/facts';
+const String pathProfileFactsFact_id = '/api/v1/profile/facts/{fact_id}';
+const String pathSessions = '/api/v1/sessions';
+const String pathSessionsSession_id = '/api/v1/sessions/{session_id}';
+const String pathSessionsSession_idEnd = '/api/v1/sessions/{session_id}/end';
+const String pathSessionsSession_idReview = '/api/v1/sessions/{session_id}/review';
+const String pathSessionsSession_idTurns = '/api/v1/sessions/{session_id}/turns';
+
+class MetaFeatures {
+  final bool? practice;
+  final bool? pronunciation;
+  const MetaFeatures({this.practice, this.pronunciation});
+}
+
+class ProfileFactResponse {
+  final double confidence;
+  final int id;
+  final String key;
+  final bool pinned;
+  final dynamic source_turn_id;
+  final String updated_at;
+  final String value;
+  const ProfileFactResponse({required this.confidence, required this.id, required this.key, required this.pinned, this.source_turn_id, required this.updated_at, required this.value});
+}
+
+class SessionSummary {
+  final dynamic concept_id;
+  final dynamic ended_at;
+  final int id;
+  final dynamic mode;
+  final dynamic scenario;
+  final dynamic started_at;
+  final dynamic status;
+  const SessionSummary({this.concept_id, this.ended_at, required this.id, this.mode, this.scenario, this.started_at, this.status});
+}
+
+class ValidationError {
+  final Map<String, dynamic>? ctx;
+  final dynamic input;
+  final List<dynamic> loc;
+  final String msg;
+  final String type;
+  const ValidationError({this.ctx, this.input, required this.loc, required this.msg, required this.type});
+}
