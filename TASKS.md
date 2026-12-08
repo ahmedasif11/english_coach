@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open). **T-064** is queued (GitHub shows only Emma); it is not `doing`.
+> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open). **T-065** is **done** (topic packs, backend). **T-064** stays queued.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2023,7 +2023,8 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-061 | Two-user HTTP tests for review, jobs, audio, turn upload, and facts. Scope a handler only when its new test shows a leak | NFR-017, ADR-018 | agent (`composer-2.5`) | T-060 | **done** 2026-12-08 — `test_user_a_cross_user_review_jobs_audio_turns_facts` in `test_auth.py`. **15** passed `[M]`; ruff clean. Product: `GET /jobs/{id}` passes `user_id` into `JobRunner.get`. |
 | T-062 | Smoke `fake` LLM+TTS and one scripted text turn in `compose_smoke` (no `end`) | NFR-015, ADR-020 | agent (`composer-2.5`) | T-053 | **done** 2026-12-08 — fake provider + `deploy/models.smoke.yaml`; `compose_smoke` sets smoke env; `scripts/compose_smoke_ws.py`; **4** unit tests + ruff green `[M]`; Compose not run (Docker down) |
 | T-063 | Hosted `usage` rows, 600 s session cap, `GET /api/v1/me/usage` alert | NFR-018, ADR-021 | agent (`composer-2.5`) | T-062 | **done** 2026-12-08 — migration 006 `usage`; hosted non-loopback `Usage` rows from conversation LLM; session cap (default 600 s, env `ENGLISH_COACH_SESSION_CAP_S`, 0 off); `GET /api/v1/me/usage` bearer + alert log once; **8** tests `test_usage_cap.py` + ruff green `[M]`. Compose smoke not re-run (Docker down). |
-| T-064 | GitHub shows only Emma. New commits drop the Cursor co-author trailer. `.cursor/` stays on disk and leaves the published tree | D-12 | owner + agent | — | **todo** — do not start while T-062 is `doing` |
+| T-064 | GitHub shows only Emma. New commits drop the Cursor co-author trailer. `.cursor/` stays on disk and leaves the published tree | D-12 | owner + agent | — | **todo** — do not start while another task is `doing` |
+| T-065 | Optional catalog topic on a conversation: `session.topic_id`, `POST /sessions`, one `TOPIC:` line in the brief | FR-020, ADR-022 | agent (`composer-2.5`) | T-063 | **done** 2026-12-08 — migration 007, `content/topics/packs.yaml`, brief TOPIC line; no UI |
 
 ### Later — not in the current sequence
 > Do not start these before the one-week Play Store submission. Not part of the T-038…T-055 order.
@@ -2735,5 +2736,50 @@ Rules:
   Commit attribution in Cursor (the IDE switch that appends the Cursor co-author) is the owner's step. The hook is the repo backstop when that switch is still on.
 Verify:      A dry-run message that contains only the Cursor co-author line loses that line after the hook. A message with a different `Co-authored-by` is unchanged. `python3 scripts/docs_check.py` exits 0. `git status` shows `.cursor/` untracked or ignored, and the skill file is still readable on disk. `git log -1` on the commit that lands this task has no `cursoragent@cursor.com` line.
 Depends on:  —        Risks: a hook that strips every co-author; `git rm` without `--cached` deleting the workflow; treating old GitHub commits as fixed when they are not
+```
+
+### Brief — T-065 Topic pack on the session (backend)
+```
+T-065 Topic pack on the session (backend)
+What:        A learner can start a conversation on one catalog topic. The id is stored on the session and the coach brief gains one TOPIC line. Omitting the id keeps today's free conversation.
+Requirements: FR-020          Decisions/ADRs: ADR-022
+Docs to read: ADR-022; docs/09 session table (topic_id); backend/conversation/brief.py; backend/api/rest.py create_session; content/prompts/coach_conversation.yaml
+Workflow:    coach-implement. Implementer: composer-2.5 (D-10). Then coach-docs-handoff. Do not mark T-055 or T-064 done.
+Files/components touched:
+  content/topics/packs.yaml (new) — version 1 and exactly these 10 packs (ids stable). Steer is one sentence. Agent-written; owner may edit later.
+    workday / A normal workday / Stay on a normal workday. Ask what they do, who they talk to, and one specific moment. Do not quiz.
+    interview / A job interview / Practise a friendly job interview. Ask one question at a time about experience and a short example. This is conversation practice, not a score.
+    travel / A trip / Stay on a trip they took or want to take. Ask where, who with, and one thing that happened.
+    food / Food / Stay on cooking, meals, or eating out. Ask what they like and how they make or order it.
+    weekend / The weekend / Stay on last weekend or the coming weekend. Ask what they did or will do, and one detail.
+    news / Something in the news / Stay on one news story they choose. Ask what happened and what they think. Do not lecture.
+    explain / Explain something / Ask them to explain a process they know, one step at a time. Follow the steps they give.
+    small_talk / Meeting someone / Stay on meeting someone new. Ask how they start a conversation and what they talk about.
+    presentation / A short talk / Help them practise explaining one idea out loud. Ask them to start, then one follow-up about the main point.
+    daily_life / Daily life / Stay on an ordinary day at home. Ask about morning, errands, and one small problem.
+  backend/conversation/topics.py (new) — load the YAML with Pydantic; duplicate id or bad slug fails at load; lookup by id
+  backend/conversation/brief.py — optional topic line after LEVEL; trim still drops facts, then interests, then goals, and never the TOPIC line
+  backend/conversation/persist.py — SessionContext.topic_id
+  backend/conversation/engine.py — pass the topic into build_brief only when the brief is first built
+  backend/storage/models.py — Session.topic_id Text nullable
+  backend/storage/migrations/versions/007_session_topic.py — revises 006; add session.topic_id
+  backend/api/schemas.py — optional topic_id on SessionCreateRequest (max 32) and on SessionSummary
+  backend/api/rest.py — store topic_id; unknown id is 422 (a small CoachError subclass is fine)
+  contracts/openapi.v1.json and clients/ts/api_v1.ts and clients/dart/api_v1.dart regenerated from the app (do not hand-edit the clients)
+  backend/tests/unit/test_topics.py (new) and extend test_conversation_brief.py
+  docs/09 session sketch already names topic_id; leave other docs to the handoff
+Out of scope:
+  Web UI, Flutter UI, a topic list route, greeting text changes, role-play (FR-021), writing the topic into scenario, learner-model writes, new dependencies
+Rules:
+  Omitted topic_id and JSON null store NULL and the brief has no TOPIC line.
+  A string of spaces or an unknown id is 422 and creates no session.
+  scenario may still be sent; it still becomes PLAN (hidden) and does not replace TOPIC.
+  The TOPIC line is byte-stable for the session because it is stored inside brief_json on first start.
+  local-offline and hosted behave the same. No network.
+Verify:      uv run pytest backend/tests/unit/test_topics.py backend/tests/unit/test_conversation_brief.py backend/tests/unit/test_api_v1.py::test_openapi_snapshot_matches_app backend/tests/unit/test_api_v1.py::test_generated_clients_match_openapi -q
+             uv run ruff check on the touched Python files
+             python3 scripts/docs_check.py exits 0
+             Tests must show: known id stored and TOPIC line present; omitted id has no TOPIC line; unknown id is 422; TOPIC survives a tiny brief_token_cap that drops facts
+Depends on:  T-063        Risks: a topic line that changes between turns (breaks the prefix cache); treating scenario as the pack id
 ```
 

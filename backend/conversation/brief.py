@@ -6,6 +6,8 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel
 
+from backend.conversation.topics import TopicPack
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_PROMPT_PATH = _REPO_ROOT / "content" / "prompts" / "coach_conversation.yaml"
 
@@ -61,18 +63,28 @@ def _join_nonempty(parts: list[str]) -> str:
     return "; ".join(p for p in parts if p)
 
 
+def _topic_line(topic: TopicPack | None) -> str | None:
+    if topic is None:
+        return None
+    return f"TOPIC: {topic.title}. {topic.steer}"
+
+
 def build_brief(
     profile: ProfileSnapshot,
     facts: list[FactSnapshot],
     plan: dict[str, str | None],
     prompt: CoachConversationPrompt,
     *,
+    topic: TopicPack | None = None,
     brief_token_cap: int = 500,
 ) -> Brief:
     lines: list[str] = []
     lines.append(f"ROLE: {prompt.role.strip()}")
     lines.append(f"STYLE: {prompt.style.strip()}")
     lines.append(f"LEVEL: {_level_label(profile)}")
+    topic_line = _topic_line(topic)
+    if topic_line:
+        lines.append(topic_line)
 
     learner_parts: list[str] = []
     if profile.display_name:
@@ -104,7 +116,13 @@ def build_brief(
     while est > brief_token_cap and trimmed_facts:
         trimmed_facts.pop()
         lines = _rebuild_lines(
-            profile, trimmed_facts, plan, prompt, interests=interests, goals=goals
+            profile,
+            trimmed_facts,
+            plan,
+            prompt,
+            topic=topic,
+            interests=interests,
+            goals=goals,
         )
         text = "\n".join(lines)
         est = len(text) // 4
@@ -112,7 +130,13 @@ def build_brief(
     while est > brief_token_cap and interests:
         interests.pop()
         lines = _rebuild_lines(
-            profile, trimmed_facts, plan, prompt, interests=interests, goals=goals
+            profile,
+            trimmed_facts,
+            plan,
+            prompt,
+            topic=topic,
+            interests=interests,
+            goals=goals,
         )
         text = "\n".join(lines)
         est = len(text) // 4
@@ -120,7 +144,13 @@ def build_brief(
     while est > brief_token_cap and goals:
         goals.pop()
         lines = _rebuild_lines(
-            profile, trimmed_facts, plan, prompt, interests=interests, goals=goals
+            profile,
+            trimmed_facts,
+            plan,
+            prompt,
+            topic=topic,
+            interests=interests,
+            goals=goals,
         )
         text = "\n".join(lines)
         est = len(text) // 4
@@ -134,6 +164,7 @@ def _rebuild_lines(
     plan: dict[str, str | None],
     prompt: CoachConversationPrompt,
     *,
+    topic: TopicPack | None,
     interests: list[str],
     goals: list[str],
 ) -> list[str]:
@@ -148,6 +179,9 @@ def _rebuild_lines(
     lines.append(f"ROLE: {prompt.role.strip()}")
     lines.append(f"STYLE: {prompt.style.strip()}")
     lines.append(f"LEVEL: {_level_label(sub)}")
+    topic_line = _topic_line(topic)
+    if topic_line:
+        lines.append(topic_line)
     learner_parts: list[str] = []
     if sub.display_name:
         learner_parts.append(sub.display_name)

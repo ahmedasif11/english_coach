@@ -23,9 +23,10 @@ from backend.api.security import Conflict, Unauthorized
 from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_duration_ms
 from backend.auth.context import learner_for_request, request_user_id
 from backend.auth.refresh_store import revoke_all_for_user
+from backend.conversation.topics import lookup_topic
 from backend.core.clock import Clock
 from backend.core.config import Settings
-from backend.core.errors import CoachError, NotFound, PayloadTooLarge
+from backend.core.errors import CoachError, InvalidTopicId, NotFound, PayloadTooLarge
 from backend.jobs.runner import JobRunner, JobView, _parse_payload
 from backend.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
 from backend.learner.service import LearnerService
@@ -178,12 +179,23 @@ def _job_health_sync(
         }
 
 
+def _topic_id_for_create(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    if not raw.strip():
+        raise InvalidTopicId("topic_id must be a known catalog id")
+    if lookup_topic(raw) is None:
+        raise InvalidTopicId(f"unknown topic_id: {raw}")
+    return raw
+
+
 def _create_session_sync(
     session_factory: sessionmaker[Session],
     clock: Clock,
     user_id: int,
     body: schemas.SessionCreateRequest,
 ) -> schemas.SessionCreatedResponse:
+    topic_id = _topic_id_for_create(body.topic_id)
     now = clock.now().isoformat().replace("+00:00", "Z")
     with session_factory() as db:
         active = db.scalars(
@@ -198,6 +210,7 @@ def _create_session_sync(
             user_id=user_id,
             mode=body.mode,
             scenario=body.scenario,
+            topic_id=topic_id,
             concept_id=body.concept_id,
             status="active",
             started_at=now,
@@ -213,6 +226,7 @@ def _session_to_summary(row: SessionRow) -> schemas.SessionSummary:
         id=row.id,
         mode=row.mode,
         scenario=row.scenario,
+        topic_id=row.topic_id,
         concept_id=row.concept_id,
         started_at=row.started_at,
         ended_at=row.ended_at,

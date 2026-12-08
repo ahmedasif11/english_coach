@@ -1,0 +1,32 @@
+version: 1
+packs:
+  - id: workday
+    title: A normal workday
+    steer: Stay on a normal workday. Ask what they do, who they talk to, and one specific moment. Do not quiz.
+  - id: interview
+    title: A job interview
+    steer: Practise a friendly job interview. Ask one question at a time about experience and a short example. This is conversation practice, not a score.
+  - id: travel
+    title: A trip
+    steer: Stay on a trip they took or want to take. Ask where, who with, and one thing that happened.
+  - id: food
+    title: Food
+    steer: Stay on cooking, meals, or eating out. Ask what they like and how they make or order it.
+  - id: weekend
+    title: The weekend
+    steer: Stay on last weekend or the coming weekend. Ask what they did or will do, and one detail.
+  - id: news
+    title: Something in the news
+    steer: Stay on one news story they choose. Ask what happened and what they think. Do not lecture.
+  - id: explain
+    title: Explain something
+    steer: Ask them to explain a process they know, one step at a time. Follow the steps they give.
+  - id: small_talk
+    title: Meeting someone
+    steer: Stay on meeting someone new. Ask how they start a conversation and what they talk about.
+  - id: presentation
+    title: A short talk
+    steer: Help them practise explaining one idea out loud. Ask them to start, then one follow-up about the main point.
+  - id: daily_life
+    title: Daily life
+    steer: Stay on an ordinary day at home. Ask about morning, errands, and one small problem.

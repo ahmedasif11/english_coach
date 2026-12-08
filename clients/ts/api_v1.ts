@@ -12,6 +12,7 @@ export const PATH_API_V1_HEALTH = "/api/v1/health";
 export const PATH_API_V1_HEALTH_READY = "/api/v1/health/ready";
 export const PATH_API_V1_JOBS_JOB_ID = "/api/v1/jobs/{job_id}";
 export const PATH_API_V1_ME = "/api/v1/me";
+export const PATH_API_V1_ME_USAGE = "/api/v1/me/usage";
 export const PATH_API_V1_META = "/api/v1/meta";
 export const PATH_API_V1_OBSERVATIONS_OBSERVATION_ID_DISPUTE = "/api/v1/observations/{observation_id}/dispute";
 export const PATH_API_V1_PROFILE = "/api/v1/profile";
@@ -46,6 +47,7 @@ export type SessionSummary = {
   scenario?: unknown;
   started_at?: unknown;
   status?: unknown;
+  topic_id?: unknown;
 };
 
 export type ValidationError = {

@@ -34,7 +34,7 @@ CREATE TABLE profile_fact(       -- personal memory for conversation
   pinned INT DEFAULT 0, deleted INT DEFAULT 0, updated_at TEXT);
 CREATE TABLE session(
   id INTEGER PRIMARY KEY, mode TEXT CHECK(mode IN('conversation','practice','baseline')),
-  scenario TEXT, concept_id TEXT, started_at TEXT, ended_at TEXT,
+  scenario TEXT, topic_id TEXT, concept_id TEXT, started_at TEXT, ended_at TEXT,
   status TEXT CHECK(status IN('active','ended','analyzing','analyzed','failed')),
   plan_json TEXT, brief_json TEXT, metrics_json TEXT, model_info_json TEXT);
 CREATE TABLE turn(

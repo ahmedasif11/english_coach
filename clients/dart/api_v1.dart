@@ -12,6 +12,7 @@ const String pathHealth = '/api/v1/health';
 const String pathHealthReady = '/api/v1/health/ready';
 const String pathJobsJob_id = '/api/v1/jobs/{job_id}';
 const String pathMe = '/api/v1/me';
+const String pathMeUsage = '/api/v1/me/usage';
 const String pathMeta = '/api/v1/meta';
 const String pathObservationsObservation_idDispute = '/api/v1/observations/{observation_id}/dispute';
 const String pathProfile = '/api/v1/profile';
@@ -48,7 +49,8 @@ class SessionSummary {
   final dynamic scenario;
   final dynamic started_at;
   final dynamic status;
-  const SessionSummary({this.concept_id, this.ended_at, required this.id, this.mode, this.scenario, this.started_at, this.status});
+  final dynamic topic_id;
+  const SessionSummary({this.concept_id, this.ended_at, required this.id, this.mode, this.scenario, this.started_at, this.status, this.topic_id});
 }
 
 class ValidationError {

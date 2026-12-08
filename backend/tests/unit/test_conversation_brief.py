@@ -7,6 +7,7 @@ from backend.conversation.brief import (
     ProfileSnapshot,
     build_brief,
 )
+from backend.conversation.topics import lookup_topic
 
 
 def _prompt() -> CoachConversationPrompt:
@@ -67,6 +68,25 @@ def test_brief_reuse_bytes_from_stored() -> None:
         est_tokens=stored.est_tokens,
     )
     assert rebuilt.text == stored.text
+
+
+def test_topic_line_after_level_and_survives_trim() -> None:
+    travel = lookup_topic("travel")
+    assert travel is not None
+    profile = ProfileSnapshot(None, [], [], "B1", None)
+    facts = [FactSnapshot(i, "k" * 60, "v" * 60, False) for i in range(15)]
+    brief = build_brief(profile, facts, {}, _prompt(), topic=travel, brief_token_cap=120)
+    lines = brief.text.split("\n")
+    level_i = next(i for i, line in enumerate(lines) if line.startswith("LEVEL:"))
+    assert lines[level_i + 1].startswith("TOPIC:")
+    assert "A trip" in brief.text
+    assert "FACTS:" not in brief.text or "TOPIC:" in brief.text
+
+
+def test_brief_without_topic_has_no_topic_line() -> None:
+    profile = ProfileSnapshot(None, [], [], "B1", None)
+    brief = build_brief(profile, [], {}, _prompt())
+    assert "TOPIC:" not in brief.text
 
 
 def test_deleted_facts_excluded_and_pinned_first() -> None:

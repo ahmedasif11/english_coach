@@ -19,6 +19,7 @@ from backend.conversation.persist import (
     update_coach_turn,
 )
 from backend.conversation.plan import plan_stub
+from backend.conversation.topics import lookup_topic
 from backend.core.clock import Clock, SystemClock
 from backend.core.config import Settings
 from backend.core.errors import ProviderTimeout, ProviderUnavailable
@@ -115,11 +116,13 @@ class ConversationEngine:
                 est_tokens=int(ctx.brief_json.get("est_tokens", default_est)),
             )
         else:
+            topic = lookup_topic(ctx.topic_id) if ctx.topic_id else None
             self._brief = build_brief(
                 ctx.profile,
                 ctx.facts,
                 plan,
                 self._prompt,
+                topic=topic,
                 brief_token_cap=self._conv.brief_token_cap,
             )
             await save_session_meta(

@@ -92,6 +92,7 @@ class Session(Base):
     )
     mode: Mapped[str | None] = mapped_column(Text)
     scenario: Mapped[str | None] = mapped_column(Text)
+    topic_id: Mapped[str | None] = mapped_column(Text)
     concept_id: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[str | None] = mapped_column(Text)
     ended_at: Mapped[str | None] = mapped_column(Text)

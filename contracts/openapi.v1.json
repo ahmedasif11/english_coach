@@ -736,6 +736,18 @@
               }
             ],
             "title": "Scenario"
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
           }
         },
         "required": [
@@ -883,6 +895,17 @@
               }
             ],
             "title": "Status"
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
           }
         },
         "required": [
@@ -945,6 +968,24 @@
           "audio_path"
         ],
         "title": "TurnUploadResponse",
+        "type": "object"
+      },
+      "UsageResponse": {
+        "properties": {
+          "alert": {
+            "title": "Alert",
+            "type": "boolean"
+          },
+          "tokens_today": {
+            "title": "Tokens Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tokens_today",
+          "alert"
+        ],
+        "title": "UsageResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -1413,6 +1454,27 @@
           }
         },
         "summary": "Delete Me",
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/me/usage": {
+      "get": {
+        "operationId": "get_my_usage_api_me_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Usage",
         "tags": [
           "api"
         ]
@@ -2371,6 +2433,27 @@
           }
         },
         "summary": "Delete Me",
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/v1/me/usage": {
+      "get": {
+        "operationId": "get_my_usage_api_v1_me_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Usage",
         "tags": [
           "api"
         ]

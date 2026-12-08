@@ -6,18 +6,17 @@
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14, phase PL) serves web + Flutter Android with per-role providers (local or paid API). **Learner Model** (evidence → mastery) is the only state writer. Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js static export (D-11/ADR-014) + Flutter Android (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 
 ## Where we are
-**T-063 is done.** ADR-021: migration **006** `usage`; hosted conversation LLM writes token rows only for non-loopback providers that return `Usage` (loopback, `fake`, and `local-offline` write nothing). Session wall-clock cap default **600 s** (`ENGLISH_COACH_SESSION_CAP_S`; `0` off) — HTTP turn upload **409**, WS `SESSION_CAP_EXCEEDED` error frame, no new learner turn row. `GET /api/v1/me/usage` (bearer, hosted only) returns `tokens_today` and `alert`; one warning log per user per UTC day over `ENGLISH_COACH_USAGE_ALERT_TOKENS` (default 100000 `[E]`). **8** unit tests `[M]`; ruff clean. **T-055 not closed.** **`compose_smoke` was not re-run** (Docker down).
+**T-065 is done.** ADR-022: `content/topics/packs.yaml` (10 packs), loader `backend/conversation/topics.py`, migration **007** nullable `session.topic_id`. `POST /sessions` accepts optional `topic_id` (omitted/null → free conversation; unknown or whitespace-only → **422** `INVALID_TOPIC_ID`, no row). `SessionSummary` returns `topic_id`. On first `ConversationEngine.start`, `build_brief` adds one line `TOPIC: {title}. {steer}` after `LEVEL:` (survives brief trim); stored in `brief_json`. Scenario still feeds `PLAN (hidden)` only. **No web or Flutter UI** for topic pick in this slice. **12** new/extended unit tests `[M]`; OpenAPI + `clients/ts` + `clients/dart` regenerated. **T-055 not closed.**
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` (**T-064** brief) → 4. ADR-021 in `DECISIONS.md`.
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` (**T-064** brief) → 4. ADR-022 in `DECISIONS.md`.
 
 ## Decisions that matter now
-- **ADR-021:** Meter + cap on `hosted` only; no email/webhooks/dollar block at threshold.
+- **ADR-022:** Topic packs are file-backed; `topic_id` is not copied into `scenario`; greeting unchanged.
 - **T-055:** PL exit still needs **owner** device Talk → Review over TLS, load test, **live** `compose_smoke` on Docker, Play Store.
 
 ## Gotchas
-- Usage alert “log once” is per process per UTC day (in-memory); restart may log again.
-- Cap compares wall clock from `session.started_at`, not turn count.
+- Run **`python -m backend.migrate`** (or app start in `local-offline`) to apply migration 007 before using `topic_id`.
 - `deploy/env`, `mobile/build/`, and untracked eval reports stay unstaged.
 
 ## Immediate next steps

@@ -66,6 +66,11 @@ class AudioTooLong(CoachError):
     http_status = 422
 
 
+class InvalidTopicId(CoachError):
+    code = "INVALID_TOPIC_ID"
+    http_status = 422
+
+
 class DecoderUnavailable(CoachError):
     code = "DECODER_UNAVAILABLE"
     retryable = True
