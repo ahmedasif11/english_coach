@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Encrypted pg_dump for the hosted Compose Postgres (127.0.0.1:5434 only).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+COMPOSE_PROJECT="english-coach-hosted"
+HOST_PG_PORT=5434
+
+usage() {
+  echo "Usage: $0 [--decrypt] <output-or-input-path>" >&2
+  echo "  Backup: pg_dump from english-coach-hosted Postgres, encrypt to <path>." >&2
+  echo "  --decrypt: decrypt <path> to stdout (needs ENGLISH_COACH_BACKUP_PASSPHRASE)." >&2
+  echo "  Output path must be outside the repository." >&2
+  exit 1
+}
+
+path_inside_repo() {
+  local target="$1"
+  local root_real target_real
+  root_real="$(readlink -f "$ROOT")"
+  target_real="$(readlink -f "$(dirname "$target")")/$(basename "$target")"
+  [[ "$target_real" == "$root_real" || "$target_real" == "$root_real/"* ]]
+}
+
+load_pg_env() {
+  local env_file="${ENGLISH_COACH_DEPLOY_ENV:-$ROOT/deploy/env}"
+  if [[ -f "$env_file" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$env_file"
+    set +a
+  fi
+  : "${POSTGRES_USER:?POSTGRES_USER must be set (e.g. in deploy/env)}"
+  : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}"
+  : "${POSTGRES_DB:?POSTGRES_DB must be set}"
+}
+
+DECRYPT=0
+if [[ "${1:-}" == "--decrypt" ]]; then
+  DECRYPT=1
+  shift
+fi
+
+[[ $# -eq 1 ]] || usage
+TARGET="$1"
+
+if path_inside_repo "$TARGET"; then
+  echo "backup: refuse to read or write backup inside the repo: $TARGET" >&2
+  exit 2
+fi
+
+if [[ "$DECRYPT" -eq 1 ]]; then
+  : "${ENGLISH_COACH_BACKUP_PASSPHRASE:?ENGLISH_COACH_BACKUP_PASSPHRASE is required}"
+  [[ -f "$TARGET" ]] || { echo "backup: file not found: $TARGET" >&2; exit 1; }
+  openssl enc -d -aes-256-cbc -pbkdf2 -pass "env:ENGLISH_COACH_BACKUP_PASSPHRASE" -in "$TARGET"
+  exit 0
+fi
+
+: "${ENGLISH_COACH_BACKUP_PASSPHRASE:?ENGLISH_COACH_BACKUP_PASSPHRASE is required}"
+
+if [[ "$HOST_PG_PORT" == "5433" ]]; then
+  echo "backup: refused: port 5433 is the dev database" >&2
+  exit 1
+fi
+
+if ! command -v pg_dump >/dev/null 2>&1; then
+  echo "backup: pg_dump not found; install postgresql-client" >&2
+  exit 1
+fi
+
+load_pg_env
+
+mkdir -p "$(dirname "$TARGET")"
+umask 077
+
+export PGPASSWORD="$POSTGRES_PASSWORD"
+pg_dump \
+  -h 127.0.0.1 \
+  -p "$HOST_PG_PORT" \
+  -U "$POSTGRES_USER" \
+  -d "$POSTGRES_DB" \
+  --no-owner \
+  --no-acl \
+  | openssl enc -aes-256-cbc -pbkdf2 -pass "env:ENGLISH_COACH_BACKUP_PASSPHRASE" -out "$TARGET"
+
+echo "backup: wrote encrypted dump to $TARGET"

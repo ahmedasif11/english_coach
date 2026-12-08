@@ -1,0 +1,15 @@
+name: Docker image build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build hosted application image
+        run: docker build -f deploy/Dockerfile .
