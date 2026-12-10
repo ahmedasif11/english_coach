@@ -75,6 +75,40 @@ exercises:
         model: qwen3:4b-instruct
         prompt_version: corrector.v1
         card_version: "1"
+    - id: mini_choose_4
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Fourth choice item.
+      instructions: Choose one.
+      hint: Fourth hint.
+      options:
+        - text: I eat yesterday.
+          keyed: false
+        - text: I ate yesterday.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+    - id: mini_choose_5
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Fifth choice item.
+      instructions: Choose one.
+      hint: Fifth hint.
+      options:
+        - text: We was tired.
+          keyed: false
+        - text: We were tired.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
     - id: mini_fill_1
       type: fill
       scaffold: S2

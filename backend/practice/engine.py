@@ -119,6 +119,7 @@ class _RunRuntime(BaseModel):
     guided_queue: list[dict[str, Any]] = Field(default_factory=list)
     transfer_queue: list[dict[str, Any]] = Field(default_factory=list)
     stage_requeue: list[dict[str, Any]] = Field(default_factory=list)
+    requeued_item_ids: list[int] = Field(default_factory=list)
     controlled_index: int = 0
     guided_index: int = 0
     transfer_index: int = 0
@@ -618,6 +619,7 @@ class PracticeEngine:
         from_stage: str,
     ) -> PracticeStep:
         runtime.stage_requeue.clear()
+        runtime.requeued_item_ids.clear()
         runtime.active = None
         if from_stage == "controlled":
             run.stage = "guided"
@@ -700,9 +702,11 @@ class PracticeEngine:
         )
         if final_rung == 3:
             runtime.consecutive_rung3_fails += 1
-            already = any(r["item_id"] == item.item_id for r in runtime.stage_requeue)
-            if not already:
-                runtime.stage_requeue.append(_queue_item_to_dict(item))
+            if item.item_id not in runtime.requeued_item_ids:
+                pending = any(r["item_id"] == item.item_id for r in runtime.stage_requeue)
+                if not pending:
+                    runtime.stage_requeue.append(_queue_item_to_dict(item))
+                runtime.requeued_item_ids.append(item.item_id)
         else:
             runtime.consecutive_rung3_fails = 0
             if item.item_type in ("speak_guided", "speak_free") and outcome == "correct":
@@ -740,24 +744,23 @@ class PracticeEngine:
         if len(window) < cfg.rolling_window:
             return
         accuracy = sum(window) / len(window)
+        next_idx = runtime.controlled_index + 1
         if accuracy >= cfg.raise_accuracy:
-            tail = runtime.controlled_queue[runtime.controlled_index :]
-            filtered = [q for q in tail if str(q.get("scaffold")) != "S3"]
-            runtime.controlled_queue = (
-                runtime.controlled_queue[: runtime.controlled_index] + filtered
-            )
+            upcoming = runtime.controlled_queue[next_idx:]
+            filtered = [q for q in upcoming if str(q.get("scaffold")) != "S3"]
+            runtime.controlled_queue = runtime.controlled_queue[:next_idx] + filtered
             _append_stage_log(
                 run,
                 {"event": "adaptation_raise", "accuracy": accuracy, "skipped_s3": True},
             )
         elif accuracy <= cfg.drop_accuracy:
             extras = pick_extra_s3_items(card, count=2)
-            merged = runtime.controlled_queue[runtime.controlled_index :]
+            upcoming = list(runtime.controlled_queue[next_idx:])
             for extra in extras:
-                if len(merged) >= cfg.queue_cap:
+                if len(upcoming) >= cfg.queue_cap:
                     break
-                merged.append(_queue_item_to_dict(extra))
-            runtime.controlled_queue = runtime.controlled_queue[: runtime.controlled_index] + merged
+                upcoming.append(_queue_item_to_dict(extra))
+            runtime.controlled_queue = runtime.controlled_queue[:next_idx] + upcoming
             runtime.show_when_excerpt = True
             _append_stage_log(run, {"event": "adaptation_drop", "accuracy": accuracy})
 

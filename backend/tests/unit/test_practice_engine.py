@@ -178,6 +178,35 @@ def test_noticing_shown_with_own_errors(practice_stack) -> None:
     assert len(step.pairs) >= 1
 
 
+def test_ladder_first_try_credit_one(practice_stack) -> None:
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+
+    item_id = stable_item_id("mini_choose_1")
+    step = practice.get_step(user_id, run_id)
+    assert step.kind == "item"
+    assert step.item_id == item_id
+    seed = next(i for i in mini["exercises"]["seed_items"] if i["id"] == "mini_choose_1")
+    answer = correct_answer_text(seed)
+    assert answer
+    result = practice.submit_attempt(user_id, run_id, item_id, answer)
+    assert result.outcome == "correct"
+    assert result.credit == 1.0
+    assert result.rung == 1
+
+    with factory() as db:
+        attempt = db.scalars(select(Attempt).where(Attempt.practice_run_id == run_id)).first()
+        assert attempt is not None
+        assert attempt.credit == 1.0
+        assert attempt.ladder_rung == 1
+        obs = db.get(Observation, attempt.observation_id)
+        assert obs is not None
+        detail = json.loads(obs.detail_json or "{}")
+        assert detail.get("ladder_rung") == 1
+
+
 def test_ladder_credits_and_single_observation(practice_stack) -> None:
     practice, _, factory, mini = practice_stack
     user_id, run_id = _create_run(practice, factory)
@@ -241,6 +270,46 @@ def test_ladder_rung3_credit_and_requeue_once(practice_stack) -> None:
         else:
             pytest.fail(f"unexpected step {step.kind}")
     assert seen_again is True
+
+
+def test_rung3_requeue_at_most_once_per_item(practice_stack) -> None:
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    item_id = stable_item_id("mini_choose_1")
+
+    def _fail_rung3(iid: int) -> None:
+        practice.get_step(user_id, run_id)
+        practice.submit_attempt(user_id, run_id, iid, "bad1")
+        practice.submit_attempt(user_id, run_id, iid, "bad2")
+        practice.submit_attempt(user_id, run_id, iid, "bad3")
+
+    _fail_rung3(item_id)
+    appearances = 1
+    for _ in range(30):
+        step = practice.get_step(user_id, run_id)
+        if step.kind == "verdict":
+            break
+        if step.kind != "item":
+            pytest.fail(f"unexpected step {step.kind}")
+        if step.item_id == item_id:
+            appearances += 1
+            if appearances > 2:
+                pytest.fail("item appeared more than twice in controlled stage")
+            _fail_rung3(item_id)
+            if appearances == 2:
+                with factory() as db:
+                    run = db.get(PracticeRun, run_id)
+                    runtime = json.loads(run.item_queue_json or "{}")
+                    assert item_id in runtime.get("requeued_item_ids", [])
+                    pending = [q["item_id"] for q in runtime.get("stage_requeue") or []]
+                    assert item_id not in pending
+        elif step.spoken:
+            practice.pass_spoken_item(user_id, run_id, step.item_id)
+        else:
+            _submit_correct_for_item(practice, user_id, run_id, step, mini)
+    assert appearances == 2
 
 
 def test_guard_drop_logged(practice_stack) -> None:
@@ -411,6 +480,46 @@ def test_adaptation_raise_skips_remaining_s3(practice_stack, monkeypatch) -> Non
         assert all(str(q.get("scaffold")) != "S3" for q in remaining)
         log = json.loads(run.stage_log_json or "[]")
         assert any(e.get("event") == "adaptation_raise" for e in log)
+
+
+def test_adaptation_raise_serves_s2_after_trigger(practice_stack, monkeypatch) -> None:
+    from backend.learner.mastery import PracticeAdaptation
+
+    monkeypatch.setattr(
+        "backend.practice.engine.load_mastery_yaml",
+        lambda: type(
+            "Cfg",
+            (),
+            {
+                "practice": PracticeAdaptation(
+                    rolling_window=6,
+                    raise_accuracy=0.85,
+                    drop_accuracy=0.50,
+                    queue_cap=12,
+                    consecutive_rung3_fails=99,
+                ),
+                "thresholds": type("T", (), {"needs_practice_mean": 0.65})(),
+            },
+        )(),
+    )
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+
+    s2_after_raise = stable_item_id("mini_fill_1")
+    completed = 0
+    while completed < 6:
+        step = practice.get_step(user_id, run_id)
+        assert step.kind == "item"
+        assert str(step.scaffold) == "S3"
+        _submit_correct_for_item(practice, user_id, run_id, step, mini)
+        completed += 1
+
+    step = practice.get_step(user_id, run_id)
+    assert step.kind == "item"
+    assert step.item_id == s2_after_raise
+    assert step.scaffold == "S2"
 
 
 def test_adaptation_drop_adds_s3_and_when_excerpt(practice_stack, monkeypatch) -> None:
