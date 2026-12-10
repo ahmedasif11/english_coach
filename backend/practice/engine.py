@@ -1,0 +1,843 @@
+"""Practice stage machine (doc 10 §11.1). Persists state on practice_run."""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from backend.core.clock import Clock
+from backend.core.errors import Conflict, NotFound
+from backend.learner.mastery import load_mastery_yaml
+from backend.learner.schemas import PracticeItemRef
+from backend.learner.service import LearnerService
+from backend.practice.evaluator import (
+    correct_answer_text,
+    item_is_scorable,
+    score_text_answer,
+)
+from backend.practice.items import (
+    PracticeQueueItem,
+    build_controlled_queue,
+    build_guided_queue,
+    build_transfer_queue,
+    load_concept_card,
+    pick_extra_s3_items,
+)
+from backend.storage.models import Observation, PracticeRun
+from backend.storage.models import Session as SessionRow
+
+_LOG = logging.getLogger(__name__)
+
+Stage = Literal[
+    "diagnose",
+    "teach",
+    "noticing",
+    "controlled",
+    "guided",
+    "transfer",
+    "verdict",
+    "abandoned",
+]
+AdvanceAction = Literal["start", "continue"]
+
+
+class PracticeEngineError(Exception):
+    pass
+
+
+class DiagnoseStep(BaseModel):
+    kind: Literal["diagnose"] = "diagnose"
+    evidence: list[dict[str, Any]]
+    error_count: int
+    message: str | None = None
+
+
+class TeachStep(BaseModel):
+    kind: Literal["teach"] = "teach"
+    concept_id: str
+    card_reviewed: bool
+    sections: dict[str, Any]
+
+
+class NoticingStep(BaseModel):
+    kind: Literal["noticing"] = "noticing"
+    pairs: list[dict[str, str]]
+
+
+class ItemStep(BaseModel):
+    kind: Literal["item"] = "item"
+    item_id: int
+    item_type: str
+    scaffold: str
+    spoken: bool
+    prompt: str
+    instructions: str | None = None
+    choices: list[dict[str, str]] | None = None
+    stage: Stage
+
+
+class VerdictStep(BaseModel):
+    kind: Literal["verdict"] = "verdict"
+    verdict: Literal["improving", "needs_more"]
+    mean_credit: float
+    evidence: list[str]
+
+
+class AbandonedStep(BaseModel):
+    kind: Literal["abandoned"] = "abandoned"
+
+
+PracticeStep = DiagnoseStep | TeachStep | NoticingStep | ItemStep | VerdictStep | AbandonedStep
+
+
+class AttemptFeedback(BaseModel):
+    kind: Literal["prompt", "hint", "explicit"]
+    text: str
+    when_excerpt: list[str] | None = None
+
+
+class AttemptResult(BaseModel):
+    outcome: Literal["correct", "incorrect", "retry", "advance", "ended"]
+    rung: int | None = None
+    credit: float | None = None
+    feedback: AttemptFeedback | None = None
+    next_step: PracticeStep | None = None
+
+
+class _ActiveItem(BaseModel):
+    item_id: int
+    try_no: int = 1
+
+
+class _RunRuntime(BaseModel):
+    controlled_queue: list[dict[str, Any]] = Field(default_factory=list)
+    guided_queue: list[dict[str, Any]] = Field(default_factory=list)
+    transfer_queue: list[dict[str, Any]] = Field(default_factory=list)
+    stage_requeue: list[dict[str, Any]] = Field(default_factory=list)
+    controlled_index: int = 0
+    guided_index: int = 0
+    transfer_index: int = 0
+    active: _ActiveItem | None = None
+    credits: list[float] = Field(default_factory=list)
+    consecutive_rung3_fails: int = 0
+    spoken_success_rung12: bool = False
+    show_when_excerpt: bool = False
+    skipped_noticing: bool = False
+    source_observation_id: int | None = None
+
+
+def _iso_now(clock: Clock) -> str:
+    return clock.now().isoformat().replace("+00:00", "Z")
+
+
+def _queue_item_to_dict(item: PracticeQueueItem) -> dict[str, Any]:
+    return {
+        "item_id": item.item_id,
+        "seed_id": item.seed_id,
+        "item_type": item.item_type,
+        "scaffold": item.scaffold,
+        "source": item.source,
+        "payload": item.payload,
+    }
+
+
+def _queue_item_from_dict(data: dict[str, Any]) -> PracticeQueueItem:
+    return PracticeQueueItem(
+        item_id=int(data["item_id"]),
+        seed_id=str(data["seed_id"]),
+        item_type=str(data["item_type"]),
+        scaffold=str(data["scaffold"]),
+        source=data["source"],
+        payload=dict(data["payload"]),
+    )
+
+
+def _append_stage_log(run: PracticeRun, entry: dict[str, Any]) -> None:
+    existing: list[Any] = []
+    if run.stage_log_json:
+        parsed = json.loads(run.stage_log_json)
+        if isinstance(parsed, list):
+            existing = parsed
+    existing.append(entry)
+    run.stage_log_json = json.dumps(existing, separators=(",", ":"))
+
+
+class PracticeEngine:
+    def __init__(
+        self,
+        session_factory: sessionmaker[Session],
+        clock: Clock,
+        learner: LearnerService,
+    ) -> None:
+        self._session_factory = session_factory
+        self._clock = clock
+        self._learner = learner
+
+    def create_run(
+        self,
+        user_id: int,
+        *,
+        session_id: int,
+        concept_id: str,
+        source_observation_id: int | None = None,
+        personal_items: list[dict[str, Any]] | None = None,
+    ) -> int:
+        card = load_concept_card(concept_id)
+        if card is None:
+            raise NotFound(f"no card for concept {concept_id}")
+
+        dropped: list[dict[str, Any]] = []
+        controlled = build_controlled_queue(
+            card,
+            personal_items=personal_items,
+            log_dropped=dropped,
+        )
+        runtime = _RunRuntime(
+            controlled_queue=[_queue_item_to_dict(i) for i in controlled],
+            guided_queue=[_queue_item_to_dict(i) for i in build_guided_queue(card)],
+            transfer_queue=[_queue_item_to_dict(i) for i in build_transfer_queue(card)],
+            source_observation_id=source_observation_id,
+        )
+        now = _iso_now(self._clock)
+        with self._session_factory() as db:
+            sess = db.get(SessionRow, session_id)
+            if sess is None or int(sess.user_id) != user_id:
+                raise NotFound(f"session not found: {session_id}")
+            run = PracticeRun(
+                user_id=user_id,
+                session_id=session_id,
+                concept_id=concept_id,
+                card_version=str(card.get("card_version", "1")),
+                card_reviewed=1 if card.get("reviewed_by_owner") else 0,
+                source_observation_id=source_observation_id,
+                stage="diagnose",
+                scaffold_level="S3",
+                item_queue_json=runtime.model_dump_json(),
+                started_at=now,
+            )
+            db.add(run)
+            db.flush()
+            for entry in dropped:
+                _append_stage_log(run, {"event": "guard_drop", **entry})
+            db.commit()
+            return int(run.id)
+
+    def _load(
+        self,
+        db: Session,
+        user_id: int,
+        run_id: int,
+    ) -> tuple[PracticeRun, _RunRuntime, dict[str, Any]]:
+        run = db.get(PracticeRun, run_id)
+        if run is None or int(run.user_id) != user_id:
+            raise NotFound(f"practice run not found: {run_id}")
+        card = load_concept_card(str(run.concept_id or ""))
+        if card is None:
+            raise PracticeEngineError(f"missing card for run {run_id}")
+        raw = json.loads(run.item_queue_json or "{}")
+        runtime = _RunRuntime.model_validate(raw)
+        return run, runtime, card
+
+    def _save(self, run: PracticeRun, runtime: _RunRuntime) -> None:
+        run.item_queue_json = runtime.model_dump_json()
+
+    def end_run(self, user_id: int, run_id: int) -> AbandonedStep:
+        now = _iso_now(self._clock)
+        with self._session_factory() as db:
+            run, runtime, _card = self._load(db, user_id, run_id)
+            if run.stage == "abandoned":
+                return AbandonedStep()
+            _append_stage_log(
+                run,
+                {"event": "abandoned", "from_stage": run.stage, "ts": now},
+            )
+            run.stage = "abandoned"
+            run.ended_at = now
+            runtime.active = None
+            self._save(run, runtime)
+            db.commit()
+        return AbandonedStep()
+
+    def advance(self, user_id: int, run_id: int, action: AdvanceAction) -> PracticeStep:
+        with self._session_factory() as db:
+            run, runtime, card = self._load(db, user_id, run_id)
+            stage = str(run.stage or "diagnose")
+            if stage == "abandoned":
+                return AbandonedStep()
+            if stage == "verdict":
+                return self._verdict_step(run, runtime)
+
+            if stage == "diagnose":
+                if action != "start":
+                    raise Conflict("diagnose expects action start")
+                run.stage = "teach"
+                self._save(run, runtime)
+                db.commit()
+                return self._teach_step(run, card)
+
+            if stage == "teach":
+                if action != "continue":
+                    raise Conflict("teach expects action continue")
+                if self._has_own_errors(db, user_id, str(run.concept_id)):
+                    run.stage = "noticing"
+                else:
+                    run.stage = "controlled"
+                    runtime.skipped_noticing = True
+                self._save(run, runtime)
+                db.commit()
+                return self.get_step(user_id, run_id)
+
+            if stage == "noticing":
+                if action != "continue":
+                    raise Conflict("noticing expects action continue")
+                run.stage = "controlled"
+                self._save(run, runtime)
+                db.commit()
+                return self.get_step(user_id, run_id)
+
+            if stage in ("controlled", "guided", "transfer"):
+                step = self._pass_spoken_active(db, run, runtime, card, user_id)
+                if step is not None:
+                    self._save(run, runtime)
+                    db.commit()
+                    return step
+                raise Conflict(f"stage {stage} uses item attempts, not advance")
+
+            raise PracticeEngineError(f"cannot advance from stage {stage}")
+
+    def get_step(self, user_id: int, run_id: int) -> PracticeStep:
+        with self._session_factory() as db:
+            run, runtime, card = self._load(db, user_id, run_id)
+            stage = str(run.stage or "diagnose")
+            step: PracticeStep
+            if stage == "abandoned":
+                step = AbandonedStep()
+            elif stage == "diagnose":
+                step = self._diagnose_step(db, user_id, run)
+            elif stage == "teach":
+                step = self._teach_step(run, card)
+            elif stage == "noticing":
+                step = self._noticing_step(db, user_id, run)
+            elif stage == "controlled":
+                step = self._item_step(db, run, runtime, card, "controlled")
+            elif stage == "guided":
+                step = self._item_step(db, run, runtime, card, "guided")
+            elif stage == "transfer":
+                step = self._item_step(db, run, runtime, card, "transfer")
+            elif stage == "verdict":
+                step = self._verdict_step(run, runtime)
+            else:
+                raise PracticeEngineError(f"unknown stage {stage}")
+            self._save(run, runtime)
+            db.commit()
+            return step
+
+    def submit_attempt(
+        self,
+        user_id: int,
+        run_id: int,
+        item_id: int,
+        answer: str,
+    ) -> AttemptResult:
+        with self._session_factory() as db:
+            run, runtime, card = self._load(db, user_id, run_id)
+            stage = str(run.stage or "")
+            if stage in ("abandoned", "verdict", "diagnose", "teach", "noticing"):
+                raise Conflict(f"cannot attempt in stage {stage}")
+
+            item, queue_kind = self._resolve_item(runtime, item_id, stage)
+            if item is None:
+                raise NotFound(f"item {item_id} not active in run {run_id}")
+
+            if not item_is_scorable(item.item_type):
+                raise Conflict("spoken items use pass_spoken_item, not text submit")
+
+            active = runtime.active or _ActiveItem(item_id=item_id, try_no=1)
+            if active.item_id != item_id:
+                raise Conflict("item_id does not match active item")
+
+            correct = score_text_answer(item.payload, answer)
+            if correct:
+                self._finalize_item(
+                    db,
+                    run,
+                    runtime,
+                    card,
+                    user_id,
+                    item,
+                    final_rung=active.try_no,
+                    outcome="correct",
+                    response_text=answer,
+                )
+                db.commit()
+                next_step = self.get_step(user_id, run_id)
+                return AttemptResult(
+                    outcome="correct",
+                    rung=active.try_no,
+                    credit=runtime.credits[-1] if runtime.credits else None,
+                    next_step=next_step,
+                )
+
+            if active.try_no >= 3:
+                explicit = self._explicit_feedback(item, card)
+                self._finalize_item(
+                    db,
+                    run,
+                    runtime,
+                    card,
+                    user_id,
+                    item,
+                    final_rung=3,
+                    outcome="incorrect",
+                    response_text=answer,
+                )
+                db.commit()
+                next_step = self.get_step(user_id, run_id)
+                return AttemptResult(
+                    outcome="ended" if run.stage == "verdict" else "advance",
+                    rung=3,
+                    credit=0.2,
+                    feedback=explicit,
+                    next_step=next_step,
+                )
+
+            feedback = self._wrong_feedback(item, card, active.try_no)
+            if runtime.show_when_excerpt:
+                when = (card.get("explain") or {}).get("when") or []
+                feedback = AttemptFeedback(
+                    kind=feedback.kind,
+                    text=feedback.text,
+                    when_excerpt=[str(w) for w in when],
+                )
+                runtime.show_when_excerpt = False
+            active.try_no += 1
+            runtime.active = active
+            self._save(run, runtime)
+            db.commit()
+            return AttemptResult(outcome="retry", rung=active.try_no - 1, feedback=feedback)
+
+    def pass_spoken_item(self, user_id: int, run_id: int, item_id: int) -> AttemptResult:
+        with self._session_factory() as db:
+            run, runtime, card = self._load(db, user_id, run_id)
+            stage = str(run.stage or "")
+            item, _ = self._resolve_item(runtime, item_id, stage)
+            if item is None:
+                raise NotFound(f"item {item_id} not active in run {run_id}")
+            if item_is_scorable(item.item_type):
+                raise Conflict("text items require submit_attempt")
+            runtime.active = None
+            self._advance_after_item(db, run, runtime, card, user_id, item, recorded=False)
+            db.commit()
+        next_step = self.get_step(user_id, run_id)
+        return AttemptResult(outcome="advance", next_step=next_step)
+
+    def _resolve_item(
+        self,
+        runtime: _RunRuntime,
+        item_id: int,
+        stage: str,
+    ) -> tuple[PracticeQueueItem | None, str]:
+        if runtime.active and runtime.active.item_id == item_id:
+            q, kind = self._current_queue(runtime, stage)
+            for raw in q:
+                if int(raw["item_id"]) == item_id:
+                    return _queue_item_from_dict(raw), kind
+        return None, ""
+
+    def _current_queue(self, runtime: _RunRuntime, stage: str) -> tuple[list[dict[str, Any]], str]:
+        if stage == "controlled":
+            return runtime.controlled_queue, "controlled"
+        if stage == "guided":
+            return runtime.guided_queue, "guided"
+        return runtime.transfer_queue, "transfer"
+
+    def _queue_index(self, runtime: _RunRuntime, stage: str) -> int:
+        if stage == "controlled":
+            return runtime.controlled_index
+        if stage == "guided":
+            return runtime.guided_index
+        return runtime.transfer_index
+
+    def _set_queue_index(self, runtime: _RunRuntime, stage: str, value: int) -> None:
+        if stage == "controlled":
+            runtime.controlled_index = value
+        elif stage == "guided":
+            runtime.guided_index = value
+        else:
+            runtime.transfer_index = value
+
+    def _diagnose_step(self, db: Session, user_id: int, run: PracticeRun) -> DiagnoseStep:
+        cid = str(run.concept_id or "")
+        rows = db.scalars(
+            select(Observation)
+            .where(
+                Observation.user_id == user_id,
+                Observation.concept_id == cid,
+                Observation.status == "confirmed",
+            )
+            .order_by(Observation.ts.desc())
+            .limit(3),
+        ).all()
+        evidence = [
+            {
+                "quote": o.original_text,
+                "date": o.ts,
+                "kind": o.kind,
+                "observation_id": o.id,
+            }
+            for o in rows
+            if o.original_text
+        ]
+        error_rows = db.scalars(
+            select(Observation).where(
+                Observation.user_id == user_id,
+                Observation.concept_id == cid,
+                Observation.kind == "error",
+                Observation.status == "confirmed",
+            )
+        ).all()
+        count = len(error_rows)
+        msg = None if count else "No mistakes recorded yet"
+        return DiagnoseStep(evidence=evidence, error_count=count, message=msg)
+
+    def _has_own_errors(self, db: Session, user_id: int, concept_id: str) -> bool:
+        row = db.scalars(
+            select(Observation.id)
+            .where(
+                Observation.user_id == user_id,
+                Observation.concept_id == concept_id,
+                Observation.kind == "error",
+                Observation.status == "confirmed",
+                Observation.original_text.is_not(None),
+            )
+            .limit(1),
+        ).first()
+        return row is not None
+
+    def _teach_step(self, run: PracticeRun, card: dict[str, Any]) -> TeachStep:
+        explain = card.get("explain") or {}
+        return TeachStep(
+            concept_id=str(run.concept_id),
+            card_reviewed=bool(run.card_reviewed),
+            sections={
+                "explain": explain,
+                "contrast": card.get("contrast"),
+                "examples": card.get("examples"),
+                "common_mistakes": card.get("common_mistakes"),
+                "l1_notes": card.get("l1_notes"),
+            },
+        )
+
+    def _noticing_step(self, db: Session, user_id: int, run: PracticeRun) -> NoticingStep:
+        cid = str(run.concept_id or "")
+        rows = db.scalars(
+            select(Observation)
+            .where(
+                Observation.user_id == user_id,
+                Observation.concept_id == cid,
+                Observation.kind == "error",
+                Observation.status == "confirmed",
+                Observation.original_text.is_not(None),
+            )
+            .order_by(Observation.ts.desc())
+            .limit(3),
+        ).all()
+        pairs: list[dict[str, str]] = []
+        for o in rows:
+            pairs.append(
+                {
+                    "original_text": str(o.original_text or ""),
+                    "corrected_text": str(o.corrected_text or o.original_text or ""),
+                    "observation_id": str(o.id),
+                },
+            )
+        return NoticingStep(pairs=pairs)
+
+    def _item_step(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        stage: Stage,
+    ) -> PracticeStep:
+        item = self._next_item_in_stage(run, runtime, stage)
+        if item is None:
+            return self._enter_next_stage(db, run, runtime, card, stage)
+
+        payload = item.payload
+        choices = None
+        if item.item_type == "choose":
+            choices = [
+                {"text": str(o.get("text", ""))}
+                for o in (payload.get("options") or [])
+                if isinstance(o, dict)
+            ]
+        spoken = item.item_type in ("speak_guided", "speak_free")
+        runtime.active = _ActiveItem(item_id=item.item_id, try_no=1)
+        return ItemStep(
+            item_id=item.item_id,
+            item_type=item.item_type,
+            scaffold=item.scaffold,
+            spoken=spoken,
+            prompt=str(payload.get("prompt") or ""),
+            instructions=payload.get("instructions"),
+            choices=choices,
+            stage=stage,
+        )
+
+    def _next_item_in_stage(
+        self,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        stage: str,
+    ) -> PracticeQueueItem | None:
+        queue, _ = self._current_queue(runtime, stage)
+        idx = self._queue_index(runtime, stage)
+        if idx < len(queue):
+            return _queue_item_from_dict(queue[idx])
+        if runtime.stage_requeue and stage == str(run.stage):
+            for rq in runtime.stage_requeue:
+                queue.append(rq)
+            runtime.stage_requeue.clear()
+            if idx < len(queue):
+                return _queue_item_from_dict(queue[idx])
+        return None
+
+    def _enter_next_stage(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        from_stage: str,
+    ) -> PracticeStep:
+        runtime.stage_requeue.clear()
+        runtime.active = None
+        if from_stage == "controlled":
+            run.stage = "guided"
+            return self._item_step(db, run, runtime, card, "guided")
+        if from_stage == "guided":
+            run.stage = "transfer"
+            return self._item_step(db, run, runtime, card, "transfer")
+        if from_stage == "transfer":
+            return self._finish_verdict(run, runtime, card)
+        raise PracticeEngineError(f"cannot leave stage {from_stage}")
+
+    def _wrong_feedback(
+        self,
+        item: PracticeQueueItem,
+        card: dict[str, Any],
+        rung: int,
+    ) -> AttemptFeedback:
+        ladder = card.get("ladder") or {}
+        prompts = ladder.get("prompt") or {}
+        if rung == 1:
+            text = str(prompts.get(item.item_type) or prompts.get("choose") or "Check your answer.")
+            return AttemptFeedback(kind="prompt", text=text)
+        if rung == 2:
+            if item.item_type == "speak_free":
+                text = str(prompts.get("speak_free") or "Say a bit more about the topic.")
+                return AttemptFeedback(kind="prompt", text=text)
+            hint = str(item.payload.get("hint") or "")
+            return AttemptFeedback(kind="hint", text=hint)
+        return AttemptFeedback(kind="explicit", text="")
+
+    def _explicit_feedback(
+        self,
+        item: PracticeQueueItem,
+        card: dict[str, Any],
+    ) -> AttemptFeedback:
+        answer = correct_answer_text(item.payload) or ""
+        why = ""
+        if item.item_type == "error_spot":
+            cat = item.payload.get("error_category")
+            for ex in (card.get("examples") or {}).get("incorrect") or []:
+                inc = item.payload.get("incorrect_sentence")
+                if isinstance(ex, dict) and ex.get("text") == inc:
+                    why = str(ex.get("why") or "")
+                    break
+            if not why:
+                why = str(cat or "")
+        else:
+            why = str((card.get("explain") or {}).get("what") or "")
+        text = f"{answer} — {why}".strip(" —")
+        when = None
+        return AttemptFeedback(kind="explicit", text=text, when_excerpt=when)
+
+    def _finalize_item(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        user_id: int,
+        item: PracticeQueueItem,
+        *,
+        final_rung: int,
+        outcome: str,
+        response_text: str,
+    ) -> None:
+        credit = {1: 1.0, 2: 0.6, 3: 0.2}[final_rung]
+        runtime.credits.append(credit)
+        quote = response_text or correct_answer_text(item.payload)
+        self._learner.record_item_outcome(
+            user_id,
+            int(run.id),
+            PracticeItemRef(item_id=item.item_id),
+            final_rung=final_rung,
+            outcome=outcome,
+            scaffold=item.scaffold,
+            card_version=str(run.card_version or "1"),
+            quote=quote,
+            try_no=final_rung,
+            response_text=response_text,
+        )
+        if final_rung == 3:
+            runtime.consecutive_rung3_fails += 1
+            already = any(r["item_id"] == item.item_id for r in runtime.stage_requeue)
+            if not already:
+                runtime.stage_requeue.append(_queue_item_to_dict(item))
+        else:
+            runtime.consecutive_rung3_fails = 0
+            if item.item_type in ("speak_guided", "speak_free") and outcome == "correct":
+                runtime.spoken_success_rung12 = True
+
+        cfg = load_mastery_yaml().practice
+        if runtime.consecutive_rung3_fails >= cfg.consecutive_rung3_fails:
+            self._finish_verdict(run, runtime, card, forced_needs_more=True)
+            runtime.active = None
+            self._save(run, runtime)
+            return
+
+        if str(run.stage) == "controlled":
+            self._apply_controlled_adaptation(run, runtime, card, cfg)
+
+        runtime.active = None
+        self._advance_after_item(
+            db,
+            run,
+            runtime,
+            card,
+            user_id,
+            item,
+            recorded=True,
+        )
+
+    def _apply_controlled_adaptation(
+        self,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        cfg: Any,
+    ) -> None:
+        window = runtime.credits[-cfg.rolling_window :]
+        if len(window) < cfg.rolling_window:
+            return
+        accuracy = sum(window) / len(window)
+        if accuracy >= cfg.raise_accuracy:
+            tail = runtime.controlled_queue[runtime.controlled_index :]
+            filtered = [q for q in tail if str(q.get("scaffold")) != "S3"]
+            runtime.controlled_queue = (
+                runtime.controlled_queue[: runtime.controlled_index] + filtered
+            )
+            _append_stage_log(
+                run,
+                {"event": "adaptation_raise", "accuracy": accuracy, "skipped_s3": True},
+            )
+        elif accuracy <= cfg.drop_accuracy:
+            extras = pick_extra_s3_items(card, count=2)
+            merged = runtime.controlled_queue[runtime.controlled_index :]
+            for extra in extras:
+                if len(merged) >= cfg.queue_cap:
+                    break
+                merged.append(_queue_item_to_dict(extra))
+            runtime.controlled_queue = runtime.controlled_queue[: runtime.controlled_index] + merged
+            runtime.show_when_excerpt = True
+            _append_stage_log(run, {"event": "adaptation_drop", "accuracy": accuracy})
+
+    def _advance_after_item(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        user_id: int,
+        item: PracticeQueueItem,
+        *,
+        recorded: bool,
+    ) -> None:
+        stage = str(run.stage or "")
+        idx = self._queue_index(runtime, stage) + 1
+        self._set_queue_index(runtime, stage, idx)
+        self._save(run, runtime)
+        if self._next_item_in_stage(run, runtime, stage) is None and not runtime.stage_requeue:
+            self._enter_next_stage(db, run, runtime, card, stage)
+
+    def _pass_spoken_active(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        user_id: int,
+    ) -> PracticeStep | None:
+        item = self._next_item_in_stage(run, runtime, str(run.stage))
+        if item is None:
+            return self._enter_next_stage(db, run, runtime, card, str(run.stage))
+        if not item_is_scorable(item.item_type):
+            return self._item_step(db, run, runtime, card, str(run.stage))  # type: ignore[arg-type]
+        return None
+
+    def _finish_verdict(
+        self,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        *,
+        forced_needs_more: bool = False,
+    ) -> VerdictStep:
+        cfg = load_mastery_yaml().thresholds
+        credits = runtime.credits
+        mean_credit = sum(credits) / len(credits) if credits else 0.0
+        improving = (
+            not forced_needs_more
+            and mean_credit >= cfg.needs_practice_mean
+            and runtime.spoken_success_rung12
+        )
+        verdict: Literal["improving", "needs_more"] = (
+            "improving" if improving else "needs_more"
+        )
+        run.stage = "verdict"
+        run.verdict = verdict
+        run.ended_at = _iso_now(self._clock)
+        run.verdict_json = json.dumps(
+            {"mean_credit": mean_credit, "spoken_success_rung12": runtime.spoken_success_rung12},
+        )
+        self._save(run, runtime)
+        if run.concept_id:
+            self._learner.recompute(int(run.user_id), [str(run.concept_id)])
+        evidence = [
+            f"mean item credit {mean_credit:.2f}",
+            "spoken success at rung 1–2" if runtime.spoken_success_rung12 else "no spoken success",
+        ]
+        return VerdictStep(verdict=verdict, mean_credit=mean_credit, evidence=evidence)
+
+    def _verdict_step(self, run: PracticeRun, runtime: _RunRuntime) -> VerdictStep:
+        payload = json.loads(run.verdict_json or "{}")
+        mean_credit = float(payload.get("mean_credit", 0.0))
+        spoken = bool(payload.get("spoken_success_rung12"))
+        improving = run.verdict == "improving"
+        return VerdictStep(
+            verdict="improving" if improving else "needs_more",
+            mean_credit=mean_credit,
+            evidence=[
+                f"mean item credit {mean_credit:.2f}",
+                "spoken success at rung 1–2" if spoken else "no spoken success",
+            ],
+        )

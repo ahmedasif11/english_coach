@@ -1,7 +1,8 @@
-"""Item content guards G1–G5 (doc 10 §11.2). Deterministic; no DB or model calls."""
+"""Item content guards G1–G5 and practice queues (doc 10 §11.2). Deterministic; no DB."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -292,3 +293,167 @@ def validate_card_seed_items(card: dict[str, Any]) -> list[ItemValidationIssue]:
             continue
         all_issues.extend(validate_item_guards(item, card))
     return all_issues
+
+
+ItemSource = Literal["curated", "personal_error"]
+
+
+@dataclass(frozen=True, slots=True)
+class PracticeQueueItem:
+    item_id: int
+    seed_id: str
+    item_type: str
+    scaffold: str
+    source: ItemSource
+    payload: dict[str, Any]
+
+
+def stable_item_id(seed_id: str) -> int:
+    digest = hashlib.sha256(seed_id.encode("utf-8")).digest()
+    return int.from_bytes(digest[:4], "big") % 2_000_000_000 + 1
+
+
+def load_concept_card(concept_id: str) -> dict[str, Any] | None:
+    from backend.analysis.correct_use import load_p2_card
+
+    return load_p2_card(concept_id)
+
+
+def filter_servable_items(
+    card: dict[str, Any],
+    items: list[dict[str, Any]],
+    *,
+    log_dropped: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    servable: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        issues = validate_item_guards(item, card)
+        if issues:
+            if log_dropped is not None:
+                log_dropped.append(
+                    {
+                        "seed_id": str(item.get("id", "?")),
+                        "guard": issues[0].guard,
+                        "message": issues[0].message,
+                    },
+                )
+            continue
+        servable.append(item)
+    return servable
+
+
+def _queue_item_from_seed(
+    item: dict[str, Any],
+    *,
+    source: ItemSource,
+) -> PracticeQueueItem:
+    seed_id = str(item["id"])
+    return PracticeQueueItem(
+        item_id=stable_item_id(seed_id),
+        seed_id=seed_id,
+        item_type=str(item.get("type", "")),
+        scaffold=str(item.get("scaffold", "")),
+        source=source,
+        payload=item,
+    )
+
+
+def _contrast_seed_items(concept_id: str, card: dict[str, Any]) -> list[dict[str, Any]]:
+    contrasts = card.get("contrasts") or []
+    picked: list[dict[str, Any]] = []
+    for cid in contrasts[:2]:
+        other = load_concept_card(str(cid))
+        if other is None:
+            continue
+        seeds = (other.get("exercises") or {}).get("seed_items") or []
+        for raw in seeds:
+            if not isinstance(raw, dict):
+                continue
+            if str(raw.get("type")) not in ("choose", "error_spot"):
+                continue
+            if is_item_servable(raw, other):
+                tagged = dict(raw)
+                tagged["id"] = f"contrast:{cid}:{raw.get('id')}"
+                picked.append(tagged)
+                break
+        if len(picked) >= 2:
+            break
+    return picked[:2]
+
+
+def build_controlled_queue(
+    card: dict[str, Any],
+    *,
+    personal_items: list[dict[str, Any]] | None = None,
+    target_count: int = 8,
+    log_dropped: list[dict[str, Any]] | None = None,
+) -> list[PracticeQueueItem]:
+    """Personal error-spot first, then S3, then S2, with ≥2 contrast items when possible."""
+    personal = filter_servable_items(
+        card,
+        list(personal_items or []),
+        log_dropped=log_dropped,
+    )
+    seeds = (card.get("exercises") or {}).get("seed_items") or []
+    servable = filter_servable_items(card, list(seeds), log_dropped=log_dropped)
+
+    s3: list[dict[str, Any]] = []
+    s2: list[dict[str, Any]] = []
+    for item in servable:
+        t = str(item.get("type", ""))
+        if t in ("choose", "error_spot"):
+            s3.append(item)
+        elif t in ("fill", "transform"):
+            s2.append(item)
+
+    contrast_filtered = _contrast_seed_items(str(card.get("id", "")), card)
+
+    ordered: list[dict[str, Any]] = []
+    ordered.extend(p for p in personal if str(p.get("type")) == "error_spot")
+    ordered.extend(p for p in personal if str(p.get("type")) != "error_spot")
+    ordered.extend(contrast_filtered)
+    for item in s3:
+        if item not in ordered:
+            ordered.append(item)
+    for item in s2:
+        if item not in ordered:
+            ordered.append(item)
+
+    if len(contrast_filtered) < 2:
+        for item in s3:
+            if len(contrast_filtered) >= 2:
+                break
+            if item not in contrast_filtered and item not in ordered[: len(personal) + 2]:
+                contrast_filtered.append(item)
+
+    trimmed = ordered[:target_count]
+    out: list[PracticeQueueItem] = []
+    for raw in trimmed:
+        source: ItemSource = (
+            "personal_error" if raw in personal else "curated"
+        )
+        out.append(_queue_item_from_seed(raw, source=source))
+    return out
+
+
+def build_guided_queue(card: dict[str, Any]) -> list[PracticeQueueItem]:
+    seeds = (card.get("exercises") or {}).get("seed_items") or []
+    servable = filter_servable_items(card, list(seeds))
+    guided = [i for i in servable if str(i.get("type")) == "speak_guided"][:2]
+    return [_queue_item_from_seed(i, source="curated") for i in guided]
+
+
+def build_transfer_queue(card: dict[str, Any]) -> list[PracticeQueueItem]:
+    seeds = (card.get("exercises") or {}).get("seed_items") or []
+    servable = filter_servable_items(card, list(seeds))
+    free = [i for i in servable if str(i.get("type")) == "speak_free"][:1]
+    return [_queue_item_from_seed(i, source="curated") for i in free]
+
+
+def pick_extra_s3_items(card: dict[str, Any], count: int = 2) -> list[PracticeQueueItem]:
+    seeds = (card.get("exercises") or {}).get("seed_items") or []
+    servable = filter_servable_items(card, list(seeds))
+    s3 = [i for i in servable if str(i.get("type")) in ("choose", "error_spot")]
+    return [_queue_item_from_seed(i, source="curated") for i in s3[:count]]

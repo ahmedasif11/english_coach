@@ -1,0 +1,474 @@
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import yaml
+from sqlalchemy import func, select
+from sqlalchemy.orm import sessionmaker
+
+from backend.core.clock import FixedClock
+from backend.core.config import load_settings
+from backend.learner.concepts import load_concepts, sync_concepts
+from backend.learner.schemas import NewObservation, ObservationDetail
+from backend.learner.service import LearnerService
+from backend.practice.engine import ItemStep, PracticeEngine
+from backend.practice.evaluator import correct_answer_text, score_text_answer
+from backend.practice.items import stable_item_id
+from backend.storage.db import create_engine_for_settings, run_migrations
+from backend.storage.models import Attempt, Observation, PracticeRun, User
+from backend.storage.models import Session as SessionRow
+
+_REPO = Path(__file__).resolve().parents[3]
+_MINI_CARD_PATH = (
+    Path(__file__).resolve().parent.parent / "fixtures" / "cards" / "practice_mini.yaml"
+)
+_CONCEPT = "gram.verb.past_simple"
+_CLOCK = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+_STAGES = (
+    "diagnose",
+    "teach",
+    "noticing",
+    "controlled",
+    "guided",
+    "transfer",
+    "verdict",
+    "abandoned",
+)
+
+
+@pytest.fixture
+def practice_stack(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    data.mkdir()
+    monkeypatch.setenv("ENGLISH_COACH_DATA_DIR", str(data))
+
+    with _MINI_CARD_PATH.open(encoding="utf-8") as fh:
+        mini_card = yaml.safe_load(fh)
+
+    def _fake_card(concept_id: str):
+        if concept_id == _CONCEPT:
+            merged = dict(mini_card)
+            merged["id"] = _CONCEPT
+            return merged
+        return None
+
+    monkeypatch.setattr("backend.practice.engine.load_concept_card", _fake_card)
+    monkeypatch.setattr("backend.practice.items.load_concept_card", _fake_card)
+
+    settings = load_settings()
+    run_migrations(settings)
+    engine = create_engine_for_settings(settings)
+    factory = sessionmaker(bind=engine, autoflush=False)
+    with factory() as db:
+        sync_concepts(db, load_concepts())
+    learner = LearnerService(factory, _CLOCK)
+    practice = PracticeEngine(factory, _CLOCK, learner)
+    yield practice, learner, factory, mini_card
+    engine.dispose()
+
+
+def _user_id(factory: sessionmaker) -> int:
+    with factory() as db:
+        row = User(created_at="2026-06-01T12:00:00Z")
+        db.add(row)
+        db.commit()
+        return int(row.id)
+
+
+def _session_id(factory: sessionmaker, user_id: int) -> int:
+    with factory() as db:
+        sess = SessionRow(
+            user_id=user_id,
+            mode="practice",
+            status="active",
+            started_at="2026-06-01T12:00:00Z",
+            concept_id=_CONCEPT,
+        )
+        db.add(sess)
+        db.commit()
+        return int(sess.id)
+
+
+def _create_run(
+    practice: PracticeEngine,
+    factory: sessionmaker,
+    *,
+    personal=None,
+) -> tuple[int, int]:
+    user_id = _user_id(factory)
+    session_id = _session_id(factory, user_id)
+    run_id = practice.create_run(
+        user_id,
+        session_id=session_id,
+        concept_id=_CONCEPT,
+        personal_items=personal,
+    )
+    return user_id, run_id
+
+
+def _error_obs(session_id: int) -> NewObservation:
+    return NewObservation(
+        concept_id=_CONCEPT,
+        kind="error",
+        context="conversation",
+        scaffold="S0",
+        status="confirmed",
+        confidence=0.9,
+        session_id=session_id,
+        original_text="I goed home.",
+        corrected_text="I went home.",
+        detail=ObservationDetail(confirmed_by=["samples_2of3"]),
+    )
+
+
+def _submit_correct_for_item(
+    practice: PracticeEngine,
+    user_id: int,
+    run_id: int,
+    step: ItemStep,
+    mini: dict,
+) -> None:
+    seed = next(
+        i for i in mini["exercises"]["seed_items"] if stable_item_id(str(i["id"])) == step.item_id
+    )
+    answer = correct_answer_text(seed)
+    assert answer
+    practice.submit_attempt(user_id, run_id, step.item_id, answer)
+
+
+def test_evaluator_normalised_match(practice_stack) -> None:
+    _, _, _, mini = practice_stack
+    choose = next(i for i in mini["exercises"]["seed_items"] if i["id"] == "mini_choose_1")
+    assert score_text_answer(choose, "I WENT yesterday.") is True
+    fill = next(i for i in mini["exercises"]["seed_items"] if i["id"] == "mini_fill_1")
+    assert score_text_answer(fill, "visited") is True
+
+
+def test_noticing_skipped_without_own_errors(practice_stack) -> None:
+    practice, _, factory, _ = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        assert run is not None
+        assert run.stage == "controlled"
+        runtime = json.loads(run.item_queue_json or "{}")
+        assert runtime.get("skipped_noticing") is True
+
+
+def test_noticing_shown_with_own_errors(practice_stack) -> None:
+    practice, learner, factory, _ = practice_stack
+    user_id = _user_id(factory)
+    sess_id = _session_id(factory, user_id)
+    learner.add_observations([_error_obs(sess_id)])
+    session_id = _session_id(factory, user_id)
+    run_id = practice.create_run(
+        user_id,
+        session_id=session_id,
+        concept_id=_CONCEPT,
+    )
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    step = practice.get_step(user_id, run_id)
+    assert step.kind == "noticing"
+    assert len(step.pairs) >= 1
+
+
+def test_ladder_credits_and_single_observation(practice_stack) -> None:
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+
+    item_id = stable_item_id("mini_choose_1")
+    step = practice.get_step(user_id, run_id)
+    assert step.kind == "item"
+    assert step.item_id == item_id
+
+    r1 = practice.submit_attempt(user_id, run_id, item_id, "wrong")
+    assert r1.outcome == "retry"
+    assert r1.feedback is not None
+    assert r1.feedback.kind == "prompt"
+
+    r2 = practice.submit_attempt(user_id, run_id, item_id, "I went yesterday.")
+    assert r2.outcome == "correct"
+    assert r2.credit == 0.6
+    assert r2.rung == 2
+
+    with factory() as db:
+        obs_count = db.scalar(
+            select(func.count())
+            .select_from(Observation)
+            .where(Observation.detector == "practice.item"),
+        )
+        assert obs_count == 1
+        attempt = db.scalars(select(Attempt).where(Attempt.practice_run_id == run_id)).first()
+        assert attempt is not None
+        assert attempt.credit == 0.6
+
+
+def test_ladder_rung3_credit_and_requeue_once(practice_stack) -> None:
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    item_id = stable_item_id("mini_choose_1")
+    practice.get_step(user_id, run_id)
+    practice.submit_attempt(user_id, run_id, item_id, "wrong1")
+    practice.submit_attempt(user_id, run_id, item_id, "wrong2")
+    r3 = practice.submit_attempt(user_id, run_id, item_id, "wrong3")
+    assert r3.credit == 0.2
+    assert r3.rung == 3
+
+    seen_again = False
+    for _ in range(20):
+        step = practice.get_step(user_id, run_id)
+        if step.kind == "item" and step.item_id == item_id:
+            if seen_again:
+                pytest.fail("item re-queued more than once")
+            seen_again = True
+            practice.submit_attempt(user_id, run_id, item_id, "I went yesterday.")
+        elif step.kind == "item" and step.spoken:
+            practice.pass_spoken_item(user_id, run_id, step.item_id)
+        elif step.kind == "item":
+            _submit_correct_for_item(practice, user_id, run_id, step, mini)
+        elif step.kind == "verdict":
+            break
+        else:
+            pytest.fail(f"unexpected step {step.kind}")
+    assert seen_again is True
+
+
+def test_guard_drop_logged(practice_stack) -> None:
+    practice, _, factory, _ = practice_stack
+    bad_personal = {
+        "id": "personal_bad",
+        "type": "choose",
+        "scaffold": "S3",
+        "difficulty": 2,
+        "prompt": "Bad item",
+        "options": [{"text": "A", "keyed": True}, {"text": "B", "keyed": True}],
+        "guard_json": {
+            "edit_count": 0,
+            "model": "qwen3:4b-instruct",
+            "prompt_version": "corrector.v1",
+            "card_version": "1",
+        },
+    }
+    user_id, run_id = _create_run(practice, factory, personal=[bad_personal])
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        log = json.loads(run.stage_log_json or "[]")
+        assert any(e.get("event") == "guard_drop" for e in log)
+
+
+def test_speak_free_no_form_hint(practice_stack) -> None:
+    practice, _, _, mini = practice_stack
+    from backend.practice.items import PracticeQueueItem
+
+    raw = next(i for i in mini["exercises"]["seed_items"] if i["id"] == "mini_speak_free_1")
+    item = PracticeQueueItem(
+        item_id=stable_item_id("mini_speak_free_1"),
+        seed_id="mini_speak_free_1",
+        item_type="speak_free",
+        scaffold="S1",
+        source="curated",
+        payload=raw,
+    )
+    fb = practice._wrong_feedback(item, mini, 2)  # noqa: SLF001
+    assert fb.kind == "prompt"
+    assert raw["hint"] not in fb.text
+
+
+def test_text_only_verdict_needs_more(practice_stack) -> None:
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    _run_all_text_then_skip_spoken(practice, user_id, run_id, mini)
+    step = practice.get_step(user_id, run_id)
+    assert step.kind == "verdict"
+    assert step.verdict == "needs_more"
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        assert run is not None
+        assert run.verdict == "needs_more"
+        assert run.verdict != "mastered"
+
+
+def test_three_consecutive_rung3_needs_more(practice_stack) -> None:
+    practice, _, factory, _ = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+
+    fails = 0
+    while fails < 3:
+        step = practice.get_step(user_id, run_id)
+        if step.kind != "item" or step.spoken:
+            break
+        practice.submit_attempt(user_id, run_id, step.item_id, "x1")
+        practice.submit_attempt(user_id, run_id, step.item_id, "x2")
+        practice.submit_attempt(user_id, run_id, step.item_id, "x3")
+        fails += 1
+
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        assert run is not None
+        assert run.stage == "verdict"
+        assert run.verdict == "needs_more"
+
+
+def test_end_from_each_stage_abandoned(practice_stack) -> None:
+    practice, learner, factory, _ = practice_stack
+    for stage_name in ("diagnose", "teach", "noticing", "controlled"):
+        user_id, run_id = _create_run(practice, factory)
+        if stage_name == "teach":
+            practice.advance(user_id, run_id, "start")
+        elif stage_name == "noticing":
+            sess = _session_id(factory, user_id)
+            learner.add_observations([_error_obs(sess)])
+            practice.advance(user_id, run_id, "start")
+            practice.advance(user_id, run_id, "continue")
+        elif stage_name == "controlled":
+            practice.advance(user_id, run_id, "start")
+            practice.advance(user_id, run_id, "continue")
+        abandoned = practice.end_run(user_id, run_id)
+        assert abandoned.kind == "abandoned"
+        with factory() as db:
+            run = db.get(PracticeRun, run_id)
+            assert run is not None
+            assert run.stage == "abandoned"
+
+
+def test_adaptation_raise_skips_remaining_s3(practice_stack, monkeypatch) -> None:
+    from backend.learner.mastery import PracticeAdaptation
+
+    monkeypatch.setattr(
+        "backend.practice.engine.load_mastery_yaml",
+        lambda: type(
+            "Cfg",
+            (),
+            {
+                "practice": PracticeAdaptation(
+                    rolling_window=6,
+                    raise_accuracy=0.85,
+                    drop_accuracy=0.50,
+                    queue_cap=12,
+                    consecutive_rung3_fails=99,
+                ),
+                "thresholds": type("T", (), {"needs_practice_mean": 0.65})(),
+            },
+        )(),
+    )
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+
+    completed = 0
+    while completed < 6:
+        step = practice.get_step(user_id, run_id)
+        assert step.kind == "item"
+        if step.spoken:
+            practice.pass_spoken_item(user_id, run_id, step.item_id)
+            continue
+        _submit_correct_for_item(practice, user_id, run_id, step, mini)
+        completed += 1
+
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        runtime = json.loads(run.item_queue_json or "{}")
+        remaining = runtime["controlled_queue"][runtime["controlled_index"] :]
+        assert all(str(q.get("scaffold")) != "S3" for q in remaining)
+        log = json.loads(run.stage_log_json or "[]")
+        assert any(e.get("event") == "adaptation_raise" for e in log)
+
+
+def test_adaptation_drop_adds_s3_and_when_excerpt(practice_stack, monkeypatch) -> None:
+    from backend.learner.mastery import PracticeAdaptation
+
+    monkeypatch.setattr(
+        "backend.practice.engine.load_mastery_yaml",
+        lambda: type(
+            "Cfg",
+            (),
+            {
+                "practice": PracticeAdaptation(
+                    rolling_window=6,
+                    raise_accuracy=0.99,
+                    drop_accuracy=0.50,
+                    queue_cap=12,
+                    consecutive_rung3_fails=99,
+                ),
+                "thresholds": type("T", (), {"needs_practice_mean": 0.65})(),
+            },
+        )(),
+    )
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+
+    when_feedback = None
+    completed = 0
+    while completed < 6:
+        step = practice.get_step(user_id, run_id)
+        assert step.kind == "item"
+        practice.submit_attempt(user_id, run_id, step.item_id, "x1")
+        practice.submit_attempt(user_id, run_id, step.item_id, "x2")
+        practice.submit_attempt(user_id, run_id, step.item_id, "x3")
+        completed += 1
+    next_step = practice.get_step(user_id, run_id)
+    if next_step.kind == "item" and not next_step.spoken:
+        retry = practice.submit_attempt(user_id, run_id, next_step.item_id, "bad")
+        if retry.feedback and retry.feedback.when_excerpt:
+            when_feedback = retry.feedback.when_excerpt
+
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        log = json.loads(run.stage_log_json or "[]")
+        assert any(e.get("event") == "adaptation_drop" for e in log)
+    assert when_feedback is not None
+
+
+def test_stage_transitions_through_verdict(practice_stack) -> None:
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    seen: list[str] = []
+    step = practice.get_step(user_id, run_id)
+    seen.append(step.kind)
+    practice.advance(user_id, run_id, "start")
+    step = practice.get_step(user_id, run_id)
+    seen.append(step.kind)
+    practice.advance(user_id, run_id, "continue")
+    _run_all_text_then_skip_spoken(practice, user_id, run_id, mini)
+    step = practice.get_step(user_id, run_id)
+    seen.append(step.kind)
+    assert "diagnose" in seen
+    assert "teach" in seen
+    assert step.kind == "verdict"
+
+
+def _run_all_text_then_skip_spoken(
+    practice: PracticeEngine,
+    user_id: int,
+    run_id: int,
+    mini: dict,
+) -> None:
+    for _ in range(80):
+        step = practice.get_step(user_id, run_id)
+        if step.kind == "verdict":
+            return
+        if step.kind != "item":
+            pytest.fail(f"expected item, got {step.kind}")
+        if step.spoken:
+            practice.pass_spoken_item(user_id, run_id, step.item_id)
+        else:
+            _submit_correct_for_item(practice, user_id, run_id, step, mini)
+    pytest.fail("run did not reach verdict")
+

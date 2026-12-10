@@ -1,0 +1,156 @@
+id: test.practice.mini
+level: A2
+card_version: 1
+reviewed_by_owner: false
+difficulty_range: [1, 3]
+contrasts:
+  - gram.verb.present_perfect
+explain:
+  what: Mini card for practice engine tests.
+  when:
+    - Finished time yesterday
+    - Last week markers
+detector:
+  error_categories:
+    - R:VERB:TENSE
+    - M:VERB:FORM
+ladder:
+  prompt:
+    choose: Check the time clue and verb form.
+    fill: Use the past form shown in parentheses.
+    error_spot: Find the verb that does not match the time word.
+    transform: Rewrite with a clear past-time marker.
+    speak_guided: Say one sentence about a day last week.
+    speak_free: Tell a short story; do not name the grammar form.
+exercises:
+  seed_items:
+    - id: mini_choose_1
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Pick the past simple sentence.
+      instructions: Choose one.
+      hint: Hint must not appear on speak_free only.
+      options:
+        - text: I go yesterday.
+          keyed: false
+        - text: I went yesterday.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+    - id: mini_choose_2
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Another past simple choice.
+      instructions: Choose one.
+      hint: Second hint.
+      options:
+        - text: She walk home.
+          keyed: false
+        - text: She walked home.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+    - id: mini_choose_3
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Third choice item.
+      instructions: Choose one.
+      hint: Third hint.
+      options:
+        - text: They plays football.
+          keyed: false
+        - text: They played football.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+    - id: mini_fill_1
+      type: fill
+      scaffold: S2
+      difficulty: 2
+      prompt: He _____ (visit) Lahore last year.
+      instructions: One word or phrase.
+      hint: Add -ed for regular verbs.
+      accepted_answers:
+        - visited
+      distractors:
+        - visit
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+    - id: mini_fill_2
+      type: fill
+      scaffold: S2
+      difficulty: 2
+      prompt: We _____ (not finish) on time yesterday.
+      instructions: Negative past.
+      hint: did not plus base.
+      accepted_answers:
+        - did not finish
+      distractors:
+        - not finished
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+    - id: mini_error_1
+      type: error_spot
+      scaffold: S3
+      difficulty: 2
+      prompt: Spot the verb error.
+      incorrect_sentence: He go to school yesterday.
+      error_category: R:VERB:TENSE
+      correct_sentence: He went to school yesterday.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+    - id: mini_speak_guided_1
+      type: speak_guided
+      scaffold: S2
+      difficulty: 2
+      prompt: Say what you ate for breakfast this morning.
+      correct_sentence: I ate cereal this morning.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+    - id: mini_speak_guided_2
+      type: speak_guided
+      scaffold: S2
+      difficulty: 2
+      prompt: Say where you went last weekend.
+      correct_sentence: I went to the park last weekend.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+    - id: mini_speak_free_1
+      type: speak_free
+      scaffold: S1
+      difficulty: 1
+      prompt: Talk about a trip you took.
+      hint: This hint must never surface for speak_free.
+      correct_sentence: I took a train to Murree last winter.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
