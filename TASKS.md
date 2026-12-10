@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-080 next) + PL (T-055 open). P1 owner-closed (T-034). **T-079** is **done**.
+> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-081 next) + PL (T-055 open). P1 owner-closed (T-034). **T-080** is **done**.
 
 ## Task brief (required before any significant implementation task)
 ```
