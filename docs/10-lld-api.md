@@ -2,6 +2,7 @@
 
 > **Status:** Draft v0.1. **Detail level:** P1 interfaces specified fully; P2+ marked *outline* and are detailed (via `coach-architecture` skill) at the start of their phase to avoid speculative design.
 > **PL (2026-12-07):** §10 is the v1 contract (ADR-016/017). The web client uses it (T-052). §5–6 stay the unversioned P1 contract.
+> **P2 (2026-12-10, approved for implementation):** §3.1 fold, §4 planner, §11 practice/plan/progress routes. Tasks T-066…T-081. ADR-024 temp audio is accepted (T-076). The Gemini sketch in §10 is postponed (ADR-023); do not build it.
 > **Summary:** Repo layout, provider Protocols, Learner Model API (single writer), mastery fold algorithm, REST/WebSocket contract, config files, error model.
 
 ## 1. Repository layout (created in P0/P1)
@@ -76,22 +77,43 @@ class LearnerService:
     def profile_facts(self) -> list[Fact]: ...  # + add/edit/delete
 ```
 **As built (T-019, 2026-11-13):** `backend/learner/` implements `add_observations` (all-or-nothing; unknown concept / bad enum / confidence ∉ [0,1] / `confirmed` without `detail.confirmed_by` / `disputed` on insert → 422 `LEARNER_VALIDATION`; default weight from doc 05 §3), `dispute` (dispute row + status `disputed` + `detail_json.history` entry; 409 if already disputed/rejected) and profile facts (`list_facts`/`add_fact`/`update_fact`/`delete_fact`; delete = tombstone `deleted=1`, `value=NULL`). Concept mirror: P1 seed `content/concepts/index.yaml` (30 IDs, gram/vocab/flu, `level` null) upserted at startup, never deleted. Single writer enforced by a static test. Not yet: mastery/evidence/probes (P2). **T-025 adds** `insert_gec_findings(...)` (builds `NewObservation`s from stage-6 findings, calls `add_observations`), read-only `session_observation_ids(session_id, detector)` and `promote_or_demote(session_id) → PromotionResult{promoted_ids}` (promotion only; demotion is a no-op in P1). `GET /audio/{turn_id}` is built: learner turns only, WAV via `FileResponse` (Range → 206), path must resolve inside `data_dir/audio`, else 404.
+**P2 additions (design 2026-12-10):** `record_item_outcome(run_id, item, final_rung, outcome, scaffold, card_version, quote)` → one observation (doc 05 §5 mapping) · `insert_detector_uses(session_id, uses)` (stage 10, §4.2 of doc 08) · `recompute(user_id, concept_ids)` writes `mastery_state` + `mastery_history` · `mastery_map(user_id)` · `evidence(user_id, concept_id)` · `due_probes(user_id, now)`. All user-scoped; Practice Engine and analysis call these, never the tables.
 ### 3.1 Mastery fold (`learner/mastery.py`) — pure function
 ```
-inputs: observations(confirmed, ts asc), concept(level), learner_level, cfg(config/mastery.yaml), now
+inputs: obs(user, concept, status=confirmed, ts asc), concept(level, card_version, reviewed_by_owner),
+        prev_state, learner_level, cfg(config/mastery.yaml), now
+counts(o) ← not card_derived(o) or (concept.reviewed_by_owner and o.detail.card_version == concept.card_version)
+            # card_derived = context 'exercise' or detector 'card.*' (doc 05 §13 clarification)
+obs ← [o for o in obs if counts(o)]
 α,β ← prior(concept.level vs learner_level, pseudo=2)
-for o in obs:  w ← cfg.weights[o.context][o.scaffold] * 0.5**((now-o.ts)/half_life)
-   success if o.kind in {correct_use}; failure if o.kind in {error, avoidance}
+for o in obs:  w ← cfg.weights[o.context][o.scaffold] * rung_factor(o) * 0.5**((now-o.ts)/half_life)
+   rung_factor = 0.6 if o.detail.ladder_rung == 2 else 1.0           # doc 05 §5 clarification
+   success if o.kind == correct_use; failure if o.kind in {error, avoidance}; self_repair/gap ignored in P2
    α += w if success else 0; β += w if failure else 0
 n_eff ← (α+β) − prior_pseudo; p_mean ← α/(α+β); p_low ← beta.ppf(0.10, α, β)
-independent ← [o for o in obs if o.scaffold in (S0,S1)]  # un-decayed counts
-criteria(a..e) per doc 05 §6 → state; regressed flag if prev=mastered and ≥2 errors in last 5 independent
-return MasteryState(...)   # deterministic; no I/O
+indep ← [o for o in obs if o.scaffold in (S0,S1)]                    # un-decayed
+(a) p_mean ≥ 0.90 and p_low ≥ 0.80
+(b) len(indep) ≥ 6 and count(S0 in indep) ≥ 3
+(c) successes in indep: ≥3 distinct UTC days, ≥3 distinct sessions, last−first ≥ 7 d
+(d) ∃ o: context=delayed_probe, scaffold=S0, kind=correct_use, o.ts ≥ anchor(o) + 48 h
+    anchor(o) = latest exercise observation of this concept before o (last_taught_at), else first S0 success
+(e) last 3 of indep are correct_use
+state ← unassessed if n_eff<3 · needs_practice if p_mean<0.65 · mastered if a∧b∧c∧d∧e · else improving
+if prev_state=mastered and ≥2 errors in last 5 indep: state ← improving, regressed ← 1
+next_probe_due ← anchor_now + 48 h if not d-since-anchor; if mastered: last pass + [7,14,30,60] d ± 1 d (hash jitter) [E]
+return MasteryState(..., criteria_json={a..e with numbers})   # deterministic; no I/O
 ```
-Unit tests: monotonic sanity, AC-6 (S2/S3 only never > Improving), regression, decay, config changes.
+Numbers are D-09 / doc 05 §6 via `config/mastery.yaml`; nothing retuned. Exercises are never S0, so (b) and (d) cannot be met from Practice alone (AC-6). Anchor "else first S0 success" for never-taught concepts is a design interpretation of §6 (d) (owner may veto).
+Unit tests: monotonic sanity, AC-6 property (any sequence of `exercise` observations never > Improving), regression, decay, config changes, unreviewed-card exclusion, rung-2 factor, anchor rule.
 
 ## 4. Planner (`planner/planner.py`) — pure + DB read
-`plan(now, minutes) -> list[PlanItem(activity, concept_id, reason, est_min)]` per doc 05 §11. Reason strings are templated from evidence numbers (no LLM).
+`plan(user_id, now, minutes) -> list[PlanItem(activity, concept_id, reason, est_min)]` per doc 05 §11. Reason strings are templated from evidence numbers (no LLM).
+**P2 detail (design 2026-12-10; numbers `[E]` in `config/app.yaml` `planner:`, doc 05 §11 terms):**
+- Candidates: one `practice` item per concept that has a card; one `conversation` item (its probe targets = the ≤ 2 highest-need due/weak concepts).
+- `need` = doc 05 §11 map. `evidence_confidence` = min(1, confirmed observations in the last 30 days / 3) `[E]` → concepts with no confirmed evidence score 0 (cold start, doc 05 §12). `due` = 1.5 when the concept's probe is due, else 1.0 `[E]`; a due probe raises the `conversation` item, not a practice item. `variety` = 0.3 if the concept was practised today or yesterday, else 1.0 `[E]`. Conversation base score 0.5 `[E]`; fewer than 3 analyzed conversations → conversation is ranked first.
+- Budget: practice 12 min, conversation 10 min `[E]`; sum ≤ `profile.available_min_per_day` (null → 20 `[E]`); always ≥ 1 item; ≤ 3 items.
+- Reason: exactly one cited fact: need-driven → newest confirmed error (`quote`, date, count over the last 3 sessions); probe-driven → "Check on {title} is due (practised {date})". Stored in `recommendation.reason_json`.
+- Lifecycle: `GET /plan/today` builds rows for `plan_date` (UTC date `[E]`) when none are open; analysis done, practice run end, accept and skip mark the plan stale → rebuild keeps `done`/`skipped` rows and refills the rest. Skip excludes that concept for the day and is logged. Accept on practice → client starts a run with `recommendation_id`; run end marks it `done`.
 
 ## 5. REST API (JSON; all under `/api`, loopback only)
 | Method & path | Purpose | Phase |
@@ -106,9 +128,9 @@ Unit tests: monotonic sanity, AC-6 (S2/S3 only never > Improving), regression, d
 | `POST /observations/{id}/dispute` `{reason, note?}` | dispute | P1 |
 | `GET /audio/{turn_id}` | learner audio (Range supported) | P1 |
 | `GET /jobs/{id}` | analysis progress | P1 |
-| `GET /learner/mastery` `GET /learner/concepts/{id}` `GET /learner/metrics?range=` | progress/evidence | P2 |
-| `GET /plan/today` `POST /plan/items/{id}/{accept\|skip}` | planner | P2 |
-| `GET /practice/concepts/{id}/card` `POST /practice/runs` `GET /practice/runs/{id}/next` `POST /practice/runs/{id}/attempts` | practice | P2 |
+| `GET /learner/mastery` `GET /learner/concepts/{id}` `GET /learner/metrics?range=` | progress/evidence | P2 — `/api/v1` only (§11.5) |
+| `GET /plan/today` `POST /plan/items/{id}/{accept\|skip}` | planner | P2 — `/api/v1` only (§11.5) |
+| `GET /practice/concepts/{id}/card` `POST /practice/runs` `GET /practice/runs/{id}/next` `POST /practice/runs/{id}/attempts` | practice | P2 — `/api/v1` only (§11.5) |
 | `GET /export` `DELETE /data` (typed confirm) | data ownership | P1 |
 Errors: `{ "error": {"code": "MODEL_UNAVAILABLE", "message": "...", "retryable": true } }`; HTTP 4xx/5xx mapped from `core.errors`.
 
@@ -164,7 +186,7 @@ Origin and Host validated on upgrade (DNS-rebinding defence). One active session
 `ProviderTimeout` → retry once → degrade (ASR-B skipped; TTS fallback to Piper; LLM fallback to smaller model; else text-only). Jobs: max 3 attempts, resumable stage checkpoints. Startup installs the socket guard (T-042): `local-offline` allows loopback only and raises `ConfigError` if a role endpoint or `ENGLISH_COACH_LLM_PROVIDER=openai` is non-loopback; `hosted` also allows hostnames from configured role endpoints (and the OpenAI base host only when that env is `openai`).
 
 ## 9. P2+ outline (to be detailed at phase start)
-Practice Engine stage machine and item generation/validation (doc 05 §7) · Content loader/validator CLI · Evaluator rubric schemas · Review prioritisation tests · Progress queries · Pronunciation provider + tips table · Lexicon/FSRS service · Express/Scenario engines.
+P2 is detailed in §11 (2026-12-10). Still outline: LLM item generators and rubric schemas (doc 08 §5 steps 2–3) · Pronunciation provider + tips table · Lexicon/FSRS service · Express/Scenario engines.
 
 ## 10. Platform phase PL — interface sketches (ADR-016, ADR-017)
 **Role config v2** (`config/models.yaml`):
@@ -187,3 +209,80 @@ roles:
 **As built (T-050, 2026-12-07):** idempotency records are rows in `idempotency_record`, so a second process replays the same create/end. No TTL. Export does not include that table.
 
 **WS v1 `/ws/v1/session/{id}`:** auth by short-lived ticket; first client frame `{"t":"hello","v":1,"audio_in":"pcm16_16k","audio_out":["pcm16_24k","opus"],"resume_after":<turn idx|null>}`; server answers `{"t":"hello_ok","audio_out":…,"session_state":…}`. Audio out = one binary message with a small header (turn, seq, codec) instead of the JSON + binary pair. Disconnect keeps the session `active`; reconnect with `resume_after` replays missed coach text. Analysis progress also available by polling `GET /jobs/{id}`.
+
+**Gemini role (ADR-023, postponed 2026-12-10; do not implement):**
+```yaml
+# hosted only; local-offline raises ConfigError on this endpoint
+conversation_llm: {provider: gemini, model: <gemini model id [V]>, endpoint: https://generativelanguage.googleapis.com,
+                   credentials_env: GEMINI_API_KEY, options: {temperature: 0.7, max_tokens: 160, extra: {thinking: off}}}
+analysis_llm: {provider: ollama, ...}   # gemini here → ConfigError until a locked eval gate passes
+```
+Factory `gemini(role_cfg, secrets)`: option B = `OpenAICompatibleLlmProvider(base_url=endpoint + "/v1beta/openai", api_key=env[credentials_env], model)`; option A = own `GeminiLlmProvider` (`:streamGenerateContent?alt=sse`, `x-goog-api-key`). Either way: `last_usage` set after the stream (input, output, cached tokens), errors typed (`ProviderTimeout`, `ProviderUnavailable`), key never logged or echoed. Startup check table `EVAL_GATED = {analysis_llm: {ollama}, asr_b: {wav2vec2_worker}}` (plus `fake` rejection, ADR-020).
+
+## 11. Phase P2 — Practice, mastery, planner, Progress (design 2026-12-10; approved for implementation)
+### 11.1 Practice stage machine (`practice/engine.py`, persisted in `practice_run`)
+```
+diagnose ──start──► teach ──continue──► noticing ──continue──► controlled ──► guided ──► transfer ──► verdict
+   │cancel            (no own errors → skip noticing)        │3 consecutive rung-3 fails ─────────────► verdict (needs_more)
+   └──► abandoned ◄── POST /end from any stage (observations already written stay)
+```
+| Stage | Content | Exit |
+|---|---|---|
+| diagnose | ≤ 3 confirmed observations for the concept (quote, date) + counts; none → "No mistakes recorded yet" | learner taps Start |
+| teach | card `explain`, forms, contrast, ✓/✗ examples with `why`, common mistakes, L1 note for `profile.l1` (else `default`); "draft card" badge if unreviewed | Continue |
+| noticing | ≤ 3 own sentences `original_text` → `corrected_text`, source observation first (text only) | Continue |
+| controlled | 8 items: personal error-spot items first, then S3 (choose, error_spot) → S2 (fill, transform), ≥ 2 contrast items | queue empty, or adaptation |
+| guided | 2 `speak_guided` (S2, structure named), spoken, ladder | done |
+| transfer | 1 `speak_free` (S1, topic only); one generic retry ("Tell me a bit more") and no form hint, so S1 holds | done |
+| verdict | doc 05 §7 rule; evidence lines; `recompute`; recommendation → done | — |
+**Adaptation (doc 05 §7, numbers unchanged, `config/mastery.yaml` `practice:`):** rolling accuracy over the last 6 items ≥ 85 % → skip the remaining S3 items (scaffold down one level); ≤ 50 % → re-show the card's `when` section and add 2 S3 items (queue cap 12); 3 consecutive rung-3 fails → stop the run with "Needs more" and the planner offers it again next day.
+**Ladder (doc 05 §5):** try 1 wrong → rung 1 prompt (card `ladder.prompt[type]`); try 2 wrong → rung 2 hint (item `hint`); try 3 wrong → rung 3 explicit answer + card `why`; that item is re-queued once at the end of the stage. Credit 1.0 / 0.6 / 0.2. One observation per item from the final rung (doc 05 §5), written by `record_item_outcome`. Feedback text comes from card templates only; no LLM in P2 (paraphrase is a later idea).
+### 11.2 Items and guards (`practice/items.py`)
+Sources: curated (`content/concepts/cards/<id>.yaml` `exercises.seed_items`, ≥ 10 per card) and personal-error (from a focus observation that passed doc 08 §4.2 stage 10b). No LLM-generated items in P2.
+| Guard | Check | When |
+|---|---|---|
+| G1 unique key | `choose`: exactly one keyed option; `fill`/`transform`: accepted answers after normalisation do not match any distractor | content validation + load |
+| G2 correct = 0 edits | the keyed correct sentence gets 0 corrector edits (analysis model, temperature 0) | content validation at dev time (stored in `guard_json` with model + prompt version); personal items: stage 10b |
+| G3 intended error | the incorrect sentence's edit category ∈ card `detector.error_categories` | content validation; personal items: by construction |
+| G4 no leakage | normalised answer is not a substring of prompt, instructions or hint text before rung 3 | load |
+| G5 type/scaffold/difficulty | `choose`/`error_spot` S3 · `fill`/`transform` S2 · `speak_guided` S2 · `speak_free` S1; difficulty in card range | load |
+An item without passing guards at the current `card_version` is discarded and logged in `stage_log_json`.
+### 11.3 Evaluator (`practice/evaluator.py`) — deterministic only in P2
+Choice/text: normalised match against the key (case, punctuation, contractions `don't`=`do not`). Spoken: doc 08 §5 P2 scope (ASR-B verbatim for the check, ASR-A for display, `confirmed` only when the A/B span agrees). Upload: same rules as `POST /sessions/{id}/turns` (wav / ogg-opus / m4a-aac, ≤ 30 s, decoded to 16 kHz); the temp clip is deleted before the response returns (ADR-024). ASR-B unavailable → spoken items show "spoken check unavailable", accept a typed answer, and record it as text (S2 stays S2; S1 typed → no observation).
+### 11.4 Delayed probe
+`recompute` sets `next_probe_due` (§3.1). `due_probes` feeds the planner `due` factor and the conversation item's probe targets. In the Talk session, nudges follow doc 08 §2.2; `nudges[].due` is frozen at session start so the scaffold tag (doc 05 §3) is reproducible. A failed probe is an `error` observation like any other.
+### 11.5 `/api/v1` routes (bearer in `hosted`, launch token in `local-offline`; `user_id` from auth only; another user's id → 404)
+| Method & path | Body → response |
+|---|---|
+| `GET /practice/concepts` | → `[{concept_id, title, level, card_version, reviewed_by_owner, state}]` |
+| `GET /practice/concepts/{id}/card` | → card view (teach sections; no answer keys) · 404 `NO_CARD` |
+| `POST /practice/runs` (`Idempotency-Key`) | `{concept_id, source_observation_id?, recommendation_id?}` → 201 `{run_id, session_id, stage}` · 409 `SESSION_ACTIVE` · 404 `NO_CARD` |
+| `GET /practice/runs/{id}` | → `{stage, progress{done,total}, scaffold_level, card_reviewed, verdict?}` |
+| `GET /practice/runs/{id}/next` | → one step: `diagnose{evidence[]}` · `teach{sections}` · `noticing{pairs[]}` · `item{item_id, type, prompt, choices?, spoken}` · `verdict{verdict, evidence[]}` |
+| `POST /practice/runs/{id}/advance` | `{action: start\|continue}` for non-item stages → next step |
+| `POST /practice/runs/{id}/attempts` | JSON `{item_id, answer}` or multipart `{item_id, audio}` → `{outcome, rung, credit?, feedback{kind: prompt\|hint\|explicit, text}, you_said?, next: retry\|advance}` |
+| `POST /practice/runs/{id}/end` | → `{stage: abandoned}` |
+| `GET /plan/today` | → `{plan_date, items[{id, activity, concept_id?, title, reason{text, observation_id?, quote?, date}, est_min, status}]}` |
+| `POST /plan/items/{id}/accept` · `/skip` | → item |
+| `GET /learner/mastery` | → concepts with a card or ≥ 1 confirmed observation: `[{concept_id, title, state, regressed, card_reviewed, n_eff, last_evidence_at}]` |
+| `GET /learner/concepts/{id}` | → `{state, why, criteria{a..e}, counts{context×scaffold}, quotes[{text, date, kind, status, source}], history[]}` |
+| `GET /learner/metrics?range=30d` | → `{sessions[{date, words, minutes, errors_per_100w}], practice_minutes}` (FR-070) |
+| `PUT /me/consent` (hosted only; 404 in `local-offline`) | `{role, provider, granted}` → `{role, provider, granted_at?}` (ADR-023 postponed; do not build with Gemini) |
+A practice run is a `session` row with mode `practice` and `concept_id`; it ends as `ended` (no analysis job). `review.v1` stays additive: each focus point gains `practise: {concept_id, observation_id} \| null` (null → button hidden: no card) and, under ADR-024, `audio: false`. No new WS frames. OpenAPI snapshot and generated TS/Dart clients are regenerated (ADR-017).
+### 11.6 P2 grammar cards (≥ 8; `reviewed_by_owner: false` until the owner reviews)
+`gram.verb.past_simple` · `gram.verb.present_perfect` · `gram.verb.progressive` (stative) · `gram.verb.sv_agreement` · `gram.noun.articles` · `gram.noun.plural_countable` · `gram.prep.dependent` (*discuss about*) · `gram.order.questions` (embedded questions). Chosen from D-02 Urdu-L1 transfer and the categories the P1 analysis already confirms (doc 08 §4.2 refinement). Each card adds to doc 05 §13: `refine` rules, `detector.opportunity` token rule, `probe_topics` (topic-only steers), `ladder.prompt` templates, ≥ 10 seed items.
+### 11.7 Config added (no D-09 number changes)
+`config/mastery.yaml`: `practice:` (doc 05 §7 adaptation values as written) · `config/app.yaml`: `planner:` (§4 `[E]`), `conversation.repeat_filter` (0.6 / 0.8 / 4 words `[E]`), `conversation.nudge` (turn ≥ 3, gap 4, ≤ 2 per target, ≥ 4 words `[E]`), `practice.paraphrase: false`; env `ENGLISH_COACH_TEMP_AUDIO_TTL_S` (ADR-024).
+### 11.8 Implementation impact (task ids assigned 2026-12-10 in TASKS.md; this table is unchanged)
+| Slice | Modules | Migrations | Tests (doc 12 §1.1) | Blocked by |
+|---|---|---|---|---|
+| Live text + reply rules | `voice/` (clean after ASR-A), `conversation/{history,brief,engine,plan}.py` (history reads `text_live`, conv.v2, repeat filter, nudges), `content/prompts/coach_conversation.yaml` | 008 `turn.text_live` | clean rules, static no-read, repeat filter, nudge, history bytes | — |
+| Mastery fold + Learner P2 API | `learner/{mastery,service,evidence}.py`, `config/mastery.yaml` `practice:` | 009 (mastery tables) | fold unit + AC-6 property, simulated learner | — |
+| Cards + content validator | `content/concepts/cards/*.yaml` (8), `grammar_map` `gmap.v2` refine rules, `scripts/validate_content` (G1–G5, G2/G3 with the analysis model at dev time) | concept `card_path` (009) | content QA | owner card review for mastery effect |
+| Analysis P2 | `analysis/{grammar,persist,review}.py`: refine, detector `correct_use`, nudge scaffold, stage 10b, `practise` field | — | stage tests, locked evals, wall-time bench | fold |
+| Practice Engine + routes | `practice/{engine,items,evaluator}.py`, `api/` v1 routes, session mode `practice`, ASR-B pre-acquire | 009 (`practice_run`, `attempt`, `exercise_item`) | stage machine, guards, evaluator, routes, isolation | fold, cards |
+| Planner + Today/Progress | `planner/planner.py`, `api/` plan/learner routes, frontend `/today/`, `/progress/`, `/practice/`, Review button enabled; Flutter later | 009 (`recommendation`) | planner, simulated learner, E2E | fold, practice |
+| Temp audio | `voice/persist.py`, `storage/{audio_store,retention,export}.py`, `jobs/analyze.py` terminal hook, `api` audio route 404, Review `audio:false`, Settings retention text, web/Flutter hide playback | none (`audio_path` reused) | temp-audio rows | **ADR-024** |
+| Gemini | do not build (ADR-023 postponed) | — | — | **ADR-023 postponed** |
+| Contract | OpenAPI + WS snapshots, regenerated `clients/ts`, `clients/dart` | — | snapshot | each route slice |
+Live-path cost `[E]`: < 1 ms clean + < 1 ms filter per turn; ≈ 0.4 s extra prefill on ≤ 4 nudge turns per session; no new model or dependency on the live path (peak 5.5 GB `[M]` P0 unchanged).

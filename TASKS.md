@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-08 · **Current phase:** P1 (T-013+, owner exit open) + PL (T-037+; T-055 open). **T-065** is **done** (topic packs, backend). **T-064** is **done** (GitHub attribution + `.cursor/` publish hygiene).
+> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (owner-approved for code; T-066 first) + PL (T-055 open). P1 owner-closed (T-034). **T-065** is **done**.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -222,7 +222,7 @@ Depends on:  T-004          Risks: synthetic text under-represents real learner 
 | T-032 | Integration tests: offline socket guard, loopback-only, no repo personal data in tests | NFR-001, doc 11 §4 | agent (D-10) | T-031 | **done** 2026-11-19 — `backend/tests/integration/`; lifespan blocks non-loopback connect, `0.0.0.0` YAML raises, `run()` bind host is loopback, `git ls-files` has no personal/model artifacts; composer-2.5; **457** passed + 1 skipped `[M]` |
 | T-033 | P1 eval harness: `scripts/run_evals` — GEC on `owner_reviewed_v1`, S2 fidelity regression gates | NFR-007, doc 12 | agent (D-10, implementer `composer-2.5`) | T-025 | **done** 2026-11-19 — `evals/harness.py` + `scripts/run_evals`; locked gates pass (GEC precision 0.8795, S2 surfacing 0.875/0.875/0.906 `[M]` 2026-11-11); false-candidate printed only; `--live` is a spike-scorer smoke, not the product grammar path and not a gate; confidence floor still unmeasured; **467** passed + 1 skipped `[M]` |
 | T-035 | Data ownership backend: `GET /export` (JSON + audio zip under data dir `exports/`), `DELETE /data` typed confirm (stop runner, wipe DB + audio, re-migrate), `DELETE /sessions/{id}` (cascade + session observations + audio dir; 409 while active/analyzing); retention sweep | FR-081, AC-7, doc 09 §5, doc 11 §2 | agent (D-10) | T-018, T-019 | **done** 2026-11-13 — `storage/{export,retention}.py`; export zip (tombstoned facts skipped); session delete one transaction (evidence via Learner, analyze job rows, FTS rebuild, audio dir); delete-all = table wipe + VACUUM + fresh runner (not file re-migrate); `audio_retention_days` 90 sweep at startup + after analysis; composer-2.5; review made session delete atomic; 442 passed |
-| T-034 | P1 exit verify: AC-1/2/3/7 measured; owner-audit checklist; `coach-verify` + docs handoff | AC-1…3,7 | agent+owner | T-032, T-033, T-035 | open — session 18 (2026-11-24, 21 min 14 s, offline owner-stated) first-audio p50 **5.1 s** `[M]` (n=17, nearest-rank; 4 replies > 6 s). Job 7 done in 579 s (under 10 min): 15 observations (14 confirmed, 1 suspected), focus 3, LLM summary, ASR-B verbatim on 16/16 learner turns. Session 16 remains the 7.3 s / 739 s sample. Dispute 1 (`did_not_say`, session 13) and export (measured on session 13) recorded. The 20-flag week and delete-all are still open. See `evals/reports/t034-session18-2026-11-24.md` |
+| T-034 | P1 exit verify: AC-1/2/3/7 measured; owner-audit checklist; `coach-verify` + docs handoff | AC-1…3,7 | agent+owner | T-032, T-033, T-035 | **done** 2026-12-10 — owner closed the remaining gates (network-off conversation, one week of use, ≥20 confirmed flags at ≥85% valid, one delete-all). No new evidence file. Session 18 (2026-11-24) stays the latency and review evidence: first-audio p50 **5.1 s** `[M]` (n=17; 4 replies > 6 s), review **579 s** `[M]`. Offline on that run is owner-stated. Dispute 1 and export stay the session 13 records. See `evals/reports/t034-session18-2026-11-24.md` |
 | T-036 | Hands-free endpoint: one silence timer, 2000 ms hangover, so a thinking pause does not steal the turn | FR-010, doc 06 §4, doc 08 §2 | agent (D-10, implementer `composer-2.5`) | T-020 | **done** 2026-11-19 — 473 passed, 1 failed (env: `test_real_wav2vec2_worker_smoke`) |
 
 ### Brief — T-013 Backend app skeleton
@@ -1993,7 +1993,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 ```
 
 ## Phase PL — Platform (several clients, deployed backend, swappable providers)
-> D-14 (owner 2026-12-06). Order follows ROADMAP PL. Code tasks: implementer **Cursor model** (`composer-2.5`, D-10). `local-offline` behaviour and all P1 tests must stay green after every task. One `doing` at a time; T-034 (owner week) continues in parallel.
+> D-14 (owner 2026-12-06). Order follows ROADMAP PL. Code tasks: implementer **Cursor model** (`composer-2.5`, D-10). `local-offline` behaviour and all P1 tests must stay green after every task. One `doing` at a time. T-034 is owner-closed (2026-12-10).
 
 | ID | Task | Req/Decision | Owner | Depends | Status |
 |---|---|---|---|---|---|
@@ -2781,5 +2781,380 @@ Verify:      uv run pytest backend/tests/unit/test_topics.py backend/tests/unit/
              python3 scripts/docs_check.py exits 0
              Tests must show: known id stored and TOPIC line present; omitted id has no TOPIC line; unknown id is 422; TOPIC survives a tiny brief_token_cap that drops facts
 Depends on:  T-063        Risks: a topic line that changes between turns (breaks the prefix cache); treating scenario as the pack id
+```
+
+## Phase P2 — Teach & Master (grammar)
+> Owner approved for implementation 2026-12-10. Design is docs 07 §10, 08 §2.2/§4.2/§5, 09 P2 tables, 10 §3.1/§4/§11, 12 §1.1. Do not redesign. **ADR-023 (Gemini) is postponed: no task.** **T-055 stays open** and does not block these tasks. One `doing` at a time. Implementer for every code task: **`composer-2.5`** (D-10). This session plans only.
+> **FR-029** ("do it again" retell) is on the ROADMAP feature list and has no flow in docs 07–10. No task until `coach-architecture` designs it.
+> **Same files run in order:** conversation + coach prompt T-066 → T-067; learner + `config/mastery.yaml` T-068 → T-069; content T-070 → T-071; `analysis/` T-072 → T-073; `practice/` T-074 → T-077; `api/` + OpenAPI + clients T-075 → T-076 → T-078; `frontend/` T-076 → T-079. Migration **008** is T-066 only. Migration **009** is T-069 only (all P2 tables in that one migration, as doc 09). Later tasks do not add migrations.
+
+| ID | Task | Req/Decision | Owner | Depends | Status |
+|---|---|---|---|---|---|
+| T-066 | `turn.text_live`: deterministic clean after ASR-A; migration 008; history and live caption read it; analysis/learner/review never do | ADR-025, FR-012 | agent (`composer-2.5`) | T-065 | **todo** |
+| T-067 | Reply rules: prompt `conv.v2`, repeat filter before TTS, nudge schedule from existing `plan_json` targets | ADR-025, FR-020, FR-024 | agent (`composer-2.5`) | T-066 | **todo** |
+| T-068 | Mastery fold pure function + `config/mastery.yaml` `practice:` (D-09 numbers unchanged) | FR-041, FR-055, AC-6, D-09 | agent (`composer-2.5`) | — | **todo** |
+| T-069 | Migration 009 (all P2 tables) + Learner service writes: recompute, evidence, due probes, item outcome, detector uses | FR-041, FR-042, FR-043, ADR-002, ADR-018 | agent (`composer-2.5`) | T-068 | **todo** |
+| T-070 | Content validator G1–G5 (`scripts/validate_content`) on fixtures | FR-050, doc 10 §11.2 | agent (`composer-2.5`) | — | **todo** |
+| T-071 | Eight grammar cards (`reviewed_by_owner: false`) + `gmap.v2` refine rules | FR-050, doc 10 §11.6 | agent (`composer-2.5`) | T-070 | **todo** |
+| T-072 | Analysis: concept refine, detector `correct_use`, nudge scaffold. Locked evals stay | FR-030, FR-024, ADR-025 | agent (`composer-2.5`) | T-067, T-069, T-071 | **todo** |
+| T-073 | Stage 10b personal-item guard + Review `practise` field | FR-056, doc 08 §4.2 | agent (`composer-2.5`) | T-072 | **todo** |
+| T-074 | Practice stage machine, item load, text evaluator, ladder, verdict (no HTTP, no ASR) | FR-051, FR-052, FR-053, FR-054 | agent (`composer-2.5`) | T-069, T-071 | **todo** |
+| T-075 | Practice HTTP routes (JSON attempts) + session mode `practice` + OpenAPI/clients | FR-051, NFR-014, NFR-017 | agent (`composer-2.5`) | T-074 | **todo** |
+| T-076 | Temp learner audio until the job ends; existing archives deleted on the first sweep | ADR-024, FR-014 | agent (`composer-2.5`) | T-073 | **todo** |
+| T-077 | Spoken practice attempts (ASR-B check, clip deleted in the request) | FR-052, ADR-024, doc 08 §5 | agent (`composer-2.5`) | T-075, T-076 | **todo** |
+| T-078 | Planner + Today/mastery/metrics routes + simulated learner | FR-044, FR-042, FR-070, AC-5 | agent (`composer-2.5`) | T-069, T-075 | **todo** |
+| T-079 | Web: Practice, Today, Progress; Review "Practise this" enabled | FR-044, FR-050, FR-070 | agent (`composer-2.5`) | T-076, T-078 | **todo** |
+| T-080 | Flutter: same three screens; playback already hidden if T-076 removed it | FR-044, FR-070, NFR-014 | agent (`composer-2.5`) | T-079 | **todo** |
+| T-081 | P2 exit: AC-4/5/6 evidence, owner card review, two weeks of use. No features | AC-4, AC-5, AC-6 | agent+owner | T-079, T-080 | **todo** |
+
+### Brief — T-066 Live text
+```
+T-066 Live text
+What:        After ASR-A, code writes turn.text_live. Conversation history and the live caption read it. Analysis, Review, and the Learner Model keep reading text_display / text_verbatim.
+Requirements: ADR-025, FR-012          Decisions/ADRs: ADR-025, ADR-003
+Docs to read: doc 08 §2.2 clean rules; doc 09 turn.text_live and migration 008; doc 12 §1.1 "Live text split"
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff. Do not mark T-055 done.
+Files/components touched:
+  backend/storage/migrations/versions/008_turn_text_live.py (revises 007; nullable text_live)
+  backend/storage/models.py
+  the voice path that persists ASR-A text (write text_live in the same turn row)
+  backend/conversation/history.py (read text_live; NULL falls back to text_display)
+  live asr caption payload (text_live)
+  backend/tests/unit/test_text_live.py (new)
+Out of scope:
+  conv.v2, the repeat filter, nudges (T-067)
+  any change to analysis, grammar, or review quote text
+  a new model or dependency
+Rules:
+  Clean is doc 08 §2.2 rules (1)–(3) only. Never substitute, reorder, or change an inflection. Empty clean result stores the raw ASR-A text. A typed turn stores the typed text in both columns.
+  Static test: no file under backend/analysis/, backend/learner/, or review builders reads text_live.
+Verify:      uv run pytest backend/tests/unit/test_text_live.py -q and uv run ruff check on the touched files. Table cases: fillers dropped; "I I went" and "to the to the" collapsed; stutter prefix dropped; words on the real-word list kept; inflection unchanged.
+Depends on:  T-065        Risks: analysis quoting cleaned text; a second migration for the same column
+```
+
+### Brief — T-067 Reply rules
+```
+T-067 Reply rules
+What:        The coach prompt is conv.v2. A code filter drops repeated questions and repeated sentences before TTS. A nudge can be attached when the session already has probe targets.
+Requirements: FR-020, FR-024          Decisions/ADRs: ADR-025, ADR-013, ADR-022
+Docs to read: doc 08 §2.2 prompt, repeat filter, probe nudge; doc 10 §11.7 conversation.repeat_filter and conversation.nudge; doc 12 §1.1 "Reply rules"
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  content/prompts/coach_conversation.yaml (conv.v2; greeting template unchanged)
+  config/app.yaml (repeat_filter 0.6 / 0.8 / 4 words; nudge turn ≥ 3, gap 4, ≤ 2 per target, ≥ 4 words — all [E])
+  backend/conversation/engine.py (filter between chunker and TTS; nudge line)
+  backend/conversation/history.py (stored coach text is the kept text; nudge bytes stable)
+  backend/tests/unit/test_reply_rules.py (new)
+Out of scope:
+  the planner (T-078). If plan_json has no probe targets, send no nudge
+  an LLM call to paraphrase feedback
+  topic-pack behaviour (ADR-022 stays)
+Rules:
+  Jaccard thresholds come from config, not literals in the engine. If every sentence would be dropped, keep the reply unchanged. Dropped count goes to latency_json.rep_dropped. The coach row stores only kept sentences.
+  Nudge text is the hidden line in doc 08 §2.2, ≤ 25 tokens, topic-only steer. Eligible only on the config gates. Store session.plan_json.nudges[] as {concept_id, coach_idx, due}. History rebuild with those nudges is byte-identical.
+Verify:      uv run pytest backend/tests/unit/test_reply_rules.py backend/tests/unit/test_text_live.py -q and uv run ruff check on the touched files. Cases: a repeated question is dropped; a reply that would become empty is kept; a nudge is skipped before turn 3; history bytes match when nudges are present.
+Depends on:  T-066        Risks: captions racing ahead of audio; a filter that empties the reply; a nudge that names the grammar rule
+```
+
+### Brief — T-068 Mastery fold
+```
+T-068 Mastery fold
+What:        A pure function returns Unassessed, Needs practice, Improving, or Mastered from confirmed observations. Exercises alone never yield Mastered.
+Requirements: FR-041, FR-055, AC-6          Decisions/ADRs: D-09, ADR-002
+Docs to read: doc 10 §3.1; doc 05 §5 and §6 (numbers only, do not retune); config/mastery.yaml; doc 12 §1.1 "Mastery fold"
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. No I/O in the fold. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  backend/learner/mastery.py (new)
+  config/mastery.yaml — add practice: with the adaptation numbers already written in doc 05 §7 (85%, 50%, queue cap 12, 3 rung-3 fails). Do not change D-09 thresholds.
+  backend/tests/unit/test_mastery_fold.py (new)
+Out of scope:
+  database tables (T-069), HTTP, the planner, practice runs
+Rules:
+  Card-derived evidence counts only when the concept is reviewed_by_owner and detail.card_version matches. Rung 2 multiplies weight by 0.6. self_repair and gap are ignored. Regression: mastered plus ≥ 2 errors in the last 5 independent observations → Improving, regressed set.
+Verify:      uv run pytest backend/tests/unit/test_mastery_fold.py -q and uv run ruff check on the touched files. Include a property test: any sequence of exercise observations stays at or below Improving. Each of criteria (a)–(e) must be able to change the state by itself. Decay, unreviewed-card exclusion, and the anchor rule for (d) are separate cases.
+Depends on:  —        Risks: retuning a D-09 number; counting unreviewed card evidence
+```
+
+### Brief — T-069 Learner service P2 writes
+```
+T-069 Learner service P2 writes
+What:        Migration 009 creates the P2 tables. The Learner service is the only writer of mastery, practice outcomes, and detector correct_use.
+Requirements: FR-041, FR-042, FR-043          Decisions/ADRs: ADR-002, ADR-018, D-09
+Docs to read: doc 09 P2 tables and the migration 009 sentence; doc 10 §3 P2 additions and §3.1; doc 05 §5 observation mapping
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  backend/storage/migrations/versions/009_p2_tables.py (revises 008)
+  backend/storage/models.py
+  backend/learner/service.py, backend/learner/evidence.py (new if needed)
+  backend/tests/unit/test_learner_p2.py (new)
+Out of scope:
+  HTTP routes (T-075, T-078), analysis stage code (T-072), the practice engine (T-074)
+  a second migration that splits these tables
+Rules:
+  One migration for every P2 table in doc 09 (mastery_state, mastery_history, practice_run, attempt, exercise_item, recommendation, concept.card_path) plus the (user_id, concept_id) indexes. Down-migration drops them and does not touch observations.
+  recompute, mastery_map, evidence, due_probes, record_item_outcome, and insert_detector_uses take user_id and call the T-068 fold. record_item_outcome writes exactly one observation from the final rung (doc 05 §5). No other module writes these tables (extend the existing single-writer static test).
+Verify:      uv run pytest backend/tests/unit/test_learner_p2.py backend/tests/unit/test_mastery_fold.py -q and uv run ruff check on the touched files. A second user cannot read the first user's mastery. rebuild_mastery recreates state from observations after a down/up.
+Depends on:  T-068        Risks: a route or analysis job writing mastery tables directly; splitting 009 into later migrations
+```
+
+### Brief — T-070 Content validator
+```
+T-070 Content validator
+What:        A script rejects a card item that fails guards G1–G5. Unit tests use fixtures and do not call a model.
+Requirements: FR-050          Decisions/ADRs: doc 10 §11.2
+Docs to read: doc 10 §11.2 and §11.6 card fields; doc 12 §1.1 "Item guards"
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  scripts/validate_content.py (new)
+  backend/practice/items.py — guard checks only, imported by the script (no engine)
+  backend/tests/unit/test_item_guards.py (new)
+  one good and one bad fixture card under backend/tests/fixtures/cards/
+Out of scope:
+  the eight product cards (T-071)
+  a live Ollama call in pytest. G2's model run is a script flag the owner can use later; the committed guard_json on fixtures is the test input
+Rules:
+  An item that fails is reported and not treated as servable. G4 runs on normalised text. G5 types are choose/error_spot S3, fill/transform S2, speak_guided S2, speak_free S1.
+Verify:      uv run pytest backend/tests/unit/test_item_guards.py -q and uv run ruff check on the touched Python. The good fixture exits 0. The bad fixture exits non-zero and names the guard.
+Depends on:  —        Risks: pytest calling the analysis model; a guard that accepts a leaked answer
+```
+
+### Brief — T-071 Eight grammar cards
+```
+T-071 Eight grammar cards
+What:        Eight grammar cards and gmap.v2 refine rules exist on disk. Every card is reviewed_by_owner false. The validator accepts them.
+Requirements: FR-050          Decisions/ADRs: D-02, doc 10 §11.6
+Docs to read: doc 10 §11.6 concept ids; doc 08 §4.2 refine examples; content/concepts/grammar_map.yaml (P1 map, do not delete catch-alls)
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Then coach-verify and coach-docs-handoff. Agent-written cards; the owner reviews them in T-081.
+Files/components touched:
+  content/concepts/cards/<id>.yaml for the eight ids in doc 10 §11.6
+  content/concepts/grammar_map.yaml — add gmap.v2 refine rules; keep P1 catch-alls
+  concept index card_path values if the loader already reads the index
+Out of scope:
+  setting reviewed_by_owner true
+  analysis code that applies the rules (T-072)
+  new concept ids beyond the eight
+Rules:
+  Each card has explain, forms, contrast, examples with why, common mistakes, an L1 note for urdu plus default, detector.opportunity, probe_topics with no grammar terms, ladder.prompt, and ≥ 10 seed items that pass T-070. card_version is 1.
+Verify:      python3 scripts/validate_content.py exits 0 on the eight cards. uv run pytest backend/tests/unit/test_item_guards.py -q. uv run ruff check if Python changed.
+Depends on:  T-070        Risks: a card that names a concept outside the eight; marking a card owner-reviewed
+```
+
+### Brief — T-072 Analysis refine and correct use
+```
+T-072 Analysis refine and correct use
+What:        Stage 6 can move a finding from a P1 catch-all onto one of the eight cards when a gmap.v2 rule matches. Stage 10 can write a confirmed correct_use. A nudge already stored on the session sets that turn's scaffold.
+Requirements: FR-030, FR-024          Decisions/ADRs: ADR-025, DECISIONS 2026-11-13 (catch-alls stay)
+Docs to read: doc 08 §4.2 first three bullets; doc 10 §3 insert_detector_uses; doc 12 §1.1 "Regression"
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff. Replay locked evals; do not retune.
+Files/components touched:
+  backend/analysis/grammar.py (refine after the existing category map)
+  backend/analysis/persist.py (stage 10 detector + nudge scaffold)
+  backend/tests/unit tests for refine, correct_use, and scaffold
+Out of scope:
+  stage 10b and the Review practise field (T-073)
+  rewriting old observations
+  a new POS tagger or dependency
+Rules:
+  No refine match → the P1 catch-all. detail_json.category_id is still stored. correct_use is confirmed only when all three corrector samples left the span unchanged, ASR-A and ASR-B agree on the span, and no edit for that concept touches the sentence. Otherwise suspected, and suspected does not count. A nudge whose due flag is set → S0 delayed_probe on the next learner turn; a nudge that is not due → S1; every other conversation observation stays S0.
+Verify:      uv run pytest on the new analysis tests -q, uv run ruff check on the touched files, and uv run python -m evals.harness (default locked gates still pass). Do not start a new model run beyond that replay.
+Depends on:  T-067, T-069, T-071        Risks: rewriting P1 observations onto the new concepts; a refine rule that fires on the locked gold set and drops precision below 0.85
+```
+
+### Brief — T-073 Personal items and Review practise link
+```
+T-073 Personal items and Review practise link
+What:        A Review focus point can seed a personal error-spot item only after one temperature-0 corrector call accepts the corrected sentence. review.v1 gains practise: {concept_id, observation_id} or null.
+Requirements: FR-056          Decisions/ADRs: doc 08 §4.2 stage 10b; doc 10 §11.5 review.v1 additive fields
+Docs to read: doc 08 §4.2 stage 10b; doc 10 §11.5 last paragraph
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  backend/analysis/review.py and the stage-10b hook in the analysis job
+  backend/tests for 10b skip and the practise field
+Out of scope:
+  audio: false (T-076)
+  the Practice button in the web UI (T-079)
+  more than 3 corrector calls
+Rules:
+  Zero edits on corrected_text → the observation may seed an item. Any edit → it may not. If the job is already past 540 s, skip 10b and those focus points stay on curated items. practise is null when the concept has no card. Existing review fields stay.
+Verify:      uv run pytest on the new review tests -q and uv run ruff check on the touched files. One case skips 10b when the clock is past 540 s. One case sets practise null when there is no card.
+Depends on:  T-072        Risks: a 10b call that pushes a 579 s job over the 600 s NFR-006 bar; dropping existing review fields
+```
+
+### Brief — T-074 Practice engine
+```
+T-074 Practice engine
+What:        A practice run moves diagnose → teach → noticing → controlled → guided → transfer → verdict, with the ladder and the adaptation rules. Text items are scored in code. No HTTP and no ASR in this task.
+Requirements: FR-051, FR-052, FR-053, FR-054          Decisions/ADRs: doc 05 §7, doc 10 §11.1–11.3
+Docs to read: doc 10 §11.1, §11.2, §11.3 text rules; doc 05 §5 and §7; doc 12 §1.1 "Practice stage machine"
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  backend/practice/engine.py, backend/practice/items.py, backend/practice/evaluator.py
+  backend/tests/unit/test_practice_engine.py (new)
+Out of scope:
+  HTTP (T-075), spoken audio (T-077), an LLM feedback paraphrase (config practice.paraphrase stays false)
+Rules:
+  Outcomes go through LearnerService.record_item_outcome, one observation per item from the final rung. Feedback text comes from the card only. Noticing is skipped when the learner has no own errors for the concept. Controlled adaptation uses config/mastery.yaml practice: (T-068). Three consecutive rung-3 fails end the run as Needs more. Verdict is Improving only when mean credit ≥ 0.65 and ≥ 1 spoken item succeeded at rung 1–2; this task's text-only run therefore ends Needs more. speak_free never receives a form hint. A failing guard drops the item and logs it in stage_log_json.
+Verify:      uv run pytest backend/tests/unit/test_practice_engine.py -q and uv run ruff check on the touched files. Cover every transition, end from each stage, both adaptation branches, the ladder credits 1.0 / 0.6 / 0.2, and a single re-queue.
+Depends on:  T-069, T-071        Risks: the engine writing observation rows itself; a text-only run returning Mastered
+```
+
+### Brief — T-075 Practice HTTP
+```
+T-075 Practice HTTP
+What:        The practice routes in doc 10 §11.5 that create and advance a run accept JSON answers. A run is a session with mode practice and does not start an analysis job.
+Requirements: FR-051, NFR-014, NFR-017          Decisions/ADRs: ADR-017, ADR-018
+Docs to read: doc 10 §11.5 practice rows only (not plan/learner/consent)
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  backend/api practice routes and schemas
+  session create path: mode practice is allowed (today it is 422)
+  contracts/openapi.v1.json, clients/ts, clients/dart regenerated from the app
+  backend/tests/unit/test_practice_api.py (new)
+Out of scope:
+  multipart audio (T-077 returns 422 AUDIO_LATER until then, or omit the multipart branch)
+  plan, mastery, and metrics routes (T-078)
+  PUT /me/consent (ADR-023 postponed; do not add it)
+Rules:
+  user_id comes from auth only. Another user's run is 404. Idempotency-Key on POST /practice/runs. A second active session is 409 SESSION_ACTIVE. Unknown concept or missing card is 404 NO_CARD. local-offline uses the launch token; hosted uses the bearer. Card responses contain no answer keys.
+Verify:      uv run pytest backend/tests/unit/test_practice_api.py backend/tests/unit/test_api_v1.py::test_openapi_snapshot_matches_app backend/tests/unit/test_api_v1.py::test_generated_clients_match_openapi -q and uv run ruff check on the touched files.
+Depends on:  T-074        Risks: a practice session that enqueues analyze_session; answer keys in the card payload
+```
+
+### Brief — T-076 Temp audio
+```
+T-076 Temp audio
+What:        Learner audio is deleted when its analysis job ends. A sweep deletes older temp files and the archived WAVs left from before this task. Review no longer offers playback.
+Requirements: FR-014          Decisions/ADRs: ADR-024 (supersedes ADR-010)
+Docs to read: ADR-024; doc 09 §3 and §5 audio sentences; doc 12 §1.1 "Temp audio"; DECISIONS §D
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  voice persist path (temp dir, audio_path reused)
+  storage retention + export
+  jobs/analyze.py terminal hook (done, failed after the last attempt, cancelled)
+  GET /api/v1/audio/{turn_id} → 404 AUDIO_NOT_RETAINED
+  review.v1 audio: false
+  Settings retention copy, web and Flutter playback controls hidden
+  env ENGLISH_COACH_TEMP_AUDIO_TTL_S default 86400 [E]
+Out of scope:
+  a new migration
+  practice-clip scoring (T-077 uses the same delete helper)
+  Gemini
+Rules:
+  Export zip has no audio. Session delete, delete-all, and delete-my-account also delete temp audio. Stage 2 with no file records no_audio and caps findings at suspected (existing degrade). The first sweep deletes pre-upgrade archives.
+Verify:      uv run pytest on the new temp-audio tests -q and uv run ruff check on the touched files. Fake clock: job done, failed, and cancelled each leave no learner WAV. Export contains no audio. GET audio is 404 AUDIO_NOT_RETAINED. Frontend tests that rendered a player are updated, not deleted without a replacement assertion.
+Depends on:  T-073        Risks: deleting audio while a job is still queued; leaving the old 90-day archive behaviour in one profile
+```
+
+### Brief — T-077 Spoken practice
+```
+T-077 Spoken practice
+What:        A guided or free spoken item accepts an uploaded clip, scores it with the card detector on ASR-B, and deletes the clip before the response returns.
+Requirements: FR-052          Decisions/ADRs: ADR-024, doc 08 §5 P2 scope
+Docs to read: doc 08 §5 P2 scope; doc 10 §11.3 spoken paragraph
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first, on transcript fixtures, not live models. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  backend/practice/evaluator.py spoken branch
+  POST .../attempts multipart
+  ASR-B pre-acquire when the run enters guided
+  backend/tests/unit/test_practice_spoken.py (new)
+Out of scope:
+  GEC or an LLM rubric on the attempt (doc 08 §5 steps 2 and 3)
+  keeping the clip
+Rules:
+  Upload limits match POST /sessions/{id}/turns (wav / ogg-opus / m4a-aac, ≤ 30 s, 16 kHz). correct / incorrect / not_attempted follow doc 08 §5. confirmed only when ASR-A and ASR-B agree on the span; otherwise suspected. ASR-B down → "spoken check unavailable", accept a typed answer, record it as text; a typed S1 answer writes no observation. The temp file is gone on success and on error.
+Verify:      uv run pytest backend/tests/unit/test_practice_spoken.py -q and uv run ruff check on the touched files. Fixtures: agree → confirmed; disagree → suspected; detector does not fire → not_attempted. Assert the temp path is absent after both a success and a raised error.
+Depends on:  T-075, T-076        Risks: a clip left in the data dir; loading the analysis LLM beside ASR-B
+```
+
+### Brief — T-078 Planner and progress API
+```
+T-078 Planner and progress API
+What:        GET /plan/today returns at most three items, each with one cited reason. Mastery, evidence, and 30-day metrics are readable. A simulated learner changes Today after performance changes.
+Requirements: FR-042, FR-044, FR-070, AC-5          Decisions/ADRs: doc 10 §4, ADR-018
+Docs to read: doc 10 §4 P2 detail and §11.5 plan/learner rows; doc 12 §1.1 "Planner" and "Simulated learner"
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. The planner does not call an LLM. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  backend/planner/planner.py (new)
+  config/app.yaml planner: block with the [E] numbers in doc 10 §4
+  plan and learner routes in doc 10 §11.5
+  OpenAPI + generated clients
+  backend/tests/unit/test_planner.py (new)
+Out of scope:
+  the web screens (T-079)
+  PUT /me/consent
+Rules:
+  Reason text is one template filled from evidence (quote, date, or probe due). Cold start with no confirmed evidence scores 0. Fewer than 3 analyzed conversations ranks the conversation item first. Skip excludes that concept for the UTC day. Rebuild keeps done and skipped rows. Another user's plan is 404.
+Verify:      uv run pytest backend/tests/unit/test_planner.py and the OpenAPI snapshot tests -q, uv run ruff check on the touched files. The simulated-learner case (no models) shows the true weak concept inside 5 days and no Mastered before a 7-day span plus a delayed probe.
+Depends on:  T-069, T-075        Risks: an LLM-written reason; a plan item with two reasons; Mastered from the simulation's exercises alone
+```
+
+### Brief — T-079 Web Practice, Today, Progress
+```
+T-079 Web Practice, Today, Progress
+What:        The web app can open Today, start Practice from Review, finish a text run, and open Progress. Practise is no longer a dead control.
+Requirements: FR-044, FR-050, FR-070          Decisions/ADRs: ADR-014, ADR-017
+Docs to read: doc 07 §10 demo path; doc 10 §11.5; frontend routes for Review and the disabled Practise control
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Then coach-verify. Browser-check the three screens against the local app if it is already running; if it is not, say so and rely on Vitest.
+Files/components touched:
+  frontend pages /today/, /practice/, /progress/
+  Review "Practise this" when practise is non-null; hidden when null
+  frontend tests for those screens
+Out of scope:
+  adding Playwright (it is not in the repo). The doc 12 E2E row stays open for T-081
+  Flutter (T-080)
+  spoken capture UI beyond posting a file the API already accepts
+Rules:
+  Calls go to /api/v1. local-offline keeps the launch token. No answer keys in the client. Unreviewed cards show the draft badge from the API flag.
+Verify:      cd frontend && pnpm typecheck && pnpm test && pnpm build. Vitest covers: null practise hides the button; Today renders one reason; Progress renders the four state names.
+Depends on:  T-076, T-078        Risks: a second API client that skips v1; showing answer keys in the page source
+```
+
+### Brief — T-080 Flutter Practice, Today, Progress
+```
+T-080 Flutter Practice, Today, Progress
+What:        The Android app can open Today, Practice, and Progress using the generated Dart client.
+Requirements: FR-044, FR-070, NFR-014          Decisions/ADRs: ADR-017, D-14
+Docs to read: mobile/ structure from T-054; doc 10 §11.5
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Then coach-verify. No device run in this task.
+Files/components touched:
+  mobile/ screens and the generated client if T-078 changed it
+  mobile tests
+Out of scope:
+  a Play Store submission (T-055)
+  a new plugin
+Rules:
+  API_BASE has no trailing slash, same as T-054. Playback stays hidden (T-076).
+Verify:      flutter test in mobile/ (the SDK path recorded in T-055 if flutter is not on PATH). Skip and record if the SDK is missing. Do not claim a device pass.
+Depends on:  T-079        Risks: a hand-edited client that drifts from OpenAPI
+```
+
+### Brief — T-081 P2 exit verify
+```
+T-081 P2 exit verify
+What:        Record evidence against AC-4, AC-5, and AC-6. This task adds no features. A gate with no run stays open and is named.
+Requirements: AC-4, AC-5, AC-6          Decisions/ADRs: D-09, ADR-024
+Docs to read: ROADMAP P2 exit; doc 12 §1.1; doc 10 §11.6
+Workflow:    coach-verify, Agent mode. No application code (D-10). A gap that needs code is a later task for composer-2.5. coach-docs-handoff after the evidence file. Do not mark T-055 done.
+Files/components touched:
+  evals/reports/t081-p2-exit-<date>.md (evidence only)
+  TASKS.md, PROJECT_STATUS.md, HANDOFF.md, ROADMAP.md
+Out of scope:
+  designing FR-029
+  Gemini
+  marking a card reviewed_by_owner true inside this task (the owner edits the flag after reading the card)
+Verify:
+  uv run pytest -q
+  uv run ruff check .
+  uv run python -m evals.harness
+  cd frontend && pnpm test
+  flutter test if the SDK used for T-080 is present
+Exit reading (do not close T-081 unless every line has evidence):
+  AC-6 unit test still passes
+  simulated learner (AC-5) still passes
+  eight cards exist and the owner has set reviewed_by_owner true on at least eight after reading them
+  two weeks of real use and at least three concepts moved Needs practice → Improving are owner-reported
+  Playwright E2E is still absent unless a later task added it; name that gap
+  T-055 is still open
+Depends on:  T-079, T-080        Risks: closing the phase because unit tests are green while the owner has not used Practice
 ```
 

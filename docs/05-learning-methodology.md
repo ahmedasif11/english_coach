@@ -2,6 +2,7 @@
 
 > **Status:** Draft v0.1 — awaiting owner approval (mastery thresholds = decision D-09). Source of truth for teaching, feedback, evidence, and mastery logic. Implementation must match this doc exactly; tune numbers only via `config/mastery.yaml` + DECISIONS entry.
 > **Summary:** Teach curated content, practise with a feedback ladder (prompt before answer), and certify mastery only from **independent, spontaneous, spaced** evidence. Conversation Mode gathers evidence silently; Practice Mode repairs weaknesses; later conversation verifies transfer. Evidence is weighted, time-decayed, and always explainable.
+> **2026-12-10:** five ambiguity clarifications (§3 scaffold of covert nudges, §5 rung→observation, §7 verdict, §10 reply rules, §13 unreviewed cards); no threshold changed (DECISIONS 2026-12-10).
 > **Evidence base:** `[S]` = fetched this session (doc 02 §3); `[B]` = background SLA/assessment knowledge, not re-verified now.
 
 ## 1. Pedagogical foundations
@@ -9,7 +10,7 @@
 |---|---|---|
 | Corrective feedback works; **prompts > recasts** for learning, esp. free production `[S]` | Lyster & Saito 2010; Brown 2016 | Practice: prompt/clue first, explicit last. Conversation: silent, review-time feedback; optional implicit recast. |
 | Spaced, longer-gap practice improves delayed retention `[S]` | Kim 2022 | Mastery requires ≥7-day span + delayed probe; vocab via FSRS. |
-| **Noticing** own errors drives uptake `[B]` | Schmidt; Swain output hypothesis | Review/Practice always quote the learner's own sentences + audio. |
+| **Noticing** own errors drives uptake `[B]` | Schmidt; Swain output hypothesis | Review/Practice always quote the learner's own sentences. |
 | Pushed output & task repetition improve fluency/complexity `[B]` | Swain; Bygate; 4/3/2 | Coach asks for elaboration; "Do it again" retell loop. |
 | Input slightly above level (i+1) `[B]` | Krashen | Adaptive coach complexity; challenge ladder. |
 | Mastery learning with prerequisites `[B]` | Bloom | Concept graph with prerequisites; no skipping gates. |
@@ -39,6 +40,7 @@ An **observation** = one piece of evidence about a concept.
 | `status` | `confirmed`, `suspected`, `disputed`, `rejected` |
 | `confidence` | 0–1 from detectors |
 | `weight` | context×scaffold (below) |
+**Covert nudges (clarification 2026-12-10):** in Conversation, learner turns are S0 unless the coach turn just before carried a hidden nudge toward concept X. That next learner turn is S1 for X when X's delayed probe is not due, and S0 with context `delayed_probe` when it is due (topic-only cue, §6 (d), §7 stage 8). Other concepts in that turn stay S0.
 **Weights (default):** S0 conv 1.0 · S0 delayed probe 1.5 · S1 0.8 · S2 0.5 · S3 0.25. Success uses weight as + to α; failure as + to β. Decay half-life 30 days. Only `confirmed` observations count toward state; `suspected` accumulates and is promoted on recurrence.
 
 ### 3.1 Confirmation rules (precision-first)
@@ -61,7 +63,7 @@ Review shows **top 3** + collapsed "also noticed". Positive evidence (improved c
 1. **Prompt**: "Check the verb — is this happening now or finished?" (metalinguistic clue / elicitation) → learner retries.
 2. **Hint**: narrow it ("past simple of *go*?").
 3. **Explicit correction + why** (rule from card, linked example). Item scheduled again later in the session and again next day.
-Success at rung 1 = full credit; rung 2 = 0.6; rung 3 = 0.2 (counts as failure for mastery, as learning for adaptation). Feedback text comes from card templates + LLM paraphrase constrained to card facts. Never shows an LLM-invented rule.
+Success at rung 1 = full credit; rung 2 = 0.6; rung 3 = 0.2 (counts as failure for mastery, as learning for adaptation). One observation per item, from its final rung: rung 1 → `correct_use` at the scaffold weight; rung 2 → `correct_use` at 0.6 × weight; rung 3 → `error` at the scaffold weight (clarification 2026-12-10). Feedback text comes from card templates + LLM paraphrase constrained to card facts. Never shows an LLM-invented rule.
 **Conversation Mode:** no live feedback. Optional `implicit_recast` toggle: coach naturally restates correct form in its reply once per ≥3 turns, never mentions the error.
 
 ## 6. Mastery states and rules
@@ -82,12 +84,12 @@ Mastered concepts get **retention probes** (spacing ~7→14→30→60 days, jitt
 |---|---|---|
 | 0 Diagnose | — | Show evidence ("7 past-tense errors in 3 sessions"); get consent to start |
 | 1 Teach | 1,2,3,4,5 | Card: what it is; forms & when to use; **contrast with neighbouring concepts** (present/future); ✓/✗ examples; common mistakes; L1 note. Audio of examples (TTS). Max ~3 min; learner can skip if already confident (then a quick pre-test decides) |
-| 2 Noticing | 5 | Learner's own mistaken sentences (text + audio) with the corrected form — "you said / try it as" |
+| 2 Noticing | 5 | Learner's own mistaken sentences (text) with the corrected form — "you said / try it as" |
 | 3 Controlled practice | 6 | S3→S2 items: choose, fill, transform, error-spot (8–10 items, mixed with *contrast* items) |
 | 4 Guided speaking | 6,7 | S2: "Tell me what you did yesterday — use finished-time structures"; spoken, evaluated by GEC+rules; feedback ladder |
 | 5 Free transfer | 7,8 | S1: cue-free topic prompt ("Describe a recent trip"); form not mentioned |
 | 6 Adapt | 8 | Next set difficulty/weakness-targeted; interleave with a previously learned concept |
-| 7 Verdict (session) | 9 | "Improving"/"Needs more" with evidence — *never Mastered here* |
+| 7 Verdict (session) | 9 | "Improving"/"Needs more" with evidence — *never Mastered here*. "Improving" iff this run's mean item credit ≥ 0.65 and ≥ 1 spoken item (stage 4 or 5) succeeded at rung 1–2; otherwise "Needs more" (clarification 2026-12-10). The verdict describes the run; the concept's state is still the §6 fold |
 | 8 Delayed check | 9 | Next-day/3-day cold probe (warm-up or covert in Conversation); passing contributes to criterion (d) |
 **Exercise validity guards (deterministic):** each generated or curated item must pass: answer key unique; "correct" sentence yields zero GEC edits; "incorrect" sentence yields the intended edit category; no leakage of answer in prompt; difficulty tag in range. Items failing guards are discarded.
 **Adaptation rule:** rolling accuracy ≥85% over last 6 → raise difficulty/scaffold down one level (S2→S1); ≤50% → drop one level and re-show card excerpt; 3 consecutive fails → pause, offer explanation again, schedule for next day.
@@ -106,6 +108,7 @@ Mastered concepts get **retention probes** (spacing ~7→14→30→60 days, jitt
 - **Communication (P4):** structure (point-reason-example), clarifying/rephrasing, hedging, openers/closers; assessed by rubric-driven LLM scoring *with* deterministic structure markers; low-stakes, trend only.
 
 ## 10. Conversation Mode methodology
+- **Reply rules (clarification 2026-12-10, ADR-025):** one question at most per reply; never repeat a question, summary or prompt the coach already gave in this session; reply to what the learner means even when the words are broken. A topic (pack or steer) is a starting point, not a lock: when the learner changes subject, follow them. Probe targets are reached by occasional hidden nudges, never by pulling every turn back to the opening topic.
 - **Coach behaviour:** ≤3 sentences, one question, level i+1 vocabulary; asks for elaboration/examples (pushed output); clarification requests when ASR is uncertain (realistic signal); remembers profile facts; no meta-teaching; no unsolicited corrections.
 - **Session plan (hidden):** ≤2 **probe targets** (weak concepts to elicit covertly via topic choice, e.g. "last weekend" → past simple) + ≤2 **stretch targets** (new structures/vocab). Disclosed in Review ("I steered toward past tense today").
 - **Challenge ladder:** share facts → opinion → hypothetical → argue/defend → narrative → professional register. Moves up when fluency metrics + error rate allow; moves down on long pauses/abandonments.
@@ -133,4 +136,4 @@ detector: {opportunity: "past_time_context+finite_verb", error_categories: [R:VE
 exercises: {seed_items: [...], generators: [...]}
 reviewed_by_owner: false
 ```
-Cards are authored at development time (Cursor assisted), validated by scripts, and **reviewed by the owner** before `reviewed_by_owner: true`; unreviewed cards are not used for mastery.
+Cards are authored at development time (Cursor assisted), validated by scripts, and **reviewed by the owner** before `reviewed_by_owner: true`; unreviewed cards are not used for mastery. Meaning (clarification 2026-12-10): exercise observations and detector `correct_use` observations derived from a card enter the §6 fold only while that card is `reviewed_by_owner: true` at the same `card_version` stored on the observation. Practice on an unreviewed card still runs, shows a verdict and is marked "draft card"; conversation `error` observations count regardless of cards.

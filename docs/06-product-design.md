@@ -17,7 +17,7 @@ Navigation: left rail with Today · Conversation · Practice · Progress · Sett
 |---|---|---|---|
 | J1 | **First run** | Setup check (mic/audio/models/offline) → profile (goals, L1, accent, interests, level) → 5-min intro conversation → first Review → Today plan | Learner model seeded; owner understands what the app knows about them |
 | J2 | **Daily loop (15 min)** | Today → 2-min warm-up retrievals → 1 practice concept *or* conversation → Review → done | Plan completed without friction |
-| J3 | **Talk → Review → Fix** | Conversation 10–20 min (no interruptions) → Review in ≤10 min: 3 focus points w/ own audio, positives, fluency, new words → tap "Practise this" | Owner starts targeted practice in one tap |
+| J3 | **Talk → Review → Fix** | Conversation 10–20 min (no interruptions) → Review in ≤10 min: 3 focus points quoting own sentences, positives, fluency, new words → tap "Practise this" | Owner starts targeted practice in one tap |
 | J4 | **Learn a concept** | Practice → Diagnose → Teach → Noticing → Controlled → Guided → Free transfer → Verdict (Improving/Needs more) | Concept state moves with explained evidence |
 | J5 | **Prove mastery** | Delayed probe appears next day (warm-up or covert in talk) → pass → repeated across days → Mastered; later regress → flagged → light re-teach | State changes only on rule-satisfying evidence |
 | J6 | **Pronunciation (P3)** | Pick/planned sound → perceive → produce → replay vs model → words → sentences → spontaneous probe | Confusions decrease; flags precise |
@@ -29,7 +29,7 @@ Navigation: left rail with Today · Conversation · Practice · Progress · Sett
 2. **Onboarding** — 5 fields; skip-able except L1/goal. **As built (T-027):** `/onboarding/` asks L1 and goal (required) plus accent, level, minutes/day, interests (skippable) and PUTs `/api/profile`. The intro conversation is T-028.
 3. **Today** — plan cards (reason line), streak/minutes, "start" buttons.
 4. **Conversation (Live)** — large state indicator (Listening · Thinking · Speaking), live captions for both sides, push-to-talk/hands-free toggle, mission chip (optional), end button, latency debug toggle. *No grammar UI visible.* **As built (T-028):** `/talk/` starts `POST /sessions` mode `conversation`, streams 16 kHz PCM16 from an AudioWorklet (silent gain into the graph), plays tagged TTS on a separate context, holds the mic uplink until local playback ends and state is `listening`, and shows analysis progress after End. Mission chip is not built. Real-mic timing is not measured.
-5. **Review** — header (duration, words, rate); **Focus 1–3** cards (your sentence + audio ▶, what's different, why, "Practise this"); "Did well"; fluency strip (this session vs your baseline); new words; "Also noticed" (collapsed); each flag has ⋯ dispute. **As built (T-029):** `/history/` lists `GET /sessions`. `/review/?session=<id>&job=<id>` renders `review.v1` (summary, focus, positives, fluency vs baseline, new words, collapsed also-noticed). Own audio is fetched with the token, not put in the URL. Dispute posts the four reasons. "Practise this" is visible and disabled. A failed analyze job stops the wait. Real playback and a persisted dispute are not measured in the browser.
+5. **Review** — header (duration, words, rate); **Focus 1–3** cards (your sentence, what's different, why, "Practise this"); "Did well"; fluency strip (this session vs your baseline); new words; "Also noticed" (collapsed); each flag has ⋯ dispute. **As built (T-029):** `/history/` lists `GET /sessions`. `/review/?session=<id>&job=<id>` renders `review.v1` (summary, focus, positives, fluency vs baseline, new words, collapsed also-noticed). Own audio is fetched with the token, not put in the URL. Dispute posts the four reasons. "Practise this" is visible and disabled. A failed analyze job stops the wait. Real playback and a persisted dispute are not measured in the browser.
 6. **Practice** — card view (Teach) → exercise view (prompt, record/answer, feedback ladder panel) → verdict.
 7. **Progress** — mastery map (grouped by domain; 3 colours + unassessed), errors/100 words trend, fluency trend, click concept → evidence drill-down.
 8. **Settings/Data** — devices, voices, models, retention, correction toggle, export, delete. **As built (T-030):** `/settings/` lists model roles from `GET /health` (loaded or not), edits personal facts, downloads `GET /export`, deletes one session, and deletes all data after the field is exactly `DELETE`. Coach voice, retention days, and live correction are explained and not editable (no API). A real file download is not measured in the browser.
@@ -54,7 +54,7 @@ Exceptions: ASR empty/low-confidence → coach asks natural clarification; model
 | Today/planner screen | Removes "what should I practise?" decision fatigue | P2 |
 | Dispute button | Precision + trust loop for imperfect AI | P1 |
 | Covert elicitation + transfer probes | Only way to measure spontaneous mastery | P2 |
-| Noticing from own recordings | Strongest evidence-based hook | P1 |
+| Noticing from own sentences | Strongest evidence-based hook | P1 |
 | Task repetition ("Do it again") | Cheap measurable fluency gain | P2 |
 | Time-capsule | Visible long-term progress → motivation | P5 |
 | Pre-task planning option (30 s think-time) | Supports complexity/fluency | P2 |
@@ -66,7 +66,7 @@ Rejected: avatars, leaderboards, exam prediction, multi-user, cloud sync (no lea
 |---|---|
 | Voice conversation (offline) | Core vision; quickest source of real evidence |
 | Dual-pass ASR + GEC + taxonomy + fluency metrics | Enables honest review; fluency metrics are low-risk, high-value |
-| Review w/ own audio + dispute | The "personal teacher" moment; trust loop |
+| Review w/ quoted sentences + dispute | The "personal teacher" moment; trust loop |
 | Persistent evidence → mastery engine | The differentiator; must exist before it can be tuned |
 | Practice for ≥8 grammar concepts (teach→verify) | Closes the loop; grammar is most detectable locally |
 | Planner "Today" | Makes the loop autonomous |

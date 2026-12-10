@@ -1,6 +1,6 @@
 # 12 — Testing & Quality Strategy
 
-> **Status:** Draft v0.1. **Summary:** Most risk is in *AI quality* and *state logic*, not CRUD. So: deterministic engines get strong unit/property tests; AI components get **gold-set evals with numeric gates**; the whole loop gets **simulated-learner** tests; latency/RAM/offline are checked by harnesses; real-world precision is measured by the owner's weekly audit.
+> **Status:** Draft v0.1 (2026-12-10: §1.1 P2 test plan). **Summary:** Most risk is in *AI quality* and *state logic*, not CRUD. So: deterministic engines get strong unit/property tests; AI components get **gold-set evals with numeric gates**; the whole loop gets **simulated-learner** tests; latency/RAM/offline are checked by harnesses; real-world precision is measured by the owner's weekly audit.
 
 ## 1. Test layers
 | Layer | Scope | Tools | Gate |
@@ -20,6 +20,23 @@
 | API contract (PL) | OpenAPI + WS schema snapshot; generated TS/Dart clients compile | pytest + codegen in CI | snapshot diff reviewed (NFR-014) |
 | Deploy smoke (PL) | compose up, migrate, health/readiness, one scripted session with fake providers | script | passes on a clean host (NFR-015). **As built (T-062, 2026-12-08):** `scripts/compose_smoke` sets `ENGLISH_COACH_SMOKE_FAKES=1` and `deploy/models.smoke.yaml`, checks health/ready on HTTP+HTTPS, then `scripts/compose_smoke_ws.py` (Google HMAC sign-in, one `/ws/v1` text turn, no `end`). Unit gate: `backend/tests/unit/test_fake_smoke.py`. **CI image (T-058):** `.github/workflows/image.yml` builds `deploy/Dockerfile` without compose. |
 | Human audit | Owner rates 20 random flags/week (valid / not / ASR error) | in-app dispute stats | NFR-007 trend; feeds threshold tuning |
+
+## 1.1 P2 tests (design 2026-12-10; written with the code, tests first for deterministic engines)
+| Area | Test | Layer | Gate |
+|---|---|---|---|
+| Mastery fold | AC-6 property: any sequence of `exercise` observations (S1–S3, any rung) never yields Mastered; criteria (a)–(e) each flip state alone; regression; decay; rung-2 factor 0.6; unreviewed / version-mismatched card evidence excluded; anchor rule for (d) | unit + hypothesis | all pass; ≥ 80 % on `learner/` |
+| Simulated learner | 30 simulated days for 3 learners with known weak concepts: planner targets the true weakness within 5 days; Today changes after performance changes (AC-5); no Mastered before ≥ 7-day span + delayed probe; regression detected | unit (no models) | doc 12 §1 row |
+| Practice stage machine | every transition, cancel/end from each stage, adaptation (≥ 85 % / ≤ 50 % / 3 fails), ladder rungs → credit → one observation, re-queue once, verdict rule (doc 05 §7), S1 transfer never gets a form hint | unit | all pass |
+| Item guards | G1–G5 on good and bad fixture items; failing item discarded and logged; curated item without `guard_json` at current `card_version` not served | unit + `scripts/validate_content` | 0 served items fail a guard |
+| Evaluator | choice/text normalisation; spoken check on recorded A/B transcript fixtures (agree → confirmed, disagree → suspected, not fired → `not_attempted`) | unit | all pass |
+| Planner | score terms, budget, ≤ 3 items, exactly one cited fact per reason, cold start, skip exclusion, stale rebuild keeps done/skipped | unit | all pass |
+| Routes | every §11.5 route: happy path, 404 other user (NFR-017), 409 active session, idempotent run create, OpenAPI snapshot | contract + isolation | 100 % routes |
+| Live text split (ADR-025) | clean rules R1–R3 table tests (fillers, 1–3-token repeats, stutter prefixes, real-word allow-list, never changes inflection); static test: no module under `analysis/`, `learner/`, `review` reads `text_live` | unit + static | all pass |
+| Reply rules | repeat filter (question Jaccard 0.6, sentence 0.8, never empties a reply, history stores kept text); nudge eligibility and `plan_json.nudges`; history rebuild byte-identical with nudges | unit | all pass |
+| Temp audio (ADR-024) | fake-clock sweep; job `done`/`failed`/`cancelled` deletes temp audio; practice clip deleted on success and on error; export zip has no audio; `GET /audio/{id}` → 404 `AUDIO_NOT_RETAINED`; `review.v1` `audio: false` | unit + integration | no learner WAV after job end |
+| Gemini (ADR-023, postponed; do not build) | recorded SSE fixtures: deltas, final `Usage`, safety block → `ProviderUnavailable`, timeout; `local-offline` + gemini endpoint → `ConfigError`; hosted allow-list = Gemini host only (+ blob host if set); `analysis_llm: gemini` → `ConfigError`; `run_evals --role analysis_llm --provider gemini` exits 1 `no locked eval` with zero HTTP calls; consent gate 409 | provider conformance | no live Google call |
+| E2E | fake-mic Talk → Review → Practise this → verdict → Today changed (doc 12 §1 E2E row) | Playwright | smoke passes |
+| Regression | locked evals (`scripts/run_evals`) unchanged after `gmap.v2` refinement and stage 10/10b; analysis wall time on session-18-sized fixture ≤ 600 s | eval + bench | precision ≥ 0.85, S2 gates, NFR-006 |
 
 ## 2. Gold sets (see doc 08 §9)
 Sources: owner-recorded planted-error sentences (consented, stays local), public learner corpora for GEC dev (licence checked, not committed if restricted), synthetic dialogues. Each set: README (provenance, licence), JSONL schema, versioned. **Do not tune on the test split.**

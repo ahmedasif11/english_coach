@@ -1,6 +1,6 @@
 # 07 — High-Level Design (System Architecture)
 
-> **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries. §9 adds the PL `hosted` profile (D-14, ADR-016…019); §1–8 describe `local-offline`.
+> **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries. §9 adds the PL `hosted` profile (D-14, ADR-016…019); §1–8 describe `local-offline`. §10 + flows C/D: P2 design, approved for implementation 2026-12-10 (T-066…T-081). ADR-024 accepted (temp audio, task T-076). ADR-023 postponed (no Gemini).
 > **Summary:** A single-machine **local web application**: browser UI ⇄ FastAPI backend (one process, asyncio) ⇄ Ollama + local speech models, with PostgreSQL on loopback (D-18) as the single source of truth. A **Learner Model** module owns all state; AI components sit behind provider interfaces; heavy models are managed by a **ModelManager** under a RAM budget; slow analysis runs as background **jobs**.
 
 ## 1. Architecture drivers
@@ -61,10 +61,10 @@ flowchart TB
 
 ## 4. Key runtime flows
 **A. Conversation turn (live)** — see doc 08 §2 for timings.
-`UI audio → WS → VAD endpoint → ASR-A → persist turn (+audio) → Brief+history → LLM stream → sentence chunker → TTS → WS audio → UI`. Nothing else runs concurrently except lightweight writes.
-**B. Post-session analysis (background)** — `session.end → job(analyze_session)` → unload TTS/ASR-A/LLM-chat → ASR-B per turn → divergence candidates → GEC → LLM classify/explain (JSON schema) → fluency metrics → create observations (`suspected`/`confirmed`) → Learner Model recompute → Review Builder → `review.ready` event.
-**C. Practice item** — Planner/Review selects concept → Practice Engine loads card → stage state machine → item (curated/generated+validated) → answer (text/voice→ASR-A) → evaluator (deterministic first, LLM rubric for open speech) → ladder → attempt row → observations (context=`exercise`) → Learner Model.
-**D. Delayed probe** — Learner Model marks `next_probe_due` → Planner puts probe in Today warm-up or injects covert target into next Conversation plan → evidence (S0/S1) → mastery check.
+`UI audio → WS → VAD endpoint → ASR-A → persist turn (+audio) → Brief+history → LLM stream → sentence chunker → TTS → WS audio → UI`. Nothing else runs concurrently except lightweight writes. **P2 (ADR-025):** after ASR-A, code writes `turn.text_live` (cleaned) beside raw `text_display`; history and the caption use `text_live`; a repeat filter sits between the chunker and TTS; an occasional probe nudge is appended to the learner message (doc 08 §2.2). Under ADR-024 (accepted) the WAV is a temp file, deleted when the analysis job ends. The running app still stores it until that task is built.
+**B. Post-session analysis (background)** — `session.end → job(analyze_session)` → unload TTS/ASR-A/LLM-chat → ASR-B per turn → divergence candidates → GEC → LLM classify/explain (JSON schema) → fluency metrics → create observations (`suspected`/`confirmed`) → Learner Model recompute → Review Builder → `review.ready` event. **P2:** inputs are raw `text_display` + `text_verbatim`, never `text_live`. Stage 10 also writes detector `correct_use` observations and refines coarse concepts (doc 08 §4.2); then `recompute` (mastery fold) and the planner refresh. Under ADR-024 the job end deletes the session's temp audio.
+**C. Practice run (P2)** — Review "Practise this" / Today item → `POST /api/v1/practice/runs` (session mode `practice`) → stage machine `diagnose → teach → noticing → controlled → guided → transfer → verdict` (doc 10 §11.1) → each item: curated or personal-error item that passed the guards → answer: choice/text, or a recorded clip (HTTP upload → ASR-A + ASR-B, temp audio deleted after scoring) → deterministic evaluator → feedback ladder from card templates → `attempt` row → one observation per item via Learner Model (context `exercise`, S3/S2/S1) → run end → `recompute` → verdict "Improving"/"Needs more" (never Mastered) → planner refresh. No LLM call in the run (doc 10 §11.3).
+**D. Delayed probe (P2)** — `recompute` sets `next_probe_due` = last teach/practice + 48 h (then 7→14→30→60 d once Mastered) → planner shows a "Talk" item whose reason names the due check → Conversation Engine puts the concept in the session's ≤2 probe targets → ≤2 hidden topic-only nudges (ADR-025) recorded in `plan_json.nudges` → analysis tags the next learner turn S0 `delayed_probe` (due) or S1 (not due) (doc 05 §3) → Learner Model → fold criterion (d).
 
 ## 5. Technology stack (provisional)
 | Layer | Choice | Reason |
@@ -120,3 +120,15 @@ Flutter Android app ────────┼─ HTTPS/WSS ─ API (stateless,
 **As built (T-051, 2026-12-07):** hosted object storage is optional. With `ENGLISH_COACH_BLOB_ENDPOINT`, bucket, and keys set, HTTP turn uploads go to a path-style S3 bucket and playback returns a 120 s presigned GET. Without that endpoint, hosted still stores files and signs the app `/file` URL. `local-offline` always uses files. WebSocket audio, retention, and export still read and delete files in the data dir.
 
 Invariants kept in both: Learner Model is the single writer (ADR-002); LLM proposes, code disposes (ADR-004); routes and engines talk to roles, never to a vendor SDK.
+
+## 10. Phase P2 — Teach & Master (design 2026-12-10, approved for implementation)
+Demo path, in order: Talk (ADR-025 reply rules) → Review (quoted text, ≤3 focus, dispute; no playback under ADR-024) → "Practise this" (flow C) → Today (≤3 items, one evidence-cited reason each) + Progress (Unassessed / Needs practice / Improving / Mastered).
+| Module | P2 job | Never does |
+|---|---|---|
+| Practice Engine (`practice/`) | stage machine, item selection, guards check at load, deterministic evaluator, ladder text from card | call an LLM in P2; write observations itself (calls Learner Model) |
+| Learner Model (`learner/`) | `record_attempt_outcome`, detector `correct_use`, `recompute` (fold), `evidence`, `due_probes` | call engines or LLMs |
+| Planner (`planner/`) | Today plan from mastery + due probes + recent activity; persist `recommendation` rows | call an LLM; change state |
+| Content Library | ≥ 8 grammar cards (`content/concepts/cards/*.yaml`, `reviewed_by_owner: false` until the owner reviews), curated items, refinement rules | mutate at runtime |
+| Conversation Engine | probe targets from planner, nudge schedule, repeat filter, `text_live` | write state |
+**Model/RAM per surface `[E]`:** Talk unchanged (peak 5.5 GB `[M]` P0). Practice: ASR-A 1240 + ASR-B 1300 = 2540 MB, no LLM, no TTS, no VAD (clips are recorded client-side and uploaded). The idle Ollama entry is LRU-evicted before ASR-B loads (ADR-019 ceiling 6500).
+**Hosted Gemini (ADR-023, postponed 2026-12-10):** do not add a `gemini` provider. The sketch stays for a later decision. `analysis_llm` stays the gated local model.

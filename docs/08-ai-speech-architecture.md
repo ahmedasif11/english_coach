@@ -1,6 +1,6 @@
 # 08 — AI & Speech-Processing Architecture
 
-> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13). §10 adds provider capabilities and fallbacks for swappable providers (PL, ADR-016).
+> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13). §10 adds provider capabilities and fallbacks for swappable providers (PL, ADR-016). P2 design 2026-12-10: §2.2 live vs verbatim text + reply rules (ADR-025), §4.2 analysis additions, §5 P2 scope. §10 Gemini is postponed (ADR-023). ADR-024 temp audio is accepted.
 > **Summary:** Live path is minimal (VAD → ASR-A → LLM → TTS). All judgement happens **after** the turn/session in a staged, idempotent pipeline that converts audio into *observations*. The LLM is used only for conversation, constrained classification/explanation, and prose — every output is schema-validated and cross-checked by deterministic code.
 
 ## 1. Guardrail principles
@@ -33,7 +33,7 @@ sequenceDiagram
 - **Turn policy:** hands-free (VAD) or push-to-talk; ignore segments <0.4 s; headphones assumed (no AEC reliance); barge-in off (P5).
 - **First-turn pre-warm:** at session start send the system prefix + Brief to Ollama (`num_predict:1`) while the coach greeting is synthesised, so KV cache is hot.
 - **History control:** keep last ~6 turns verbatim + rolling 100-token summary; never truncate the stable prefix (cache invalidation).
-- **Persistence:** each turn row + audio file written before LLM call (crash-safe).
+- **Persistence:** each turn row + audio file written before LLM call (crash-safe). Under ADR-024 (accepted) that file is temp audio, deleted when the session's analysis job ends (doc 09 §3). The running app still keeps the WAV until that task is built.
 - **Latency telemetry:** timestamps at each boundary → `metrics.latency` event (shown in debug panel).
 - **As built (T-022, 2026-11-13):** greeting is a template from `content/prompts/coach_conversation.yaml` (`conv.v1`, persona = S4 prompt), no LLM call. Pre-warm uses the turn's `num_ctx`/`keep_alive` (a different `num_ctx` reloads the model). History is verbatim pairs truncated in blocks of 6 over a 900-token budget `[E]`, with a background pre-warm after a truncation; **the rolling summary is not built**. Brief is stored in `session.brief_json` and reused byte-for-byte on reconnect. The chunker merges sentences until ≥6 words `[E]`. Settings: `config/app.yaml` `conversation:`.
 
@@ -47,6 +47,19 @@ PLAN (hidden): elicit past events (probe: past simple); invite opinion (stretch:
 STYLE: warm, natural contractions, no lists, no emojis.
 ```
 Probe/stretch targets come from the Learner Model; the LLM is told only *topics to steer toward*, not grammar terms.
+**P2 change (ADR-025):** probe topics leave the stable `PLAN (hidden)` line, which keeps only the opening steer ("open with …, then follow the learner"). Probe topics arrive as nudges (§2.2), so the model is not reminded of them on every turn.
+
+### 2.2 Live text vs verbatim text, and reply rules (P2, ADR-025)
+| Text | Written by | Read by | Never read by |
+|---|---|---|---|
+| `turn.text_live` | Voice Loop, right after ASR-A (code clean) | conversation history, live `asr` caption | analysis, Review, Learner Model (static test) |
+| `turn.text_display` | ASR-A raw | analysis stages 1, 4–8; Review quotes | — |
+| `turn.text_verbatim` | ASR-B (stage 2) | divergence, Review support | conversation |
+- **Clean rules (deterministic, < 1 ms `[E]`):** (1) drop whole-token fillers (stage-1 list); (2) collapse an immediate repeat of a 1–3-token run, case-insensitive ("I I went" → "I went"; "to the to the" → "to the"); (3) drop a token ending in `-`, or a 1–3-letter token that is a strict prefix of the next token and not in a short real-word list (`a I an in on at to so no go he we me my be do is it us or as of up by if am`) `[E]`. Never substitute, reorder, or touch inflections. Empty → raw text. Typed turns: `text_live` = typed text.
+- **Prompt `conv.v2`:** adds the doc 05 §10 reply rules to `role` (stable prefix, so the per-session KV cache still hits). The greeting template is unchanged.
+- **Repeat filter (between chunker and TTS, < 1 ms `[E]`):** split each chunk into sentences; normalise (lowercase, strip punctuation, drop a fixed stop-word list); drop a `?` sentence whose Jaccard with any earlier coach question in this session (greeting included) is ≥ 0.6 `[E]`; drop any sentence of ≥ 4 words with Jaccard ≥ 0.8 `[E]` against any earlier coach sentence; if every sentence would go, keep the reply unchanged. Dropped count goes to `latency_json.rep_dropped`. The coach row stores only kept sentences, so history never contains the repeat. `coach` caption deltas are sent per accepted chunk (first audio is unchanged; captions arrive with audio instead of ahead of it).
+- **Probe nudge:** ≤ 2 probe targets per session (doc 05 §10), each from the planner (weak or probe-due concept) with a topic-only steer from the card (`probe_topics`, no grammar terms). A nudge is a ≤ 25-token hidden line appended to the learner message: `(Hidden: if it fits, ask about {topic}. If the learner is on another subject, stay with them.)`. Eligible only when learner turn ≥ 3, ≥ 4 learner turns since the last nudge, that target has < 2 nudges, and the learner's turn has ≥ 4 words `[E]`. Stored as `session.plan_json.nudges[] = {concept_id, coach_idx, due}` so the history rebuild sends the same bytes (ADR-013). Cost: ≈ 0.4 s `[E]` extra prefill on a nudge turn only (25 tokens at 50–65 tok/s `[M]` S1); zero on other turns.
+- **Topic packs:** ADR-022 unchanged; omitting `topic_id` is still a free conversation.
 
 ## 3. Dual-pass ASR and verbatim fidelity (FR-012)
 **Problem:** Whisper-class decoders contain a language model that "repairs" learner grammar (86–99% of erroneous verb/noun forms modified in a published L2 study). Errors vanish before analysis.
@@ -91,8 +104,16 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 **Confirmed tier:** same `(original, replacement)` edit in ≥2 of 3 corrector samples, classifier type valid, not demoted by dialect allow-list. Invalid JSON → retry once → drop edit.
 **Supersedes:** earlier doc drafts that used GECToR ONNX as primary detector and LLM span edits / `no_error` veto (T-007b/c failure modes).
 
+### 4.2 P2 additions to the analysis job (design 2026-12-10)
+- **Concept refinement (stage 6, code):** each card declares `refine` rules over the stored edit (`category_id`, `original`, `replacement` tokens), e.g. `R:VERB:TENSE` with `have/has + participle` in the replacement → `gram.verb.present_perfect`; `be + V-ing` in the original with a stative lemma from the card list → `gram.verb.progressive`; past-time marker in the sentence → `gram.verb.past_simple`; `R:PREP` with the head word in the card's dependent-preposition list → `gram.prep.dependent`; `R:WO` in a clause after `know/wonder/tell me` + wh-word → `gram.order.questions`. No match → the P1 catch-all (DECISIONS 2026-11-13). Map version `gmap.v2`; `detail_json.category_id` is kept, so P1 observations stay on catch-alls and are not rewritten.
+- **Detector `correct_use` (stage 10):** each card's `detector.opportunity` is a deterministic token rule (no POS tagger, no new dependency). An opportunity becomes a `confirmed` `correct_use` only when (a) all 3 corrector samples left the span unchanged, (b) ASR-A raw and ASR-B agree on the span tokens, and (c) no confirmed or suspected edit for that concept touches the sentence. Otherwise it is `suspected` (does not count). Rate-only concepts (no detector) never get `correct_use` (doc 05 §3).
+- **Scaffold from nudges:** stage 10 reads `plan_json.nudges`; the learner turn after a nudge coach turn gets S1 or S0 `delayed_probe` for that concept (doc 05 §3 clarification). All other conversation evidence is S0.
+- **Practice guard for personal items (stage 10b):** for the ≤ 3 Review focus observations, one corrector call at temperature 0 on `corrected_text`; zero edits → the observation can seed a personal error-spot item; else it cannot. ≤ 3 calls ≈ +25 s `[E]` on a job measured at 579 s `[M]` (NFR-006 limit 600 s; if the job is already past 540 s, skip 10b and those focus points open Practice with curated items only).
+- **Temp audio (ADR-024, accepted):** the job's terminal transition deletes the session's temp audio; stage 2 on missing audio records `no_audio` (existing `skipped` path). Not in the running app yet.
+
 ## 5. Evaluation of open production in Practice (speak items)
 Order: (1) deterministic checks (target structure present via detector/regex-on-POS; GEC edits restricted to target category), (2) GEC result for correctness, (3) LLM rubric (structured: `target_attempted`, `target_correct`, `other_issues[]`) only for freer prompts; if (1) and (3) disagree → treat as `suspected` and prefer asking the learner to retry.
+**P2 scope (design 2026-12-10):** only step (1) runs, inside the attempt request; (2) and (3) are later (they need the analysis LLM resident beside ASR-B: 3860 + 1300 + 1240 MB `[E]` > 6500). Text source: ASR-B verbatim (error-preserving) for the check, ASR-A raw for the "you said" display. Result per spoken item: `correct` when the card detector fires on the verbatim text and the target form passes the card's form rule; `incorrect` when it fires and fails; `not_attempted` when it does not fire (→ ladder rung 1 prompt to use the target, no observation yet). Observation status: `confirmed` when ASR-A and ASR-B agree on the target span, else `suspected`. Latency: ASR-A + ASR-B on a ≤ 30 s clip ≈ 1–3 s `[E]`; ASR-B worker is pre-acquired when the run enters `guided`.
 
 ## 6. Pronunciation architecture (P3, gated by spike S5 — **deferred** after owner FAIL 2026-11-11)
 ```
@@ -134,3 +155,4 @@ Prompts live in `content/prompts/*.md|yaml` with `version`; each observation/rev
 - **Evidence quality:** cloud ASR is likely to repair learner errors like Whisper does (ADR-003) `[E]`. A provider may serve `analysis_llm`/`asr_b` only after `scripts/run_evals` passes the locked gates on it (NFR-007).
 - **Audio formats:** TTS providers declare sample rate and codec; the WS `hello` frame (doc 10 §10) negotiates what the client receives.
 - **Provenance:** `session.model_info_json`, `observation.model_name` and `review.model_name` store `provider:model` so evidence stays auditable after a swap.
+- **Gemini (ADR-023, postponed 2026-12-10; do not implement):** `gemini` serves `conversation_llm` in `hosted` only. Capabilities streaming yes; structured output, seed, prewarm no → pre-warm is skipped and history stays block-truncated (no KV cache to protect; vendor implicit caching may report `cached_tokens` `[V]`). Thinking is turned off through `options.extra` `[V]` (latency). Safety block or empty stream → `ProviderUnavailable` → existing `LLM_FAILED` path. `analysis_llm` + `gemini` is a startup `ConfigError` until a locked gate passes; `run_evals --role analysis_llm --provider gemini` exits 1 `no locked eval` without a call (T-045 behaviour). Turn latency on Gemini is not measured; AC-1 is a `local-offline` criterion and stays on Ollama.

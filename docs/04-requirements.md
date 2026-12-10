@@ -1,6 +1,6 @@
 # 04 — Requirements & Scope
 
-> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL.
+> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL. 2026-12-10: FR-014, FR-026, FR-028, FR-082, and AC-2 audio clauses follow ADR-024 (accepted). The running app still stores audio until that task is built.
 > **Summary:** ID'd functional (FR) and non-functional (NFR) requirements with MoSCoW priority and target phase. **MVP = Phases 0–2** (Talk & Review → Teach & Master for grammar). Pronunciation, vocabulary SRS, listening, scenarios, cloning come later. IDs are referenced by tasks, tests, and architecture docs.
 > **Legend:** Pri M/S/C/W = Must/Should/Could/Won't(yet). Phase P0–P5 (see ROADMAP.md).
 
@@ -25,7 +25,7 @@
 | FR-011 | Local ASR with word-level timestamps and confidences. | M | P1 |
 | FR-012 | **Error-preserving transcript** (dual-pass: readable + verbatim) so learner errors are not auto-corrected away. | M | P1 |
 | FR-013 | Coach speech via local TTS, streamed sentence-by-sentence; every utterance also shown as text. | M | P1 |
-| FR-014 | Store each learner utterance's audio; replay own speech anywhere it is quoted. | M | P1 |
+| FR-014 | Hold each learner utterance's audio only until its analysis or scoring job ends (ADR-024); quote the learner's own words as text wherever they are cited. No later replay. | M | P1 |
 | FR-015 | Barge-in (interrupt coach). | C | P5 |
 | FR-016 | Optional own-voice cloned playback of corrected sentences (consent, local only). | C | P5 |
 
@@ -38,9 +38,9 @@
 | FR-023 | **No interruption or correction by default**; optional toggle for implicit recasts in coach replies. | M | P1 |
 | FR-024 | Covert elicitation: session plan steers questions toward weak structures from the learner model (disclosed afterwards). | S | P2 |
 | FR-025 | Session end triggers background analysis job; resumable if app closes. | M | P1 |
-| FR-026 | **Post-session Review**: ≤3 prioritised focus points w/ learner's own sentences + audio, positives, fluency numbers, new vocabulary, recommended practice. | M | P1 |
+| FR-026 | **Post-session Review**: ≤3 prioritised focus points quoting the learner's own sentences, positives, fluency numbers, new vocabulary, recommended practice. | M | P1 |
 | FR-027 | "Better ways to say it" naturalness upgrades (3–5 per session). | S | P4 |
-| FR-028 | Autosave transcript/audio so a crash loses ≤ last turn. | S | P1 |
+| FR-028 | Autosave the transcript (and the turn's temp audio until its job ends) so a crash loses ≤ last turn. | S | P1 |
 | FR-029 | "Do it again" task repetition from Review (retell with improvements; measure delta). | C | P2 |
 
 ### 2.4 Analysis
@@ -88,7 +88,7 @@
 | FR-072 | Time-capsule: repeat a fixed prompt monthly; side-by-side playback and metrics. | C | P5 |
 | FR-080 | Model manager: health, versions, licences, lazy load/unload under RAM budget. | M | P0–P1 |
 | FR-081 | Export all data; delete all data/audio; per-session delete. | M | P1 |
-| FR-082 | Settings: models, voices, devices, retention days, correction toggle. | S | P1 |
+| FR-082 | Settings: models, voices, devices, correction toggle. | S | P1 |
 | FR-083 | Accounts (`hosted`): sign in, own data only, delete my account and all its data from inside each client (D-17, ADR-018). | M | PL |
 
 ## 3. Non-functional requirements
@@ -115,7 +115,7 @@
 
 ## 4. MVP acceptance criteria (Phases 0–2 complete)
 1. **AC-1** Owner completes a 10-min voice conversation fully offline (network disabled), with coach replies p50 ≤ 6 s.
-2. **AC-2** Review appears within 10 min with ≤3 focus points, each citing the owner's own quoted sentences + audio; ≥85% of confirmed flags valid in a 20-item audit.
+2. **AC-2** Review appears within 10 min with ≤3 focus points, each citing the owner's own quoted sentences; ≥85% of confirmed flags valid in a 20-item audit.
 3. **AC-3** Learner model persists across restarts; error counts per category visible; disputes recorded.
 4. **AC-4** For ≥8 grammar concepts, Practice runs the full Teach→Mastery-check flow; states Needs practice/Improving/Mastered computed by documented rules; evidence drill-down works.
 5. **AC-5** Planner's "Today" recommendation changes after the owner's performance changes (simulated-learner test passes; real-use confirmed over 2 weeks).

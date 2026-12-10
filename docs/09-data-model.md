@@ -1,6 +1,6 @@
 # 09 — Database & Data Design
 
-> **Status:** Draft v0.1. **`local-offline`:** PostgreSQL 16 on loopback (D-18), `foreign_keys=ON`, full-text search via generated `tsvector` + GIN on `turn`. Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations. §7: per-user data and `hosted` storage (PL, ADR-018, D-16).
+> **Status:** Draft v0.1. **`local-offline`:** PostgreSQL 16 on loopback (D-18), `foreign_keys=ON`, full-text search via generated `tsvector` + GIN on `turn`. Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations. §7: per-user data and `hosted` storage (PL, ADR-018, D-16). P2 design 2026-12-10: `turn.text_live` (migration 008), user-scoped P2 tables (009), temp-audio rule (ADR-024 accepted; not in the running app yet).
 > **Summary:** Evidence-centred schema. `observation` is the atomic fact; `mastery_state` is a derived, rebuildable cache. Audio lives on disk. The learner model is fully reconstructible from observations + config.
 
 ## 1. ER overview
@@ -42,6 +42,7 @@ CREATE TABLE turn(
   idx INT, speaker TEXT CHECK(speaker IN('learner','coach')),
   text_display TEXT,            -- ASR-A (learner) or coach text
   text_verbatim TEXT,           -- ASR-B, nullable
+  text_live TEXT,               -- P2 migration 008 (ADR-025): cleaned ASR-A for conversation only; analysis never reads it
   words_json TEXT,              -- [{w,start_ms,end_ms,conf}] for learner turns
   started_ms INT, ended_ms INT, audio_path TEXT, asr_info_json TEXT, latency_json TEXT,
   UNIQUE(session_id, idx));
@@ -75,30 +76,43 @@ CREATE TABLE model_asset(
   est_rss_mb INT, installed_at TEXT);
 CREATE TABLE app_setting(key TEXT PRIMARY KEY, value_json TEXT);
 
--- P2 ---------------------------------------------------------
+-- P2 (design 2026-12-10; migration 009; every personal table carries user_id per ADR-018) ----
+ALTER TABLE concept ADD COLUMN card_path TEXT;   -- card_version, reviewed_by_owner already exist; mirrored from content at start
 CREATE TABLE mastery_state(      -- DERIVED CACHE (rebuildable from observation)
-  concept_id TEXT PRIMARY KEY REFERENCES concept(id),
+  user_id INT NOT NULL, concept_id TEXT REFERENCES concept(id),
   state TEXT CHECK(state IN('unassessed','needs_practice','improving','mastered')),
   regressed INT DEFAULT 0, alpha REAL, beta REAL, n_eff REAL, p_mean REAL, p_low REAL,
   independent_opps INT, spontaneous_opps INT, distinct_days INT, distinct_sessions INT,
   first_success_at TEXT, last_success_at TEXT, last_evidence_at TEXT,
   delayed_probe_passed INT DEFAULT 0, last_taught_at TEXT, next_probe_due TEXT,
-  probe_interval_days INT, updated_at TEXT);
+  probe_interval_days INT, criteria_json TEXT,   -- {a,b,c,d,e: bool + numbers} for drill-down
+  config_version TEXT, updated_at TEXT, PRIMARY KEY(user_id, concept_id));
 CREATE TABLE mastery_history(
-  id INTEGER PRIMARY KEY, concept_id TEXT, ts TEXT, from_state TEXT, to_state TEXT, reason_json TEXT);
-CREATE TABLE exercise_item(
-  id INTEGER PRIMARY KEY, concept_id TEXT, type TEXT, scaffold TEXT, difficulty INT,
+  id INTEGER PRIMARY KEY, user_id INT NOT NULL, concept_id TEXT, ts TEXT, from_state TEXT, to_state TEXT,
+  reason_json TEXT, config_version TEXT);
+CREATE TABLE exercise_item(      -- curated rows: user_id NULL (global, loaded from content); personal rows: user_id set
+  id INTEGER PRIMARY KEY, user_id INT NULL, concept_id TEXT, type TEXT CHECK(type IN('choose','fill','transform','error_spot','speak_guided','speak_free')),
+  scaffold TEXT CHECK(scaffold IN('S1','S2','S3')), difficulty INT,
   prompt_json TEXT, answer_key_json TEXT, source TEXT CHECK(source IN('curated','generated','personal_error')),
-  validated INT DEFAULT 0, created_at TEXT, source_observation_id INT);
+  validated INT DEFAULT 0, guard_json TEXT, card_version TEXT, content_key TEXT UNIQUE, -- content_key for curated upsert
+  created_at TEXT, source_observation_id INT);
 CREATE TABLE practice_run(
-  id INTEGER PRIMARY KEY, session_id INT, concept_id TEXT, stage TEXT, started_at TEXT, ended_at TEXT,
-  verdict TEXT, stage_log_json TEXT);
-CREATE TABLE attempt(
-  id INTEGER PRIMARY KEY, practice_run_id INT, item_id INT, ts TEXT, response_text TEXT, audio_path TEXT,
-  correct INT, ladder_rung INT, credit REAL, latency_ms INT, evaluator_json TEXT);
+  id INTEGER PRIMARY KEY, user_id INT NOT NULL, session_id INT REFERENCES session(id) ON DELETE CASCADE,
+  concept_id TEXT, card_version TEXT, card_reviewed INT, source_observation_id INT, recommendation_id INT,
+  stage TEXT CHECK(stage IN('diagnose','teach','noticing','controlled','guided','transfer','verdict','abandoned')),
+  scaffold_level TEXT, item_queue_json TEXT, started_at TEXT, ended_at TEXT,
+  verdict TEXT CHECK(verdict IN('improving','needs_more') OR verdict IS NULL), verdict_json TEXT, stage_log_json TEXT);
+CREATE TABLE attempt(            -- no audio_path: spoken audio is temp only (ADR-024)
+  id INTEGER PRIMARY KEY, practice_run_id INT REFERENCES practice_run(id) ON DELETE CASCADE, item_id INT,
+  ts TEXT, try_no INT, response_text TEXT, asr_json TEXT,   -- {a_raw, b_verbatim, span_agree}
+  outcome TEXT CHECK(outcome IN('correct','incorrect','not_attempted')),
+  ladder_rung INT, credit REAL, final INT DEFAULT 0, observation_id INT, latency_ms INT, evaluator_json TEXT);
 CREATE TABLE recommendation(
-  id INTEGER PRIMARY KEY, created_at TEXT, concept_id TEXT, activity TEXT, reason_json TEXT, score REAL,
-  status TEXT CHECK(status IN('open','accepted','skipped','done','expired')), expires_at TEXT);
+  id INTEGER PRIMARY KEY, user_id INT NOT NULL, plan_date TEXT, created_at TEXT, concept_id TEXT,
+  activity TEXT CHECK(activity IN('practice','conversation')),
+  reason_json TEXT,                -- {text, observation_id, quote, date} — one cited fact
+  score REAL, rank INT, status TEXT CHECK(status IN('open','accepted','skipped','done','expired')), expires_at TEXT);
+-- Consent for a future non-loopback conversation provider (ADR-023 postponed; do not add Gemini): app_setting row (user_id, key 'consent.<role>.<provider>', value_json {granted_at, revoked_at}). No new table.
 
 -- P4 ---------------------------------------------------------
 CREATE TABLE lexicon_item(
@@ -107,11 +121,14 @@ CREATE TABLE lexicon_item(
   fsrs_state INT, last_review TEXT);
 ```
 `mastery_state` and `recommendation` can be dropped and recomputed at any time; observations are never mutated except `status` (via dispute/promotion), with every status change logged in `detail_json.history`.
+**P2 observation fields (no new columns):** exercise observations put `{practice_run_id, item_id, attempt_id, ladder_rung, card_version}` in `detail_json`; detector `correct_use` puts `{opportunity_rule, card_version, span_agree, votes_unchanged}`; nudge-derived evidence puts `{nudge_coach_idx, due}`. The fold reads `card_version` to apply doc 05 §13.
+**Migrations:** 008 = `turn.text_live` (nullable; old rows NULL → history falls back to `text_display`). 009 = P2 tables above + `concept.card_path` + indexes `(user_id, concept_id)` on `mastery_state`, `mastery_history`, `practice_run`, `recommendation`. Down-migrations drop them; observations are untouched, so `rebuild_mastery` recreates state.
 
 ## 3. File layout (outside the repo)
 ```
 ~/.local/share/english_coach/
-  audio/<session_id>/<turn_idx>.wav       # learner audio (+ coach audio optional)
+  audio/<session_id>/<turn_idx>.wav       # learner audio (P1; removed under ADR-024)
+  tmp/audio/<session_id>/<turn_idx>.wav   # ADR-024: temp, deleted when the job ends
   models/<role>/<name>@<version>/…
   logs/…
   exports/…
@@ -123,12 +140,18 @@ CREATE TABLE lexicon_item(
 **As built (T-035):** `config/app.yaml` `audio_retention_days` (90; 0 = after analysis; null = forever) is swept at startup and after each analysis job (analyzed sessions only). Delete-all wipes rows and VACUUMs instead of deleting the DB file.
 **As built (T-050, 2026-12-07):** the worker also sweeps every user on a timer. `ENGLISH_COACH_RETENTION_INTERVAL_S` defaults to 86400 `[E]`. The post-analysis sweep stays, so `audio_retention_days` 0 still deletes when analysis finishes. Delete-all restarts that timer. Migration 005 adds `idempotency_record` (v1 create/end replay, not exported) and `live_slot` (which session holds the user's live socket).
 Retention: learner audio kept `audio_retention_days` (default 90; 0 = delete after analysis; "forever" allowed). Observations/metrics persist regardless; deleting audio sets `turn.audio_path=NULL` and flags replay unavailable.
+**Temp-audio rule (ADR-024, accepted 2026-12-10, option A).** This replaces the retention paragraph above. The running app still uses `audio_retention_days` until an implementation task.
+| Audio | Where | Deleted when | If deletion is missed |
+|---|---|---|---|
+| Conversation turn WAV | `tmp/audio/<session_id>/<turn_idx>.wav` (local) · `tmp/audio/<user>/<session>/<idx>.wav` (hosted bucket) | that session's `analyze_session` job reaches `done`, `failed` (last attempt) or `cancelled`; session delete; delete-all; delete my account | sweep deletes temp audio older than `ENGLISH_COACH_TEMP_AUDIO_TTL_S` (86400 `[E]`); hosted bucket lifecycle rule on `tmp/` (2 days `[E]`, operator runbook) |
+| Practice spoken clip | same prefix, `practice/<run_id>/<attempt_id>.wav` | end of the attempt request (after scoring), success or error | same sweep |
+`turn.audio_path` keeps the temp path while the file exists and is set NULL on deletion. No coach audio is stored (unchanged). `audio_retention_days` is removed from `config/app.yaml`; if present it is ignored with one warning. Storage bound: one session's learner speech ≈ 1.9 MB/min `[E]` for the job's duration (session 18 job 579 s `[M]`). Existing archived WAVs: deleted by the first sweep after upgrade (owner, 2026-12-10).
 
 ## 4. Derived-state rebuild
 `rebuild_mastery(concept_id|all)`: fold observations (status=confirmed, ts order) with weights, decay, thresholds from `config/mastery.yaml`; deterministic; used in tests (simulated learners) and when thresholds change (history rows record `config_version`).
 
 ## 5. Data lifecycle
-Create (turn/obs/jobs) → derive (mastery/recommendations/review) → export (JSON + audio zip) → delete (session cascade; "delete everything" wipes DB + audio dir after confirmation). No data leaves the machine; backups are the owner's responsibility (documented `scripts/backup`).
+Create (turn/obs/jobs) → derive (mastery/recommendations/review) → export (JSON + audio zip) → delete (session cascade; "delete everything" wipes DB + audio dir after confirmation). **Under ADR-024:** export = `data.json` only (adds P2 rows: `practice_run`, `attempt`, personal `exercise_item`, `mastery_state`, `mastery_history`, `recommendation`; no audio, temp audio is never exported); session delete (still 409 while its job is queued or running), delete-all (stops the runner first, unchanged) and delete-my-account also delete temp audio. No data leaves the machine; backups are the owner's responsibility (documented `scripts/backup`).
 
 ## 6. Integrity rules
 Foreign keys on; observation requires valid `concept_id`; `status='confirmed'` requires `confidence ≥ threshold` or recurrence evidence stored in `detail_json`; mastery transitions only inside Learner Model service (single writer, enforced by module API + test).
