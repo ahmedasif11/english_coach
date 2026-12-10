@@ -1,0 +1,55 @@
+# Mastery fold defaults (D-09 / doc 05 §6–§7). Tune only via DECISIONS entry.
+config_version: "1"
+
+half_life_days: 30
+prior_pseudo: 2
+prior_mean:
+  gap_ge_2: 0.85  # concept ≥2 levels below learner
+  gap_1: 0.6      # concept 1 level below learner
+  gap_le_0: 0.3   # concept at or above learner level
+
+weights:
+  conversation:
+    S0: 1.0
+    S1: 0.8
+    S2: 0.5
+    S3: 0.25
+  delayed_probe:
+    S0: 1.5
+    S1: 0.8
+    S2: 0.5
+    S3: 0.25
+  exercise:
+    S1: 0.8
+    S2: 0.5
+    S3: 0.25
+  baseline:
+    S0: 1.0
+    S1: 0.8
+    S2: 0.5
+    S3: 0.25
+
+thresholds:
+  n_eff_min: 3
+  needs_practice_mean: 0.65
+  mastered_mean: 0.90
+  mastered_p_low: 0.80
+  indep_min: 6
+  indep_s0_min: 3
+  success_distinct_days_min: 3
+  success_distinct_sessions_min: 3
+  success_span_days_min: 7
+  delayed_probe_hours: 48
+  regression_errors_in_last: 2
+  regression_window: 5
+
+probe_schedule_days: [7, 14, 30, 60]
+probe_jitter_days: 1
+
+# Practice adaptation (doc 05 §7; used by T-074, not read by the fold)
+practice:
+  rolling_window: 6
+  raise_accuracy: 0.85
+  drop_accuracy: 0.50
+  queue_cap: 12
+  consecutive_rung3_fails: 3
