@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-072 next) + PL (T-055 open). P1 owner-closed (T-034). **T-071** is **done**.
+> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-073 next) + PL (T-055 open). P1 owner-closed (T-034). **T-072** is **done**.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2796,7 +2796,7 @@ Depends on:  T-063        Risks: a topic line that changes between turns (breaks
 | T-069 | Migration 009 (all P2 tables) + Learner service writes: recompute, evidence, due probes, item outcome, detector uses | FR-041, FR-042, FR-043, ADR-002, ADR-018 | agent (`composer-2.5`) | T-068 | **done** (`b7c564a`) |
 | T-070 | Content validator G1–G5 (`scripts/validate_content`) on fixtures | FR-050, doc 10 §11.2 | agent (`composer-2.5`) | — | **done** (`ff64e7c`) — 12 tests `[M]` 2026-12-10; good fixture exit 0; bad fixture exit 1 names G1 and G2 |
 | T-071 | Eight grammar cards (`reviewed_by_owner: false`) + `gmap.v2` refine rules | FR-050, doc 10 §11.6 | agent (`composer-2.5`) | T-070 | **done** |
-| T-072 | Analysis: concept refine, detector `correct_use`, nudge scaffold. Locked evals stay | FR-030, FR-024, ADR-025 | agent (`composer-2.5`) | T-067, T-069, T-071 | **todo** |
+| T-072 | Analysis: concept refine, detector `correct_use`, nudge scaffold. Locked evals stay | FR-030, FR-024, ADR-025 | agent (`composer-2.5`) | T-067, T-069, T-071 | **done** |
 | T-073 | Stage 10b personal-item guard + Review `practise` field | FR-056, doc 08 §4.2 | agent (`composer-2.5`) | T-072 | **todo** |
 | T-074 | Practice stage machine, item load, text evaluator, ladder, verdict (no HTTP, no ASR) | FR-051, FR-052, FR-053, FR-054 | agent (`composer-2.5`) | T-069, T-071 | **todo** |
 | T-075 | Practice HTTP routes (JSON attempts) + session mode `practice` + OpenAPI/clients | FR-051, NFR-014, NFR-017 | agent (`composer-2.5`) | T-074 | **todo** |
