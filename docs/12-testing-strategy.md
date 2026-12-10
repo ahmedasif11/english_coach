@@ -1,6 +1,6 @@
 # 12 — Testing & Quality Strategy
 
-> **Status:** Draft v0.1 (2026-12-10: §1.1 P2 test plan). **Summary:** Most risk is in *AI quality* and *state logic*, not CRUD. So: deterministic engines get strong unit/property tests; AI components get **gold-set evals with numeric gates**; the whole loop gets **simulated-learner** tests; latency/RAM/offline are checked by harnesses; real-world precision is measured by the owner's weekly audit.
+> **Status:** Draft v0.1 (2026-12-10: §1.1 P2 test plan; T-081 replayed locked evals PASS, Playwright still absent). **Summary:** Most risk is in *AI quality* and *state logic*, not CRUD. So: deterministic engines get strong unit/property tests; AI components get **gold-set evals with numeric gates**; the whole loop gets **simulated-learner** tests; latency/RAM/offline are checked by harnesses; real-world precision is measured by the owner's weekly audit.
 
 ## 1. Test layers
 | Layer | Scope | Tools | Gate |
@@ -35,8 +35,8 @@
 | Reply rules | repeat filter (question Jaccard 0.6, sentence 0.8, never empties a reply, history stores kept text); nudge eligibility and `plan_json.nudges`; history rebuild byte-identical with nudges | unit | all pass |
 | Temp audio (ADR-024) | fake-clock sweep; job `done`/`failed`/`cancelled` deletes temp audio; practice clip deleted on success and on error; export zip has no audio; `GET /audio/{id}` → 404 `AUDIO_NOT_RETAINED`; `review.v1` `audio: false` | unit + integration | **T-076** job/export/route; **T-077** practice clip gone after success and after a raised ASR error `[M]` 2026-12-10 |
 | Gemini (ADR-023, postponed; do not build) | recorded SSE fixtures: deltas, final `Usage`, safety block → `ProviderUnavailable`, timeout; `local-offline` + gemini endpoint → `ConfigError`; hosted allow-list = Gemini host only (+ blob host if set); `analysis_llm: gemini` → `ConfigError`; `run_evals --role analysis_llm --provider gemini` exits 1 `no locked eval` with zero HTTP calls; consent gate 409 | provider conformance | no live Google call |
-| E2E | fake-mic Talk → Review → Practise this → verdict → Today changed (doc 12 §1 E2E row) | Playwright | smoke passes |
-| Regression | locked evals (`scripts/run_evals`) unchanged after `gmap.v2` refinement and stage 10/10b; analysis wall time on session-18-sized fixture ≤ 600 s | eval + bench | precision ≥ 0.85, S2 gates, NFR-006 |
+| E2E | fake-mic Talk → Review → Practise this → verdict → Today changed (doc 12 §1 E2E row) | Playwright | smoke passes. **T-081 (2026-12-10):** Playwright is still absent from the repo. This row has no run. |
+| Regression | locked evals (`scripts/run_evals`) unchanged after `gmap.v2` refinement and stage 10/10b; analysis wall time on session-18-sized fixture ≤ 600 s | eval + bench | precision ≥ 0.85, S2 gates, NFR-006. **T-081 `[M]` 2026-12-10:** harness exit 0, precision 0.8795, S2 0.875/0.875/0.906. Wall-time bench was not re-run. |
 
 ## 2. Gold sets (see doc 08 §9)
 Sources: owner-recorded planted-error sentences (consented, stays local), public learner corpora for GEC dev (licence checked, not committed if restricted), synthetic dialogues. Each set: README (provenance, licence), JSONL schema, versioned. **Do not tune on the test split.**

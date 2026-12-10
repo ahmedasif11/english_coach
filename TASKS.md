@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-081 next) + PL (T-055 open). P1 owner-closed (T-034). **T-080** is **done**.
+> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-080** is **done**. **T-082** is the next code task.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2805,7 +2805,8 @@ Depends on:  T-063        Risks: a topic line that changes between turns (breaks
 | T-078 | Planner + Today/mastery/metrics routes + simulated learner | FR-044, FR-042, FR-070, AC-5 | agent (`composer-2.5`) | T-069, T-075 | **done** 2026-12-10 — `d02bfdf`, `2384c28`; 11 planner pytest + 2 OpenAPI/client tests `[M]`; ruff clean. No LLM. Real-use half of AC-5 stays T-081 |
 | T-079 | Web: Practice, Today, Progress; Review "Practise this" enabled | FR-044, FR-050, FR-070 | agent (`composer-2.5`) | T-076, T-078 | **done** 2026-12-10 — `046398b`, `655167d`; `pnpm typecheck && pnpm test && pnpm build` green (**86** Vitest) `[M]`. Accept on `open`; Skip on `open` or `accepted`. No browser pass (app not running). |
 | T-080 | Flutter: same three screens; playback already hidden if T-076 removed it | FR-044, FR-070, NFR-014 | agent (`composer-2.5`) | T-079 | **done** 2026-12-10 — mobile `flutter test` 19 passed |
-| T-081 | P2 exit: AC-4/5/6 evidence, owner card review, two weeks of use. No features | AC-4, AC-5, AC-6 | agent+owner | T-079, T-080 | **todo** |
+| T-081 | P2 exit: AC-4/5/6 evidence, owner card review, two weeks of use. No features | AC-4, AC-5, AC-6 | agent+owner | T-079, T-080 | **open** — evidence `evals/reports/t081-p2-exit-2026-12-10.md`. Exit not closed. AC-6 unit test and simulated learner passed `[M]` 2026-12-10. Eight cards still `reviewed_by_owner: false`. Two weeks of use and Playwright have no run. Suite: 2 failed, 759 passed, 1 skipped. |
+| T-082 | Hosted app answers `/api/health/ready` when Alembic is not at head (lifespan must not select `concept.card_path` on revision 004) | NFR-015 | agent (`composer-2.5`) | T-069 | **todo** |
 
 ### Brief — T-066 Live text
 ```
@@ -3156,5 +3157,25 @@ Exit reading (do not close T-081 unless every line has evidence):
   Playwright E2E is still absent unless a later task added it; name that gap
   T-055 is still open
 Depends on:  T-079, T-080        Risks: closing the phase because unit tests are green while the owner has not used Practice
+```
+
+### Brief — T-082 Ready route on a pre-009 schema
+```
+T-082 Ready route on a pre-009 schema
+What:        A hosted app whose database is not at Alembic head still serves GET /api/health (200) and GET /api/health/ready (503, reason migrations). Lifespan must not query concept.card_path until the schema is at head. After run_migrations, ready is 200. Found by T-081: test_hosted_ready_requires_migrations.
+Requirements: NFR-015          Decisions/ADRs: D-18, ADR-002
+Docs to read: doc 10 §11.6 (card_path is migration 009); backend/tests/unit/test_runtime_split.py test_hosted_ready_requires_migrations
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). The failing test is the spec. Then coach-verify and coach-docs-handoff. Do not mark T-081 or T-055 done. Do not set reviewed_by_owner.
+Files/components touched:
+  backend/main.py lifespan (sync_concepts)
+  the existing test only if the assertion text is wrong (it is not)
+Out of scope:
+  moving PracticeRun or Recommendation inserts (NEEDS-OWNER; see T-081 evidence)
+  Playwright
+  card review
+Verify:
+  uv run pytest -q backend/tests/unit/test_runtime_split.py::test_hosted_ready_requires_migrations
+  uv run ruff check .
+Depends on:  T-069        Risks: skipping concept sync on a current database and serving an empty concept list
 ```
 
