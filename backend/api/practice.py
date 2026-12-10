@@ -28,6 +28,7 @@ from backend.core.errors import (
     SessionActive,
     UnsupportedAudio,
 )
+from backend.planner.planner import PlannerService
 from backend.practice.engine import (
     AbandonedStep,
     AttemptResult,
@@ -59,6 +60,39 @@ def _require_v1(request: Request) -> None:
 
 def _practice_engine(request: Request) -> PracticeEngine:
     return request.app.state.practice
+
+
+def _planner(request: Request) -> PlannerService:
+    return request.app.state.planner
+
+
+def _practice_plan_attempt_hooks(request: Request, user_id: int, run_id: int) -> None:
+    factory: sessionmaker[Session] = request.app.state.db
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        if run is None or int(run.user_id) != user_id:
+            return
+        rec_id = run.recommendation_id
+        stage = str(run.stage or "")
+    planner = _planner(request)
+    if rec_id is not None and stage == "verdict":
+        planner.mark_recommendation_done(user_id, int(rec_id))
+    else:
+        planner.mark_stale(user_id)
+
+
+def _practice_plan_end_hooks(request: Request, user_id: int, run_id: int) -> None:
+    factory: sessionmaker[Session] = request.app.state.db
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        if run is None or int(run.user_id) != user_id:
+            return
+        rec_id = run.recommendation_id
+    planner = _planner(request)
+    if rec_id is not None:
+        planner.mark_recommendation_done(user_id, int(rec_id))
+    else:
+        planner.mark_stale(user_id)
 
 
 def _card_teach_view(card: dict[str, Any], *, concept_id: str, title: str | None) -> dict[str, Any]:
@@ -420,6 +454,7 @@ async def submit_practice_attempt(
             item_id,
             wav,
         )
+        _practice_plan_attempt_hooks(request, user_id, run_id)
         return _attempt_to_api(result)
     try:
         raw = await request.body()
@@ -436,6 +471,7 @@ async def submit_practice_attempt(
         body.item_id,
         body.answer,
     )
+    _practice_plan_attempt_hooks(request, user_id, run_id)
     return _attempt_to_api(result)
 
 
@@ -451,4 +487,5 @@ async def end_practice_run(request: Request, run_id: int) -> schemas.PracticeRun
         user_id,
         run_id,
     )
+    _practice_plan_end_hooks(request, user_id, run_id)
     return schemas.PracticeRunEndResponse.model_validate(payload)

@@ -7,7 +7,7 @@ import json
 import logging
 import re
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,7 @@ from backend.core.errors import (
     ProviderTimeout,
     ProviderUnavailable,
 )
+from backend.planner.planner import mark_plan_stale, utc_plan_date
 from backend.providers.base import LLMOptions, Msg
 from backend.storage.models import Concept, Job, Observation, Review, Turn
 from backend.storage.models import Session as SessionRow
@@ -413,9 +414,11 @@ def _upsert_review_sync(
             },
         }
         sess = db.get(SessionRow, session_id)
+        user_id: int | None = None
         if sess is not None:
             sess.metrics_json = json.dumps(metrics, separators=(",", ":"))
             sess.status = "analyzed"
+            user_id = int(sess.user_id)
         payload = json.dumps(content, separators=(",", ":"))
         if existing:
             existing.content_json = payload
@@ -437,6 +440,8 @@ def _upsert_review_sync(
                 )
             )
         db.commit()
+    if user_id is not None:
+        mark_plan_stale(session_factory, user_id, utc_plan_date(datetime.now(UTC)))
 
 
 async def run_review_stage(

@@ -43,6 +43,7 @@ from backend.jobs.wiring import register_analyze_handler
 from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
 from backend.learner.service import LearnerService
 from backend.models_mgr import ModelManager
+from backend.planner.planner import PlannerService
 from backend.practice.engine import PracticeEngine
 from backend.providers.models_config import PROVIDER_ROLE_NAMES, load_models_yaml
 from backend.storage.audio_store import AudioStore
@@ -114,6 +115,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         practice = PracticeEngine(session_factory, clock, learner)
         practice.configure_speech(data_dir=resolved.data_dir, model_manager=model_manager)
         app.state.practice = practice
+        app.state.planner = PlannerService(
+            session_factory,
+            clock,
+            learner,
+            settings=resolved,
+        )
         job_runner = JobRunner(session_factory, clock=clock)
         concept_ids = frozenset(e.id for e in concept_entries)
         repo = Path(__file__).resolve().parents[1]

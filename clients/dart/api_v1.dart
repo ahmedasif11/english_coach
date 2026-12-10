@@ -11,10 +11,16 @@ const String pathExport = '/api/v1/export';
 const String pathHealth = '/api/v1/health';
 const String pathHealthReady = '/api/v1/health/ready';
 const String pathJobsJob_id = '/api/v1/jobs/{job_id}';
+const String pathLearnerConceptsConcept_id = '/api/v1/learner/concepts/{concept_id}';
+const String pathLearnerMastery = '/api/v1/learner/mastery';
+const String pathLearnerMetrics = '/api/v1/learner/metrics';
 const String pathMe = '/api/v1/me';
 const String pathMeUsage = '/api/v1/me/usage';
 const String pathMeta = '/api/v1/meta';
 const String pathObservationsObservation_idDispute = '/api/v1/observations/{observation_id}/dispute';
+const String pathPlanItemsItem_idAccept = '/api/v1/plan/items/{item_id}/accept';
+const String pathPlanItemsItem_idSkip = '/api/v1/plan/items/{item_id}/skip';
+const String pathPlanToday = '/api/v1/plan/today';
 const String pathPracticeConcepts = '/api/v1/practice/concepts';
 const String pathPracticeConceptsConcept_idCard = '/api/v1/practice/concepts/{concept_id}/card';
 const String pathPracticeRuns = '/api/v1/practice/runs';
@@ -32,10 +38,46 @@ const String pathSessionsSession_idEnd = '/api/v1/sessions/{session_id}/end';
 const String pathSessionsSession_idReview = '/api/v1/sessions/{session_id}/review';
 const String pathSessionsSession_idTurns = '/api/v1/sessions/{session_id}/turns';
 
+class LearnerConceptQuote {
+  final dynamic date;
+  final dynamic kind;
+  final dynamic source;
+  final dynamic status;
+  final String text;
+  const LearnerConceptQuote({this.date, this.kind, this.source, this.status, required this.text});
+}
+
+class LearnerMetricsDay {
+  final String date;
+  final double errors_per_100w;
+  final double minutes;
+  final int words;
+  const LearnerMetricsDay({required this.date, required this.errors_per_100w, required this.minutes, required this.words});
+}
+
 class MetaFeatures {
   final bool? practice;
   final bool? pronunciation;
   const MetaFeatures({this.practice, this.pronunciation});
+}
+
+class PlanItemView {
+  final String activity;
+  final dynamic concept_id;
+  final int est_min;
+  final int id;
+  final PlanReasonView reason;
+  final String status;
+  final String title;
+  const PlanItemView({required this.activity, this.concept_id, required this.est_min, required this.id, required this.reason, required this.status, required this.title});
+}
+
+class PlanReasonView {
+  final dynamic date;
+  final dynamic observation_id;
+  final dynamic quote;
+  final String text;
+  const PlanReasonView({this.date, this.observation_id, this.quote, required this.text});
 }
 
 class PracticeRunProgress {

@@ -235,6 +235,31 @@ class ConversationSettings(BaseModel):
     nudge: NudgeSettings = Field(default_factory=NudgeSettings)
 
 
+class PlannerNeedWeights(BaseModel):
+    needs_practice: float = Field(default=1.0, gt=0)
+    regressed: float = Field(default=0.9, gt=0)
+    improving: float = Field(default=0.5, gt=0)
+    unassessed: float = Field(default=0.4, gt=0)
+    mastered: float = Field(default=0.1, gt=0)
+
+
+class PlannerSettings(BaseModel):
+    need: PlannerNeedWeights = Field(default_factory=PlannerNeedWeights)
+    evidence_confidence_divisor: int = Field(default=3, gt=0)
+    evidence_window_days: int = Field(default=30, ge=1)
+    due_multiplier: float = Field(default=1.5, gt=0)
+    variety_recent_multiplier: float = Field(default=0.3, gt=0)
+    variety_lookback_days: int = Field(default=1, ge=0)
+    conversation_base_score: float = Field(default=0.5, gt=0)
+    practice_est_min: int = Field(default=12, ge=1)
+    conversation_est_min: int = Field(default=10, ge=1)
+    default_available_min_per_day: int = Field(default=20, ge=1)
+    max_items: int = Field(default=3, ge=1)
+    min_items: int = Field(default=1, ge=1)
+    reason_error_sessions: int = Field(default=3, ge=1)
+    cold_start_conversation_sessions: int = Field(default=3, ge=0)
+
+
 class TurnPolicySettings(BaseModel):
     default_handsfree: bool = True
     min_utterance_ms: int = Field(default=400, gt=0)
@@ -269,6 +294,7 @@ class Settings(BaseModel):
     fluency: FluencySettings = Field(default_factory=FluencySettings)
     review: ReviewSettings = Field(default_factory=ReviewSettings)
     conversation: ConversationSettings = Field(default_factory=ConversationSettings)
+    planner: PlannerSettings = Field(default_factory=PlannerSettings)
     embed_worker: bool = True
     retention_interval_s: int = Field(default=86400, ge=1)
     blob_endpoint: str | None = None

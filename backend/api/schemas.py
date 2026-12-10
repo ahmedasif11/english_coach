@@ -266,3 +266,68 @@ class PracticeAttemptRequest(BaseModel):
 
 class PracticeRunEndResponse(BaseModel):
     stage: Literal["abandoned"] = "abandoned"
+
+
+PlanItemStatus = Literal["open", "accepted", "skipped", "done", "expired"]
+PlanActivity = Literal["practice", "conversation"]
+
+
+class PlanReasonView(BaseModel):
+    text: str
+    observation_id: int | None = None
+    quote: str | None = None
+    date: str | None = None
+
+
+class PlanItemView(BaseModel):
+    id: int
+    activity: PlanActivity
+    concept_id: str | None = None
+    title: str
+    reason: PlanReasonView
+    est_min: int = Field(ge=1)
+    status: PlanItemStatus
+
+
+class TodayPlanResponse(BaseModel):
+    plan_date: str
+    items: list[PlanItemView]
+
+
+class LearnerMasteryRow(BaseModel):
+    concept_id: str
+    title: str
+    state: str
+    regressed: bool
+    card_reviewed: bool
+    n_eff: float | None = None
+    last_evidence_at: str | None = None
+
+
+class LearnerConceptQuote(BaseModel):
+    text: str
+    date: str | None = None
+    kind: str | None = None
+    status: str | None = None
+    source: str | None = None
+
+
+class LearnerConceptDetail(BaseModel):
+    state: str
+    why: str
+    criteria: dict[str, Any] = Field(default_factory=dict)
+    counts: dict[str, int] = Field(default_factory=dict)
+    quotes: list[LearnerConceptQuote] = Field(default_factory=list)
+    history: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class LearnerMetricsDay(BaseModel):
+    date: str
+    words: int = Field(ge=0)
+    minutes: float = Field(ge=0)
+    errors_per_100w: float = Field(ge=0)
+
+
+class LearnerMetricsResponse(BaseModel):
+    sessions: list[LearnerMetricsDay]
+    practice_minutes: float = Field(ge=0)

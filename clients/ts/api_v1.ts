@@ -11,10 +11,16 @@ export const PATH_API_V1_EXPORT = "/api/v1/export";
 export const PATH_API_V1_HEALTH = "/api/v1/health";
 export const PATH_API_V1_HEALTH_READY = "/api/v1/health/ready";
 export const PATH_API_V1_JOBS_JOB_ID = "/api/v1/jobs/{job_id}";
+export const PATH_API_V1_LEARNER_CONCEPTS_CONCEPT_ID = "/api/v1/learner/concepts/{concept_id}";
+export const PATH_API_V1_LEARNER_MASTERY = "/api/v1/learner/mastery";
+export const PATH_API_V1_LEARNER_METRICS = "/api/v1/learner/metrics";
 export const PATH_API_V1_ME = "/api/v1/me";
 export const PATH_API_V1_ME_USAGE = "/api/v1/me/usage";
 export const PATH_API_V1_META = "/api/v1/meta";
 export const PATH_API_V1_OBSERVATIONS_OBSERVATION_ID_DISPUTE = "/api/v1/observations/{observation_id}/dispute";
+export const PATH_API_V1_PLAN_ITEMS_ITEM_ID_ACCEPT = "/api/v1/plan/items/{item_id}/accept";
+export const PATH_API_V1_PLAN_ITEMS_ITEM_ID_SKIP = "/api/v1/plan/items/{item_id}/skip";
+export const PATH_API_V1_PLAN_TODAY = "/api/v1/plan/today";
 export const PATH_API_V1_PRACTICE_CONCEPTS = "/api/v1/practice/concepts";
 export const PATH_API_V1_PRACTICE_CONCEPTS_CONCEPT_ID_CARD = "/api/v1/practice/concepts/{concept_id}/card";
 export const PATH_API_V1_PRACTICE_RUNS = "/api/v1/practice/runs";
@@ -32,9 +38,41 @@ export const PATH_API_V1_SESSIONS_SESSION_ID_END = "/api/v1/sessions/{session_id
 export const PATH_API_V1_SESSIONS_SESSION_ID_REVIEW = "/api/v1/sessions/{session_id}/review";
 export const PATH_API_V1_SESSIONS_SESSION_ID_TURNS = "/api/v1/sessions/{session_id}/turns";
 
+export type LearnerConceptQuote = {
+  date?: unknown;
+  kind?: unknown;
+  source?: unknown;
+  status?: unknown;
+  text: string;
+};
+
+export type LearnerMetricsDay = {
+  date: string;
+  errors_per_100w: number;
+  minutes: number;
+  words: number;
+};
+
 export type MetaFeatures = {
   practice?: boolean;
   pronunciation?: boolean;
+};
+
+export type PlanItemView = {
+  activity: string;
+  concept_id?: unknown;
+  est_min: number;
+  id: number;
+  reason: PlanReasonView;
+  status: string;
+  title: string;
+};
+
+export type PlanReasonView = {
+  date?: unknown;
+  observation_id?: unknown;
+  quote?: unknown;
+  text: string;
 };
 
 export type PracticeRunProgress = {

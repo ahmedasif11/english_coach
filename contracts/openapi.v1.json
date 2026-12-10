@@ -194,6 +194,216 @@
         "title": "JobView",
         "type": "object"
       },
+      "LearnerConceptDetail": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "criteria": {
+            "additionalProperties": true,
+            "title": "Criteria",
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/LearnerConceptQuote"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "why"
+        ],
+        "title": "LearnerConceptDetail",
+        "type": "object"
+      },
+      "LearnerConceptQuote": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "LearnerConceptQuote",
+        "type": "object"
+      },
+      "LearnerMasteryRow": {
+        "properties": {
+          "card_reviewed": {
+            "title": "Card Reviewed",
+            "type": "boolean"
+          },
+          "concept_id": {
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "last_evidence_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Evidence At"
+          },
+          "n_eff": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Eff"
+          },
+          "regressed": {
+            "title": "Regressed",
+            "type": "boolean"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept_id",
+          "title",
+          "state",
+          "regressed",
+          "card_reviewed"
+        ],
+        "title": "LearnerMasteryRow",
+        "type": "object"
+      },
+      "LearnerMetricsDay": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "errors_per_100w": {
+            "minimum": 0.0,
+            "title": "Errors Per 100W",
+            "type": "number"
+          },
+          "minutes": {
+            "minimum": 0.0,
+            "title": "Minutes",
+            "type": "number"
+          },
+          "words": {
+            "minimum": 0.0,
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "words",
+          "minutes",
+          "errors_per_100w"
+        ],
+        "title": "LearnerMetricsDay",
+        "type": "object"
+      },
+      "LearnerMetricsResponse": {
+        "properties": {
+          "practice_minutes": {
+            "minimum": 0.0,
+            "title": "Practice Minutes",
+            "type": "number"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/LearnerMetricsDay"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions",
+          "practice_minutes"
+        ],
+        "title": "LearnerMetricsResponse",
+        "type": "object"
+      },
       "LogoutRequest": {
         "additionalProperties": false,
         "properties": {
@@ -324,6 +534,112 @@
           "dispute_id"
         ],
         "title": "ObservationDisputeResponse",
+        "type": "object"
+      },
+      "PlanItemView": {
+        "properties": {
+          "activity": {
+            "enum": [
+              "practice",
+              "conversation"
+            ],
+            "title": "Activity",
+            "type": "string"
+          },
+          "concept_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id"
+          },
+          "est_min": {
+            "minimum": 1.0,
+            "title": "Est Min",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PlanReasonView"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "accepted",
+              "skipped",
+              "done",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "activity",
+          "title",
+          "reason",
+          "est_min",
+          "status"
+        ],
+        "title": "PlanItemView",
+        "type": "object"
+      },
+      "PlanReasonView": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PlanReasonView",
         "type": "object"
       },
       "PracticeAdvanceRequest": {
@@ -1286,6 +1602,27 @@
         "title": "SessionSummary",
         "type": "object"
       },
+      "TodayPlanResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItemView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "plan_date": {
+            "title": "Plan Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_date",
+          "items"
+        ],
+        "title": "TodayPlanResponse",
+        "type": "object"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -1817,6 +2154,120 @@
         ]
       }
     },
+    "/api/learner/concepts/{concept_id}": {
+      "get": {
+        "operationId": "get_learner_concept_api_learner_concepts__concept_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "concept_id",
+            "required": true,
+            "schema": {
+              "title": "Concept Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerConceptDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Learner Concept",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
+    "/api/learner/mastery": {
+      "get": {
+        "operationId": "get_learner_mastery_api_learner_mastery_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LearnerMasteryRow"
+                  },
+                  "title": "Response Get Learner Mastery Api Learner Mastery Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Learner Mastery",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
+    "/api/learner/metrics": {
+      "get": {
+        "operationId": "get_learner_metrics_api_learner_metrics_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "const": "30d",
+              "default": "30d",
+              "title": "Range",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerMetricsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Learner Metrics",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
     "/api/me": {
       "delete": {
         "operationId": "delete_me_api_me_delete",
@@ -1922,6 +2373,114 @@
         "summary": "Dispute Observation",
         "tags": [
           "api"
+        ]
+      }
+    },
+    "/api/plan/items/{item_id}/accept": {
+      "post": {
+        "operationId": "accept_plan_item_api_plan_items__item_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanItemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Plan Item",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
+    "/api/plan/items/{item_id}/skip": {
+      "post": {
+        "operationId": "skip_plan_item_api_plan_items__item_id__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanItemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Plan Item",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
+    "/api/plan/today": {
+      "get": {
+        "operationId": "get_plan_today_api_plan_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Plan Today",
+        "tags": [
+          "api",
+          "plan"
         ]
       }
     },
@@ -3138,6 +3697,120 @@
         ]
       }
     },
+    "/api/v1/learner/concepts/{concept_id}": {
+      "get": {
+        "operationId": "get_learner_concept_api_v1_learner_concepts__concept_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "concept_id",
+            "required": true,
+            "schema": {
+              "title": "Concept Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerConceptDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Learner Concept",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
+    "/api/v1/learner/mastery": {
+      "get": {
+        "operationId": "get_learner_mastery_api_v1_learner_mastery_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LearnerMasteryRow"
+                  },
+                  "title": "Response Get Learner Mastery Api V1 Learner Mastery Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Learner Mastery",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
+    "/api/v1/learner/metrics": {
+      "get": {
+        "operationId": "get_learner_metrics_api_v1_learner_metrics_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "range",
+            "required": false,
+            "schema": {
+              "const": "30d",
+              "default": "30d",
+              "title": "Range",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnerMetricsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Learner Metrics",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
     "/api/v1/me": {
       "delete": {
         "operationId": "delete_me_api_v1_me_delete",
@@ -3243,6 +3916,114 @@
         "summary": "Dispute Observation",
         "tags": [
           "api"
+        ]
+      }
+    },
+    "/api/v1/plan/items/{item_id}/accept": {
+      "post": {
+        "operationId": "accept_plan_item_api_v1_plan_items__item_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanItemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Plan Item",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
+    "/api/v1/plan/items/{item_id}/skip": {
+      "post": {
+        "operationId": "skip_plan_item_api_v1_plan_items__item_id__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanItemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Plan Item",
+        "tags": [
+          "api",
+          "plan"
+        ]
+      }
+    },
+    "/api/v1/plan/today": {
+      "get": {
+        "operationId": "get_plan_today_api_v1_plan_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Plan Today",
+        "tags": [
+          "api",
+          "plan"
         ]
       }
     },

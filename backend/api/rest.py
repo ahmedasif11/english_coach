@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.api import schemas
 from backend.api.idempotency import remember_idempotency, replay_idempotency
 from backend.api.live_slot import session_is_live_sync, user_is_live_sync
+from backend.api.plan import router as plan_router
 from backend.api.practice import router as practice_router
 from backend.api.security import Conflict, Unauthorized
 from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_duration_ms
@@ -71,6 +72,7 @@ _LOG = logging.getLogger(__name__)
 
 router = APIRouter(tags=["api"])
 router.include_router(practice_router)
+router.include_router(plan_router)
 
 _REVIEW_NOT_READY = "REVIEW_NOT_READY"
 _AUDIO_SIGNED_URL_TTL_S = 120

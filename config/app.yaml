@@ -53,3 +53,24 @@ conversation:
     turns_since_last: 4
     max_per_target: 2
     min_learner_words: 4
+# [E] Planner scoring and budgets (doc 10 §4, doc 05 §11).
+planner:
+  need:
+    needs_practice: 1.0
+    regressed: 0.9
+    improving: 0.5
+    unassessed: 0.4
+    mastered: 0.1
+  evidence_confidence_divisor: 3
+  evidence_window_days: 30
+  due_multiplier: 1.5
+  variety_recent_multiplier: 0.3
+  variety_lookback_days: 1
+  conversation_base_score: 0.5
+  practice_est_min: 12
+  conversation_est_min: 10
+  default_available_min_per_day: 20
+  max_items: 3
+  min_items: 1
+  reason_error_sessions: 3
+  cold_start_conversation_sessions: 3
