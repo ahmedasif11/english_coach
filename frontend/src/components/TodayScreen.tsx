@@ -124,15 +124,18 @@ export function TodayScreen() {
                         <a href={practiceLink}>Start practice</a>
                       </p>
                     )}
-                    {item.status === "pending" && (
+                    {(item.status === "open" || item.status === "accepted") && (
                       <p>
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => void handleAccept(item.id)}
-                        >
-                          Accept
-                        </button>{" "}
+                        {item.status === "open" && (
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            onClick={() => void handleAccept(item.id)}
+                          >
+                            Accept
+                          </button>
+                        )}
+                        {item.status === "open" && " "}
                         <button
                           type="button"
                           disabled={busyId === item.id}

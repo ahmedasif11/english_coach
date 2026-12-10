@@ -24,7 +24,7 @@ const planFixture: TodayPlanResponse = {
       concept_id: "gram.noun.articles",
       title: "Articles",
       est_min: 10,
-      status: "pending",
+      status: "open",
       reason: {
         text: "You missed small words before nouns on 2026-12-09.",
         observation_id: 7,
@@ -44,5 +44,7 @@ describe("TodayScreen", () => {
     render(<TodayScreen />);
     expect(await screen.findByText(/You missed small words before nouns/)).toBeInTheDocument();
     expect(screen.getByText(/Reason:/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Accept" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
   });
 });

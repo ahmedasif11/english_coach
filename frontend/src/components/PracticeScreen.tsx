@@ -65,7 +65,25 @@ function renderTeachSections(sections: Record<string, unknown>) {
   return null;
 }
 
+function teachSafeStrings(value: unknown, limit = 4): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((entry): entry is string => typeof entry === "string").slice(0, limit);
+}
+
+function teachCorrectExamples(examples: unknown): string[] {
+  if (examples === null || typeof examples !== "object" || Array.isArray(examples)) {
+    return [];
+  }
+  const correct = (examples as { correct?: unknown }).correct;
+  return teachSafeStrings(correct, 4);
+}
+
 function TeachBlock({ sections, cardReviewed }: { sections: Record<string, unknown>; cardReviewed: boolean }) {
+  const correctExamples = teachCorrectExamples(sections.examples);
+  const commonMistakes = teachSafeStrings(sections.common_mistakes, 4);
+
   return (
     <>
       {!cardReviewed && (
@@ -74,12 +92,22 @@ function TeachBlock({ sections, cardReviewed }: { sections: Record<string, unkno
         </p>
       )}
       {renderTeachSections(sections)}
-      {Array.isArray(sections.examples) && (
+      {correctExamples.length > 0 && (
         <div>
           <p className="status-label">Examples</p>
           <ul>
-            {(sections.examples as unknown[]).slice(0, 4).map((ex, i) => (
-              <li key={i}>{typeof ex === "string" ? ex : JSON.stringify(ex)}</li>
+            {correctExamples.map((sentence, i) => (
+              <li key={i}>{sentence}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {commonMistakes.length > 0 && (
+        <div>
+          <p className="status-label">Common mistakes</p>
+          <ul>
+            {commonMistakes.map((line, i) => (
+              <li key={i}>{line}</li>
             ))}
           </ul>
         </div>
