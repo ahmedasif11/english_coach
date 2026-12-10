@@ -2,7 +2,7 @@
 
 > **Status:** Draft v0.1. **Detail level:** P1 interfaces specified fully; P2+ marked *outline* and are detailed (via `coach-architecture` skill) at the start of their phase to avoid speculative design.
 > **PL (2026-12-07):** §10 is the v1 contract (ADR-016/017). The web client uses it (T-052). §5–6 stay the unversioned P1 contract.
-> **P2 (2026-12-10, approved for implementation):** §3.1 fold, §4 planner, §11 practice/plan/progress routes. Tasks T-066…T-081. ADR-024 temp audio is accepted (T-076). The Gemini sketch in §10 is postponed (ADR-023); do not build it.
+> **P2 (2026-12-10, approved for implementation):** §3.1 fold, §4 planner, §11 practice/plan/progress routes. Tasks T-066…T-081. Stage 10b `practise` / `personal_item` as built (T-073). ADR-024 temp audio is accepted (T-076). The Gemini sketch in §10 is postponed (ADR-023); do not build it.
 > **Summary:** Repo layout, provider Protocols, Learner Model API (single writer), mastery fold algorithm, REST/WebSocket contract, config files, error model.
 
 ## 1. Repository layout (created in P0/P1)
@@ -271,6 +271,7 @@ Choice/text: normalised match against the key (case, punctuation, contractions `
 | `GET /learner/metrics?range=30d` | → `{sessions[{date, words, minutes, errors_per_100w}], practice_minutes}` (FR-070) |
 | `PUT /me/consent` (hosted only; 404 in `local-offline`) | `{role, provider, granted}` → `{role, provider, granted_at?}` (ADR-023 postponed; do not build with Gemini) |
 A practice run is a `session` row with mode `practice` and `concept_id`; it ends as `ended` (no analysis job). `review.v1` stays additive: each focus point gains `practise: {concept_id, observation_id} \| null` (null → button hidden: no card) and, under ADR-024, `audio: false`. No new WS frames. OpenAPI snapshot and generated TS/Dart clients are regenerated (ADR-017).
+**As built (T-073):** each focus point also has `personal_item` (bool). `practise` is set when a card file exists; `personal_item` is true only after the stage 10b corrector accepts `corrected_text`. The Practice button is still T-079. `audio: false` is still T-076.
 ### 11.6 P2 grammar cards (≥ 8; `reviewed_by_owner: false` until the owner reviews)
 `gram.verb.past_simple` · `gram.verb.present_perfect` · `gram.verb.progressive` (stative) · `gram.verb.sv_agreement` · `gram.noun.articles` · `gram.noun.plural_countable` · `gram.prep.dependent` (*discuss about*) · `gram.order.questions` (embedded questions). Chosen from D-02 Urdu-L1 transfer and the categories the P1 analysis already confirms (doc 08 §4.2 refinement). Each card adds to doc 05 §13: `refine` rules, `detector.opportunity` token rule, `probe_topics` (topic-only steers), `ladder.prompt` templates, ≥ 10 seed items.
 ### 11.7 Config added (no D-09 number changes)
