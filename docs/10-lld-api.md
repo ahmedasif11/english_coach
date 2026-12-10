@@ -246,8 +246,9 @@ Sources: curated (`content/concepts/cards/<id>.yaml` `exercises.seed_items`, ≥
 | G2 correct = 0 edits | the keyed correct sentence gets 0 corrector edits (analysis model, temperature 0) | content validation at dev time (stored in `guard_json` with model + prompt version); personal items: stage 10b |
 | G3 intended error | the incorrect sentence's edit category ∈ card `detector.error_categories` | content validation; personal items: by construction |
 | G4 no leakage | normalised answer is not a substring of prompt, instructions or hint text before rung 3 | load |
-| G5 type/scaffold/difficulty | `choose`/`error_spot` S3 · `fill`/`transform` S2 · `speak_guided` S2 · `speak_free` S1; difficulty in card range | load |
+| G5 type/scaffold/difficulty | `choose`/`error_spot` S3 · `fill`/`transform` S2 · `speak_guided` S2 · `speak_free` S1; difficulty in card `difficulty_range: [min, max]` | load |
 An item without passing guards at the current `card_version` is discarded and logged in `stage_log_json`.
+**As built (T-070):** `backend/practice/items.py` plus `scripts/validate_content`. G2 reads stored `guard_json` (`edit_count` 0, `model`, `prompt_version`, `card_version`). `--live` exits 2 and does not call a model. Pytest uses fixtures only.
 ### 11.3 Evaluator (`practice/evaluator.py`) — deterministic only in P2
 Choice/text: normalised match against the key (case, punctuation, contractions `don't`=`do not`). Spoken: doc 08 §5 P2 scope (ASR-B verbatim for the check, ASR-A for display, `confirmed` only when the A/B span agrees). Upload: same rules as `POST /sessions/{id}/turns` (wav / ogg-opus / m4a-aac, ≤ 30 s, decoded to 16 kHz); the temp clip is deleted before the response returns (ADR-024). ASR-B unavailable → spoken items show "spoken check unavailable", accept a typed answer, and record it as text (S2 stays S2; S1 typed → no observation).
 ### 11.4 Delayed probe
