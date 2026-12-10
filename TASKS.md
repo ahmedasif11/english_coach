@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-080** is **done**. **T-082** is the next code task.
+> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-083** is **done**. **T-082** is the next code task.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2807,6 +2807,7 @@ Depends on:  T-063        Risks: a topic line that changes between turns (breaks
 | T-080 | Flutter: same three screens; playback already hidden if T-076 removed it | FR-044, FR-070, NFR-014 | agent (`composer-2.5`) | T-079 | **done** 2026-12-10 — mobile `flutter test` 19 passed |
 | T-081 | P2 exit: AC-4/5/6 evidence, owner card review, two weeks of use. No features | AC-4, AC-5, AC-6 | agent+owner | T-079, T-080 | **open** — evidence `evals/reports/t081-p2-exit-2026-12-10.md`. Exit not closed. AC-6 unit test and simulated learner passed `[M]` 2026-12-10. Eight cards still `reviewed_by_owner: false`. Two weeks of use and Playwright have no run. Suite: 2 failed, 759 passed, 1 skipped. |
 | T-082 | Hosted app answers `/api/health/ready` when Alembic is not at head (lifespan must not select `concept.card_path` on revision 004) | NFR-015 | agent (`composer-2.5`) | T-069 | **todo** |
+| T-083 | Single-writer scan matches doc 10: `Recommendation(` allowed in `planner/`, `PracticeRun(` allowed in `practice/`. Other learner tables stay in `learner/` | ADR-002, doc 10 §4, §11.1 | agent (`composer-2.5`) | T-081 | **done** 2026-12-10 — test only; `test_learner_single_writer.py` 1 passed; ruff clean. Owner: follow doc 10, do not move the inserts. |
 
 ### Brief — T-066 Live text
 ```
@@ -3177,5 +3178,25 @@ Verify:
   uv run pytest -q backend/tests/unit/test_runtime_split.py::test_hosted_ready_requires_migrations
   uv run ruff check .
 Depends on:  T-069        Risks: skipping concept sync on a current database and serving an empty concept list
+```
+
+### Brief — T-083 Single-writer scan matches doc 10
+```
+T-083 Single-writer scan matches doc 10
+What:        test_single_writer_no_direct_observation_fact_mutations passes. Recommendation( is allowed under backend/planner/. PracticeRun( is allowed under backend/practice/. Observation, Dispute, ProfileFact, MasteryState, MasteryHistory, Attempt, and ExerciseItem stay forbidden outside learner/ and storage/. Owner 2026-12-10: follow the approved design (doc 10 §4 and §11.1), not a move of those inserts into learner/.
+Requirements: ADR-002          Decisions/ADRs: ADR-002
+Docs to read: doc 10 §4; doc 10 §11.1; ADR-002
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Test only. Then coach-verify and coach-docs-handoff. Do not mark T-081 or T-055 done. Do not set reviewed_by_owner.
+Files/components touched:
+  backend/tests/unit/test_learner_single_writer.py
+Out of scope:
+  moving inserts
+  planner.py and practice/engine.py behaviour
+  T-082
+  Playwright
+Verify:
+  uv run pytest -q backend/tests/unit/test_learner_single_writer.py
+  uv run ruff check backend/tests/unit/test_learner_single_writer.py
+Depends on:  T-081        Risks: allowing a whole package so Observation( in planner/ or practice/ would also pass
 ```
 
