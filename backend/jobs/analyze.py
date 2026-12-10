@@ -11,7 +11,14 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.analysis.audio_pcm import load_pcm16_mono
 from backend.analysis.fluency import run_fluency_stage
-from backend.analysis.grammar import run_grammar_stage4, run_grammar_stage5, run_grammar_stage6
+from backend.analysis.grammar import (
+    build_corrector_prompt,
+    corrector_json_schema,
+    parse_corrector_response,
+    run_grammar_stage4,
+    run_grammar_stage5,
+    run_grammar_stage6,
+)
 from backend.analysis.persist import run_persist_stage
 from backend.analysis.pipeline import stage1_turn_row, stage3_aggregate_result, stage3_process_turn
 from backend.analysis.review import ReviewCategoriesBundle, ReviewPromptBundle, run_review_stage
@@ -22,7 +29,7 @@ from backend.core.errors import ModelUnavailable, NotFound, ProviderTimeout, Pro
 from backend.jobs.runner import Handler, JobContext  # Handler = async (ctx) -> None
 from backend.learner.service import LearnerService
 from backend.models_mgr.manager import ModelManager, transcribe
-from backend.providers.base import Transcript, Word
+from backend.providers.base import LLMOptions, Msg, Transcript, Word
 from backend.storage.models import Session as SessionRow
 from backend.storage.models import Turn
 
@@ -527,22 +534,75 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                         session_id=session_id,
                         new_words_max=deps.settings.review.new_words_max,
                     )
-                result = await run_review_stage(
-                    ctx,
-                    session_factory=deps.session_factory,
-                    model_manager=deps.model_manager,
-                    settings=deps.settings,
-                    categories=deps.review_categories,
-                    prompts=deps.review_prompts,
-                    session_id=session_id,
-                    stage1=stage1_result,
-                    stage3=stage3_result,
-                    stage4=stage4_result,
-                    stage6=stage6_result,
-                    stage7=s7,
-                    stage8=s8,
-                    clock=deps.clock,
-                )
+                review_llm_handle: Any = None
+
+                async def _correct_sentence_for_10b(text: str) -> str:
+                    nonlocal review_llm_handle
+                    if review_llm_handle is None:
+                        try:
+                            review_llm_handle = await deps.model_manager.acquire("analysis_llm")
+                        except (ModelUnavailable, ProviderUnavailable, ProviderTimeout):
+                            return ""
+                    llm = review_llm_handle.provider
+                    runtime = deps.grammar_runtime
+                    prompt = build_corrector_prompt(text, deps.gec_prompts)
+                    seed_eff = (
+                        deps.settings.grammar.seeds[0]
+                        if runtime.capabilities.seed
+                        else None
+                    )
+                    schema_for_provider = (
+                        corrector_json_schema()
+                        if runtime.capabilities.structured_output
+                        else None
+                    )
+                    opts = LLMOptions(
+                        temperature=0.0,
+                        seed=seed_eff,
+                        max_tokens=deps.settings.grammar.num_predict,
+                        extra=dict(runtime.llm_extra),
+                    )
+                    try:
+                        raw = await llm.chat(
+                            [Msg(role="user", content=prompt)],
+                            schema=schema_for_provider,
+                            stream=False,
+                            options=opts,
+                        )
+                    except (ModelUnavailable, ProviderUnavailable, ProviderTimeout):
+                        return ""
+                    parsed = parse_corrector_response(str(raw))
+                    return parsed or ""
+
+                try:
+                    result = await run_review_stage(
+                        ctx,
+                        session_factory=deps.session_factory,
+                        model_manager=deps.model_manager,
+                        settings=deps.settings,
+                        categories=deps.review_categories,
+                        prompts=deps.review_prompts,
+                        session_id=session_id,
+                        stage1=stage1_result,
+                        stage3=stage3_result,
+                        stage4=stage4_result,
+                        stage6=stage6_result,
+                        stage7=s7,
+                        stage8=s8,
+                        clock=deps.clock,
+                        correct_sentence=_correct_sentence_for_10b,
+                    )
+                finally:
+                    if review_llm_handle is not None:
+                        try:
+                            await deps.model_manager.release(review_llm_handle)
+                        except (
+                            ModelUnavailable,
+                            ProviderUnavailable,
+                            ProviderTimeout,
+                            Exception,
+                        ):
+                            _LOG.warning("analyze stage 11 corrector release failed")
             else:
                 result = {}
 

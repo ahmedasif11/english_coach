@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -15,9 +16,10 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from backend.analysis.correct_use import load_p2_card
 from backend.analysis.fluency import median_metric, parse_fluency_metrics
 from backend.analysis.gec_diff import GEC_CATEGORY_IDS
-from backend.analysis.grammar import load_grammar_runtime
+from backend.analysis.grammar import derive_edits_for_correction, load_grammar_runtime
 from backend.analysis.vocab import vocab_new_word_count
 from backend.core.config import Settings
 from backend.core.errors import (
@@ -27,10 +29,12 @@ from backend.core.errors import (
     ProviderUnavailable,
 )
 from backend.providers.base import LLMOptions, Msg
-from backend.storage.models import Concept, Observation, Review, Turn
+from backend.storage.models import Concept, Job, Observation, Review, Turn
 from backend.storage.models import Session as SessionRow
 
 _LOG = logging.getLogger(__name__)
+_STAGE_10B_SKIP_ELAPSED_S = 540.0
+CorrectSentenceFn = Callable[[str], Awaitable[str]]
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_CATEGORIES = _REPO_ROOT / "content" / "review" / "categories.yaml"
 _DEFAULT_REVIEW_PROMPT = _REPO_ROOT / "content" / "prompts" / "review.yaml"
@@ -140,6 +144,75 @@ def _summary_valid(text: str, facts_json: str) -> bool:
         return False
     allowed = _digit_set_in_facts(facts_json)
     return all(seq in allowed for seq in _digits_in_text(text))
+
+
+def _job_elapsed_seconds(
+    session_factory: sessionmaker[Session],
+    job_id: int | None,
+    clock: Any,
+) -> float:
+    if job_id is None:
+        return 0.0
+    with session_factory() as db:
+        job = db.get(Job, job_id)
+        if job is None or not job.started_at:
+            return 0.0
+        started = _parse_ts(job.started_at)
+    if started is None:
+        return 0.0
+    now = clock.now()
+    if started.tzinfo is None and now.tzinfo is not None:
+        started = started.replace(tzinfo=now.tzinfo)
+    elif started.tzinfo is not None and now.tzinfo is None:
+        now = now.replace(tzinfo=started.tzinfo)
+    return max(0.0, (now - started).total_seconds())
+
+
+async def _apply_stage_10b(
+    focus: list[dict[str, Any]],
+    *,
+    session_factory: sessionmaker[Session],
+    job_id: int | None,
+    clock: Any,
+    correct_sentence: CorrectSentenceFn | None,
+) -> None:
+    skip_guard = _job_elapsed_seconds(session_factory, job_id, clock) > _STAGE_10B_SKIP_ELAPSED_S
+    corrector_calls = 0
+    max_corrector_calls = 3
+    for item in focus:
+        concept_id = str(item.get("concept_id") or "")
+        examples = item.get("examples") or []
+        obs_id = examples[0].get("observation_id") if examples else None
+        if load_p2_card(concept_id) is None:
+            item["practise"] = None
+            item["personal_item"] = False
+            continue
+        if obs_id is None:
+            item["practise"] = None
+            item["personal_item"] = False
+            continue
+        item["practise"] = {"concept_id": concept_id, "observation_id": int(obs_id)}
+        item["personal_item"] = False
+        if skip_guard or correct_sentence is None:
+            continue
+        if corrector_calls >= max_corrector_calls:
+            continue
+        corrected_text = examples[0].get("corrected") if examples else None
+        if not isinstance(corrected_text, str) or not corrected_text.strip():
+            continue
+        corrector_calls += 1
+        try:
+            result = await correct_sentence(corrected_text)
+        except Exception:
+            _LOG.warning(
+                "review stage 10b corrector failed concept_id=%s",
+                concept_id,
+                exc_info=True,
+            )
+            continue
+        if not isinstance(result, str) or not result.strip():
+            continue
+        item["personal_item"] = len(derive_edits_for_correction(corrected_text, result)) == 0
 
 
 def _template_summary(focus_labels: list[str], positives_texts: list[str]) -> str:
@@ -382,6 +455,7 @@ async def run_review_stage(
     stage7: dict[str, Any],
     stage8: dict[str, Any],
     clock: Any,
+    correct_sentence: CorrectSentenceFn | None = None,
 ) -> dict[str, Any]:
     with session_factory() as db:
         session_row = db.get(SessionRow, session_id)
@@ -496,6 +570,14 @@ async def run_review_stage(
                     "priority": item["priority"],
                 }
             )
+
+    await _apply_stage_10b(
+        focus,
+        session_factory=session_factory,
+        job_id=getattr(ctx, "job_id", None),
+        clock=clock,
+        correct_sentence=correct_sentence,
+    )
 
     baseline_flu: list[dict[str, Any]] = []
     with session_factory() as db:
