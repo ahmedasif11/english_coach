@@ -202,6 +202,19 @@ class ReviewSettings(BaseModel):
     new_words_max: int = Field(default=20, gt=0)
 
 
+class RepeatFilterSettings(BaseModel):
+    question_jaccard: float = Field(default=0.6, ge=0.0, le=1.0)
+    sentence_jaccard: float = Field(default=0.8, ge=0.0, le=1.0)
+    min_words: int = Field(default=4, ge=1)
+
+
+class NudgeSettings(BaseModel):
+    min_learner_turn: int = Field(default=3, ge=1)
+    turns_since_last: int = Field(default=4, ge=0)
+    max_per_target: int = Field(default=2, ge=1)
+    min_learner_words: int = Field(default=4, ge=1)
+
+
 class ConversationSettings(BaseModel):
     temperature: float = Field(default=0.7, gt=0)
     num_predict: int = Field(default=90, gt=0)
@@ -214,6 +227,8 @@ class ConversationSettings(BaseModel):
     first_token_timeout_s: float = Field(default=20.0, gt=0)
     reply_timeout_s: float = Field(default=60.0, gt=0)
     tts_speed: float = Field(default=1.0, gt=0)
+    repeat_filter: RepeatFilterSettings = Field(default_factory=RepeatFilterSettings)
+    nudge: NudgeSettings = Field(default_factory=NudgeSettings)
 
 
 class TurnPolicySettings(BaseModel):

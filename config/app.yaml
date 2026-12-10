@@ -45,3 +45,12 @@ conversation:
   first_token_timeout_s: 20
   reply_timeout_s: 60
   tts_speed: 1.0
+  repeat_filter:
+    question_jaccard: 0.6
+    sentence_jaccard: 0.8
+    min_words: 4
+  nudge:
+    min_learner_turn: 3
+    turns_since_last: 4
+    max_per_target: 2
+    min_learner_words: 4

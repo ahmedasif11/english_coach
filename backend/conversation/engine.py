@@ -10,7 +10,15 @@ from typing import Any
 from sqlalchemy.orm import sessionmaker
 
 from backend.conversation.brief import Brief, build_brief, load_coach_prompt
-from backend.conversation.history import ConversationHistory, rebuild_from_rows
+from backend.conversation.history import (
+    ConversationHistory,
+    RepeatFilterState,
+    count_learner_turns,
+    initial_turns_since_nudge,
+    learner_user_content,
+    maybe_nudge_for_turn,
+    rebuild_from_rows,
+)
 from backend.conversation.persist import (
     insert_coach_turn,
     load_session_context,
@@ -86,6 +94,9 @@ class ConversationEngine:
         self._prewarm_task: asyncio.Task[None] | None = None
         self._tts_task: asyncio.Task[None] | None = None
         self._closed = False
+        self._plan_json: dict[str, Any] | None = None
+        self._turns_since_nudge = 0
+        self._learner_turn_count = 0
         conv_role = load_models_yaml().provider_role("conversation_llm")
         self._llm_extra = dict(conv_role.options)
         self._llm_extra["keep_alive"] = self._conv.keep_alive
@@ -141,9 +152,15 @@ class ConversationEngine:
                 },
             )
 
-        self._history = rebuild_from_rows(ctx.turns)
+        self._plan_json = dict(ctx.plan_json) if ctx.plan_json else dict(plan)
+        if "nudges" not in self._plan_json:
+            self._plan_json["nudges"] = []
+        self._history = rebuild_from_rows(ctx.turns, plan_json=self._plan_json)
         assert self._brief is not None
         self._history.system_text = self._brief.text
+        self._history.plan_json = self._plan_json
+        self._learner_turn_count = count_learner_turns(ctx.turns)
+        self._turns_since_nudge = initial_turns_since_nudge(self._plan_json, ctx.turns)
 
         self._llm_handle = await self._model_manager.acquire("conversation_llm")
         self._tts_handle = await self._model_manager.acquire("tts_coach")
@@ -222,15 +239,55 @@ class ConversationEngine:
             text_display=None,
         )
 
+        self._learner_turn_count += 1
+        self._turns_since_nudge += 1
+        learner_words = len(turn.text.split())
+        nudge_target = maybe_nudge_for_turn(
+            self._plan_json,
+            learner_turn_number=self._learner_turn_count,
+            learner_words=learner_words,
+            turns_since_nudge=self._turns_since_nudge,
+            cfg=self._conv.nudge,
+        )
+        if nudge_target is not None:
+            self._turns_since_nudge = 0
+            assert self._plan_json is not None
+            due = bool(nudge_target.get("due", False))
+            nudges = self._plan_json.setdefault("nudges", [])
+            if isinstance(nudges, list):
+                nudges.append(
+                    {
+                        "concept_id": str(nudge_target["concept_id"]),
+                        "coach_idx": coach_idx,
+                        "due": due,
+                    }
+                )
+                await save_session_meta(
+                    self._session_factory,
+                    self._session_id,
+                    plan_json=self._plan_json,
+                )
+                if self._history is not None:
+                    self._history.plan_json = self._plan_json
+
+        user_content = learner_user_content(
+            turn.text,
+            following_coach_idx=coach_idx,
+            plan_json=self._plan_json,
+        )
         messages = self._history.to_messages()
-        messages.append(Msg(role="user", content=turn.text))
+        messages.append(Msg(role="user", content=user_content))
+
+        repeat_state = RepeatFilterState.from_history(self._history)
+        rep_cfg = self._conv.repeat_filter
+        rep_dropped = 0
+        kept_chunks: list[str] = []
 
         chunker = SentenceChunker(
             min_chunk_words=self._conv.min_chunk_words,
             max_chunk_chars=self._conv.max_chunk_chars,
         )
-        audio_queue: asyncio.Queue[str | None] = asyncio.Queue()
-        reply_parts: list[str] = []
+        audio_queue: asyncio.Queue[tuple[str, str] | None] = asyncio.Queue()
         llm_first_ms: int | None = None
         audio_metrics: dict[str, Any] = {
             "tts_first_ms": None,
@@ -246,14 +303,23 @@ class ConversationEngine:
 
         llm = self._llm_handle.provider
 
+        async def _enqueue_chunk(raw_chunk: str) -> None:
+            nonlocal rep_dropped
+            filtered, dropped = repeat_state.filter_chunk(
+                raw_chunk,
+                rep_cfg,
+                reply_has_kept=bool(kept_chunks),
+            )
+            rep_dropped += dropped
+            cleaned = sanitise_for_tts(filtered)
+            if cleaned:
+                kept_chunks.append(filtered)
+                await audio_queue.put((cleaned, filtered))
+
         async def _process_delta(delta: str, accumulated: list[str]) -> None:
-            reply_parts.append(delta)
             accumulated.append(delta)
-            await self._emit(CoachEvent(delta=delta, turn=coach_idx))
             for chunk in chunker.feed(delta):
-                cleaned = sanitise_for_tts(chunk)
-                if cleaned:
-                    await audio_queue.put(cleaned)
+                await _enqueue_chunk(chunk)
 
         async def _await_first_nonempty_delta(
             aiter: object,
@@ -309,9 +375,7 @@ class ConversationEngine:
                     continue
                 await _process_delta(str(delta), accumulated)
             for chunk in chunker.flush():
-                cleaned = sanitise_for_tts(chunk)
-                if cleaned:
-                    await audio_queue.put(cleaned)
+                await _enqueue_chunk(chunk)
             await _aclose_async_iter(stream)
             usage = getattr(llm, "last_usage", None)
             return "".join(accumulated), usage
@@ -326,7 +390,7 @@ class ConversationEngine:
                 text, usage = await _consume_llm_stream(stream)
                 break
             except asyncio.CancelledError:
-                partial = "".join(reply_parts).strip()
+                partial = " ".join(kept_chunks).strip()
                 await asyncio.shield(
                     update_coach_turn(
                         self._session_factory,
@@ -368,7 +432,7 @@ class ConversationEngine:
         if self._tts_task is not None:
             await asyncio.wait_for(self._tts_task, timeout=self._conv.reply_timeout_s)
 
-        full_text = text.strip() if text else "".join(reply_parts).strip()
+        full_text = " ".join(kept_chunks).strip() if kept_chunks else text.strip()
         tts_first_ms = audio_metrics["tts_first_ms"]
         total_ms = audio_metrics["total_ms"]
         if total_ms is None:
@@ -381,6 +445,8 @@ class ConversationEngine:
             "total_ms": total_ms,
             "prefix_reset": prefix_reset,
         }
+        if rep_dropped:
+            latency["rep_dropped"] = rep_dropped
         if isinstance(usage, Usage):
             latency["prompt_eval_count"] = usage.input_tokens
             latency["eval_count"] = usage.output_tokens
@@ -421,7 +487,7 @@ class ConversationEngine:
             total_ms,
         )
         if full_text and not llm_failed:
-            self._history.append_pair(turn.text, full_text)
+            self._history.append_pair(turn.text, full_text, coach_idx=coach_idx)
 
         if self._history.would_reset_on_next(
             history_token_budget=self._conv.history_token_budget,
@@ -440,7 +506,7 @@ class ConversationEngine:
 
     async def _tts_consumer(
         self,
-        queue: asyncio.Queue[str | None],
+        queue: asyncio.Queue[tuple[str, str] | None],
         *,
         turn_idx: int,
         t0: float,
@@ -456,9 +522,11 @@ class ConversationEngine:
                 break
             if audio_metrics.get("tts_failed"):
                 continue
+            tts_text, caption = item
             try:
+                await self._emit(CoachEvent(delta=caption, turn=turn_idx))
                 async for pcm in tts.synthesize(
-                    item,
+                    tts_text,
                     voice=self._llm_voice,
                     speed=self._conv.tts_speed,
                 ):
