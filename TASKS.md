@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-068 next) + PL (T-055 open). P1 owner-closed (T-034). **T-067** is **done**.
+> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-069 next) + PL (T-055 open). P1 owner-closed (T-034). **T-068** is **done**.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2792,7 +2792,7 @@ Depends on:  T-063        Risks: a topic line that changes between turns (breaks
 |---|---|---|---|---|---|
 | T-066 | `turn.text_live`: deterministic clean after ASR-A; migration 008; history and live caption read it; analysis/learner/review never do | ADR-025, FR-012 | agent (`composer-2.5`) | T-065 | **done** |
 | T-067 | Reply rules: prompt `conv.v2`, repeat filter before TTS, nudge schedule from existing `plan_json` targets | ADR-025, FR-020, FR-024 | agent (`composer-2.5`) | T-066 | **done** |
-| T-068 | Mastery fold pure function + `config/mastery.yaml` `practice:` (D-09 numbers unchanged) | FR-041, FR-055, AC-6, D-09 | agent (`composer-2.5`) | — | **todo** |
+| T-068 | Mastery fold pure function + `config/mastery.yaml` `practice:` (D-09 numbers unchanged) | FR-041, FR-055, AC-6, D-09 | agent (`composer-2.5`) | — | **done** (`624b0c0`) |
 | T-069 | Migration 009 (all P2 tables) + Learner service writes: recompute, evidence, due probes, item outcome, detector uses | FR-041, FR-042, FR-043, ADR-002, ADR-018 | agent (`composer-2.5`) | T-068 | **todo** |
 | T-070 | Content validator G1–G5 (`scripts/validate_content`) on fixtures | FR-050, doc 10 §11.2 | agent (`composer-2.5`) | — | **todo** |
 | T-071 | Eight grammar cards (`reviewed_by_owner: false`) + `gmap.v2` refine rules | FR-050, doc 10 §11.6 | agent (`composer-2.5`) | T-070 | **todo** |
