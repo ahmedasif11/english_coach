@@ -15,6 +15,7 @@ from backend.core.clock import FixedClock
 from backend.core.config import Settings, load_settings
 from backend.learner.concepts import load_concepts, sync_concepts
 from backend.learner.service import LearnerService
+from backend.storage.blobs import MemoryBlobStore
 from backend.storage.db import alembic_sqlalchemy_url, create_engine_for_settings, run_migrations
 from backend.storage.export import build_export_zip
 from backend.storage.models import Observation, Profile, ProfileFact, Turn, User
@@ -208,7 +209,9 @@ def test_export_and_delete_scoped_by_user(_isolated_postgres_schema: str, tmp_pa
     assert all(f["key"] != "b" for f in payload["profile_facts"])
 
     learner_a = LearnerService(factory, clock, user_id=user_a)
-    _delete_session_sync(factory, learner_a, settings.data_dir, user_a, sid_a)
+    _delete_session_sync(
+        factory, learner_a, settings.data_dir, user_a, sid_a, blobs=MemoryBlobStore()
+    )
 
     with factory() as db:
         assert db.get(SessionRow, sid_a) is None

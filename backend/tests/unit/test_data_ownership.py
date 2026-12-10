@@ -21,6 +21,7 @@ from backend.learner.concepts import load_concepts, sync_concepts
 from backend.learner.schemas import AddFactInput
 from backend.learner.service import LearnerService
 from backend.main import create_app
+from backend.storage.blobs import MemoryBlobStore
 from backend.storage.db import create_engine_for_settings, run_migrations
 from backend.storage.models import (
     Concept,
@@ -265,7 +266,9 @@ def test_session_delete_rolls_back_evidence_if_session_row_delete_fails(
     with pytest.raises(RuntimeError, match="injected session row delete failure"):
         with factory() as db:
             uid = int(db.get(Session, del_id).user_id)
-        _delete_session_sync(factory, learner, settings.data_dir, uid, del_id)
+        _delete_session_sync(
+            factory, learner, settings.data_dir, uid, del_id, blobs=MemoryBlobStore()
+        )
 
     with factory() as db:
         assert db.get(Session, del_id) is not None

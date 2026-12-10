@@ -99,9 +99,9 @@ async def _run_worker(settings: Settings) -> int:
     model_manager = ModelManager()
     analyze_deps = _build_analyze_deps(settings, session_factory, clock, model_manager)
     runner = JobRunner(session_factory, clock=clock)
-    from backend.storage.blobs import FileBlobStore
+    from backend.storage.blobs import open_blob_store
 
-    blobs = FileBlobStore(settings.data_dir)
+    blobs = open_blob_store(settings)
     register_analyze_handler(
         runner,
         analyze_deps=analyze_deps,

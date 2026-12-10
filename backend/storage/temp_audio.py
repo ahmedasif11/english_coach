@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.storage.blobs import BlobStore
 from backend.storage.models import Job, Turn
+from backend.storage.models import Session as SessionRow
 
 _LOG = logging.getLogger(__name__)
 
@@ -96,27 +97,134 @@ def delete_audio_blob(
     return False
 
 
+def _rmtree_session_audio_dirs(
+    data_dir: Path,
+    session_id: int,
+    user_id: int | None,
+) -> None:
+    roots = (
+        data_dir / _TEMP_AUDIO_DIR,
+        data_dir / _LEGACY_AUDIO_DIR,
+    )
+    candidates = [
+        roots[0] / str(session_id),
+        roots[1] / str(session_id),
+    ]
+    if user_id is not None:
+        candidates.extend(
+            [
+                roots[0] / str(user_id) / str(session_id),
+                roots[1] / str(user_id) / str(session_id),
+            ]
+        )
+    data_root = data_dir.resolve()
+    for session_dir in candidates:
+        try:
+            resolved = session_dir.resolve()
+        except OSError:
+            continue
+        if not session_dir.is_dir():
+            continue
+        try:
+            resolved.relative_to(data_root)
+        except ValueError:
+            continue
+        with contextlib.suppress(OSError):
+            shutil.rmtree(session_dir)
+
+
+def collect_learner_audio_paths_for_session(
+    session_factory: sessionmaker[Session],
+    session_id: int,
+    *,
+    user_id: int | None = None,
+) -> tuple[int | None, list[str]]:
+    with session_factory() as db:
+        sess = db.get(SessionRow, session_id)
+        if sess is None:
+            return None, []
+        owner_id = int(sess.user_id)
+        if user_id is not None and owner_id != user_id:
+            return None, []
+        paths = list(
+            db.scalars(
+                select(Turn.audio_path).where(
+                    Turn.session_id == session_id,
+                    Turn.speaker == "learner",
+                    Turn.audio_path.is_not(None),
+                )
+            ).all()
+        )
+    return owner_id, [p for p in paths if p]
+
+
+def collect_user_learner_audio_paths(
+    session_factory: sessionmaker[Session],
+    user_id: int,
+) -> dict[int, list[str]]:
+    with session_factory() as db:
+        session_ids = list(
+            db.scalars(select(SessionRow.id).where(SessionRow.user_id == user_id)).all()
+        )
+        if not session_ids:
+            return {}
+        rows = db.execute(
+            select(Turn.session_id, Turn.audio_path).where(
+                Turn.session_id.in_(session_ids),
+                Turn.speaker == "learner",
+                Turn.audio_path.is_not(None),
+            )
+        ).all()
+    by_session: dict[int, list[str]] = {}
+    for sid, path in rows:
+        if path:
+            by_session.setdefault(int(sid), []).append(path)
+    return by_session
+
+
+def purge_session_temp_audio(
+    data_dir: Path,
+    session_id: int,
+    user_id: int | None,
+    audio_paths: list[str],
+    *,
+    blobs: BlobStore | None = None,
+) -> int:
+    """Delete temp audio blobs/dirs when turn rows may already be gone."""
+    removed = 0
+    for path_str in audio_paths:
+        if delete_audio_blob(data_dir, path_str, blobs=blobs):
+            removed += 1
+    _rmtree_session_audio_dirs(data_dir, session_id, user_id)
+    _LOG.info("session temp audio purged session_id=%s removed=%s", session_id, removed)
+    return removed
+
+
 def delete_session_temp_audio(
     session_factory: sessionmaker[Session],
     data_dir: Path,
     session_id: int,
     *,
     blobs: BlobStore | None = None,
+    audio_paths: list[str] | None = None,
+    user_id: int | None = None,
 ) -> int:
     """Delete learner temp audio for a session and clear ``turn.audio_path``."""
-    removed = 0
+    if audio_paths is None:
+        owner_id, audio_paths = collect_learner_audio_paths_for_session(
+            session_factory, session_id, user_id=user_id
+        )
+        if user_id is None:
+            user_id = owner_id
+    else:
+        if user_id is None:
+            owner_id, _paths = collect_learner_audio_paths_for_session(session_factory, session_id)
+            user_id = owner_id
+
+    removed = purge_session_temp_audio(
+        data_dir, session_id, user_id, audio_paths, blobs=blobs
+    )
     with session_factory() as db:
-        turns = db.scalars(
-            select(Turn).where(
-                Turn.session_id == session_id,
-                Turn.speaker == "learner",
-                Turn.audio_path.is_not(None),
-            )
-        ).all()
-        paths = [t.audio_path for t in turns if t.audio_path]
-        for path_str in paths:
-            if delete_audio_blob(data_dir, path_str, blobs=blobs):
-                removed += 1
         db.execute(
             update(Turn)
             .where(
@@ -127,14 +235,6 @@ def delete_session_temp_audio(
             .values(audio_path=None)
         )
         db.commit()
-
-    for subdir_name in (_TEMP_AUDIO_DIR, _LEGACY_AUDIO_DIR):
-        session_dir = (data_dir / subdir_name / str(session_id)).resolve()
-        root = (data_dir / subdir_name).resolve()
-        if session_dir.is_dir() and session_dir.is_relative_to(root):
-            with contextlib.suppress(OSError):
-                shutil.rmtree(session_dir)
-    _LOG.info("session temp audio deleted session_id=%s removed=%s", session_id, removed)
     return removed
 
 

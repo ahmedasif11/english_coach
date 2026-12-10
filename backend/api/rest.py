@@ -57,9 +57,9 @@ from backend.storage.models import Session as SessionRow
 from backend.storage.retention import delete_all_turn_fts, turn_fts_exists
 from backend.storage.temp_audio import (
     clear_all_learner_audio_trees,
-    delete_session_temp_audio,
     hosted_learner_temp_audio_key,
     learner_temp_audio_relpath,
+    purge_session_temp_audio,
 )
 from backend.usage.meter import (
     assert_session_not_capped_sync,
@@ -1000,6 +1000,8 @@ def _delete_session_sync(
     data_dir: Path,
     user_id: int,
     session_id: int,
+    *,
+    blobs: BlobStore,
 ) -> None:
     with session_factory() as db:
         row = db.get(SessionRow, session_id)
@@ -1007,6 +1009,18 @@ def _delete_session_sync(
             raise NotFound(f"session not found: {session_id}")
         if row.status == "active":
             raise Conflict("session is active")
+
+        audio_paths = [
+            p
+            for p in db.scalars(
+                select(Turn.audio_path).where(
+                    Turn.session_id == session_id,
+                    Turn.speaker == "learner",
+                    Turn.audio_path.is_not(None),
+                )
+            ).all()
+            if p
+        ]
 
         evidence = learner.delete_session_evidence(db, session_id)
 
@@ -1024,7 +1038,13 @@ def _delete_session_sync(
         db.commit()
         _LOG.info("delete_session_evidence session_id=%s observations=%s", session_id, evidence)
 
-    delete_session_temp_audio(session_factory, data_dir, session_id)
+    purge_session_temp_audio(
+        data_dir,
+        session_id,
+        user_id,
+        audio_paths,
+        blobs=blobs,
+    )
     _LOG.info(
         "session deleted id=%s observations_removed=%s",
         session_id,
@@ -1075,14 +1095,27 @@ def _delete_hosted_account_sync(
     clock: Clock,
     user_id: int,
     data_dir: Path,
+    *,
+    blobs: BlobStore,
 ) -> None:
     now = clock.now().isoformat().replace("+00:00", "Z")
     session_ids: list[int] = []
+    paths_by_session: dict[int, list[str]] = {}
     with session_factory() as db:
         learner.delete_all_personal(db, user_id)
         session_ids = list(
             db.scalars(select(SessionRow.id).where(SessionRow.user_id == user_id)).all()
         )
+        if session_ids:
+            for sid, path in db.execute(
+                select(Turn.session_id, Turn.audio_path).where(
+                    Turn.session_id.in_(session_ids),
+                    Turn.speaker == "learner",
+                    Turn.audio_path.is_not(None),
+                )
+            ).all():
+                if path:
+                    paths_by_session.setdefault(int(sid), []).append(path)
         if session_ids:
             db.execute(delete(Turn).where(Turn.session_id.in_(session_ids)))
         db.execute(delete(Review).where(Review.user_id == user_id))
@@ -1098,9 +1131,14 @@ def _delete_hosted_account_sync(
         if user is not None:
             user.deleted_at = now
         db.commit()
-    blobs: BlobStore | None = None
     for sid in session_ids:
-        delete_session_temp_audio(session_factory, data_dir, sid, blobs=blobs)
+        purge_session_temp_audio(
+            data_dir,
+            sid,
+            user_id,
+            paths_by_session.get(sid, []),
+            blobs=blobs,
+        )
     revoke_all_for_user(session_factory, user_id, clock)
     _LOG.info("delete_hosted_account committed user_id=%s", user_id)
 
@@ -1149,6 +1187,7 @@ async def delete_me(request: Request) -> Response:
         request.app.state.clock,
         user_id,
         request.app.state.settings.data_dir,
+        blobs=request.app.state.blobs,
     )
     _LOG.info("DELETE /api/me status=204 user_id=%s", user_id)
     return Response(status_code=204)
@@ -1236,6 +1275,7 @@ async def delete_session(request: Request, session_id: int) -> Response:
         request.app.state.settings.data_dir,
         request_user_id(request),
         session_id,
+        blobs=request.app.state.blobs,
     )
     _LOG.info("DELETE /api/sessions/%s status=204", session_id)
     return Response(status_code=204)

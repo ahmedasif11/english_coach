@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from backend.core.errors import CoachError
+
+if TYPE_CHECKING:
+    from backend.core.config import Settings
 
 
 class BlobStore(Protocol):
@@ -84,3 +87,18 @@ class MemoryBlobStore:
             return False
         del self._data[key]
         return True
+
+
+def open_blob_store(settings: Settings) -> BlobStore:
+    """Return the app's blob store for the active deployment profile."""
+    if settings.hosted_blob_storage_enabled():
+        from backend.storage.s3blob import S3BlobStore
+
+        return S3BlobStore(
+            settings.blob_endpoint or "",
+            settings.blob_bucket or "",
+            settings.blob_region,
+            settings.blob_access_key_id or "",
+            settings.blob_secret_access_key or "",
+        )
+    return FileBlobStore(settings.data_dir)

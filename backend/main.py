@@ -46,11 +46,10 @@ from backend.models_mgr import ModelManager
 from backend.practice.engine import PracticeEngine
 from backend.providers.models_config import PROVIDER_ROLE_NAMES, load_models_yaml
 from backend.storage.audio_store import AudioStore
-from backend.storage.blobs import FileBlobStore
+from backend.storage.blobs import open_blob_store
 from backend.storage.db import open_database
 from backend.storage.local_user import ensure_local_user_and_profile
 from backend.storage.retention import sweep_audio
-from backend.storage.s3blob import S3BlobStore
 from backend.voice.events import AudioEvent, VoiceEvent
 from backend.voice.loop import VoiceLoop
 
@@ -137,16 +136,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         app.state.analyze_deps = analyze_deps
         app.state.audio_store = AudioStore(resolved.data_dir)
-        if resolved.hosted_blob_storage_enabled():
-            app.state.blobs = S3BlobStore(
-                resolved.blob_endpoint or "",
-                resolved.blob_bucket or "",
-                resolved.blob_region,
-                resolved.blob_access_key_id or "",
-                resolved.blob_secret_access_key or "",
-            )
-        else:
-            app.state.blobs = FileBlobStore(resolved.data_dir)
+        app.state.blobs = open_blob_store(resolved)
         register_analyze_handler(
             job_runner,
             analyze_deps=analyze_deps,
