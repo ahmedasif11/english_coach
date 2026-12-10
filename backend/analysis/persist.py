@@ -161,7 +161,10 @@ def _collect_detector_uses(
         display_tokens = list(turn.get("stage1_tokens") or [])
         verbatim_tokens = tokens_for_turn_verbatim(verbatim_by_turn.get(turn_id))
         sentence = str(sent["text"])
-        edits = list(sent.get("edits") or [])
+        raw_sample_edits = sent.get("sample_edits")
+        sample_edits: list[list[dict[str, Any]]] | None = None
+        if isinstance(raw_sample_edits, list):
+            sample_edits = raw_sample_edits
         sent_offset = int(sent.get("sent_token_offset") or 0)
         turn_idx = int(turn.get("idx", -1))
         for concept_id in P2_CARD_IDS:
@@ -180,7 +183,7 @@ def _collect_detector_uses(
                 sentence=sentence,
                 turn_id=turn_id,
                 sent_idx=int(key[1]),
-                sentence_edits=edits,
+                sample_edits=sample_edits,
                 n_valid_samples=n_valid,
                 n_required=n_required,
                 findings=findings,

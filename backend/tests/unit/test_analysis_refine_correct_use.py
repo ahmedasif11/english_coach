@@ -134,7 +134,7 @@ def test_correct_use_confirmed_when_abc_hold() -> None:
         sentence=sentence,
         turn_id=1,
         sent_idx=0,
-        sentence_edits=[],
+        sample_edits=[[], [], []],
         n_valid_samples=3,
         n_required=3,
         findings=[],
@@ -151,15 +151,43 @@ def test_correct_use_confirmed_when_abc_hold() -> None:
     assert use.span_agree is True
 
 
-def test_correct_use_suspected_when_vote_fails() -> None:
+def test_correct_use_suspected_when_one_sample_edits_span() -> None:
     sentence = "Yesterday I walked home."
-    edits = [{"start": 2, "end": 3, "original": "walked", "replacement": "walk", "votes": 2}]
+    # Voted edits empty (minority sample lost the vote); one sample still touched token 2.
+    sample_edits: list[list[dict[str, int]]] = [
+        [],
+        [{"start": 2, "end": 3}],
+        [],
+    ]
     use = build_detector_uses_for_sentence(
         concept_id="gram.verb.past_simple",
         sentence=sentence,
         turn_id=1,
         sent_idx=0,
-        sentence_edits=edits,
+        sample_edits=sample_edits,
+        n_valid_samples=3,
+        n_required=3,
+        findings=[],
+        turn_display_tokens=["yesterday", "i", "walked", "home"],
+        turn_verbatim_tokens=["yesterday", "i", "walked", "home"],
+        sent_token_offset=0,
+        scaffold="S0",
+        context="conversation",
+        card_version=1,
+    )
+    assert use is not None
+    assert use.status == "suspected"
+    assert use.votes_unchanged is False
+
+
+def test_correct_use_suspected_without_sample_edits() -> None:
+    sentence = "Yesterday I walked home."
+    use = build_detector_uses_for_sentence(
+        concept_id="gram.verb.past_simple",
+        sentence=sentence,
+        turn_id=1,
+        sent_idx=0,
+        sample_edits=None,
         n_valid_samples=3,
         n_required=3,
         findings=[],

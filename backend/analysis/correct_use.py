@@ -248,16 +248,23 @@ def _concept_error_on_sentence(
 
 
 def _votes_unchanged_on_span(
-    sentence_edits: list[dict[str, Any]],
     opp: OpportunitySpan,
     sentence: str,
     *,
     n_required: int,
     n_valid_samples: int,
+    sample_edits: list[list[dict[str, Any]]] | None,
 ) -> bool:
     if n_valid_samples < n_required:
         return False
-    return not _token_edits_overlap(sentence_edits, opp, sentence)
+    if not sample_edits or len(sample_edits) != n_valid_samples:
+        return False
+    for per_sample in sample_edits:
+        for span in per_sample:
+            ed = {"start": int(span["start"]), "end": int(span["end"])}
+            if _token_edits_overlap([ed], opp, sentence):
+                return False
+    return True
 
 
 def build_detector_uses_for_sentence(
@@ -266,7 +273,7 @@ def build_detector_uses_for_sentence(
     sentence: str,
     turn_id: int,
     sent_idx: int,
-    sentence_edits: list[dict[str, Any]],
+    sample_edits: list[list[dict[str, Any]]] | None,
     n_valid_samples: int,
     n_required: int,
     findings: list[dict[str, Any]],
@@ -289,11 +296,11 @@ def build_detector_uses_for_sentence(
         sent_token_offset=sent_token_offset,
     )
     votes_ok = _votes_unchanged_on_span(
-        sentence_edits,
         opp,
         sentence,
         n_required=n_required,
         n_valid_samples=n_valid_samples,
+        sample_edits=sample_edits,
     )
     no_concept_edit = not _concept_error_on_sentence(
         findings,

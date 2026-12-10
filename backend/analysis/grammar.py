@@ -612,6 +612,10 @@ def _stage3_by_turn(stage3: dict[str, Any]) -> dict[int, dict[str, Any]]:
     return {int(r["turn_id"]): r for r in (stage3.get("turns") or [])}
 
 
+def _sample_edit_spans(edits: list[DiffEdit]) -> list[dict[str, int]]:
+    return [{"start": int(d.start), "end": int(d.end)} for d in edits]
+
+
 def _sentence_record(
     *,
     turn_id: int,
@@ -621,9 +625,10 @@ def _sentence_record(
     skip_reason: str | None = None,
     n_valid_samples: int = 0,
     edits: list[dict[str, Any]] | None = None,
+    sample_edits: list[list[dict[str, int]]] | None = None,
     sent_token_offset: int = 0,
 ) -> dict[str, Any]:
-    return {
+    out: dict[str, Any] = {
         "turn_id": turn_id,
         "idx": idx,
         "sent_idx": sent_idx,
@@ -633,6 +638,9 @@ def _sentence_record(
         "edits": edits or [],
         "sent_token_offset": sent_token_offset,
     }
+    if sample_edits is not None:
+        out["sample_edits"] = sample_edits
+    return out
 
 
 async def run_grammar_stage4(
@@ -802,6 +810,7 @@ async def run_grammar_stage4(
             elif n_valid > 0:
                 consecutive_sentence_failures = 0
 
+            sample_edits = [_sample_edit_spans(edits) for _corr, edits in sample_pairs]
             voted = vote_edits_by_pair(sample_pairs) if sample_pairs else []
             edit_records = [
                 {
@@ -827,6 +836,7 @@ async def run_grammar_stage4(
                     skip_reason=sent_skip,
                     n_valid_samples=n_valid,
                     edits=edit_records,
+                    sample_edits=sample_edits,
                     sent_token_offset=sto,
                 )
             )
