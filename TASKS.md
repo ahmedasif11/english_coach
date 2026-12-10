@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-078 next) + PL (T-055 open). P1 owner-closed (T-034). **T-077** is **done**.
+> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-079 next) + PL (T-055 open). P1 owner-closed (T-034). **T-078** is **done**.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2802,7 +2802,7 @@ Depends on:  T-063        Risks: a topic line that changes between turns (breaks
 | T-075 | Practice HTTP routes (JSON attempts) + session mode `practice` + OpenAPI/clients | FR-051, NFR-014, NFR-017 | agent (`composer-2.5`) | T-074 | **done** 2026-12-10 — 13 practice-api pytest + OpenAPI/client snapshot tests `[M]`; session mode `practice` without analyze job |
 | T-076 | Temp learner audio until the job ends; existing archives deleted on the first sweep | ADR-024, FR-014 | agent (`composer-2.5`) | T-073 | **done** |
 | T-077 | Spoken practice attempts (ASR-B check, clip deleted in the request) | FR-052, ADR-024, doc 08 §5 | agent (`composer-2.5`) | T-075, T-076 | **done** 2026-12-10 — `0ca883b`; spoken+engine+api pytest **37** passed `[M]`; ruff clean. Form check for non-`past_simple` cards compares detector spans to `correct_sentence` |
-| T-078 | Planner + Today/mastery/metrics routes + simulated learner | FR-044, FR-042, FR-070, AC-5 | agent (`composer-2.5`) | T-069, T-075 | **todo** |
+| T-078 | Planner + Today/mastery/metrics routes + simulated learner | FR-044, FR-042, FR-070, AC-5 | agent (`composer-2.5`) | T-069, T-075 | **done** 2026-12-10 — `d02bfdf`, `2384c28`; 11 planner pytest + 2 OpenAPI/client tests `[M]`; ruff clean. No LLM. Real-use half of AC-5 stays T-081 |
 | T-079 | Web: Practice, Today, Progress; Review "Practise this" enabled | FR-044, FR-050, FR-070 | agent (`composer-2.5`) | T-076, T-078 | **todo** |
 | T-080 | Flutter: same three screens; playback already hidden if T-076 removed it | FR-044, FR-070, NFR-014 | agent (`composer-2.5`) | T-079 | **todo** |
 | T-081 | P2 exit: AC-4/5/6 evidence, owner card review, two weeks of use. No features | AC-4, AC-5, AC-6 | agent+owner | T-079, T-080 | **todo** |
