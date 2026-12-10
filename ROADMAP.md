@@ -1,7 +1,7 @@
 # ROADMAP
 
 > **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
-> **Updated:** 2026-12-10 (T-076 done; T-077 next; T-055 still open) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed.
+> **Updated:** 2026-12-10 (T-077 done; T-078 next; T-055 still open) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed.
 
 ```
 P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Master ══ MVP ══► P3 Pronunciation & Listening ─► P4 Vocabulary·Expression·Scenarios ─► P5 Depth & Polish
@@ -28,11 +28,11 @@ P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Mast
 - **Why before P2:** P2 adds `mastery_state` and practice tables; adding `user_id` first avoids a second tenancy migration.
 - **Exit criteria:** `local-offline` passes all P1 tests and evals unchanged; one role switched to a paid API by config only, with no route or engine diff; analysis on any new provider passes the locked eval gates or stays disabled; two-user isolation tests green; web + Flutter complete Talk → Review against a deployed backend over TLS; account deletion works; cost limits enforced.
 
-## P2 — Teach & Master (grammar)  *(MVP complete, v0.2; **approved for code 2026-12-10**, tasks T-066…T-081; T-066…T-075 done, T-076 next)*
+## P2 — Teach & Master (grammar)  *(MVP complete, v0.2; **approved for code 2026-12-10**, tasks T-066…T-081; T-066…T-077 done, T-078 next)*
 - **Objective:** close the loop — practise weaknesses with teaching, gated by honest mastery; planner decides what's next.
 - **Demo path (order fixed):** Talk (stays on meaning, no repeated question, follows a topic change; ADR-025) → Review (quoted text, ≤3 focus, dispute; no stored-audio playback, ADR-024 accepted) → "Practise this" (evidence, card, exercises, spoken retry, verdict "Needs more"/"Improving") → Today (≤3 actions, one cited reason each) + Progress (4 states).
 - **Features:** FR-022, 024, 029, 041–044, 050–056, 070; ≥8 concept cards (`reviewed_by_owner: false` until the owner reviews; doc 10 §11.6); delayed probes; Today screen; simulated-learner tests. Design: doc 07 §10, doc 08 §2.2/§4.2/§5, doc 09 P2 tables, doc 10 §3.1/§4/§11, doc 12 §1.1.
-- **Depends on:** D-09; PL per-user data (T-046 done). T-034 is owner-closed (2026-12-10). PL exit (T-055) is open and does not block these tasks. ADR-024 (temp audio) is accepted and lands in T-076. ADR-023 (Gemini) is postponed. FR-029 has no design and no task.
+- **Depends on:** D-09; PL per-user data (T-046 done). T-034 is owner-closed (2026-12-10). PL exit (T-055) is open and does not block these tasks. ADR-024 (temp audio) is accepted (T-076 job audio; T-077 practice clips). ADR-023 (Gemini) is postponed. FR-029 has no design and no task.
 - **Deliverables:** Practice Engine, mastery engine live, planner, Progress screen, content validator, content cards.
 - **Exit criteria:** AC-4, AC-5, AC-6; 2 weeks real use; at least 3 concepts moved Needs practice→Improving with evidence; no premature "Mastered"; owner has reviewed ≥ 8 cards (doc 05 §13).
 - **Owner gates carried from P1 (T-034, closed by owner 2026-12-10):** (1) one conversation with the network disabled; (2) one week of owner use; (3) owner audit of ≥ 20 confirmed flags at ≥ 85 % valid; (4) one measured delete-all. No new evidence file. Already measured: session 18 (2026-11-24) first-audio p50 5.1 s `[M]`, review 579 s `[M]`. AC-2 is judged on quoted sentences (ADR-024).
