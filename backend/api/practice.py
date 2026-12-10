@@ -15,9 +15,19 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.analysis.correct_use import P2_CARD_IDS, load_p2_card
 from backend.api import schemas
 from backend.api.idempotency import remember_idempotency, replay_idempotency
+from backend.audio.ingest import extract_multipart_fields, ingest_upload
 from backend.auth.context import request_user_id
 from backend.core.clock import Clock
-from backend.core.errors import AudioLater, Conflict, NoCard, NotFound, SessionActive
+from backend.core.errors import (
+    AudioTooLong,
+    Conflict,
+    DecoderUnavailable,
+    NoCard,
+    NotFound,
+    PayloadTooLarge,
+    SessionActive,
+    UnsupportedAudio,
+)
 from backend.practice.engine import (
     AbandonedStep,
     AttemptResult,
@@ -112,6 +122,8 @@ def _attempt_to_api(result: AttemptResult) -> dict[str, Any]:
             "kind": result.feedback.kind,
             "text": result.feedback.text,
         }
+    if result.you_said:
+        body["you_said"] = result.you_said
     body["next"] = "retry" if result.outcome == "retry" else "advance"
     return body
 
@@ -363,7 +375,52 @@ async def submit_practice_attempt(
     user_id = request_user_id(request)
     content_type = (request.headers.get("content-type") or "").lower()
     if content_type.startswith("multipart/"):
-        raise AudioLater("practice audio attempts are not available yet")
+        body_bytes = await request.body()
+        header_ct = request.headers.get("content-type") or ""
+        try:
+            fields, files = extract_multipart_fields(body_bytes, header_ct)
+        except ValueError as exc:
+            raise Conflict(str(exc)) from exc
+        if "item_id" not in fields:
+            raise Conflict("item_id is required")
+        try:
+            item_id = int(fields["item_id"])
+        except ValueError as exc:
+            raise Conflict("item_id must be an integer") from exc
+        audio_part = files.get("audio") or files.get("file")
+        if audio_part is None:
+            raise Conflict("audio file is required")
+        raw, upload_ct = audio_part
+        settings = request.app.state.settings
+        temp_dir = settings.data_dir / "tmp" / "ingest"
+        try:
+            wav = await asyncio.to_thread(
+                ingest_upload,
+                upload_ct,
+                raw,
+                temp_dir=temp_dir,
+            )
+        except (
+            UnsupportedAudio,
+            AudioTooLong,
+            PayloadTooLarge,
+            DecoderUnavailable,
+            EOFError,
+            ValueError,
+        ) as exc:
+            from backend.core.errors import CoachError
+
+            if isinstance(exc, CoachError):
+                raise exc
+            raise UnsupportedAudio("invalid audio upload") from exc
+        result = await asyncio.to_thread(
+            _practice_engine(request).submit_spoken_attempt,
+            user_id,
+            run_id,
+            item_id,
+            wav,
+        )
+        return _attempt_to_api(result)
     try:
         raw = await request.body()
         parsed = json.loads(raw) if raw else {}

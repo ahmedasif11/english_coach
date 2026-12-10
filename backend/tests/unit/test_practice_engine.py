@@ -65,7 +65,7 @@ def practice_stack(tmp_path, monkeypatch):
     with factory() as db:
         sync_concepts(db, load_concepts())
     learner = LearnerService(factory, _CLOCK)
-    practice = PracticeEngine(factory, _CLOCK, learner)
+    practice = PracticeEngine(factory, _CLOCK, learner, data_dir=settings.data_dir)
     yield practice, learner, factory, mini_card
     engine.dispose()
 
@@ -286,6 +286,10 @@ def test_rung3_requeue_at_most_once_per_item(practice_stack) -> None:
         practice.submit_attempt(user_id, run_id, iid, "bad3")
 
     _fail_rung3(item_id)
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        runtime = json.loads(run.item_queue_json or "{}")
+        assert item_id in runtime.get("requeued_item_ids", [])
     appearances = 1
     for _ in range(30):
         step = practice.get_step(user_id, run_id)
@@ -302,7 +306,6 @@ def test_rung3_requeue_at_most_once_per_item(practice_stack) -> None:
                 with factory() as db:
                     run = db.get(PracticeRun, run_id)
                     runtime = json.loads(run.item_queue_json or "{}")
-                    assert item_id in runtime.get("requeued_item_ids", [])
                     pending = [q["item_id"] for q in runtime.get("stage_requeue") or []]
                     assert item_id not in pending
         elif step.spoken:

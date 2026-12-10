@@ -649,12 +649,16 @@ class LearnerService:
         *,
         try_no: int = 1,
         response_text: str | None = None,
+        observation_status: str = "confirmed",
+        skip_observation: bool = False,
     ) -> int:
         self._ensure_user_scope(user_id)
         if final_rung not in (1, 2, 3):
             raise LearnerValidationError(f"invalid final_rung: {final_rung}")
         if outcome not in ("correct", "incorrect", "not_attempted"):
             raise LearnerValidationError(f"invalid outcome: {outcome}")
+        if observation_status not in ("confirmed", "suspected"):
+            raise LearnerValidationError(f"invalid observation_status: {observation_status}")
 
         kind: str
         detail_extra: dict[str, Any] = {
@@ -700,18 +704,27 @@ class LearnerService:
             db.flush()
             detail_extra["attempt_id"] = attempt.id
 
+            if skip_observation:
+                db.commit()
+                return 0
+
             obs_in = NewObservation(
                 concept_id=str(concept_id),
                 kind=kind,
                 context="exercise",
                 scaffold=scaffold,
-                status="confirmed",
-                confidence=1.0,
+                status=observation_status,
+                confidence=1.0 if observation_status == "confirmed" else 0.5,
                 weight=default_observation_weight("exercise", scaffold),
                 session_id=session_id,
                 original_text=quote,
                 detail=ObservationDetail.model_validate(
-                    {**detail_extra, "confirmed_by": ["practice_item"]},
+                    {
+                        **detail_extra,
+                        "confirmed_by": (
+                            ["practice_item"] if observation_status == "confirmed" else None
+                        ),
+                    },
                 ),
                 detector="practice.item",
             )

@@ -109,9 +109,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.user_id = user_id
         learner = LearnerService(session_factory, clock, user_id=user_id)
         app.state.learner = learner
-        app.state.practice = PracticeEngine(session_factory, clock, learner)
         model_manager = ModelManager()
         app.state.model_manager = model_manager
+        practice = PracticeEngine(session_factory, clock, learner)
+        practice.configure_speech(data_dir=resolved.data_dir, model_manager=model_manager)
+        app.state.practice = practice
         job_runner = JobRunner(session_factory, clock=clock)
         concept_ids = frozenset(e.id for e in concept_entries)
         repo = Path(__file__).resolve().parents[1]

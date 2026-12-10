@@ -146,3 +146,57 @@ def extract_multipart_file(body: bytes, content_type: str) -> tuple[bytes, str |
         return payload, file_ct
     msg = "field required"
     raise ValueError(msg)
+
+
+def _multipart_boundary(content_type: str) -> bytes:
+    if "boundary=" not in content_type.lower():
+        msg = "field required"
+        raise ValueError(msg)
+    boundary = content_type.split("boundary=", 1)[1].strip().strip('"').strip()
+    if not boundary:
+        msg = "field required"
+        raise ValueError(msg)
+    return b"--" + boundary.encode("latin-1")
+
+
+def _parse_multipart_part(part: bytes) -> tuple[str | None, bytes | None, str | None]:
+    """Return (field_name, payload_bytes, file_content_type)."""
+    if not part or part in (b"--", b"--\r\n", b"\r\n"):
+        return None, None, None
+    header_blob, _, payload = part.partition(b"\r\n\r\n")
+    if not payload:
+        return None, None, None
+    if payload.endswith(b"\r\n"):
+        payload = payload[:-2]
+    name: str | None = None
+    file_ct: str | None = None
+    for line in header_blob.split(b"\r\n"):
+        if line.lower().startswith(b"content-disposition:"):
+            text = line.decode("latin-1", errors="replace")
+            if 'name="' in text:
+                name = text.split('name="', 1)[1].split('"', 1)[0]
+        if line.lower().startswith(b"content-type:"):
+            file_ct = line.split(b":", 1)[1].strip().decode("latin-1")
+    if name is None:
+        return None, None, None
+    return name, payload, file_ct
+
+
+def extract_multipart_fields(
+    body: bytes,
+    content_type: str,
+) -> tuple[dict[str, str], dict[str, tuple[bytes, str | None]]]:
+    """Parse multipart form fields and file parts (no python-multipart)."""
+    delimiter = _multipart_boundary(content_type)
+    fields: dict[str, str] = {}
+    files: dict[str, tuple[bytes, str | None]] = {}
+    for part in body.split(delimiter):
+        name, payload, file_ct = _parse_multipart_part(part)
+        if name is None or payload is None:
+            continue
+        header = part.partition(b"\r\n\r\n")[0]
+        if b"filename=" in header:
+            files[name] = (payload, file_ct)
+        else:
+            fields[name] = payload.decode("utf-8", errors="replace")
+    return fields, files

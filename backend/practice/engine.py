@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -11,13 +14,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.core.clock import Clock
-from backend.core.errors import Conflict, NotFound
+from backend.core.errors import Conflict, ModelUnavailable, NotFound, ProviderUnavailable
 from backend.learner.mastery import load_mastery_yaml
 from backend.learner.schemas import PracticeItemRef
 from backend.learner.service import LearnerService
 from backend.practice.evaluator import (
+    SpokenEvalResult,
     correct_answer_text,
     item_is_scorable,
+    score_spoken_transcripts,
     score_text_answer,
 )
 from backend.practice.items import (
@@ -26,10 +31,15 @@ from backend.practice.items import (
     build_guided_queue,
     build_transfer_queue,
     load_concept_card,
+    normalize_item_text,
     pick_extra_s3_items,
 )
 from backend.storage.models import Observation, PracticeRun
 from backend.storage.models import Session as SessionRow
+from backend.storage.temp_audio import (
+    delete_practice_attempt_clip,
+    practice_attempt_audio_relpath,
+)
 
 _LOG = logging.getLogger(__name__)
 
@@ -106,7 +116,12 @@ class AttemptResult(BaseModel):
     rung: int | None = None
     credit: float | None = None
     feedback: AttemptFeedback | None = None
+    you_said: str | None = None
+    spoken_unavailable: bool = False
     next_step: PracticeStep | None = None
+
+
+SpokenTranscribeFn = Callable[[bytes], Awaitable[tuple[str, str]]]
 
 
 class _ActiveItem(BaseModel):
@@ -127,6 +142,7 @@ class _RunRuntime(BaseModel):
     credits: list[float] = Field(default_factory=list)
     consecutive_rung3_fails: int = 0
     spoken_success_rung12: bool = False
+    asr_b_preacquired: bool = False
     show_when_excerpt: bool = False
     skipped_noticing: bool = False
     source_observation_id: int | None = None
@@ -174,10 +190,84 @@ class PracticeEngine:
         session_factory: sessionmaker[Session],
         clock: Clock,
         learner: LearnerService,
+        *,
+        data_dir: Path | None = None,
+        model_manager: Any | None = None,
+        spoken_transcribe: SpokenTranscribeFn | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._clock = clock
         self._learner = learner
+        self._data_dir = data_dir
+        self._model_manager = model_manager
+        self._spoken_transcribe = spoken_transcribe
+        self._asr_b_handle: Any | None = None
+
+    def configure_speech(
+        self,
+        *,
+        data_dir: Path,
+        model_manager: Any,
+        spoken_transcribe: SpokenTranscribeFn | None = None,
+    ) -> None:
+        self._data_dir = data_dir
+        self._model_manager = model_manager
+        if spoken_transcribe is not None:
+            self._spoken_transcribe = spoken_transcribe
+
+    def asr_b_available(self) -> bool:
+        if self._spoken_transcribe is not None:
+            return True
+        return self._asr_b_handle is not None
+
+    def _run_async(self, coro: Awaitable[Any]) -> Any:
+        return asyncio.run(coro)
+
+    async def _default_spoken_transcribe(self, pcm16: bytes) -> tuple[str, str]:
+        if self._spoken_transcribe is not None:
+            return await self._spoken_transcribe(pcm16)
+        mm = self._model_manager
+        if mm is None or self._asr_b_handle is None:
+            raise ProviderUnavailable("spoken ASR unavailable")
+        asr_a = await mm.acquire("asr_a")
+        try:
+            ta = await asr_a.provider.transcribe(pcm16, 16_000)
+        finally:
+            await mm.release(asr_a)
+        tb = await self._asr_b_handle.provider.transcribe(pcm16, 16_000)
+        return ta.text, tb.text
+
+    def _preacquire_asr_b_sync(self, runtime: _RunRuntime) -> None:
+        if runtime.asr_b_preacquired or self._spoken_transcribe is not None:
+            runtime.asr_b_preacquired = True
+            return
+        mm = self._model_manager
+        if mm is None:
+            return
+
+        async def _acquire() -> Any:
+            return await mm.acquire("asr_b")
+
+        try:
+            self._asr_b_handle = self._run_async(_acquire())
+            runtime.asr_b_preacquired = True
+        except (ModelUnavailable, ProviderUnavailable):
+            self._asr_b_handle = None
+            runtime.asr_b_preacquired = False
+
+    def _release_asr_b_sync(self) -> None:
+        handle = self._asr_b_handle
+        self._asr_b_handle = None
+        if handle is None or self._model_manager is None:
+            return
+
+        async def _release() -> None:
+            await self._model_manager.release(handle)
+
+        try:
+            self._run_async(_release())
+        except Exception:
+            _LOG.exception("practice ASR-B release failed")
 
     def create_run(
         self,
@@ -281,6 +371,7 @@ class PracticeEngine:
             runtime.active = None
             self._save(run, runtime)
             db.commit()
+        self._release_asr_b_sync()
         return AbandonedStep()
 
     def advance(self, user_id: int, run_id: int, action: AdvanceAction) -> PracticeStep:
@@ -375,7 +466,17 @@ class PracticeEngine:
                 raise NotFound(f"item {item_id} not active in run {run_id}")
 
             if not item_is_scorable(item.item_type):
-                raise Conflict("spoken items use pass_spoken_item, not text submit")
+                if self.asr_b_available():
+                    raise Conflict("spoken items require an audio upload")
+                return self._submit_spoken_text_fallback(
+                    db,
+                    run,
+                    runtime,
+                    card,
+                    user_id,
+                    item,
+                    answer,
+                )
 
             active = runtime.active or _ActiveItem(item_id=item_id, try_no=1)
             if active.item_id != item_id:
@@ -440,6 +541,297 @@ class PracticeEngine:
             self._save(run, runtime)
             db.commit()
             return AttemptResult(outcome="retry", rung=active.try_no - 1, feedback=feedback)
+
+    def submit_spoken_attempt(
+        self,
+        user_id: int,
+        run_id: int,
+        item_id: int,
+        wav_pcm16: bytes,
+    ) -> AttemptResult:
+        if self._data_dir is None:
+            raise PracticeEngineError("practice speech is not configured")
+        with self._session_factory() as db:
+            run, runtime, card = self._load(db, user_id, run_id)
+            stage = str(run.stage or "")
+            if stage in ("abandoned", "verdict", "diagnose", "teach", "noticing"):
+                raise Conflict(f"cannot attempt in stage {stage}")
+
+            item, _ = self._resolve_item(runtime, item_id, stage)
+            if item is None:
+                raise NotFound(f"item {item_id} not active in run {run_id}")
+            if item_is_scorable(item.item_type):
+                raise Conflict("text items require submit_attempt")
+
+            active = runtime.active or _ActiveItem(item_id=item_id, try_no=1)
+            if active.item_id != item_id:
+                raise Conflict("item_id does not match active item")
+
+            if not self.asr_b_available():
+                self._save(run, runtime)
+                db.commit()
+                feedback = AttemptFeedback(
+                    kind="prompt",
+                    text="spoken check unavailable — type your answer instead.",
+                )
+                return AttemptResult(
+                    outcome="retry",
+                    rung=active.try_no,
+                    feedback=feedback,
+                    spoken_unavailable=True,
+                )
+
+            rel = practice_attempt_audio_relpath(run_id, item_id, active.try_no)
+            path = self._data_dir / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(wav_pcm16)
+            try:
+                display, verbatim = self._run_async(self._default_spoken_transcribe(wav_pcm16))
+                spoken = score_spoken_transcripts(
+                    concept_id=str(run.concept_id or ""),
+                    item=item.payload,
+                    text_display=display,
+                    text_verbatim=verbatim,
+                )
+                result = self._apply_spoken_eval(
+                    db,
+                    run,
+                    runtime,
+                    card,
+                    user_id,
+                    item,
+                    active,
+                    spoken,
+                    response_text=verbatim,
+                )
+                db.commit()
+                if result.outcome != "retry":
+                    result.next_step = self.get_step(user_id, run_id)
+                return result
+            finally:
+                delete_practice_attempt_clip(self._data_dir, rel)
+
+    def _submit_spoken_text_fallback(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        user_id: int,
+        item: PracticeQueueItem,
+        answer: str,
+    ) -> AttemptResult:
+        active = runtime.active or _ActiveItem(item_id=item.item_id, try_no=1)
+        unavailable_note = "spoken check unavailable — type your answer instead."
+        if item.item_type == "speak_free":
+            self._learner.record_item_outcome(
+                user_id,
+                int(run.id),
+                PracticeItemRef(item_id=item.item_id),
+                final_rung=active.try_no,
+                outcome="not_attempted",
+                scaffold=item.scaffold,
+                card_version=str(run.card_version or "1"),
+                quote=answer,
+                try_no=active.try_no,
+                response_text=answer,
+                skip_observation=True,
+            )
+            runtime.active = None
+            self._advance_after_item(
+                db,
+                run,
+                runtime,
+                card,
+                user_id,
+                item,
+                recorded=False,
+            )
+            db.commit()
+            next_step = self.get_step(user_id, int(run.id))
+            return AttemptResult(
+                outcome="advance",
+                rung=active.try_no,
+                feedback=AttemptFeedback(kind="prompt", text=unavailable_note),
+                spoken_unavailable=True,
+                next_step=next_step,
+            )
+
+        ref = str(item.payload.get("correct_sentence") or "")
+        correct = (
+            normalize_item_text(answer) == normalize_item_text(ref)
+            if ref
+            else False
+        )
+        if correct:
+            self._finalize_item(
+                db,
+                run,
+                runtime,
+                card,
+                user_id,
+                item,
+                final_rung=active.try_no,
+                outcome="correct",
+                response_text=answer,
+                observation_status="suspected",
+            )
+            db.commit()
+            next_step = self.get_step(user_id, int(run.id))
+            return AttemptResult(
+                outcome="correct",
+                rung=active.try_no,
+                credit=runtime.credits[-1] if runtime.credits else None,
+                feedback=AttemptFeedback(kind="prompt", text=unavailable_note),
+                you_said=answer,
+                spoken_unavailable=True,
+                next_step=next_step,
+            )
+
+        if active.try_no >= 3:
+            explicit = self._explicit_feedback(item, card)
+            self._finalize_item(
+                db,
+                run,
+                runtime,
+                card,
+                user_id,
+                item,
+                final_rung=3,
+                outcome="incorrect",
+                response_text=answer,
+                observation_status="suspected",
+            )
+            db.commit()
+            next_step = self.get_step(user_id, int(run.id))
+            return AttemptResult(
+                outcome="ended" if run.stage == "verdict" else "advance",
+                rung=3,
+                credit=0.2,
+                feedback=AttemptFeedback(
+                    kind="explicit",
+                    text=f"{unavailable_note} {explicit.text}".strip(),
+                ),
+                you_said=answer,
+                spoken_unavailable=True,
+                next_step=next_step,
+            )
+
+        feedback = self._wrong_feedback(item, card, active.try_no)
+        feedback = AttemptFeedback(
+            kind=feedback.kind,
+            text=f"{unavailable_note} {feedback.text}".strip(),
+        )
+        active.try_no += 1
+        runtime.active = active
+        self._save(run, runtime)
+        db.commit()
+        return AttemptResult(
+            outcome="retry",
+            rung=active.try_no - 1,
+            feedback=feedback,
+            you_said=answer,
+            spoken_unavailable=True,
+        )
+
+    def _apply_spoken_eval(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        user_id: int,
+        item: PracticeQueueItem,
+        active: _ActiveItem,
+        spoken: SpokenEvalResult,
+        *,
+        response_text: str,
+    ) -> AttemptResult:
+        if spoken.outcome == "correct":
+            self._finalize_item(
+                db,
+                run,
+                runtime,
+                card,
+                user_id,
+                item,
+                final_rung=active.try_no,
+                outcome="correct",
+                response_text=response_text,
+                observation_status=spoken.observation_status,
+            )
+            return AttemptResult(
+                outcome="correct",
+                rung=active.try_no,
+                credit=runtime.credits[-1] if runtime.credits else None,
+                you_said=spoken.you_said,
+            )
+
+        if spoken.outcome == "not_attempted":
+            if active.try_no >= 3:
+                explicit = self._explicit_feedback(item, card)
+                self._finalize_item(
+                    db,
+                    run,
+                    runtime,
+                    card,
+                    user_id,
+                    item,
+                    final_rung=3,
+                    outcome="not_attempted",
+                    response_text=response_text,
+                    skip_observation=True,
+                )
+                return AttemptResult(
+                    outcome="ended" if run.stage == "verdict" else "advance",
+                    rung=3,
+                    credit=0.2,
+                    feedback=explicit,
+                    you_said=spoken.you_said,
+                )
+            feedback = self._wrong_feedback(item, card, active.try_no)
+            active.try_no += 1
+            runtime.active = active
+            self._save(run, runtime)
+            return AttemptResult(
+                outcome="retry",
+                rung=active.try_no - 1,
+                feedback=feedback,
+                you_said=spoken.you_said,
+            )
+
+        if active.try_no >= 3:
+            explicit = self._explicit_feedback(item, card)
+            self._finalize_item(
+                db,
+                run,
+                runtime,
+                card,
+                user_id,
+                item,
+                final_rung=3,
+                outcome="incorrect",
+                response_text=response_text,
+                observation_status=spoken.observation_status,
+            )
+            return AttemptResult(
+                outcome="ended" if run.stage == "verdict" else "advance",
+                rung=3,
+                credit=0.2,
+                feedback=explicit,
+                you_said=spoken.you_said,
+            )
+
+        feedback = self._wrong_feedback(item, card, active.try_no)
+        active.try_no += 1
+        runtime.active = active
+        self._save(run, runtime)
+        return AttemptResult(
+            outcome="retry",
+            rung=active.try_no - 1,
+            feedback=feedback,
+            you_said=spoken.you_said,
+        )
 
     def pass_spoken_item(self, user_id: int, run_id: int, item_id: int) -> AttemptResult:
         with self._session_factory() as db:
@@ -642,12 +1034,16 @@ class PracticeEngine:
         runtime.active = None
         if from_stage == "controlled":
             run.stage = "guided"
+            self._preacquire_asr_b_sync(runtime)
+            self._save(run, runtime)
             return self._item_step(db, run, runtime, card, "guided")
         if from_stage == "guided":
             run.stage = "transfer"
             return self._item_step(db, run, runtime, card, "transfer")
         if from_stage == "transfer":
-            return self._finish_verdict(run, runtime, card)
+            step = self._finish_verdict(run, runtime, card)
+            self._release_asr_b_sync()
+            return step
         raise PracticeEngineError(f"cannot leave stage {from_stage}")
 
     def _wrong_feedback(
@@ -703,6 +1099,8 @@ class PracticeEngine:
         final_rung: int,
         outcome: str,
         response_text: str,
+        observation_status: Literal["confirmed", "suspected"] = "confirmed",
+        skip_observation: bool = False,
     ) -> None:
         credit = {1: 1.0, 2: 0.6, 3: 0.2}[final_rung]
         runtime.credits.append(credit)
@@ -718,6 +1116,8 @@ class PracticeEngine:
             quote=quote,
             try_no=final_rung,
             response_text=response_text,
+            observation_status=observation_status,
+            skip_observation=skip_observation,
         )
         if final_rung == 3:
             runtime.consecutive_rung3_fails += 1

@@ -181,7 +181,7 @@ def test_json_attempt_advances() -> None:
             assert "feedback" in body or body["outcome"] == "correct"
 
 
-def test_multipart_attempt_audio_later() -> None:
+def test_multipart_attempt_invalid_wav_415() -> None:
     with _client(_test_settings(offline_guard=False))[0] as client, client as c:
         token = c.app.state.api_token
         created = _create_run(c, token)
@@ -192,8 +192,7 @@ def test_multipart_attempt_audio_later() -> None:
             data={"item_id": "1"},
             files={"audio": ("clip.wav", b"RIFF", "audio/wav")},
         )
-        assert resp.status_code == 422
-        assert resp.json()["error"]["code"] == "AUDIO_LATER"
+        assert resp.status_code == 415
 
 
 def test_end_run_abandoned_no_analysis_job() -> None:

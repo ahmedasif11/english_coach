@@ -30,6 +30,21 @@ def hosted_learner_temp_audio_key(user_id: int, session_id: int, turn_idx: int) 
     return f"{_TEMP_AUDIO_DIR}/{user_id}/{session_id}/{turn_idx}.wav"
 
 
+def practice_attempt_audio_relpath(run_id: int, item_id: int, try_no: int) -> str:
+    """Temp clip for a spoken practice attempt (ADR-024; doc 09 §3)."""
+    return f"{_TEMP_AUDIO_DIR}/practice/{run_id}/{item_id}_{try_no}.wav"
+
+
+def delete_practice_attempt_clip(
+    data_dir: Path,
+    audio_relpath: str,
+    *,
+    blobs: BlobStore | None = None,
+) -> bool:
+    """Delete one practice temp clip (success or error path)."""
+    return delete_audio_blob(data_dir, audio_relpath, blobs=blobs)
+
+
 def resolve_learner_audio_file(data_dir: Path, audio_path: str) -> Path | None:
     raw = Path(audio_path)
     candidate = raw if raw.is_absolute() else data_dir / raw
