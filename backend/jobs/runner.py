@@ -19,6 +19,7 @@ from backend.storage.local_user import ensure_local_user
 from backend.storage.models import Job
 from backend.storage.models import Session as SessionRow
 from backend.storage.retention import sweep_audio
+from backend.storage.temp_audio import SessionAudioCleanup
 
 _LOG = logging.getLogger(__name__)
 
@@ -91,11 +92,15 @@ class JobRunner:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._retention_task: asyncio.Task[None] | None = None
         self._data_dir: Path | None = None
-        self._audio_retention_days: int | None = None
+        self._temp_audio_ttl_s: int | None = None
         self._retention_interval_s: int | None = None
+        self._session_audio_cleanup: SessionAudioCleanup | None = None
 
     def register(self, job_type: str, handler: Handler) -> None:
         self._handlers[job_type] = handler
+
+    def set_session_audio_cleanup(self, cleanup: SessionAudioCleanup | None) -> None:
+        self._session_audio_cleanup = cleanup
 
     def enqueue(self, job_type: str, payload: dict[str, Any]) -> int:
         if job_type not in self._handlers:
@@ -160,6 +165,7 @@ class JobRunner:
                     _STATUS_CANCELLED,
                     row.attempts,
                 )
+                self._maybe_cleanup_session_audio(row.type or "", _parse_payload(row.payload_json))
                 return
             if status == _STATUS_RUNNING:
                 self._cancel_flags.add(job_id)
@@ -183,13 +189,13 @@ class JobRunner:
         *,
         retention_interval_s: int | None = None,
         data_dir: Path | None = None,
-        audio_retention_days: int | None = None,
+        temp_audio_ttl_s: int | None = None,
     ) -> None:
         self._loop = asyncio.get_running_loop()
         self._stopping = False
         self._retention_interval_s = retention_interval_s
         self._data_dir = data_dir
-        self._audio_retention_days = audio_retention_days
+        self._temp_audio_ttl_s = temp_audio_ttl_s
         await asyncio.to_thread(self._recover_interrupted)
         if self._worker_task is None or self._worker_task.done():
             self._wake.set()
@@ -262,13 +268,16 @@ class JobRunner:
                     row.status = _STATUS_FAILED
                     row.error = "interrupted"
                     row.finished_at = now
+                    job_type = row.type or ""
+                    payload = _parse_payload(row.payload_json)
                     _LOG.info(
                         "job failed id=%s type=%s status=%s attempt=%s",
                         row.id,
-                        row.type,
+                        job_type,
                         _STATUS_FAILED,
                         row.attempts,
                     )
+                    self._maybe_cleanup_session_audio(job_type, payload)
                 else:
                     row.status = _STATUS_QUEUED
                     _LOG.info(
@@ -295,14 +304,15 @@ class JobRunner:
             if self._stopping:
                 return
             try:
-                await asyncio.to_thread(
-                    sweep_audio,
-                    self._session_factory,
-                    data_dir,
-                    self._audio_retention_days,
-                    self._clock.now(),
-                    user_id=None,
-                )
+                if self._temp_audio_ttl_s is not None:
+                    await asyncio.to_thread(
+                        sweep_audio,
+                        self._session_factory,
+                        data_dir,
+                        self._temp_audio_ttl_s,
+                        self._clock.now(),
+                        user_id=None,
+                    )
             except Exception:
                 _LOG.exception("scheduled audio retention sweep failed")
 
@@ -388,7 +398,8 @@ class JobRunner:
                 return
             row.error = err_msg
             now = self._iso_now()
-            if not retryable or attempts >= MAX_ATTEMPTS:
+            terminal_failed = not retryable or attempts >= MAX_ATTEMPTS
+            if terminal_failed:
                 row.status = _STATUS_FAILED
                 row.finished_at = now
                 _LOG.info(
@@ -408,6 +419,8 @@ class JobRunner:
                     attempts,
                 )
             db.commit()
+            if terminal_failed:
+                self._maybe_cleanup_session_audio(row.type or "", _parse_payload(row.payload_json))
         if retryable and attempts < MAX_ATTEMPTS:
             self._wake.set()
 
@@ -419,14 +432,17 @@ class JobRunner:
             row.status = _STATUS_DONE
             row.finished_at = self._iso_now()
             row.error = None
+            job_type = row.type or ""
+            payload = _parse_payload(row.payload_json)
             db.commit()
             _LOG.info(
                 "job done id=%s type=%s status=%s attempt=%s",
                 job_id,
-                row.type,
+                job_type,
                 _STATUS_DONE,
                 row.attempts,
             )
+            self._maybe_cleanup_session_audio(job_type, payload)
 
     def _mark_failed(self, job_id: int, error: str) -> None:
         with self._session_factory() as db:
@@ -436,7 +452,10 @@ class JobRunner:
             row.status = _STATUS_FAILED
             row.error = error
             row.finished_at = self._iso_now()
+            job_type = row.type or ""
+            payload = _parse_payload(row.payload_json)
             db.commit()
+            self._maybe_cleanup_session_audio(job_type, payload)
 
     def _mark_cancelled(self, job_id: int) -> None:
         with self._session_factory() as db:
@@ -445,14 +464,28 @@ class JobRunner:
                 return
             row.status = _STATUS_CANCELLED
             row.finished_at = self._iso_now()
+            job_type = row.type or ""
+            payload = _parse_payload(row.payload_json)
             db.commit()
             _LOG.info(
                 "job cancelled id=%s type=%s status=%s attempt=%s",
                 job_id,
-                row.type,
+                job_type,
                 _STATUS_CANCELLED,
                 row.attempts,
             )
+            self._maybe_cleanup_session_audio(job_type, payload)
+
+    def _maybe_cleanup_session_audio(self, job_type: str, payload: dict[str, Any]) -> None:
+        if job_type != "analyze_session" or self._session_audio_cleanup is None:
+            return
+        raw_sid = payload.get("session_id")
+        if raw_sid is None:
+            return
+        try:
+            self._session_audio_cleanup(int(raw_sid))
+        except Exception:
+            _LOG.exception("session temp audio cleanup failed session_id=%s", raw_sid)
 
 
 def _parse_payload(raw: str | None) -> dict[str, Any]:

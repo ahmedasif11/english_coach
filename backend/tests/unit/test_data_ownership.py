@@ -196,10 +196,10 @@ def test_single_writer_scan_includes_delete_mutations() -> None:
 
 
 def test_export_zip_contents_and_prunes_old() -> None:
-    app, token, settings = _app(audio_retention_days=None)
+    app, token, settings = _app()
     factory = _session_factory(settings)
     sid = _seed_session(factory)
-    rel_audio = f"audio/{sid}/0.wav"
+    rel_audio = f"tmp/audio/{sid}/0.wav"
     audio_file = settings.data_dir / rel_audio
     audio_file.parent.mkdir(parents=True, exist_ok=True)
     audio_file.write_bytes(_wav_bytes())
@@ -214,7 +214,7 @@ def test_export_zip_contents_and_prunes_old() -> None:
     assert tomb.id
 
     missing_sid = _seed_session(factory, status="analyzed", ended_at="2026-06-02T12:00:00Z")
-    _seed_turn(factory, missing_sid, idx=0, audio_path=f"audio/{missing_sid}/ghost.wav")
+    _seed_turn(factory, missing_sid, idx=0, audio_path=f"tmp/audio/{missing_sid}/ghost.wav")
 
     exports = settings.data_dir / "exports"
     exports.mkdir(parents=True, exist_ok=True)
@@ -232,20 +232,19 @@ def test_export_zip_contents_and_prunes_old() -> None:
 
         data = json.loads(zipfile.ZipFile(io.BytesIO(resp.content)).read("data.json"))
         assert data["format"] == "english_coach.export.v1"
-        assert data["audio_files_missing"] == 1
+        assert "audio_files_missing" not in data
         assert any(f["key"] == "kept" for f in data["profile_facts"])
         assert not any(f.get("key") == "city" for f in data["profile_facts"])
         exported = next(s for s in data["sessions"] if s["id"] == sid)
         assert exported["turns"][0]["audio_path"] == rel_audio
         assert exported["review"]["content"]["summary"] == "ok"
-        audio_member = f"audio/{sid}/0.wav"
-        assert zipfile.ZipFile(io.BytesIO(resp.content)).read(audio_member) == _wav_bytes()
+        assert zipfile.ZipFile(io.BytesIO(resp.content)).namelist() == ["data.json"]
 
 
 def test_session_delete_rolls_back_evidence_if_session_row_delete_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _app_settings = _app(audio_retention_days=None)
+    _app_settings = _app()
     _, _token, settings = _app_settings
     factory = _session_factory(settings)
     del_id = _seed_session(factory, status="analyzed")
@@ -274,13 +273,13 @@ def test_session_delete_rolls_back_evidence_if_session_row_delete_fails(
 
 
 def test_session_delete_cascade_and_conflict_rules() -> None:
-    app, token, settings = _app(audio_retention_days=None)
+    app, token, settings = _app()
     factory = _session_factory(settings)
     keep_id = _seed_session(factory, status="analyzed")
     _seed_turn(factory, keep_id, idx=0)
 
     del_id = _seed_session(factory, status="analyzed")
-    rel = f"audio/{del_id}/0.wav"
+    rel = f"tmp/audio/{del_id}/0.wav"
     (settings.data_dir / rel).parent.mkdir(parents=True, exist_ok=True)
     (settings.data_dir / rel).write_bytes(_wav_bytes())
     tid = _seed_turn(factory, del_id, audio_path=rel)
@@ -348,7 +347,7 @@ def test_session_delete_cascade_and_conflict_rules() -> None:
             ]
             assert jobs_for_deleted == []
             assert db.get(Session, keep_id) is not None
-        assert not (settings.data_dir / "audio" / str(del_id)).exists()
+        assert not (settings.data_dir / "tmp" / "audio" / str(del_id)).exists()
 
         stuck_id = _seed_session(factory, status="analyzing")
         with factory() as db:
@@ -372,7 +371,7 @@ def test_delete_all_wipes_personal_and_runner_restarts() -> None:
     _seed_observation(factory, sid, tid)
     learner = _learner_for_factory(factory)
     learner.add_fact(AddFactInput(key="k", value="v"))
-    audio_dir = settings.data_dir / "audio" / str(sid)
+    audio_dir = settings.data_dir / "tmp" / "audio" / str(sid)
     audio_dir.mkdir(parents=True)
     (audio_dir / "0.wav").write_bytes(_wav_bytes())
     exports = settings.data_dir / "exports"
@@ -411,7 +410,7 @@ def test_delete_all_wipes_personal_and_runner_restarts() -> None:
             assert db.scalar(select(func.count()).select_from(User)) == 1
             concepts_after = db.scalar(select(func.count()).select_from(Concept)) or 0
             assert concepts_after == concepts_before
-        assert not any((settings.data_dir / "audio").iterdir())
+        assert not any((settings.data_dir / "tmp" / "audio").iterdir())
         assert list(exports.iterdir()) == []
 
         import time
@@ -432,53 +431,37 @@ def test_delete_all_wipes_personal_and_runner_restarts() -> None:
         assert status in ("done", "failed")
 
 
-def test_retention_sweep_rules() -> None:
-    settings = _test_settings()
+def test_retention_sweep_rules(tmp_path: Path) -> None:
+    settings = _test_settings(data_dir=tmp_path)
     run_migrations(settings)
     engine = create_engine_for_settings(settings)
     factory = sessionmaker(bind=engine, autoflush=False)
     clock = FixedClock(datetime(2026, 6, 15, 12, 0, 0, tzinfo=UTC))
     now = clock.now()
 
-    recent_ended = (now - timedelta(days=10)).isoformat().replace("+00:00", "Z")
-    old_ended = (now - timedelta(days=120)).isoformat().replace("+00:00", "Z")
-    recent = _seed_session(factory, ended_at=recent_ended)
-    old = _seed_session(factory, ended_at=old_ended)
-    active = _seed_session(factory, status="active", ended_at=None)
+    legacy_sid = _seed_session(factory)
+    legacy_rel = f"audio/{legacy_sid}/0.wav"
+    legacy_path = settings.data_dir / legacy_rel
+    legacy_path.parent.mkdir(parents=True, exist_ok=True)
+    legacy_path.write_bytes(_wav_bytes())
+    _seed_turn(factory, legacy_sid, audio_path=legacy_rel)
 
-    for sid in (recent, old):
-        rel = f"audio/{sid}/0.wav"
-        path = settings.data_dir / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(_wav_bytes())
-        _seed_turn(factory, sid, audio_path=rel)
+    fresh_sid = _seed_session(factory)
+    fresh_rel = f"tmp/audio/{fresh_sid}/0.wav"
+    fresh_path = settings.data_dir / fresh_rel
+    fresh_path.parent.mkdir(parents=True, exist_ok=True)
+    fresh_path.write_bytes(_wav_bytes())
+    _seed_turn(factory, fresh_sid, audio_path=fresh_rel)
 
-    _seed_turn(factory, active, idx=0, audio_path=f"audio/{active}/0.wav")
-    (settings.data_dir / f"audio/{active}/0.wav").parent.mkdir(parents=True, exist_ok=True)
-    (settings.data_dir / f"audio/{active}/0.wav").write_bytes(_wav_bytes())
+    removed_first = sweep_audio(factory, settings.data_dir, 86400, now)
+    assert removed_first >= 1
+    assert not legacy_path.is_file()
 
-    assert sweep_audio(factory, settings.data_dir, 0, now) >= 2
-    with factory() as db:
-        recent_turn = db.scalars(select(Turn).where(Turn.session_id == recent)).first()
-        old_turn = db.scalars(select(Turn).where(Turn.session_id == old)).first()
-        active_turn = db.scalars(select(Turn).where(Turn.session_id == active)).first()
-        assert recent_turn is not None and recent_turn.audio_path is None
-        assert old_turn is not None and old_turn.audio_path is None
-        assert active_turn is not None and active_turn.audio_path is not None
+    import os
 
-    recent2 = _seed_session(
-        factory,
-        ended_at=(now - timedelta(days=10)).isoformat().replace("+00:00", "Z"),
-    )
-    rel2 = f"audio/{recent2}/0.wav"
-    (settings.data_dir / rel2).parent.mkdir(parents=True, exist_ok=True)
-    (settings.data_dir / rel2).write_bytes(_wav_bytes())
-    _seed_turn(factory, recent2, audio_path=rel2)
-    removed = sweep_audio(factory, settings.data_dir, 90, now)
-    assert removed == 0
-    with factory() as db:
-        turn = db.scalars(select(Turn).where(Turn.session_id == recent2)).first()
-        assert turn is not None and turn.audio_path == rel2
-
-    assert sweep_audio(factory, settings.data_dir, None, now) == 0
+    old_mtime = (now - timedelta(days=2)).timestamp()
+    os.utime(fresh_path, (old_mtime, old_mtime))
+    removed_old = sweep_audio(factory, settings.data_dir, 86400, now)
+    assert removed_old >= 1
+    assert not fresh_path.is_file()
     engine.dispose()

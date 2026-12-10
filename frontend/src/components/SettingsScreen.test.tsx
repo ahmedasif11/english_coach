@@ -100,7 +100,7 @@ describe("SettingsScreen", () => {
     expect(screen.getByText(/cricket/)).toBeInTheDocument();
     expect(screen.getByText(/\(Pinned\)/)).toBeInTheDocument();
     expect(screen.getByText(/Kokoro default/)).toBeInTheDocument();
-    expect(screen.getByText(/default 90 days/)).toBeInTheDocument();
+    expect(screen.getByText(/not stored after analysis finishes/i)).toBeInTheDocument();
     expect(screen.getByText(/Corrections stay off during conversation/)).toBeInTheDocument();
   });
 

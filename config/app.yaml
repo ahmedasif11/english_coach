@@ -5,7 +5,6 @@ data_dir: ~/.local/share/english_coach
 # Static Next.js export served by FastAPI (T-026). Default: <repo>/frontend/out after `pnpm build`.
 frontend_dir: frontend/out
 log_level: INFO
-audio_retention_days: 90
 offline_guard: true
 # [E] ASR confidence floor for analysis stage-3 gate (T-033 may remeasure).
 asr_conf_floor: 0.40

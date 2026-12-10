@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.providers.base import Transcript, Word
 from backend.storage.audio_store import AudioStore
 from backend.storage.models import Turn
+from backend.storage.temp_audio import learner_temp_audio_relpath
 from backend.voice.text_live import clean_text_live
 
 _SAMPLE_RATE = 16_000
@@ -55,7 +56,7 @@ def _next_turn_idx(db: Session, session_id: int) -> int:
 
 
 def _relative_audio_path(session_id: int, idx: int) -> str:
-    return f"audio/{session_id}/{idx}.wav"
+    return learner_temp_audio_relpath(session_id, idx)
 
 
 def _insert_learner_turn_sync(

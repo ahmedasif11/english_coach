@@ -52,23 +52,6 @@ def _row_export_dict(row: object, *, json_cols: tuple[str, ...] = ()) -> dict[st
     return out
 
 
-def _resolve_learner_audio(data_dir: Path, audio_path: str) -> Path | None:
-    raw = Path(audio_path)
-    candidate = raw if raw.is_absolute() else data_dir / raw
-    try:
-        resolved = candidate.resolve()
-    except OSError:
-        return None
-    audio_root = (data_dir / "audio").resolve()
-    if not resolved.is_file():
-        return None
-    try:
-        resolved.relative_to(audio_root)
-    except ValueError:
-        return None
-    return resolved
-
-
 def _export_timestamp(now: datetime) -> str:
     return now.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
 
@@ -116,8 +99,6 @@ def build_export_zip(
             select(SessionRow).where(SessionRow.user_id == user_id).order_by(SessionRow.id)
         ).all()
         sessions_payload: list[dict[str, Any]] = []
-        audio_entries: list[tuple[str, Path]] = []
-        audio_missing = 0
 
         for sess in sessions_rows:
             sid = int(sess.id)
@@ -128,14 +109,6 @@ def build_export_zip(
             for turn in turns:
                 td = _row_export_dict(turn, json_cols=_TURN_JSON_COLS)
                 turn_dicts.append(td)
-                if turn.speaker == "learner" and turn.audio_path:
-                    resolved = _resolve_learner_audio(data_dir, turn.audio_path)
-                    if resolved is None:
-                        audio_missing += 1
-                    else:
-                        rel_under_audio = resolved.relative_to((data_dir / "audio").resolve())
-                        arcname = f"audio/{rel_under_audio.as_posix()}"
-                        audio_entries.append((arcname, resolved))
 
             observations = db.scalars(
                 select(Observation).where(Observation.session_id == sid).order_by(Observation.id)
@@ -185,7 +158,6 @@ def build_export_zip(
         "profile": profile,
         "profile_facts": profile_facts,
         "sessions": sessions_payload,
-        "audio_files_missing": audio_missing,
     }
     data_bytes = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
@@ -195,15 +167,10 @@ def build_export_zip(
             data_bytes,
             compress_type=zipfile.ZIP_DEFLATED,
         )
-        for arcname, file_path in audio_entries:
-            zf.write(file_path, arcname=arcname, compress_type=zipfile.ZIP_STORED)
-
     byte_size = zip_path.stat().st_size
     _LOG.info(
-        "export built sessions=%s audio_members=%s missing_audio=%s bytes=%s",
+        "export built sessions=%s bytes=%s",
         len(sessions_payload),
-        len(audio_entries),
-        audio_missing,
         byte_size,
     )
     return zip_path, len(sessions_payload), byte_size

@@ -99,6 +99,9 @@ async def _run_worker(settings: Settings) -> int:
     model_manager = ModelManager()
     analyze_deps = _build_analyze_deps(settings, session_factory, clock, model_manager)
     runner = JobRunner(session_factory, clock=clock)
+    from backend.storage.blobs import FileBlobStore
+
+    blobs = FileBlobStore(settings.data_dir)
     register_analyze_handler(
         runner,
         analyze_deps=analyze_deps,
@@ -106,23 +109,25 @@ async def _run_worker(settings: Settings) -> int:
         data_dir=settings.data_dir,
         settings=settings,
         clock=clock,
+        blobs=blobs,
     )
     await runner.start(
         retention_interval_s=settings.retention_interval_s,
         data_dir=settings.data_dir,
-        audio_retention_days=settings.audio_retention_days,
+        temp_audio_ttl_s=settings.temp_audio_ttl_s,
     )
     try:
         await asyncio.to_thread(
             sweep_audio,
             session_factory,
             settings.data_dir,
-            settings.audio_retention_days,
+            settings.temp_audio_ttl_s,
             clock.now(),
             user_id=None,
+            blobs=blobs,
         )
     except Exception:
-        _LOG.exception("audio retention sweep failed at worker startup")
+        _LOG.exception("temp audio sweep failed at worker startup")
 
     try:
         loop = asyncio.get_running_loop()

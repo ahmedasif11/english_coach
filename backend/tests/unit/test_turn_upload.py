@@ -95,7 +95,7 @@ def test_upload_16k_mono_wav_stores_turn(upload_client) -> None:
     body = resp.json()
     assert body["idx"] == 0
     assert body["duration_ms"] == 10
-    assert body["audio_path"] == f"audio/{session_id}/0.wav"
+    assert body["audio_path"] == f"tmp/audio/{session_id}/0.wav"
     with factory() as db:
         turn = db.get(Turn, body["id"])
         assert turn is not None
@@ -244,18 +244,14 @@ def test_hosted_s3_upload_and_presigned_get(tmp_path: Path) -> None:
         )
         assert uploaded.status_code == 201
         body = uploaded.json()
-        user_id = int(body["audio_path"].split("/")[1])
-        assert body["audio_path"] == f"audio/{user_id}/{session_id}/0.wav"
-        assert f"audio/{user_id}/{session_id}/0.wav" in storage
+        user_id = int(body["audio_path"].split("/")[2])
+        key = f"tmp/audio/{user_id}/{session_id}/0.wav"
+        assert body["audio_path"] == key
+        assert key in storage
         turn_id = int(body["id"])
-        signed = client.get(f"/api/v1/audio/{turn_id}", headers=_bearer(access))
-        assert signed.status_code == 200
-        signed_body = signed.json()
-        assert signed_body["expires_in"] == 120
-        url = signed_body["url"]
-        assert f"audio/{user_id}/{session_id}/0.wav" in url
-        assert "secret-for-signing" not in url
-        assert "X-Amz-Expires=120" in url
+        audio_resp = client.get(f"/api/v1/audio/{turn_id}", headers=_bearer(access))
+        assert audio_resp.status_code == 404
+        assert audio_resp.json()["error"]["code"] == "AUDIO_NOT_RETAINED"
 
 
 def test_hosted_signed_audio_url(tmp_path: Path) -> None:
@@ -283,18 +279,9 @@ def test_hosted_signed_audio_url(tmp_path: Path) -> None:
         )
         assert uploaded.status_code == 201
         turn_id = int(uploaded.json()["id"])
-        signed = client.get(f"/api/v1/audio/{turn_id}", headers=_bearer(access))
-        assert signed.status_code == 200
-        body = signed.json()
-        assert body["expires_in"] == 120
-        url = body["url"]
-        file_resp = client.get(url, headers={"Origin": _ORIGIN})
-        assert file_resp.status_code == 200
-        assert file_resp.headers["content-type"].startswith("audio/wav")
-
-        client.app.state.clock = FixedClock(datetime(2026, 6, 1, 12, 2, 1, tzinfo=UTC))
-        expired = client.get(url, headers={"Origin": _ORIGIN})
-        assert expired.status_code == 401
+        audio_resp = client.get(f"/api/v1/audio/{turn_id}", headers=_bearer(access))
+        assert audio_resp.status_code == 404
+        assert audio_resp.json()["error"]["code"] == "AUDIO_NOT_RETAINED"
 
 
 def test_local_audio_file_route_404(upload_client) -> None:

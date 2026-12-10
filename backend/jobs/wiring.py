@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING
 
 from backend.jobs.analyze import AnalyzeDeps, build_analyze_handler
 from backend.jobs.runner import JobRunner
-from backend.storage.models import Session as SessionRow
+from backend.storage.blobs import BlobStore
 from backend.storage.retention import sweep_audio
+from backend.storage.temp_audio import make_session_audio_cleanup
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session, sessionmaker
@@ -27,32 +28,25 @@ def register_analyze_handler(
     data_dir: Path,
     settings: Settings,
     clock: Clock,
+    blobs: BlobStore | None = None,
 ) -> None:
     handler = build_analyze_handler(analyze_deps)
+    cleanup = make_session_audio_cleanup(session_factory, data_dir, blobs=blobs)
+    job_runner.set_session_audio_cleanup(cleanup)
 
-    async def _analyze_with_retention(ctx: object) -> None:
+    async def _analyze_with_sweep(ctx: object) -> None:
         await handler(ctx)  # type: ignore[arg-type]
         try:
-            user_id: int | None = None
-            payload = getattr(ctx, "payload", None)
-            if isinstance(payload, dict) and payload.get("session_id") is not None:
-                sid = int(payload["session_id"])
-
-                def _session_user() -> int | None:
-                    with session_factory() as db:
-                        row = db.get(SessionRow, sid)
-                        return int(row.user_id) if row is not None else None
-
-                user_id = await asyncio.to_thread(_session_user)
             await asyncio.to_thread(
                 sweep_audio,
                 session_factory,
                 data_dir,
-                settings.audio_retention_days,
+                settings.temp_audio_ttl_s,
                 clock.now(),
-                user_id=user_id,
+                user_id=None,
+                blobs=blobs,
             )
         except Exception:
-            _LOG.exception("audio retention sweep failed after analyze_session")
+            _LOG.exception("temp audio sweep failed after analyze_session")
 
-    job_runner.register("analyze_session", _analyze_with_retention)
+    job_runner.register("analyze_session", _analyze_with_sweep)

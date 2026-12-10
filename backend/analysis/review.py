@@ -545,7 +545,7 @@ async def run_review_stage(
                     "corrected": o.corrected_text,
                     "original": det.get("original"),
                     "replacement": det.get("replacement"),
-                    "audio": bool(turn and turn.audio_path),
+                    "audio": False,
                 }
             )
         item = {

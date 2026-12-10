@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import wave
 from pathlib import Path
 
 import pytest
@@ -13,6 +12,7 @@ from backend.main import create_app
 from backend.storage.db import create_engine_for_settings, run_migrations
 from backend.storage.models import Session as SessionRow
 from backend.storage.models import Turn
+from backend.storage.temp_audio import learner_temp_audio_relpath
 from backend.tests.unit.test_api_rest import _auth_headers
 
 
@@ -31,21 +31,13 @@ def voice_client(tmp_path: Path) -> tuple[TestClient, str, sessionmaker[Session]
     engine.dispose()
 
 
-def _write_wav(path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(16_000)
-        wf.writeframes(b"\x00\x00" * 160)
-
-
-def test_audio_route_happy_and_404(voice_client) -> None:
+def test_audio_route_audio_not_retained(voice_client) -> None:
     client, token, factory = voice_client
     settings = client.app.state.settings
-    rel = "audio/turn1.wav"
+    rel = learner_temp_audio_relpath(1, 0)
     abs_path = settings.data_dir / rel
-    _write_wav(abs_path)
+    abs_path.parent.mkdir(parents=True, exist_ok=True)
+    abs_path.write_bytes(b"RIFF")
     with factory() as db:
         sess = SessionRow(mode="conversation", status="active")
         db.add(sess)
@@ -57,31 +49,11 @@ def test_audio_route_happy_and_404(voice_client) -> None:
         learner_id = db.scalars(select(Turn).where(Turn.speaker == "learner")).one().id
         db.commit()
 
-    ok = client.get(f"/api/audio/{learner_id}", headers=_auth_headers(token))
-    assert ok.status_code == 200
-    assert ok.headers["content-type"].startswith("audio/wav")
+    resp = client.get(f"/api/audio/{learner_id}", headers=_auth_headers(token))
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "AUDIO_NOT_RETAINED"
     bad_coach = client.get(f"/api/audio/{coach_id}", headers=_auth_headers(token))
     assert bad_coach.status_code == 404
+    assert bad_coach.json()["error"]["code"] in ("NOT_FOUND", "AUDIO_NOT_RETAINED")
     no_auth = client.get(f"/api/audio/{learner_id}")
     assert no_auth.status_code == 401
-
-    ranged = client.get(
-        f"/api/audio/{learner_id}",
-        headers={**_auth_headers(token), "Range": "bytes=0-10"},
-    )
-    assert ranged.status_code == 206
-    assert "content-range" in ranged.headers
-
-    with factory() as db:
-        t = db.get(Turn, learner_id)
-        assert t is not None
-        t.audio_path = "../app.sqlite"
-        db.commit()
-    assert client.get(f"/api/audio/{learner_id}", headers=_auth_headers(token)).status_code == 404
-
-    with factory() as db:
-        t = db.get(Turn, learner_id)
-        assert t is not None
-        t.audio_path = "audio/missing.wav"
-        db.commit()
-    assert client.get(f"/api/audio/{learner_id}", headers=_auth_headers(token)).status_code == 404

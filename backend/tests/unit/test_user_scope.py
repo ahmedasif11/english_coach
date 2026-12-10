@@ -241,7 +241,7 @@ def test_retention_sweep_scoped_by_user(_isolated_postgres_schema: str, tmp_path
         db.commit()
 
     for sid in (sid_a, sid_b):
-        rel = f"audio/{sid}/0.wav"
+        rel = f"tmp/audio/{sid}/0.wav"
         path = settings.data_dir / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"RIFF")
@@ -257,7 +257,14 @@ def test_retention_sweep_scoped_by_user(_isolated_postgres_schema: str, tmp_path
             )
             db.commit()
 
-    removed = sweep_audio(factory, settings.data_dir, 0, now, user_id=user_a)
+    import os
+
+    for sid in (sid_a, sid_b):
+        path = settings.data_dir / f"tmp/audio/{sid}/0.wav"
+        old_mtime = (now - timedelta(days=2)).timestamp()
+        os.utime(path, (old_mtime, old_mtime))
+
+    removed = sweep_audio(factory, settings.data_dir, 86400, now, user_id=user_a)
     assert removed == 1
-    assert not (settings.data_dir / f"audio/{sid_a}/0.wav").exists()
-    assert (settings.data_dir / f"audio/{sid_b}/0.wav").exists()
+    assert not (settings.data_dir / f"tmp/audio/{sid_a}/0.wav").exists()
+    assert (settings.data_dir / f"tmp/audio/{sid_b}/0.wav").exists()

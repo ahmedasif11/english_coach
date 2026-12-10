@@ -7,10 +7,10 @@ from backend.core.errors import CoachError, NotFound
 
 
 class AudioStore:
-    """Learner audio blobs under ``<data_dir>/audio/<session_id>/<turn_idx>.opus``."""
+    """Learner temp audio under ``<data_dir>/tmp/audio/<session_id>/<turn_idx>.wav``."""
 
     def __init__(self, data_dir: Path) -> None:
-        self._root = (data_dir / "audio").resolve()
+        self._root = (data_dir / "tmp" / "audio").resolve()
 
     @property
     def root(self) -> Path:

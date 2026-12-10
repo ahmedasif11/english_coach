@@ -1,7 +1,7 @@
 # ROADMAP
 
 > **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
-> **Updated:** 2026-12-10 (T-075 done; T-076 next; T-055 still open) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed.
+> **Updated:** 2026-12-10 (T-076 done; T-077 next; T-055 still open) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed.
 
 ```
 P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Master ══ MVP ══► P3 Pronunciation & Listening ─► P4 Vocabulary·Expression·Scenarios ─► P5 Depth & Polish

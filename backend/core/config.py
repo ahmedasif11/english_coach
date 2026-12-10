@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import logging
 import os
 from pathlib import Path
 from typing import Any, Literal
@@ -22,6 +23,9 @@ _ALLOWED_HOSTS_ENV = "ENGLISH_COACH_ALLOWED_HOSTS"
 _CORS_ORIGINS_ENV = "ENGLISH_COACH_CORS_ORIGINS"
 _EMBED_WORKER_ENV = "ENGLISH_COACH_EMBED_WORKER"
 _RETENTION_INTERVAL_ENV = "ENGLISH_COACH_RETENTION_INTERVAL_S"
+_TEMP_AUDIO_TTL_ENV = "ENGLISH_COACH_TEMP_AUDIO_TTL_S"
+_DEFAULT_TEMP_AUDIO_TTL_S = 86400
+_LOG = logging.getLogger(__name__)
 _BLOB_ENDPOINT_ENV = "ENGLISH_COACH_BLOB_ENDPOINT"
 _BLOB_BUCKET_ENV = "ENGLISH_COACH_BLOB_BUCKET"
 _BLOB_REGION_ENV = "ENGLISH_COACH_BLOB_REGION"
@@ -258,7 +262,7 @@ class Settings(BaseModel):
     google_client_id: str | None = None
     allowed_hosts: tuple[str, ...] = ()
     cors_origins: tuple[str, ...] = ()
-    audio_retention_days: int | None = 90
+    temp_audio_ttl_s: int = Field(default=_DEFAULT_TEMP_AUDIO_TTL_S, ge=0)
     asr_conf_floor: float = 0.40
     turn_policy: TurnPolicySettings = Field(default_factory=TurnPolicySettings)
     grammar: GrammarSettings = Field(default_factory=GrammarSettings)
@@ -282,14 +286,6 @@ class Settings(BaseModel):
     @classmethod
     def database_url_loopback_postgres(cls, value: str) -> str:
         return _validate_database_url(value)
-
-    @field_validator("audio_retention_days")
-    @classmethod
-    def audio_retention_non_negative(cls, value: int | None) -> int | None:
-        if value is not None and value < 0:
-            msg = "audio_retention_days must be >= 0 or null"
-            raise ValueError(msg)
-        return value
 
     @model_validator(mode="after")
     def host_loopback_only_in_local_offline(self) -> Settings:
@@ -355,6 +351,14 @@ def load_settings(
     with path.open(encoding="utf-8") as fh:
         data = yaml.safe_load(fh) or {}
 
+    if "audio_retention_days" in data:
+        _LOG.warning(
+            "audio_retention_days in %s is ignored (ADR-024); use env %s instead",
+            path,
+            _TEMP_AUDIO_TTL_ENV,
+        )
+        data.pop("audio_retention_days", None)
+
     data_dir_override = environ.get(_DATA_DIR_ENV)
     if data_dir_override:
         data["data_dir"] = data_dir_override
@@ -390,6 +394,9 @@ def load_settings(
     )
     data["usage_alert_tokens"] = _non_negative_int_env(
         environ, _USAGE_ALERT_TOKENS_ENV, _DEFAULT_USAGE_ALERT_TOKENS
+    )
+    data["temp_audio_ttl_s"] = _non_negative_int_env(
+        environ, _TEMP_AUDIO_TTL_ENV, _DEFAULT_TEMP_AUDIO_TTL_S
     )
 
     try:

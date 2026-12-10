@@ -7,7 +7,6 @@ import json
 import logging
 import os
 import secrets
-import shutil
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +26,12 @@ from backend.auth.refresh_store import revoke_all_for_user
 from backend.conversation.topics import lookup_topic
 from backend.core.clock import Clock
 from backend.core.config import Settings
-from backend.core.errors import CoachError, InvalidTopicId, NotFound, PayloadTooLarge
+from backend.core.errors import (
+    AudioNotRetained,
+    InvalidTopicId,
+    NotFound,
+    PayloadTooLarge,
+)
 from backend.jobs.runner import JobRunner, JobView, _parse_payload
 from backend.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
 from backend.learner.service import LearnerService
@@ -51,6 +55,12 @@ from backend.storage.models import (
 )
 from backend.storage.models import Session as SessionRow
 from backend.storage.retention import delete_all_turn_fts, turn_fts_exists
+from backend.storage.temp_audio import (
+    clear_all_learner_audio_trees,
+    delete_session_temp_audio,
+    hosted_learner_temp_audio_key,
+    learner_temp_audio_relpath,
+)
 from backend.usage.meter import (
     assert_session_not_capped_sync,
     maybe_log_usage_alert,
@@ -408,29 +418,12 @@ def _app_version() -> str:
         return "0.0.0"
 
 
-def _resolve_audio_file(data_dir: Path, audio_path: str) -> Path | None:
-    raw = Path(audio_path)
-    candidate = raw if raw.is_absolute() else data_dir / raw
-    try:
-        resolved = candidate.resolve()
-    except OSError:
-        return None
-    audio_root = (data_dir / "audio").resolve()
-    if not resolved.is_file():
-        return None
-    try:
-        resolved.relative_to(audio_root)
-    except ValueError:
-        return None
-    return resolved
-
-
 def _audio_upload_key(session_id: int, turn_idx: int) -> str:
-    return f"audio/{session_id}/{turn_idx}.wav"
+    return learner_temp_audio_relpath(session_id, turn_idx)
 
 
 def _hosted_audio_upload_key(user_id: int, session_id: int, turn_idx: int) -> str:
-    return f"audio/{user_id}/{session_id}/{turn_idx}.wav"
+    return hosted_learner_temp_audio_key(user_id, session_id, turn_idx)
 
 
 def _blob_store_presigns(blobs: BlobStore) -> bool:
@@ -538,23 +531,19 @@ def _persist_uploaded_turn_sync(
         )
 
 
-def _get_turn_audio_sync(
-    session_factory: sessionmaker[Session],
+def _assert_turn_audio_route(
     turn_id: int,
-    data_dir: Path,
     user_id: int,
-) -> Path:
+    session_factory: sessionmaker[Session],
+) -> None:
     with session_factory() as db:
         turn = db.get(Turn, turn_id)
-        if turn is None or turn.speaker != "learner" or not turn.audio_path:
+        if turn is None or turn.speaker != "learner":
             raise NotFound(f"audio not found: {turn_id}")
         session_row = db.get(SessionRow, int(turn.session_id))
         if session_row is None or int(session_row.user_id) != user_id:
             raise NotFound(f"audio not found: {turn_id}")
-        resolved = _resolve_audio_file(data_dir, turn.audio_path)
-        if resolved is None:
-            raise NotFound(f"audio not found: {turn_id}")
-        return resolved
+    raise AudioNotRetained("learner audio is not retained after analysis")
 
 
 def _turn_owner_user_id(session_factory: sessionmaker[Session], turn_id: int) -> int:
@@ -568,65 +557,15 @@ def _turn_owner_user_id(session_factory: sessionmaker[Session], turn_id: int) ->
         return int(session_row.user_id)
 
 
-def _presigned_turn_audio_sync(
-    session_factory: sessionmaker[Session],
-    blobs: BlobStore,
-    turn_id: int,
-    user_id: int,
-) -> str:
-    with session_factory() as db:
-        turn = db.get(Turn, turn_id)
-        if turn is None or turn.speaker != "learner" or not turn.audio_path:
-            raise NotFound(f"audio not found: {turn_id}")
-        session_row = db.get(SessionRow, int(turn.session_id))
-        if session_row is None or int(session_row.user_id) != user_id:
-            raise NotFound(f"audio not found: {turn_id}")
-    signed = getattr(blobs, "signed_url", None)
-    if not callable(signed):
-        msg = "blob store cannot presign"
-        raise CoachError(msg)
-    return str(signed(turn.audio_path, expires_in=_AUDIO_SIGNED_URL_TTL_S))
-
-
 @router.get("/audio/{turn_id}", response_model=None)
-async def get_turn_audio(request: Request, turn_id: int) -> FileResponse | JSONResponse:
-    settings = request.app.state.settings
+async def get_turn_audio(request: Request, turn_id: int) -> None:
     user_id = request_user_id(request)
-    blobs: BlobStore = request.app.state.blobs
-    if _blob_store_presigns(blobs):
-        url = await asyncio.to_thread(
-            _presigned_turn_audio_sync,
-            request.app.state.db,
-            blobs,
-            turn_id,
-            user_id,
-        )
-        body = schemas.AudioSignedUrlResponse(
-            url=url,
-            expires_in=_AUDIO_SIGNED_URL_TTL_S,
-        )
-        _LOG.info("GET %s status=200 presigned", request.url.path)
-        return JSONResponse(body.model_dump())
-    path = await asyncio.to_thread(
-        _get_turn_audio_sync,
-        request.app.state.db,
+    await asyncio.to_thread(
+        _assert_turn_audio_route,
         turn_id,
-        settings.data_dir,
         user_id,
+        request.app.state.db,
     )
-    if settings.profile == "hosted":
-        auth_secret = settings.auth_secret or ""
-        clock = request.app.state.clock
-        exp = int(clock.now().timestamp()) + _AUDIO_SIGNED_URL_TTL_S
-        sig = _audio_file_signature(turn_id, exp, auth_secret)
-        body = schemas.AudioSignedUrlResponse(
-            url=_absolute_audio_file_url(request, turn_id, exp, sig),
-            expires_in=_AUDIO_SIGNED_URL_TTL_S,
-        )
-        _LOG.info("GET %s status=200 signed_url", request.url.path)
-        return JSONResponse(body.model_dump())
-    _LOG.info("GET /api/audio/%s status=200", turn_id)
-    return FileResponse(path, media_type="audio/wav")
 
 
 @router.get("/audio/{turn_id}/file")
@@ -650,15 +589,13 @@ async def get_turn_audio_file(
         now_ts=int(clock.now().timestamp()),
     )
     owner_id = await asyncio.to_thread(_turn_owner_user_id, request.app.state.db, turn_id)
-    path = await asyncio.to_thread(
-        _get_turn_audio_sync,
-        request.app.state.db,
+    await asyncio.to_thread(
+        _assert_turn_audio_route,
         turn_id,
-        settings.data_dir,
         owner_id,
+        request.app.state.db,
     )
-    _LOG.info("GET %s status=200 file", request.url.path)
-    return FileResponse(path, media_type="audio/wav")
+    raise AudioNotRetained("learner audio is not retained after analysis")
 
 
 @router.post(
@@ -1087,10 +1024,7 @@ def _delete_session_sync(
         db.commit()
         _LOG.info("delete_session_evidence session_id=%s observations=%s", session_id, evidence)
 
-    audio_dir = (data_dir / "audio" / str(session_id)).resolve()
-    audio_root = (data_dir / "audio").resolve()
-    if audio_dir.is_dir() and audio_dir.is_relative_to(audio_root):
-        shutil.rmtree(audio_dir)
+    delete_session_temp_audio(session_factory, data_dir, session_id)
     _LOG.info(
         "session deleted id=%s observations_removed=%s",
         session_id,
@@ -1106,13 +1040,7 @@ def _vacuum_sync(session_factory: sessionmaker[Session]) -> None:
 
 
 def _clear_audio_tree(data_dir: Path) -> None:
-    audio_root = data_dir / "audio"
-    audio_root.mkdir(parents=True, exist_ok=True)
-    for child in audio_root.iterdir():
-        if child.is_dir():
-            shutil.rmtree(child)
-        elif child.is_file():
-            child.unlink()
+    clear_all_learner_audio_trees(data_dir)
 
 
 def _delete_all_db_sync(
@@ -1170,11 +1098,9 @@ def _delete_hosted_account_sync(
         if user is not None:
             user.deleted_at = now
         db.commit()
-    audio_root = (data_dir / "audio").resolve()
+    blobs: BlobStore | None = None
     for sid in session_ids:
-        audio_dir = (data_dir / "audio" / str(sid)).resolve()
-        if audio_dir.is_dir() and audio_dir.is_relative_to(audio_root):
-            shutil.rmtree(audio_dir)
+        delete_session_temp_audio(session_factory, data_dir, sid, blobs=blobs)
     revoke_all_for_user(session_factory, user_id, clock)
     _LOG.info("delete_hosted_account committed user_id=%s", user_id)
 

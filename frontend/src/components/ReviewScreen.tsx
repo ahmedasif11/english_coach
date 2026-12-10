@@ -7,7 +7,6 @@ import {
   disputeObservation,
   endSession,
   fetchReview,
-  fetchTurnAudio,
   getJob,
 } from "@/api/client";
 import type {
@@ -90,25 +89,6 @@ function wpmHeader(content: ReviewV1Content): string {
   return typeof wpm === "number" && Number.isFinite(wpm) ? String(Math.round(wpm * 10) / 10) : "—";
 }
 
-function useObjectUrlRevoker() {
-  const urlsRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const urls = urlsRef.current;
-    return () => {
-      urls.forEach((u) => URL.revokeObjectURL(u));
-      urls.clear();
-    };
-  }, []);
-  const track = useCallback((url: string) => {
-    urlsRef.current.add(url);
-  }, []);
-  const revoke = useCallback((url: string) => {
-    URL.revokeObjectURL(url);
-    urlsRef.current.delete(url);
-  }, []);
-  return { track, revoke };
-}
-
 function FocusExampleBlock({
   example,
   dispute,
@@ -117,8 +97,6 @@ function FocusExampleBlock({
   onNote,
   onSubmit,
   onCancel,
-  onPlay,
-  playBusy,
 }: {
   example: ReviewV1FocusExample;
   dispute: DisputeUiState | undefined;
@@ -127,8 +105,6 @@ function FocusExampleBlock({
   onNote: (n: string) => void;
   onSubmit: () => void;
   onCancel: () => void;
-  onPlay: () => void;
-  playBusy: boolean;
 }) {
   const obsId = example.observation_id;
   return (
@@ -141,13 +117,6 @@ function FocusExampleBlock({
       {example.corrected && (
         <p>
           <span className="status-label">What&apos;s different:</span> {example.corrected}
-        </p>
-      )}
-      {example.audio && example.turn_id != null && (
-        <p>
-          <button type="button" disabled={playBusy} onClick={onPlay}>
-            Play
-          </button>
         </p>
       )}
       {obsId != null && (
@@ -247,9 +216,6 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
   }
 
   const [disputes, setDisputes] = useState<Record<number, DisputeUiState>>({});
-  const [playBusyTurn, setPlayBusyTurn] = useState<number | null>(null);
-  const { track, revoke } = useObjectUrlRevoker();
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const emptyDispute = useCallback(
     (): DisputeUiState => ({
@@ -271,29 +237,6 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
       }));
     },
     [emptyDispute],
-  );
-
-  const playExample = useCallback(
-    async (turnId: number) => {
-      setPlayBusyTurn(turnId);
-      try {
-        const blob = await fetchTurnAudio(turnId);
-        const url = URL.createObjectURL(blob);
-        track(url);
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        audio.onended = () => {
-          revoke(url);
-          setPlayBusyTurn(null);
-        };
-        await audio.play();
-      } catch (err) {
-        setPlayBusyTurn(null);
-        const message = err instanceof ApiError ? err.message : "Could not play audio.";
-        window.alert(message);
-      }
-    },
-    [revoke, track],
   );
 
   const submitDispute = useCallback(
@@ -383,8 +326,6 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
                     onCancel={() =>
                       obsId != null && updateDispute(obsId, { open: false, reason: null, note: "", error: null })
                     }
-                    onPlay={() => ex.turn_id != null && void playExample(ex.turn_id)}
-                    playBusy={ex.turn_id != null && playBusyTurn === ex.turn_id}
                   />
                 );
               })}

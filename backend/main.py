@@ -78,11 +78,12 @@ async def restart_job_runner(app: FastAPI) -> JobRunner:
         data_dir=settings.data_dir,
         settings=settings,
         clock=clock,
+        blobs=app.state.blobs,
     )
     await runner.start(
         retention_interval_s=settings.retention_interval_s,
         data_dir=settings.data_dir,
-        audio_retention_days=settings.audio_retention_days,
+        temp_audio_ttl_s=settings.temp_audio_ttl_s,
     )
     app.state.job_runner = runner
     return runner
@@ -135,32 +136,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             clock=clock,
         )
         app.state.analyze_deps = analyze_deps
-        register_analyze_handler(
-            job_runner,
-            analyze_deps=analyze_deps,
-            session_factory=session_factory,
-            data_dir=resolved.data_dir,
-            settings=resolved,
-            clock=clock,
-        )
-        app.state.job_runner = job_runner
-        if resolved.embed_worker:
-            await job_runner.start(
-                retention_interval_s=resolved.retention_interval_s,
-                data_dir=resolved.data_dir,
-                audio_retention_days=resolved.audio_retention_days,
-            )
-            try:
-                await asyncio.to_thread(
-                    sweep_audio,
-                    session_factory,
-                    resolved.data_dir,
-                    resolved.audio_retention_days,
-                    clock.now(),
-                    user_id=user_id,
-                )
-            except Exception:
-                _LOG.exception("audio retention sweep failed at startup")
         app.state.audio_store = AudioStore(resolved.data_dir)
         if resolved.hosted_blob_storage_enabled():
             app.state.blobs = S3BlobStore(
@@ -172,6 +147,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         else:
             app.state.blobs = FileBlobStore(resolved.data_dir)
+        register_analyze_handler(
+            job_runner,
+            analyze_deps=analyze_deps,
+            session_factory=session_factory,
+            data_dir=resolved.data_dir,
+            settings=resolved,
+            clock=clock,
+            blobs=app.state.blobs,
+        )
+        app.state.job_runner = job_runner
+        if resolved.embed_worker:
+            await job_runner.start(
+                retention_interval_s=resolved.retention_interval_s,
+                data_dir=resolved.data_dir,
+                temp_audio_ttl_s=resolved.temp_audio_ttl_s,
+            )
+            try:
+                await asyncio.to_thread(
+                    sweep_audio,
+                    session_factory,
+                    resolved.data_dir,
+                    resolved.temp_audio_ttl_s,
+                    clock.now(),
+                    user_id=user_id,
+                    blobs=app.state.blobs,
+                )
+            except Exception:
+                _LOG.exception("temp audio sweep failed at startup")
 
         def _voice_loop_factory(
             session_id: int,

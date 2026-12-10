@@ -111,10 +111,9 @@ def _run_stage1(session_factory: sessionmaker[Session], session_id: int) -> dict
 def _resolve_audio_path(data_dir: Path, audio_path: str | None) -> Path | None:
     if not audio_path:
         return None
-    p = Path(audio_path)
-    if p.is_absolute():
-        return p
-    return data_dir / audio_path
+    from backend.storage.temp_audio import resolve_learner_audio_file
+
+    return resolve_learner_audio_file(data_dir, audio_path)
 
 
 async def _transcribe_with_retry(

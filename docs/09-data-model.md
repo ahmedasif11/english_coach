@@ -140,7 +140,7 @@ CREATE TABLE lexicon_item(
 **As built (T-035):** `config/app.yaml` `audio_retention_days` (90; 0 = after analysis; null = forever) is swept at startup and after each analysis job (analyzed sessions only). Delete-all wipes rows and VACUUMs instead of deleting the DB file.
 **As built (T-050, 2026-12-07):** the worker also sweeps every user on a timer. `ENGLISH_COACH_RETENTION_INTERVAL_S` defaults to 86400 `[E]`. The post-analysis sweep stays, so `audio_retention_days` 0 still deletes when analysis finishes. Delete-all restarts that timer. Migration 005 adds `idempotency_record` (v1 create/end replay, not exported) and `live_slot` (which session holds the user's live socket).
 Retention: learner audio kept `audio_retention_days` (default 90; 0 = delete after analysis; "forever" allowed). Observations/metrics persist regardless; deleting audio sets `turn.audio_path=NULL` and flags replay unavailable.
-**Temp-audio rule (ADR-024, accepted 2026-12-10, option A).** This replaces the retention paragraph above. The running app still uses `audio_retention_days` until an implementation task.
+**Temp-audio rule (ADR-024, accepted 2026-12-10, option A; T-076).** This replaces the retention paragraph above.
 | Audio | Where | Deleted when | If deletion is missed |
 |---|---|---|---|
 | Conversation turn WAV | `tmp/audio/<session_id>/<turn_idx>.wav` (local) · `tmp/audio/<user>/<session>/<idx>.wav` (hosted bucket) | that session's `analyze_session` job reaches `done`, `failed` (last attempt) or `cancelled`; session delete; delete-all; delete my account | sweep deletes temp audio older than `ENGLISH_COACH_TEMP_AUDIO_TTL_S` (86400 `[E]`); hosted bucket lifecycle rule on `tmp/` (2 days `[E]`, operator runbook) |

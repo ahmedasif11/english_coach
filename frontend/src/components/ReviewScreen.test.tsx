@@ -13,7 +13,6 @@ vi.mock("@/api/client", async (importOriginal) => {
     getJob: vi.fn(),
     endSession: vi.fn(),
     disputeObservation: vi.fn(),
-    fetchTurnAudio: vi.fn(),
   };
 });
 
@@ -85,6 +84,7 @@ describe("ReviewScreen", () => {
   it("renders summary, focus why, positive, vocab, and fluency dash", async () => {
     render(<ReviewScreen />);
     expect(await screen.findByText(/Good effort today/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
     expect(screen.getByText(/\(template\)/)).toBeInTheDocument();
     expect(screen.getByText(/Missing small words before nouns/)).toBeInTheDocument();
     expect(screen.getByText(/You kept the conversation going/)).toBeInTheDocument();

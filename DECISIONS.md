@@ -91,7 +91,7 @@
 - 2026-12-10 — **Doc 05 clarifications (ACCEPTED-AGENT, owner may veto; no number changed, D-09 intact).** (1) §5: one observation per item, final rung: rung 1 → `correct_use` at full weight, rung 2 → `correct_use` at 0.6 × weight, rung 3 → `error` at full weight. (2) §3/§6: a covert nudge toward a concept that is **not** due is S1 for that concept on the next learner turn; a nudge toward a concept whose delayed probe is due (≥ 48 h after last teaching/practice) is a topic-only cue and that turn's evidence is S0 `delayed_probe` (§6 (d), §7 stage 8). (3) §7: session verdict = "Improving" iff this run's mean credit ≥ 0.65 and ≥ 1 spoken item succeeded at rung 1–2; else "Needs more"; never "Mastered". (4) §13: "unreviewed cards are not used for mastery" = exercise observations and detector `correct_use` derived from a card count in the fold only while that card is `reviewed_by_owner: true` at the same `card_version`; practice on an unreviewed card still runs and shows a verdict. (5) §10: one question, no repeats, a topic is a start not a lock (owner request; ADR-025).
 
 ## D. Amendments applied 2026-12-10 (ADR-024 accepted, option A)
-**ADR-024 (no retained learner audio).** The requirement lines below are applied. The running app still stores WAV files and uses 90-day retention until T-076. P2 is approved for implementation (2026-12-10, T-066…T-081).
+**ADR-024 (no retained learner audio).** The requirement lines below are applied. **T-076** implements temp audio deletion, export without audio, and `AUDIO_NOT_RETAINED` on `GET /audio/{turn_id}`. P2 is approved for implementation (2026-12-10, T-066…T-081).
 **ADR-023 (Gemini)** is POSTPONED. Do not add it. No requirement line changes.
 | Where | Current text | After acceptance |
 |---|---|---|

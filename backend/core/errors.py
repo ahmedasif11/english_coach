@@ -23,6 +23,11 @@ class NotFound(CoachError):
     http_status = 404
 
 
+class AudioNotRetained(CoachError):
+    code = "AUDIO_NOT_RETAINED"
+    http_status = 404
+
+
 class NoCard(CoachError):
     code = "NO_CARD"
     http_status = 404

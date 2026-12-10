@@ -272,8 +272,8 @@ export function SettingsScreen() {
       <section aria-labelledby="retention-heading">
         <h2 id="retention-heading">Audio retention</h2>
         <p>
-          Learner audio follows the server setting (default 90 days; 0 means after analysis; forever is
-          allowed). Observations stay when audio is removed. This screen cannot change the number.
+          Learner speech is not stored after analysis finishes. Review quotes your words as text only.
+          Observations and metrics stay. This screen cannot change retention.
         </p>
       </section>
 
