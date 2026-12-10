@@ -28,6 +28,7 @@ from backend.analysis.gec_diff import (
     token_spans,
     vote_edits_by_pair,
 )
+from backend.analysis.gmap_refine import load_gmap_v2_rules, refine_concept_id
 from backend.analysis.pipeline import FILLER_TOKENS, a_words_json_for_gate, parse_words_json
 from backend.core.errors import (
     ConfigError,
@@ -1010,6 +1011,7 @@ def run_grammar_stage6(
     grammar_map: dict[str, str],
     stage4: dict[str, Any],
     stage5: dict[str, Any],
+    gmap_v2_rules: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if stage4.get("gec") == "skipped" or stage5.get("skip_reason"):
         return {"findings": [], "totals": {"confirmed": 0, "suspected": 0, "by_category_id": {}}}
@@ -1020,6 +1022,7 @@ def run_grammar_stage6(
     }
     n_samples = len(grammar.seeds)
     seedless = "seed" in (stage4.get("provider_fallbacks") or [])
+    refine_rules = gmap_v2_rules if gmap_v2_rules is not None else load_gmap_v2_rules()
     findings: list[dict[str, Any]] = []
     tier_counts: Counter = Counter()
     cat_counts: Counter = Counter()
@@ -1111,6 +1114,13 @@ def run_grammar_stage6(
             kept_candidates=list(turn.get("kept_candidates") or []),
         )
         concept_id = grammar_map.get(str(ed["category_id"]), "gram.other.general")
+        concept_id = refine_concept_id(
+            concept_id,
+            category_id=str(ed["category_id"]),
+            sentence=sentence,
+            replacement=str(ed["replacement"]),
+            rules=refine_rules,
+        )
         finding = {
             "turn_id": ed["turn_id"],
             "idx": ed["idx"],

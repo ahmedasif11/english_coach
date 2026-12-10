@@ -152,12 +152,14 @@ class LearnerService:
                 "gmap_version": gmap_version,
             }
             detail = {k: v for k, v in detail.items() if v is not None}
+            obs_context = str(f.get("context") or context)
+            obs_scaffold = str(f.get("scaffold") or "S0")
             payload.append(
                 NewObservation(
                     concept_id=str(f["concept_id"]),
                     kind="error",
-                    context=context,
-                    scaffold="S0",
+                    context=obs_context,
+                    scaffold=obs_scaffold,
                     status=str(f["tier"]),
                     confidence=float(f.get("confidence") or 0.0),
                     session_id=session_id,

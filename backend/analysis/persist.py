@@ -1,16 +1,25 @@
-"""Stage 10: persist GEC findings as learner observations."""
+"""Stage 10: persist GEC findings and detector correct_use observations."""
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from backend.analysis.correct_use import (
+    DETECTOR_CORRECT_USE,
+    P2_CARD_IDS,
+    build_detector_uses_for_sentence,
+    default_card_version,
+    nudge_scaffold_for_turn,
+    tokens_for_turn_verbatim,
+)
 from backend.core.config import GrammarSettings
 from backend.learner.service import LearnerService
-from backend.storage.models import Observation
+from backend.storage.models import Observation, Turn
 from backend.storage.models import Session as SessionRow
 
 _LOG = logging.getLogger(__name__)
@@ -37,6 +46,156 @@ def _status_counts(session_factory: sessionmaker[Session], session_id: int) -> t
         return confirmed, suspected
 
 
+def _load_session_meta(
+    session_factory: sessionmaker[Session],
+    session_id: int,
+) -> tuple[str | None, list[dict[str, Any]], int | None]:
+    with session_factory() as db:
+        sess = db.get(SessionRow, session_id)
+        if sess is None:
+            return None, [], None
+        mode = sess.mode
+        nudges: list[dict[str, Any]] = []
+        if sess.plan_json:
+            try:
+                plan = json.loads(sess.plan_json)
+                raw = plan.get("nudges")
+                if isinstance(raw, list):
+                    nudges = [x for x in raw if isinstance(x, dict)]
+            except json.JSONDecodeError:
+                pass
+        return mode, nudges, int(sess.user_id)
+
+
+def _verbatim_by_turn(
+    session_factory: sessionmaker[Session],
+    turn_ids: list[int],
+) -> dict[int, str]:
+    out: dict[int, str] = {}
+    if not turn_ids:
+        return out
+    with session_factory() as db:
+        for tid in turn_ids:
+            turn = db.get(Turn, tid)
+            if turn is not None and turn.text_verbatim:
+                out[tid] = turn.text_verbatim
+    return out
+
+
+def _scaffold_context_for_finding(
+    *,
+    turn_idx: int,
+    concept_id: str,
+    nudges: list[dict[str, Any]],
+    session_mode: str | None,
+    default_context: str,
+) -> tuple[str, str]:
+    nudged = nudge_scaffold_for_turn(
+        turn_idx=turn_idx,
+        concept_id=concept_id,
+        nudges=nudges,
+        session_mode=session_mode,
+    )
+    if nudged is not None:
+        return nudged
+    return "S0", default_context
+
+
+def _apply_nudge_scaffold(
+    findings: list[dict[str, Any]],
+    *,
+    turn_by_id: dict[int, dict[str, Any]],
+    nudges: list[dict[str, Any]],
+    session_mode: str | None,
+    default_context: str,
+) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for f in findings:
+        row = dict(f)
+        turn = turn_by_id.get(int(f["turn_id"]), {})
+        idx = int(turn.get("idx", -1))
+        scaffold, ctx = _scaffold_context_for_finding(
+            turn_idx=idx,
+            concept_id=str(f["concept_id"]),
+            nudges=nudges,
+            session_mode=session_mode,
+            default_context=default_context,
+        )
+        row["scaffold"] = scaffold
+        row["context"] = ctx
+        out.append(row)
+    return out
+
+
+def _collect_detector_uses(
+    *,
+    stage4: dict[str, Any],
+    stage6: dict[str, Any],
+    turn_by_id: dict[int, dict[str, Any]],
+    verbatim_by_turn: dict[int, str],
+    nudges: list[dict[str, Any]],
+    session_mode: str | None,
+    default_context: str,
+    n_required: int,
+) -> list:
+    from backend.learner.schemas import DetectorUseInput
+
+    if not turn_by_id:
+        return []
+
+    findings = list(stage6.get("findings") or [])
+    sentences_by_key = {
+        (int(s["turn_id"]), int(s["sent_idx"])): s for s in (stage4.get("sentences") or [])
+    }
+    uses: list[DetectorUseInput] = []
+    for key, sent in sentences_by_key.items():
+        if sent.get("skip_reason"):
+            continue
+        turn_id = int(sent["turn_id"])
+        turn = turn_by_id.get(turn_id)
+        if turn is None:
+            continue
+        n_valid = int(sent.get("n_valid_samples") or 0)
+        if n_valid < n_required:
+            continue
+        display_tokens = list(turn.get("stage1_tokens") or [])
+        verbatim_tokens = tokens_for_turn_verbatim(verbatim_by_turn.get(turn_id))
+        sentence = str(sent["text"])
+        edits = list(sent.get("edits") or [])
+        sent_offset = int(sent.get("sent_token_offset") or 0)
+        turn_idx = int(turn.get("idx", -1))
+        for concept_id in P2_CARD_IDS:
+            nudged = nudge_scaffold_for_turn(
+                turn_idx=turn_idx,
+                concept_id=concept_id,
+                nudges=nudges,
+                session_mode=session_mode,
+            )
+            if nudged is not None:
+                scaffold, ctx = nudged
+            else:
+                scaffold, ctx = "S0", default_context
+            use = build_detector_uses_for_sentence(
+                concept_id=concept_id,
+                sentence=sentence,
+                turn_id=turn_id,
+                sent_idx=int(key[1]),
+                sentence_edits=edits,
+                n_valid_samples=n_valid,
+                n_required=n_required,
+                findings=findings,
+                turn_display_tokens=display_tokens,
+                turn_verbatim_tokens=verbatim_tokens,
+                sent_token_offset=sent_offset,
+                scaffold=scaffold,
+                context=ctx,
+                card_version=default_card_version(concept_id),
+            )
+            if use is not None:
+                uses.append(use)
+    return uses
+
+
 def run_persist_stage(
     *,
     session_factory: sessionmaker[Session],
@@ -48,34 +207,42 @@ def run_persist_stage(
     grammar: GrammarSettings,
     gmap_version: str,
 ) -> dict[str, Any]:
-    existing = learner.session_observation_ids(session_id, _DETECTOR)
-    if existing:
+    existing_gec = learner.session_observation_ids(session_id, _DETECTOR)
+    existing_cu = learner.session_observation_ids(session_id, DETECTOR_CORRECT_USE)
+    if existing_gec and existing_cu:
         promo = learner.promote_or_demote(session_id)
         confirmed, suspected = _status_counts(session_factory, session_id)
+        all_ids = list(existing_gec) + list(existing_cu)
         return {
-            "observation_ids": existing,
+            "observation_ids": all_ids,
             "inserted": False,
             "confirmed": confirmed,
             "suspected": suspected,
             "promoted_ids": list(promo.promoted_ids),
         }
 
-    with session_factory() as db:
-        sess = db.get(SessionRow, session_id)
-        mode = sess.mode if sess else None
-    context = _context_for_mode(mode)
+    session_mode, nudges, user_id = _load_session_meta(session_factory, session_id)
+    default_context = _context_for_mode(session_mode)
 
+    turn_by_id = {int(t["turn_id"]): t for t in (stage4.get("turns") or [])}
     sentences_by_key = {
         (int(s["turn_id"]), int(s["sent_idx"])): s for s in (stage4.get("sentences") or [])
     }
     findings = list(stage6.get("findings") or [])
+    findings = _apply_nudge_scaffold(
+        findings,
+        turn_by_id=turn_by_id,
+        nudges=nudges,
+        session_mode=session_mode,
+        default_context=default_context,
+    )
 
-    inserted = False
+    inserted_gec = False
     inserted_ids: list[int] = []
-    if findings:
+    if findings and not existing_gec:
         inserted_ids = learner.insert_gec_findings(
             session_id=session_id,
-            context=context,
+            context=default_context,
             findings=findings,
             sentences_by_key=sentences_by_key,
             stage5_edits=list(stage5.get("edits") or []),
@@ -85,22 +252,44 @@ def run_persist_stage(
             gmap_version=gmap_version,
             detector=_DETECTOR,
         )
-        inserted = bool(inserted_ids)
+        inserted_gec = bool(inserted_ids)
+
+    cu_ids: list[int] = []
+    if not existing_cu and user_id is not None:
+        turn_ids = list(turn_by_id.keys())
+        verbatim_by_turn = _verbatim_by_turn(session_factory, turn_ids)
+        uses = _collect_detector_uses(
+            stage4=stage4,
+            stage6=stage6,
+            turn_by_id=turn_by_id,
+            verbatim_by_turn=verbatim_by_turn,
+            nudges=nudges,
+            session_mode=session_mode,
+            default_context=default_context,
+            n_required=len(grammar.seeds),
+        )
+        if uses:
+            cu_ids = learner.insert_detector_uses(user_id, session_id, uses)
 
     promo = learner.promote_or_demote(session_id)
-    obs_ids = inserted_ids or learner.session_observation_ids(session_id, _DETECTOR)
+    gec_ids = inserted_ids or list(existing_gec) or learner.session_observation_ids(
+        session_id, _DETECTOR
+    )
+    all_cu = cu_ids or list(existing_cu)
+    obs_ids = list(gec_ids) + list(all_cu)
     confirmed, suspected = _status_counts(session_factory, session_id)
 
     _LOG.info(
-        "analyze stage 10 session_id=%s inserted=%s obs_count=%s promoted=%s",
+        "analyze stage 10 session_id=%s gec_inserted=%s cu_inserted=%s obs_count=%s promoted=%s",
         session_id,
-        inserted,
+        inserted_gec,
+        bool(cu_ids),
         len(obs_ids),
         len(promo.promoted_ids),
     )
     return {
         "observation_ids": obs_ids,
-        "inserted": inserted,
+        "inserted": inserted_gec or bool(cu_ids),
         "confirmed": confirmed,
         "suspected": suspected,
         "promoted_ids": list(promo.promoted_ids),
