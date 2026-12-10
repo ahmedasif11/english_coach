@@ -1,29 +1,27 @@
 # HANDOFF
 
-> **Updated:** 2026-12-10 · **Phase:** P2 (T-067 next) + **PL** (T-055 open) · **P0 exit:** D-13
+> **Updated:** 2026-12-10 · **Phase:** P2 (T-068 / T-070 next) + **PL** (T-055 open) · **P0 exit:** D-13
 
 ## Project in one paragraph
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only state writer. Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 
 ## Where we are
-**P2 is in progress.** **T-066 is done** (migration 008, `text_live` clean + history/caption reads). **T-067** not started. **T-034 is done.** **T-055 is not closed.** The running app still stores learner audio until T-076.
+**P2 is in progress.** **T-067 is done** (conv.v2, repeat filter, probe nudges). **T-066 done.** **T-034 done.** **T-055 not closed.** Learner audio still retained until T-076.
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` brief **T-067** → 4. doc 08 §2.2 (prompt, repeat filter, nudge).
+1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` brief **T-068** or **T-070** → 4. doc 10 §3.1 (fold) or §11.2 (guards).
 
 ## Decisions that matter now
-- **P2:** approved. Implementer for code is `composer-2.5` (D-10).
-- **ADR-025:** `text_live` for conversation only; analysis never reads it (static test in `test_text_live.py`).
-- **ADR-024:** accepted. Code is T-076, not earlier.
-- **ADR-023:** postponed. Do not add Gemini.
-- **T-055:** device Talk → Review over TLS, live `compose_smoke`, Play Store. Do not mark PL done.
+- **P2:** approved. Code tasks: `composer-2.5` (D-10).
+- **ADR-025 / T-067:** repeat filter thresholds and nudge gates live in `config/app.yaml`; `plan_json.probes` (≤2) feeds nudges; `plan_json.nudges[]` records `{concept_id, coach_idx, due}` for byte-stable history.
+- **ADR-024:** accepted; implementation is T-076.
+- **T-055:** PL exit is owner work; do not mark done.
 
 ## Gotchas
-- Run **`python -m backend.migrate`** to apply migration **008** (`text_live`) before exercising live captions on an existing DB.
-- T-069 adds migration **009** (P2 tables).
-- `deploy/env`, `mobile/build/`, and untracked eval reports stay unstaged.
-- Review still plays stored audio until T-076.
+- New sessions still get `plan_stub` only (no `probes`) until T-078 planner populates targets — **no nudge without probes**.
+- Coach **captions** emit with TTS chunks, not on raw LLM deltas (T-067).
+- `deploy/env`, `mobile/build/`, untracked eval reports stay unstaged.
 
 ## Immediate next steps
-1. Implement **T-067** (tests first). Do not bundle T-068+ in the same task.
-2. **T-055** stays owner work. Run **`bash scripts/compose_smoke`** when Docker is up.
+1. **T-068** mastery fold (tests first, pure function) **or** **T-070** content validator — one at a time, either order.
+2. **T-055** owner: device Talk → Review, `bash scripts/compose_smoke` when Docker is up.
