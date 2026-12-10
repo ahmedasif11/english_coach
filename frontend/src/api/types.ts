@@ -82,10 +82,17 @@ export type ReviewV1FocusExample = {
   audio?: boolean;
 };
 
+export type ReviewV1PractiseLink = {
+  concept_id: string;
+  observation_id: number;
+};
+
 export type ReviewV1FocusItem = {
   label?: string;
   why?: string;
   count?: number;
+  concept_id?: string;
+  practise?: ReviewV1PractiseLink | null;
   examples?: ReviewV1FocusExample[];
 };
 
@@ -201,3 +208,129 @@ export type AudioSignedUrlResponse = {
   url: string;
   expires_in: number;
 };
+
+export type PlanReason = {
+  text: string;
+  observation_id?: number | null;
+  quote?: string | null;
+  date?: string | null;
+};
+
+export type PlanItem = {
+  id: number;
+  activity: string;
+  concept_id?: string | null;
+  title: string;
+  reason: PlanReason;
+  est_min: number;
+  status: string;
+};
+
+export type TodayPlanResponse = {
+  plan_date: string;
+  items: PlanItem[];
+};
+
+export type LearnerMasteryRow = {
+  concept_id: string;
+  title: string;
+  state: string;
+  regressed: boolean;
+  card_reviewed: boolean;
+  n_eff?: number | null;
+  last_evidence_at?: string | null;
+};
+
+export type LearnerMetricsDay = {
+  date: string;
+  words: number;
+  minutes: number;
+  errors_per_100w: number;
+};
+
+export type LearnerMetricsResponse = {
+  sessions: LearnerMetricsDay[];
+  practice_minutes: number;
+};
+
+export type PracticeRunCreatedResponse = {
+  run_id: number;
+  session_id: number;
+  stage: string;
+};
+
+export type PracticeRunCreateBody = {
+  concept_id: string;
+  source_observation_id?: number | null;
+  recommendation_id?: number | null;
+};
+
+export type PracticeRunProgress = {
+  done: number;
+  total: number;
+};
+
+export type PracticeRunStatus = {
+  stage: string;
+  progress: PracticeRunProgress;
+  scaffold_level?: string | null;
+  card_reviewed: boolean;
+  verdict?: "improving" | "needs_more" | null;
+};
+
+export type PracticeFeedback = {
+  kind: "prompt" | "hint" | "explicit";
+  text: string;
+};
+
+export type PracticeAttemptResponse = {
+  outcome: string;
+  rung?: number;
+  credit?: number;
+  feedback?: PracticeFeedback;
+  you_said?: string;
+  next: "retry" | "advance";
+};
+
+export type PracticeDiagnoseStep = {
+  kind: "diagnose";
+  evidence: Array<Record<string, unknown>>;
+};
+
+export type PracticeTeachStep = {
+  kind: "teach";
+  sections: Record<string, unknown>;
+};
+
+export type PracticeNoticingStep = {
+  kind: "noticing";
+  pairs: Array<{ original_text: string; corrected_text: string }>;
+};
+
+export type PracticeItemStep = {
+  kind: "item";
+  item_id: number;
+  type: string;
+  prompt: string;
+  spoken: boolean;
+  choices?: Array<{ text: string }>;
+};
+
+export type PracticeVerdictStep = {
+  kind: "verdict";
+  verdict: "improving" | "needs_more";
+  evidence: Array<Record<string, unknown>>;
+};
+
+export type PracticeAbandonedStep = {
+  kind: "abandoned";
+  stage: "abandoned";
+};
+
+export type PracticeStep =
+  | PracticeDiagnoseStep
+  | PracticeTeachStep
+  | PracticeNoticingStep
+  | PracticeItemStep
+  | PracticeVerdictStep
+  | PracticeAbandonedStep;

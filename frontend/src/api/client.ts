@@ -8,8 +8,19 @@ import {
   PATH_API_V1_EXPORT,
   PATH_API_V1_HEALTH,
   PATH_API_V1_JOBS_JOB_ID,
+  PATH_API_V1_LEARNER_MASTERY,
+  PATH_API_V1_LEARNER_METRICS,
   PATH_API_V1_ME,
   PATH_API_V1_META,
+  PATH_API_V1_PLAN_ITEMS_ITEM_ID_ACCEPT,
+  PATH_API_V1_PLAN_ITEMS_ITEM_ID_SKIP,
+  PATH_API_V1_PLAN_TODAY,
+  PATH_API_V1_PRACTICE_RUNS,
+  PATH_API_V1_PRACTICE_RUNS_RUN_ID,
+  PATH_API_V1_PRACTICE_RUNS_RUN_ID_ADVANCE,
+  PATH_API_V1_PRACTICE_RUNS_RUN_ID_ATTEMPTS,
+  PATH_API_V1_PRACTICE_RUNS_RUN_ID_END,
+  PATH_API_V1_PRACTICE_RUNS_RUN_ID_NEXT,
   PATH_API_V1_OBSERVATIONS_OBSERVATION_ID_DISPUTE,
   PATH_API_V1_PROFILE,
   PATH_API_V1_PROFILE_FACTS,
@@ -36,8 +47,17 @@ import type {
   ExportDownload,
   HealthResponse,
   JobView,
+  LearnerMasteryRow,
+  LearnerMetricsResponse,
   ObservationDisputeBody,
   ObservationDisputeResponse,
+  PlanItem,
+  PracticeAttemptResponse,
+  PracticeRunCreateBody,
+  PracticeRunCreatedResponse,
+  PracticeRunStatus,
+  PracticeStep,
+  TodayPlanResponse,
   ProfileFact,
   ProfileFactCreateBody,
   ProfileFactListResponse,
@@ -530,4 +550,103 @@ export function deleteAllData(body: DeleteAllDataBody): Promise<null> {
 
 export function deleteAccount(): Promise<null> {
   return apiDelete<null>(PATH_API_V1_ME);
+}
+
+export function getPlanToday(): Promise<TodayPlanResponse> {
+  return apiGet<TodayPlanResponse>(PATH_API_V1_PLAN_TODAY);
+}
+
+export function acceptPlanItem(itemId: number): Promise<PlanItem> {
+  return apiPost<PlanItem>(
+    fillApiPath(PATH_API_V1_PLAN_ITEMS_ITEM_ID_ACCEPT, { item_id: itemId }),
+    {},
+  );
+}
+
+export function skipPlanItem(itemId: number): Promise<PlanItem> {
+  return apiPost<PlanItem>(
+    fillApiPath(PATH_API_V1_PLAN_ITEMS_ITEM_ID_SKIP, { item_id: itemId }),
+    {},
+  );
+}
+
+export function getLearnerMastery(): Promise<LearnerMasteryRow[]> {
+  return apiGet<LearnerMasteryRow[]>(PATH_API_V1_LEARNER_MASTERY);
+}
+
+export function getLearnerMetrics(range = "30d"): Promise<LearnerMetricsResponse> {
+  const q = new URLSearchParams({ range });
+  return apiGet<LearnerMetricsResponse>(`${PATH_API_V1_LEARNER_METRICS}?${q.toString()}`);
+}
+
+export function createPracticeRun(body: PracticeRunCreateBody): Promise<PracticeRunCreatedResponse> {
+  return apiPost<PracticeRunCreatedResponse>(
+    PATH_API_V1_PRACTICE_RUNS,
+    body,
+    { idempotencyKey: newIdempotencyKey() },
+  );
+}
+
+export function getPracticeRun(runId: number): Promise<PracticeRunStatus> {
+  return apiGet<PracticeRunStatus>(
+    fillApiPath(PATH_API_V1_PRACTICE_RUNS_RUN_ID, { run_id: runId }),
+  );
+}
+
+export function getPracticeNext(runId: number): Promise<PracticeStep> {
+  return apiGet<PracticeStep>(
+    fillApiPath(PATH_API_V1_PRACTICE_RUNS_RUN_ID_NEXT, { run_id: runId }),
+  );
+}
+
+export function advancePracticeRun(
+  runId: number,
+  action: "start" | "continue",
+): Promise<PracticeStep> {
+  return apiPost<PracticeStep>(
+    fillApiPath(PATH_API_V1_PRACTICE_RUNS_RUN_ID_ADVANCE, { run_id: runId }),
+    { action },
+  );
+}
+
+export function submitPracticeAttempt(
+  runId: number,
+  itemId: number,
+  answer: string,
+): Promise<PracticeAttemptResponse> {
+  return apiPost<PracticeAttemptResponse>(
+    fillApiPath(PATH_API_V1_PRACTICE_RUNS_RUN_ID_ATTEMPTS, { run_id: runId }),
+    { item_id: itemId, answer },
+  );
+}
+
+export async function submitPracticeAttemptAudio(
+  runId: number,
+  itemId: number,
+  audio: Blob,
+  filename: string,
+): Promise<PracticeAttemptResponse> {
+  const path = fillApiPath(PATH_API_V1_PRACTICE_RUNS_RUN_ID_ATTEMPTS, { run_id: runId });
+  const form = new FormData();
+  form.append("item_id", String(itemId));
+  form.append("audio", audio, filename);
+  const headers = authHeaders();
+  let response: Response;
+  try {
+    response = await fetch(restUrl(path), { method: "POST", headers, body: form });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Network request failed", true);
+  }
+  const body = await readJson(response);
+  if (!response.ok) {
+    throw parseApiError(response.status, body);
+  }
+  return body as PracticeAttemptResponse;
+}
+
+export function endPracticeRun(runId: number): Promise<{ stage: string }> {
+  return apiPost<{ stage: string }>(
+    fillApiPath(PATH_API_V1_PRACTICE_RUNS_RUN_ID_END, { run_id: runId }),
+    {},
+  );
 }

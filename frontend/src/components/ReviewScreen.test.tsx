@@ -92,11 +92,29 @@ describe("ReviewScreen", () => {
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
-  it("disables Practise this", async () => {
+  it("hides Practise this when practise is null", async () => {
     render(<ReviewScreen />);
-    const btn = await screen.findByRole("button", { name: "Practise this" });
-    expect(btn).toBeDisabled();
-    expect(btn).toHaveTextContent(/not in this version/i);
+    await screen.findByText(/Good effort today/);
+    expect(screen.queryByRole("link", { name: "Practise this" })).toBeNull();
+  });
+
+  it("shows Practise this when practise is set", async () => {
+    const withPractise: ReviewResponse = {
+      ...reviewFixture,
+      content: {
+        ...reviewFixture.content,
+        focus: [
+          {
+            ...reviewFixture.content.focus![0]!,
+            practise: { concept_id: "gram.noun.articles", observation_id: 42 },
+          },
+        ],
+      },
+    };
+    vi.mocked(fetchReview).mockResolvedValue({ state: "ready", review: withPractise });
+    render(<ReviewScreen />);
+    const link = await screen.findByRole("link", { name: "Practise this" });
+    expect(link).toHaveAttribute("href", "/practice/?concept=gram.noun.articles&observation=42");
   });
 
   it("posts dispute with chosen reason", async () => {

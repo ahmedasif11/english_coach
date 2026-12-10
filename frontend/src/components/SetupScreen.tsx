@@ -100,6 +100,10 @@ export function SetupScreen() {
       <MicTest />
 
       <p>
+        <a href="/today/">Today</a>
+        {" · "}
+        <a href="/progress/">Progress</a>
+        {" · "}
         <a href="/history/">History</a>
         {" · "}
         <a href="/settings/">Settings</a>

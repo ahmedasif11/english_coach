@@ -13,8 +13,14 @@ import type {
   ObservationDisputeReason,
   ReviewV1Content,
   ReviewV1FocusExample,
+  ReviewV1PractiseLink,
   ReviewResponse,
 } from "@/api/types";
+
+function practiseHref(link: ReviewV1PractiseLink): string {
+  const q = new URLSearchParams({ concept: link.concept_id, observation: String(link.observation_id) });
+  return `/practice/?${q.toString()}`;
+}
 
 const POLL_MS = 2000;
 const NOTE_MAX = 500;
@@ -329,11 +335,11 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
                   />
                 );
               })}
-              <p>
-                <button type="button" disabled aria-label="Practise this">
-                  Practise this (not in this version)
-                </button>
-              </p>
+              {item.practise && (
+                <p>
+                  <a href={practiseHref(item.practise)}>Practise this</a>
+                </p>
+              )}
             </article>
           ))}
         </section>
@@ -515,6 +521,10 @@ export function ReviewScreen() {
       <h1>Review</h1>
       <p>
         <a href="/history/">Session history</a>
+        {" · "}
+        <a href="/today/">Today</a>
+        {" · "}
+        <a href="/progress/">Progress</a>
         {" · "}
         <a href="/">Setup</a>
       </p>
