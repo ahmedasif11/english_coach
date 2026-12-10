@@ -1,0 +1,70 @@
+id: test.card.guards_good
+card_version: 1
+difficulty_range: [1, 3]
+detector:
+  error_categories:
+    - R:VERB:TENSE
+    - M:VERB:FORM
+exercises:
+  seed_items:
+    - id: good_choose
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Which sentence is correct?
+      instructions: Pick one option.
+      hint: Think about finished time.
+      options:
+        - text: She goed to the store yesterday.
+          keyed: false
+        - text: She went to the store yesterday.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: good_fill
+      type: fill
+      scaffold: S2
+      difficulty: 2
+      prompt: Complete the sentence with the past form.
+      instructions: Use a single word.
+      hint: Regular verbs take -ed.
+      accepted_answers:
+        - walked
+      distractors:
+        - walk
+        - walking
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: good_error_spot
+      type: error_spot
+      scaffold: S3
+      difficulty: 2
+      prompt: Find the mistake in the sentence.
+      incorrect_sentence: He don't like tea.
+      error_category: M:VERB:FORM
+      correct_sentence: He does not like tea.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: good_speak_free
+      type: speak_free
+      scaffold: S1
+      difficulty: 1
+      prompt: Talk about what you did last weekend.
+      correct_sentence: I visited my cousins last weekend.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
