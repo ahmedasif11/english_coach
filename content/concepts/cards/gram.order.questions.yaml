@@ -1,0 +1,220 @@
+id: gram.order.questions
+level: B1
+card_version: 1
+reviewed_by_owner: false
+difficulty_range: [2, 4]
+prereqs:
+  - gram.order.general
+contrasts:
+  - gram.order.general
+  - gram.clause.reported
+explain:
+  what: Embedded questions keep statement word order after phrases like I know, I wonder, or tell me; only direct questions invert subject and auxiliary.
+  when:
+    - After know, wonder, ask, tell me, explain, remember + wh-clause → subject before verb.
+    - Direct question → auxiliary or do before subject (Where is he?).
+  forms:
+    regular: I know where he lives (not where does he live)
+    irregular: same rule after whether or if for yes-no embeds (I wonder whether she is ready)
+contrast: General word-order errors move any phrase; this card targets wh-clauses after mental or reporting verbs that must stay statements inside.
+examples:
+  correct:
+    - Do you know where the station is?
+    - I wonder why they left early.
+    - She asked me what time the meeting starts.
+  incorrect:
+    - text: I do not know where is the manager.
+      fix: I do not know where the manager is.
+      why: Inside the embedded clause use statement order, not question inversion.
+    - text: Tell me what did he say.
+      fix: Tell me what he said.
+      why: After tell me the wh-clause should not use do-support inversion.
+common_mistakes:
+  - Inverting after know or wonder (where is she vs where she is).
+  - Leaving question order inside an embedded clause.
+  - Dropping if or whether where needed for yes-no embeds.
+l1_notes:
+  default: Treat the clause after know or wonder as a mini statement, not a direct question.
+  by_l1:
+    urdu: Urdu question order can stay similar in indirect speech; English drops inversion inside embedded wh-clauses.
+detector:
+  opportunity: After know, wonder, or tell me plus a wh-word, the next clause uses question inversion (auxiliary before subject).
+  error_categories:
+    - R:WO
+refine:
+  - category: R:WO
+    embedded_after_know_wonder_tell_me: true
+probe_topics:
+  - asking a colleague for directions
+  - job interview small talk
+  - finding out when a package arrives
+  - guessing why a friend is late
+ladder:
+  prompt:
+    choose: Check if the clause is direct or embedded after know or wonder.
+    fill: Put subject before the verb inside the embedded clause.
+    error_spot: Find inversion that should be statement order inside the clause.
+    transform: Rewrite the embedded part without do-support or auxiliary-first order.
+    speak_guided: Ask politely where someone lives using an embedded clause.
+    speak_free: Say what you want to know about a trip your friend took and phrase it as I wonder plus a clause.
+exercises:
+  seed_items:
+    - id: wo_choose_1
+      type: choose
+      scaffold: S3
+      difficulty: 3
+      prompt: Which embedded question has correct order?
+      instructions: Pick one option.
+      hint: After know, subject comes before be or auxiliary.
+      options:
+        - text: I know where is the cafeteria.
+          keyed: false
+        - text: I know where the cafeteria is.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: wo_fill_1
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: She wondered why he _____ (leave) so early.
+      instructions: Use past simple statement order inside the clause.
+      hint: No did before the subject inside wonder why.
+      accepted_answers:
+        - left
+      distractors:
+        - did leave
+        - leave
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: wo_error_1
+      type: error_spot
+      scaffold: S3
+      difficulty: 3
+      prompt: Find the inverted clause after know.
+      incorrect_sentence: I do not know where does she work.
+      error_category: R:WO
+      correct_sentence: I do not know where she works.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: wo_transform_1
+      type: transform
+      scaffold: S2
+      difficulty: 4
+      prompt: Fix the embedded clause after tell me only.
+      instructions: Keep Tell me at the start.
+      hint: Remove inversion after what.
+      accepted_answers:
+        - Tell me what you need from the store.
+      distractors:
+        - what do you need
+        - do you need
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: wo_speak_guided_1
+      type: speak_guided
+      scaffold: S2
+      difficulty: 3
+      prompt: Politely ask using Do you know where plus a statement-order clause about the bank.
+      correct_sentence: Do you know where the nearest bank is?
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: wo_speak_free_1
+      type: speak_free
+      scaffold: S1
+      difficulty: 2
+      prompt: Say what you wonder about your next holiday using I wonder why or where plus a clause.
+      correct_sentence: I wonder where we should book rooms for the holiday.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: wo_choose_2
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Which line is a correct direct question, not an embed?
+      instructions: Pick one option.
+      hint: Direct questions can invert at the start.
+      options:
+        - text: Where the keys are?
+          keyed: false
+        - text: Where are the keys?
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: wo_fill_2
+      type: fill
+      scaffold: S2
+      difficulty: 4
+      prompt: Could you explain how this machine _____ (work)?
+      instructions: Verb inside the embedded how-clause only.
+      hint: Statement order after how.
+      accepted_answers:
+        - works
+      distractors:
+        - does work
+        - work
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: wo_error_2
+      type: error_spot
+      scaffold: S3
+      difficulty: 4
+      prompt: Spot wrong order after wonder whether.
+      incorrect_sentence: I wonder whether is she ready for the interview.
+      error_category: R:WO
+      correct_sentence: I wonder whether she is ready for the interview.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: wo_transform_2
+      type: transform
+      scaffold: S2
+      difficulty: 3
+      prompt: Rewrite as I wonder why plus a clause with statement order.
+      instructions: Start with I wonder why.
+      hint: No auxiliary before the subject inside the clause.
+      accepted_answers:
+        - I wonder why the bus was late today.
+      distractors:
+        - why was the bus
+        - was the bus
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"

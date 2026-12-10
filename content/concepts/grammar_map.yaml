@@ -14,3 +14,73 @@ map:
   R:WO: gram.order.general
   R:ADJ/ADV: gram.adj.form
   R:OTHER: gram.other.general
+
+gmap_v2:
+  version: gmap.v2
+  rules:
+    - concept_id: gram.verb.past_simple
+      category: R:VERB:TENSE
+      past_time_marker_in_sentence: true
+    - concept_id: gram.verb.present_perfect
+      category: R:VERB:TENSE
+      replacement_contains_have_has_participle: true
+    - concept_id: gram.verb.progressive
+      category: R:VERB:FORM
+      original_be_ving_with_stative_lemma: true
+      stative_lemmas:
+        - know
+        - want
+        - like
+        - believe
+        - understand
+        - need
+        - love
+        - hate
+        - prefer
+        - own
+        - belong
+        - seem
+    - concept_id: gram.verb.progressive
+      category: R:VERB:TENSE
+      original_be_ving_with_stative_lemma: true
+      stative_lemmas:
+        - know
+        - want
+        - like
+        - believe
+        - understand
+        - need
+        - love
+        - hate
+        - prefer
+        - own
+        - belong
+        - seem
+    - concept_id: gram.verb.sv_agreement
+      category: R:VERB:SVA
+    - concept_id: gram.noun.articles
+      category: M:DET
+    - concept_id: gram.noun.articles
+      category: U:DET
+    - concept_id: gram.noun.articles
+      category: R:DET
+    - concept_id: gram.noun.plural_countable
+      category: R:NOUN:NUM
+    - concept_id: gram.prep.dependent
+      category: R:PREP
+      head_in_dependent_list:
+        - discuss
+        - married
+        - listen
+        - depend
+        - good
+        - interested
+        - arrive
+        - enter
+        - dream
+        - afraid
+        - talk
+        - laugh
+    - concept_id: gram.order.questions
+      category: R:WO
+      embedded_after_know_wonder_tell_me: true

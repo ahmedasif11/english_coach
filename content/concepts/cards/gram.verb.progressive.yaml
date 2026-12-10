@@ -1,0 +1,237 @@
+id: gram.verb.progressive
+level: B1
+card_version: 1
+reviewed_by_owner: false
+difficulty_range: [2, 4]
+prereqs:
+  - gram.verb.tense
+  - gram.verb.form
+contrasts:
+  - gram.verb.past_simple
+  - gram.verb.form
+explain:
+  what: Progressive forms use be plus verb-ing for ongoing actions, but stative verbs usually take a simple form instead.
+  when:
+    - Action in progress at a moment (now, at 5 p.m. yesterday).
+    - Avoid be plus -ing with stative verbs (know, want, believe, need, …).
+  forms:
+    regular: am, is, are, was, were + verb-ing
+    irregular: same pattern; stative verbs stay simple (I know, not I am knowing)
+contrast: Dynamic verbs can use -ing for ongoing action (I am reading); stative verbs describe state and rarely take -ing (I know the answer).
+examples:
+  correct:
+    - She is studying for her exam right now.
+    - I know your brother well.
+    - They were waiting when the bus arrived.
+  incorrect:
+    - text: I am knowing the answer.
+      fix: I know the answer.
+      why: Know is stative; English does not use progressive here.
+    - text: He is wanting a new laptop.
+      fix: He wants a new laptop.
+      why: Want is stative; use simple present instead of be plus -ing.
+common_mistakes:
+  - Adding -ing to know, want, like, believe, need, love, hate, prefer, own, belong, seem.
+  - Using simple form when action is clearly in progress at one moment.
+l1_notes:
+  default: Ask whether the verb describes an ongoing action or a state.
+  by_l1:
+    urdu: Urdu does not mark progressive the same way; learners often add am or is plus -ing to state verbs that stay simple in English.
+detector:
+  opportunity: Tokens match be plus a word ending in -ing where the stem is a stative lemma from this card list, or the learner uses progressive where simple fits a state verb.
+  error_categories:
+    - R:VERB:FORM
+    - R:VERB:TENSE
+    - M:VERB
+stative_lemmas:
+  - know
+  - want
+  - like
+  - believe
+  - understand
+  - need
+  - love
+  - hate
+  - prefer
+  - own
+  - belong
+  - seem
+refine:
+  - category: R:VERB:FORM
+    original_be_ving_with_stative_lemma: true
+  - category: R:VERB:TENSE
+    original_be_ving_with_stative_lemma: true
+probe_topics:
+  - what you need at the grocery store
+  - people you admire
+  - things you like about your city
+  - chores happening at home right now
+ladder:
+  prompt:
+    choose: Check whether the verb describes a state or an action in progress.
+    fill: Use simple form for a state verb; use be plus -ing only for a real ongoing action.
+    error_spot: Find be plus -ing on a verb that should stay simple.
+    transform: Rewrite without progressive on a state verb.
+    speak_guided: Say what you want for dinner using a simple state verb.
+    speak_free: Describe what someone in your family is doing this evening and one thing you know about them.
+exercises:
+  seed_items:
+    - id: prog_choose_1
+      type: choose
+      scaffold: S3
+      difficulty: 3
+      prompt: Which sentence sounds natural for a mental state?
+      instructions: Pick one option.
+      hint: State verbs often skip progressive.
+      options:
+        - text: I am believing you now.
+          keyed: false
+        - text: I believe you now.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prog_fill_1
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: She _____ (want) to join the online class tonight.
+      instructions: Use the simple present of want.
+      hint: This verb describes desire, not an action in progress.
+      accepted_answers:
+        - wants
+      distractors:
+        - is wanting
+        - wanting
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prog_error_1
+      type: error_spot
+      scaffold: S3
+      difficulty: 3
+      prompt: Find the odd progressive form.
+      incorrect_sentence: My uncle is owning two shops in the bazaar.
+      error_category: R:VERB:FORM
+      correct_sentence: My uncle owns two shops in the bazaar.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prog_transform_1
+      type: transform
+      scaffold: S2
+      difficulty: 4
+      prompt: Fix this line about understanding without using progressive.
+      instructions: Rewrite in simple present.
+      hint: The verb names comprehension, not an activity.
+      accepted_answers:
+        - I understand the instructions clearly.
+      distractors:
+        - am understanding
+        - understanding
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prog_speak_guided_1
+      type: speak_guided
+      scaffold: S2
+      difficulty: 3
+      prompt: Say one sentence about something you need this week.
+      correct_sentence: I need more time to prepare for the interview.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prog_speak_free_1
+      type: speak_free
+      scaffold: S1
+      difficulty: 2
+      prompt: Describe what your colleagues are doing at work today and what you like about the team.
+      correct_sentence: They are finishing a report while I like how we help each other.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prog_choose_2
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Which line shows a real action in progress?
+      instructions: Pick one option.
+      hint: Cooking can use progressive when happening now.
+      options:
+        - text: She is seeming tired today.
+          keyed: false
+        - text: She is cooking lunch right now.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prog_fill_2
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: We _____ to the same cricket club every season.
+      instructions: Use the simple present of the membership verb.
+      hint: Membership is a state, not an ongoing action.
+      accepted_answers:
+        - belong
+      distractors:
+        - are belonging
+        - belonging
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prog_error_2
+      type: error_spot
+      scaffold: S3
+      difficulty: 4
+      prompt: Spot the stative verb in progressive form.
+      incorrect_sentence: He is hating noisy traffic in the mornings.
+      error_category: R:VERB:FORM
+      correct_sentence: He hates noisy traffic in the mornings.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prog_transform_2
+      type: transform
+      scaffold: S2
+      difficulty: 3
+      prompt: Change to progressive only on the action verb, not on prefer.
+      instructions: Rewrite both clauses.
+      hint: Keep prefer simple; make listen progressive if action is ongoing.
+      accepted_answers:
+        - I prefer tea while I am listening to the podcast.
+      distractors:
+        - am preferring
+        - preferring
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"

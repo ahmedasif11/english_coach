@@ -1,0 +1,220 @@
+id: gram.verb.sv_agreement
+level: A2
+card_version: 1
+reviewed_by_owner: false
+difficulty_range: [1, 3]
+prereqs:
+  - gram.verb.form
+contrasts:
+  - gram.verb.tense
+  - gram.verb.form
+explain:
+  what: The main verb must agree with its subject in present tense (he walks, they walk).
+  when:
+    - Third person singular he, she, it, or singular noun takes -s on the present verb.
+    - Plural subjects take the base verb without -s.
+    - After there is or there are, agree with the real subject that follows.
+  forms:
+    regular: add -s or -es (goes, watches)
+    irregular: has, does, is for third person singular
+contrast: Tense cards focus on time; agreement focuses on matching the subject number and person with the verb form now.
+examples:
+  correct:
+    - My sister works in a hospital.
+    - The books are on the shelf.
+    - He does not like cold tea.
+  incorrect:
+    - text: She work every Saturday.
+      fix: She works every Saturday.
+      why: Third person singular needs -s on the verb in present tense.
+    - text: The students plays cricket after school.
+      fix: The students play cricket after school.
+      why: Plural subject needs the base verb without -s.
+common_mistakes:
+  - Dropping -s with he, she, it, or a singular noun.
+  - Adding -s with plural subjects or after they or we.
+  - Matching the verb to a nearby noun instead of the real subject.
+l1_notes:
+  default: Find the true subject before you choose the verb ending.
+  by_l1:
+    urdu: Urdu verbs do not add a separate -s for he or she; English marks third person singular on the verb every time in present tense.
+detector:
+  opportunity: Present-tense clause where subject number or person does not match the verb form (missing or extra -s, wrong be or have form).
+  error_categories:
+    - R:VERB:SVA
+refine:
+  - category: R:VERB:SVA
+probe_topics:
+  - your daily routine
+  - family members and what they do
+  - your team at work
+  - neighbours and their habits
+ladder:
+  prompt:
+    choose: Name the subject first, then check if it is singular or plural.
+    fill: Match the verb ending to he, she, it versus they or a plural noun.
+    error_spot: Find the verb that does not match its subject.
+    transform: Rewrite so the subject and verb fit together.
+    speak_guided: Say what one person in your family does each morning.
+    speak_free: Describe what your friends usually do on Fridays.
+exercises:
+  seed_items:
+    - id: sva_choose_1
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Which sentence matches a singular subject?
+      instructions: Pick one option.
+      hint: One girl is third person singular.
+      options:
+        - text: The girl walk to school.
+          keyed: false
+        - text: The girl walks to school.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: sva_fill_1
+      type: fill
+      scaffold: S2
+      difficulty: 2
+      prompt: My parents _____ near the park in a small house.
+      instructions: Use the present verb that agrees with parents.
+      hint: Plural subject needs no -s on the main verb.
+      accepted_answers:
+        - live
+      distractors:
+        - lives
+        - living
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: sva_error_1
+      type: error_spot
+      scaffold: S3
+      difficulty: 2
+      prompt: Find the agreement mistake.
+      incorrect_sentence: He don't like spicy food.
+      error_category: R:VERB:SVA
+      correct_sentence: He does not like spicy food.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: sva_transform_1
+      type: transform
+      scaffold: S2
+      difficulty: 3
+      prompt: Rewrite with the subject The dogs and fix the verb.
+      instructions: One correct present-tense sentence.
+      hint: A compound plural subject needs a plural verb.
+      accepted_answers:
+        - The dogs chase the ball in the garden.
+      distractors:
+        - chases
+        - chasing
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: sva_speak_guided_1
+      type: speak_guided
+      scaffold: S2
+      difficulty: 2
+      prompt: Say what your manager does in the afternoon.
+      correct_sentence: My manager checks email in the afternoon.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: sva_speak_free_1
+      type: speak_free
+      scaffold: S1
+      difficulty: 1
+      prompt: Describe how your siblings spend their weekends.
+      correct_sentence: My siblings play football and cook together on weekends.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: sva_choose_2
+      type: choose
+      scaffold: S3
+      difficulty: 1
+      prompt: Which line fits they as the subject?
+      instructions: Pick one option.
+      hint: They needs no -s on the main verb.
+      options:
+        - text: They watches the news at nine.
+          keyed: false
+        - text: They watch the news at nine.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: sva_fill_2
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: There _____ (be) two buses outside the station.
+      instructions: Use the correct form of be.
+      hint: Agree with buses, not there.
+      accepted_answers:
+        - are
+      distractors:
+        - is
+        - am
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: sva_error_2
+      type: error_spot
+      scaffold: S3
+      difficulty: 2
+      prompt: Spot the wrong ending on the main verb.
+      incorrect_sentence: The weather get cold in December.
+      error_category: R:VERB:SVA
+      correct_sentence: The weather gets cold in December.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: sva_transform_2
+      type: transform
+      scaffold: S2
+      difficulty: 2
+      prompt: Fix agreement only in this line about she.
+      instructions: Rewrite the sentence correctly.
+      hint: She needs the -s form in present affirmative.
+      accepted_answers:
+        - She teaches math at the community center.
+      distractors:
+        - teach
+        - teaching
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"

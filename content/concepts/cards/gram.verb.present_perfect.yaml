@@ -1,0 +1,227 @@
+id: gram.verb.present_perfect
+level: B1
+card_version: 1
+reviewed_by_owner: false
+difficulty_range: [2, 4]
+prereqs:
+  - gram.verb.tense
+  - gram.verb.past_simple
+contrasts:
+  - gram.verb.past_simple
+  - gram.verb.tense
+explain:
+  what: Present perfect connects a past action or experience to the present using have or has plus the past participle.
+  when:
+    - Life experience with no exact time (ever, never, before).
+    - Recent past with present relevance (just, already, yet).
+    - Situations continuing to now (for, since) — contrast with past simple for finished blocks.
+  forms:
+    regular: have or has + verb-ed (have worked)
+    irregular: have or has + participle (have seen, has gone)
+contrast: Past simple closes the time (I saw her on Monday); present perfect leaves the time open or links to now (I have seen her before).
+examples:
+  correct:
+    - I have never eaten sushi.
+    - She has just finished her degree.
+    - They have lived here since 2020.
+  incorrect:
+    - text: I have visited Lahore last year.
+      fix: I visited Lahore last year.
+      why: Last year is a finished time, so past simple fits better than present perfect.
+    - text: She has went to the office.
+      fix: She has gone to the office.
+      why: After has you need a past participle, not a simple past form.
+common_mistakes:
+  - Pairing present perfect with finished-time adverbs (yesterday, in 2019).
+  - Using went or saw after have or has instead of gone or seen.
+  - Dropping have or has with since or for.
+l1_notes:
+  default: Have or has plus participle often means the result still matters now.
+  by_l1:
+    urdu: Urdu can use one past form where English chooses between closed past and link-to-now; watch for since, for, already, yet, ever.
+detector:
+  opportunity: Sentence has have or has plus a participle-looking verb, or a corrector changes the verb phrase to have or has plus participle without a finished-time-only context.
+  error_categories:
+    - R:VERB:TENSE
+    - R:VERB:FORM
+refine:
+  - category: R:VERB:TENSE
+    replacement_contains_have_has_participle: true
+probe_topics:
+  - skills you learned as an adult
+  - places you have travelled
+  - changes in your neighbourhood
+  - food you have never tried
+ladder:
+  prompt:
+    choose: Decide whether the time is open to now or already closed.
+    fill: Use have or has plus the participle that matches the subject.
+    error_spot: Find the verb form that does not belong after have or has.
+    transform: Rewrite so the time link to now is clear without naming a closed calendar day.
+    speak_guided: Say one sentence about something you have done before but not when exactly.
+    speak_free: Talk about a habit or experience that still matters to you today.
+exercises:
+  seed_items:
+    - id: pp_choose_1
+      type: choose
+      scaffold: S3
+      difficulty: 3
+      prompt: Which sentence is natural for general life experience?
+      instructions: Pick one option.
+      hint: Ever suggests no exact time.
+      options:
+        - text: I ever climbed that hill in 2022.
+          keyed: false
+        - text: I have ever climbed that hill.
+          keyed: false
+        - text: I have climbed that hill before.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pp_fill_1
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: My cousin _____ (see) that documentary already.
+      instructions: Use has or have plus the participle of see.
+      hint: Third person singular takes one auxiliary form.
+      accepted_answers:
+        - has seen
+      distractors:
+        - has saw
+        - have seen
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pp_error_1
+      type: error_spot
+      scaffold: S3
+      difficulty: 3
+      prompt: Find the mistake after has.
+      incorrect_sentence: He has went to the gym twice this week.
+      error_category: R:VERB:FORM
+      correct_sentence: He has gone to the gym twice this week.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pp_transform_1
+      type: transform
+      scaffold: S2
+      difficulty: 4
+      prompt: Rewrite using since 2021 and the verb live.
+      instructions: One sentence about still living somewhere.
+      hint: Link the start time to now with the right auxiliary.
+      accepted_answers:
+        - I have lived in Rawalpindi since 2021.
+        - We have lived in Rawalpindi since 2021.
+      distractors:
+        - lived
+        - live
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pp_speak_guided_1
+      type: speak_guided
+      scaffold: S2
+      difficulty: 3
+      prompt: Say whether you have ever cooked biryani at home.
+      correct_sentence: I have cooked biryani at home before.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pp_speak_free_1
+      type: speak_free
+      scaffold: S1
+      difficulty: 2
+      prompt: Describe a place you have visited more than once without saying when.
+      correct_sentence: I have visited the northern areas several times.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pp_choose_2
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Which line fits something that just happened?
+      instructions: Pick one option.
+      hint: Just pairs with a recent link to now.
+      options:
+        - text: She just left an hour ago.
+          keyed: false
+        - text: She has just left for the airport.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pp_fill_2
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: They _____ (not finish) the project yet.
+      instructions: Write the negative present perfect.
+      hint: Yet often goes with this pattern.
+      accepted_answers:
+        - have not finished
+        - haven't finished
+      distractors:
+        - did not finish
+        - have not finish
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pp_error_2
+      type: error_spot
+      scaffold: S3
+      difficulty: 4
+      prompt: Spot the clash with a closed calendar time.
+      incorrect_sentence: I have met him in January.
+      error_category: R:VERB:TENSE
+      correct_sentence: I met him in January.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pp_transform_2
+      type: transform
+      scaffold: S2
+      difficulty: 3
+      prompt: Turn this into a question starting with Have about life experience.
+      instructions: Rewrite as a yes-no question.
+      hint: Move the auxiliary to the front.
+      accepted_answers:
+        - Have you tried roller skating?
+      distractors:
+        - Did you try
+        - Do you try
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"

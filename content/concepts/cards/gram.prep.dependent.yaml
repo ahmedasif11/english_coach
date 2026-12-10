@@ -1,0 +1,237 @@
+id: gram.prep.dependent
+level: B1
+card_version: 1
+reviewed_by_owner: false
+difficulty_range: [2, 4]
+prereqs:
+  - gram.prep.general
+  - gram.prep.time_place
+contrasts:
+  - gram.prep.general
+  - gram.prep.time_place
+explain:
+  what: Some verbs and adjectives must be followed by a fixed preposition with no extra preposition after the verb or adjective itself.
+  when:
+    - discuss + topic (not discuss about).
+    - listen to, depend on, married to, good at, interested in, arrive at or in (place).
+    - Extra preposition after the head word is a common learner error.
+  forms:
+    regular: verb or adjective + fixed preposition + object
+    irregular: memorize each collocation (arrive in a city, arrive at a station)
+contrast: General preposition errors pick the wrong word (in versus on); dependent errors add or swap the preposition that must pair with a specific head word.
+examples:
+  correct:
+    - We discussed the budget in the meeting.
+    - She is good at mathematics.
+    - They depend on their parents for tuition.
+  incorrect:
+    - text: They discussed about the problem for hours.
+      fix: They discussed the problem for hours.
+      why: Discuss does not take about before the object in standard English.
+    - text: I am interested on learning guitar.
+      fix: I am interested in learning guitar.
+      why: Interested pairs with in, not on.
+common_mistakes:
+  - discuss about, enter into a room redundantly, marry with.
+  - listen music without to.
+  - arrive to a place instead of arrive at or in.
+l1_notes:
+  default: Learn the preposition as part of the word chunk, not as a free choice.
+  by_l1:
+    urdu: Urdu uses postpositions after nouns; learners often insert an extra about or on after English verbs that already include their object.
+detector:
+  opportunity: Head word from the dependent list is followed by a wrong or extra preposition in the learner sentence.
+  error_categories:
+    - R:PREP
+    - M:PREP
+    - U:PREP
+dependent_heads:
+  - discuss
+  - married
+  - listen
+  - depend
+  - good
+  - interested
+  - arrive
+  - enter
+  - dream
+  - afraid
+  - talk
+  - laugh
+refine:
+  - category: R:PREP
+    head_in_dependent_list: true
+probe_topics:
+  - meetings at work
+  - hobbies you enjoy
+  - family weddings
+  - relying on friends in a new city
+ladder:
+  prompt:
+    choose: Check which preposition normally follows the keyword verb or adjective.
+    fill: Add the fixed preposition or remove an extra one.
+    error_spot: Find the preposition that does not belong after the keyword.
+    transform: Rewrite without the redundant preposition after discuss or similar verbs.
+    speak_guided: Say what topic you discussed with a friend recently.
+    speak_free: Talk about a skill you are good at and someone you depend on.
+exercises:
+  seed_items:
+    - id: prep_choose_1
+      type: choose
+      scaffold: S3
+      difficulty: 3
+      prompt: Which line uses discuss correctly?
+      instructions: Pick one option.
+      hint: Discuss already takes a direct object.
+      options:
+        - text: We discussed about the schedule.
+          keyed: false
+        - text: We discussed the schedule.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prep_fill_1
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: She is _____ photography lessons this year.
+      instructions: Write the adjective plus its fixed preposition.
+      hint: The adjective for liking a topic pairs with one small preposition.
+      accepted_answers:
+        - interested in
+      distractors:
+        - interested on
+        - interesting in
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prep_error_1
+      type: error_spot
+      scaffold: S3
+      difficulty: 3
+      prompt: Find the extra preposition after discuss.
+      incorrect_sentence: The team discussed about safety rules yesterday.
+      error_category: R:PREP
+      correct_sentence: The team discussed safety rules yesterday.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prep_transform_1
+      type: transform
+      scaffold: S2
+      difficulty: 4
+      prompt: Rewrite without the wrong preposition after depend.
+      instructions: Keep the same meaning.
+      hint: Depend takes on before the person or thing.
+      accepted_answers:
+        - Small shops depend on local customers.
+      distractors:
+        - depend from
+        - depending
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prep_speak_guided_1
+      type: speak_guided
+      scaffold: S2
+      difficulty: 3
+      prompt: Say what you listened to on your commute today.
+      correct_sentence: I listened to a podcast on my commute today.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prep_speak_free_1
+      type: speak_free
+      scaffold: S1
+      difficulty: 2
+      prompt: Describe someone you are afraid of annoying and what you talked about with them.
+      correct_sentence: I am afraid of annoying my mentor but we talked about my project calmly.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prep_choose_2
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Which collocation is standard?
+      instructions: Pick one option.
+      hint: Good at describes skill.
+      options:
+        - text: He is good in cooking.
+          keyed: false
+        - text: He is good at cooking.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prep_fill_2
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: They _____ the terminal building by midnight.
+      instructions: Write arrived plus the preposition the building needs.
+      hint: Arrive plus a point location uses one two-letter word before the place.
+      accepted_answers:
+        - arrived at
+      distractors:
+        - to
+        - on
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prep_error_2
+      type: error_spot
+      scaffold: S3
+      difficulty: 4
+      prompt: Spot the wrong preposition after married.
+      incorrect_sentence: She is married with a teacher from Peshawar.
+      error_category: R:PREP
+      correct_sentence: She is married to a teacher from Peshawar.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: prep_transform_2
+      type: transform
+      scaffold: S2
+      difficulty: 3
+      prompt: Fix listen so it includes the required preposition.
+      instructions: Rewrite the sentence.
+      hint: Music needs a short preposition after listen.
+      accepted_answers:
+        - Please listen to the instructions carefully.
+      distractors:
+        - listen the
+        - listening
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"

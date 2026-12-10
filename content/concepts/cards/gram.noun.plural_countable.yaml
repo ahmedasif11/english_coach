@@ -1,0 +1,220 @@
+id: gram.noun.plural_countable
+level: A2
+card_version: 1
+reviewed_by_owner: false
+difficulty_range: [1, 3]
+prereqs:
+  - gram.other.general
+contrasts:
+  - gram.noun.articles
+  - gram.other.general
+explain:
+  what: Countable nouns have singular and plural forms; some follow rules, others are irregular; uncountables behave differently.
+  when:
+    - More than one item → plural form (books, children).
+    - After many or a number → plural countable (three ideas).
+    - Do not pluralize nouns that are usually uncountable when used as mass (information, furniture in general).
+  forms:
+    regular: add -s or -es (boxes, babies)
+    irregular: child → children, person → people, mouse → mice
+contrast: Article card picks a or the; this card fixes the noun shape itself (singular versus plural, countable versus mass misuse).
+examples:
+  correct:
+    - We bought three chairs for the dining room.
+    - The children are playing outside.
+    - I need some advice about my résumé.
+  incorrect:
+    - text: She has many friend in London.
+      fix: She has many friends in London.
+      why: Many takes a plural countable noun.
+    - text: I bought two bread for dinner.
+      fix: I bought two loaves of bread for dinner.
+      why: Bread is usually uncountable; count units need another word.
+common_mistakes:
+  - Forgetting -s after numbers or many, few, several.
+  - Over-pluralizing uncountables (informations, furnitures).
+  - Irregular plurals left singular (two childs).
+l1_notes:
+  default: Check if you can count separate items one by one.
+  by_l1:
+    urdu: Urdu often uses the same noun form for singular and plural in speech; English marks plural clearly on count nouns.
+detector:
+  opportunity: Noun number wrong after quantifier or verb agreement, or plural -s on mass noun or missing plural on clear count context.
+  error_categories:
+    - R:NOUN:NUM
+refine:
+  - category: R:NOUN:NUM
+probe_topics:
+  - furniture in your home
+  - gadgets you own
+  - children in your extended family
+  - groceries on your shopping list
+ladder:
+  prompt:
+    choose: See if the noun can be counted; pick singular or plural accordingly.
+    fill: Write the plural or singular form that fits the quantifier.
+    error_spot: Find the noun with the wrong number.
+    transform: Rewrite with the correct count form after a number word.
+    speak_guided: Name two things you bought at the store last time.
+    speak_free: Describe how many cousins you have and what they study.
+exercises:
+  seed_items:
+    - id: pl_choose_1
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Which phrase fits many plus a count noun?
+      instructions: Pick one option.
+      hint: Many needs plural on things you can count.
+      options:
+        - text: many document on the desk
+          keyed: false
+        - text: many documents on the desk
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pl_fill_1
+      type: fill
+      scaffold: S2
+      difficulty: 2
+      prompt: There are two _____ (box) in the storeroom.
+      instructions: Type the plural of box.
+      hint: Consonant plus x often takes -es.
+      accepted_answers:
+        - boxes
+      distractors:
+        - box
+        - boxs
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pl_error_1
+      type: error_spot
+      scaffold: S3
+      difficulty: 2
+      prompt: Find the wrong plural form.
+      incorrect_sentence: The city built three new bridge last year.
+      error_category: R:NOUN:NUM
+      correct_sentence: The city built three new bridges last year.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pl_transform_1
+      type: transform
+      scaffold: S2
+      difficulty: 3
+      prompt: Rewrite using the irregular plural of child after two.
+      instructions: One sentence.
+      hint: Irregular plural is not childs.
+      accepted_answers:
+        - Two children share that bedroom.
+      distractors:
+        - childs
+        - child
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pl_speak_guided_1
+      type: speak_guided
+      scaffold: S2
+      difficulty: 2
+      prompt: Name three vegetables you cook with often.
+      correct_sentence: I often cook with onions, tomatoes, and potatoes.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pl_speak_free_1
+      type: speak_free
+      scaffold: S1
+      difficulty: 1
+      prompt: Talk about devices in your home and how many you use daily.
+      correct_sentence: We have two laptops and three phones that we use daily.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pl_choose_2
+      type: choose
+      scaffold: S3
+      difficulty: 1
+      prompt: Which line treats people as countable plural?
+      instructions: Pick one option.
+      hint: Five needs a plural noun for persons.
+      options:
+        - text: Five person waited outside.
+          keyed: false
+        - text: Five people waited outside.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pl_fill_2
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: She gave me several useful _____ (suggestion).
+      instructions: Pluralize suggestion.
+      hint: After several use plural -s.
+      accepted_answers:
+        - suggestions
+      distractors:
+        - suggestion
+        - suggest
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pl_error_2
+      type: error_spot
+      scaffold: S3
+      difficulty: 3
+      prompt: Spot the mass noun used as a simple plural count.
+      incorrect_sentence: We need more informations about the course fees.
+      error_category: R:NOUN:NUM
+      correct_sentence: We need more information about the course fees.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: pl_transform_2
+      type: transform
+      scaffold: S2
+      difficulty: 2
+      prompt: Fix the noun after These to agree in number.
+      instructions: Rewrite the short sentence.
+      hint: These requires plural.
+      accepted_answers:
+        - These keys are mine.
+      distractors:
+        - key
+        - keys is
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"

@@ -1,0 +1,225 @@
+id: gram.verb.past_simple
+level: A2
+card_version: 1
+reviewed_by_owner: false
+difficulty_range: [1, 3]
+prereqs:
+  - gram.verb.tense
+contrasts:
+  - gram.verb.present_perfect
+  - gram.verb.tense
+explain:
+  what: Use the past simple for actions or states that finished at a definite time in the past.
+  when:
+    - A finished time is stated or clear (yesterday, last week, in 2019, two days ago).
+    - A closed story episode with no link to now.
+  forms:
+    regular: add -ed (walk → walked, study → studied)
+    irregular: memorize (go → went, see → saw, buy → bought)
+contrast: Present perfect links past to now (I have lived here for years); past simple closes the time (I lived in Lahore in 2010).
+examples:
+  correct:
+    - We visited my aunt last Eid.
+    - She finished the report yesterday.
+    - They did not call me on Tuesday.
+  incorrect:
+    - text: I have seen him yesterday.
+      fix: I saw him yesterday.
+      why: Finished-time word yesterday needs past simple, not present perfect.
+    - text: He go to Karachi last month.
+      fix: He went to Karachi last month.
+      why: After a past-time marker the verb needs a past form, not the base form.
+common_mistakes:
+  - Using present perfect with finished-time words (yesterday, last year).
+  - Leaving the base verb after "did" (He did went).
+  - Wrong irregular past form (goed, buyed).
+l1_notes:
+  default: Match the verb form to a finished-time clue in the sentence.
+  by_l1:
+    urdu: Urdu past tense is often one word without an extra "did"; English uses did + base for negatives/questions but past form in affirmative statements.
+detector:
+  opportunity: Lowercase tokens include a past-time marker (yesterday, last, ago, or in followed by a four-digit year) and a finite verb that should be past or is wrongly not past.
+  error_categories:
+    - R:VERB:TENSE
+    - M:VERB:FORM
+refine:
+  - category: R:VERB:TENSE
+    past_time_marker_in_sentence: true
+probe_topics:
+  - a weekend trip
+  - your first day at work
+  - a childhood memory
+  - last holiday with family
+ladder:
+  prompt:
+    choose: Look for a finished-time clue and pick the verb form that fits that closed moment.
+    fill: Read the time expression, then supply the past form of the verb in parentheses.
+    error_spot: Find the verb that clashes with the finished-time word in the sentence.
+    transform: Rewrite the sentence so the action clearly happened in the past with a time clue.
+    speak_guided: Say one sentence about something you did on a named day last week.
+    speak_free: Tell a short story about a trip you took; mention when it was.
+exercises:
+  seed_items:
+    - id: ps_choose_1
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Which sentence fits a finished time in the past?
+      instructions: Pick one option.
+      hint: Finished-time words need a closed past action.
+      options:
+        - text: I have visited Islamabad last summer.
+          keyed: false
+        - text: I visited Islamabad last summer.
+          keyed: true
+        - text: I visit Islamabad last summer.
+          keyed: false
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: ps_fill_1
+      type: fill
+      scaffold: S2
+      difficulty: 2
+      prompt: My brother _____ (finish) his homework before dinner yesterday.
+      instructions: Type the past form of the verb in parentheses.
+      hint: Regular verbs add -ed when the action is over.
+      accepted_answers:
+        - finished
+      distractors:
+        - finish
+        - finishes
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: ps_error_1
+      type: error_spot
+      scaffold: S3
+      difficulty: 2
+      prompt: Find the mistake in this sentence about last week.
+      incorrect_sentence: She go to the market on Friday.
+      error_category: R:VERB:TENSE
+      correct_sentence: She went to the market on Friday.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: ps_transform_1
+      type: transform
+      scaffold: S2
+      difficulty: 3
+      prompt: Change to the past using the clue "two years ago".
+      instructions: Rewrite the whole sentence.
+      hint: Move the main verb to its past form and add the time clue.
+      accepted_answers:
+        - They moved to Karachi two years ago.
+      distractors:
+        - move
+        - moving
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: ps_speak_guided_1
+      type: speak_guided
+      scaffold: S2
+      difficulty: 2
+      prompt: Say what you ate for breakfast this morning in one sentence.
+      correct_sentence: I ate eggs and toast for breakfast this morning.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: ps_speak_free_1
+      type: speak_free
+      scaffold: S1
+      difficulty: 1
+      prompt: Talk about a movie you watched recently and when you watched it.
+      correct_sentence: I watched a comedy with my cousins last weekend.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: ps_choose_2
+      type: choose
+      scaffold: S3
+      difficulty: 1
+      prompt: Which question asks about a finished past event correctly?
+      instructions: Pick one option.
+      hint: After "did" use the base verb.
+      options:
+        - text: Did you went home early?
+          keyed: false
+        - text: Did you go home early?
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: ps_fill_2
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: We _____ (not see) our teacher at the conference in March.
+      instructions: Use the past simple negative of the verb in parentheses.
+      hint: Use did not plus the base verb, or a single negative past form if you use the long form.
+      accepted_answers:
+        - did not see
+        - didn't see
+      distractors:
+        - not saw
+        - did not saw
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: ps_error_2
+      type: error_spot
+      scaffold: S3
+      difficulty: 2
+      prompt: Spot the verb mistake tied to "ago".
+      incorrect_sentence: He buy a new phone three days ago.
+      error_category: R:VERB:TENSE
+      correct_sentence: He bought a new phone three days ago.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: ps_transform_2
+      type: transform
+      scaffold: S2
+      difficulty: 2
+      prompt: Make this affirmative sentence negative in the past.
+      instructions: Rewrite using "yesterday" and a negative past form.
+      hint: Keep the time word and fix the verb phrase.
+      accepted_answers:
+        - She did not travel yesterday.
+        - She didn't travel yesterday.
+      distractors:
+        - not travel
+        - did not travelled
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"

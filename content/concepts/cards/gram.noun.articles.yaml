@@ -1,0 +1,224 @@
+id: gram.noun.articles
+level: A2
+card_version: 1
+reviewed_by_owner: false
+difficulty_range: [1, 3]
+prereqs:
+  - gram.noun.plural_countable
+contrasts:
+  - gram.noun.plural_countable
+  - gram.other.general
+explain:
+  what: English uses a, an, and the before nouns to show new versus known reference or to mark countability.
+  when:
+    - First mention or any one of a kind → a or an (vowel sound → an).
+    - Shared knowledge or specific item → the.
+    - General plural or uncountable meaning → no article (or the for defined group).
+  forms:
+    regular: a or an + singular countable; the + singular or plural when specific
+    irregular: zero article with many general plurals and mass nouns (love music)
+contrast: Plural/countable errors change noun form; article errors keep the noun but pick the wrong determiner or leave one out.
+examples:
+  correct:
+    - She bought a new scarf yesterday.
+    - The scarf matches her coat.
+    - I need information about the visa process.
+  incorrect:
+    - text: He is engineer in Karachi.
+      fix: He is an engineer in Karachi.
+      why: Singular countable job needs a or an before the noun.
+    - text: I went to the school every day as a child.
+      fix: I went to school every day as a child.
+      why: School as an institution often takes no article when you mean attendance.
+common_mistakes:
+  - Dropping a or an before singular countable nouns (friend, idea, hour → an).
+  - Adding the to general statements (The life is hard).
+  - Using a with uncountable nouns (a rice, an advice).
+l1_notes:
+  default: Ask if the listener knows which one you mean and if the noun is countable singular.
+  by_l1:
+    urdu: Urdu has no exact a or the split; learners often drop a or an or overuse the before general nouns.
+detector:
+  opportunity: Determiner slot before a noun is missing, wrong, or extra compared to countability and first versus known mention.
+  error_categories:
+    - M:DET
+    - U:DET
+    - R:DET
+refine:
+  - category: M:DET
+  - category: U:DET
+  - category: R:DET
+probe_topics:
+  - shopping for clothes
+  - planning a trip abroad
+  - describing your office
+  - talking about health and doctors
+ladder:
+  prompt:
+    choose: Decide if the noun is new, specific, or general before picking a determiner.
+    fill: Add a, an, the, or zero article to fit the noun phrase.
+    error_spot: Find the determiner that does not fit the noun phrase.
+    transform: Rewrite the phrase with the right determiner for first or known mention.
+    speak_guided: Describe one object on your desk using a or the correctly.
+    speak_free: Talk about a doctor visit and mention one test you might need.
+exercises:
+  seed_items:
+    - id: art_choose_1
+      type: choose
+      scaffold: S3
+      difficulty: 2
+      prompt: Which noun phrase is correct for a first mention?
+      instructions: Pick one option.
+      hint: New singular countable needs a or an.
+      options:
+        - text: I met interesting woman at the party.
+          keyed: false
+        - text: I met an interesting woman at the party.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: art_fill_1
+      type: fill
+      scaffold: S2
+      difficulty: 2
+      prompt: She wants to become _____ after graduation.
+      instructions: Write the missing noun phrase including the determiner.
+      hint: Singular job title needs a short determiner before it.
+      accepted_answers:
+        - a doctor
+      distractors:
+        - doctor
+        - an doctor
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: art_error_1
+      type: error_spot
+      scaffold: S3
+      difficulty: 2
+      prompt: Find the missing determiner.
+      incorrect_sentence: He drives old car to work.
+      error_category: M:DET
+      correct_sentence: He drives an old car to work.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: art_transform_1
+      type: transform
+      scaffold: S2
+      difficulty: 3
+      prompt: Rewrite with the for both nouns because both are already known to us.
+      instructions: Start with The book and the pen...
+      hint: Known items take the, not a.
+      accepted_answers:
+        - The book and the pen are in my bag.
+      distractors:
+        - A book
+        - an pen
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: art_speak_guided_1
+      type: speak_guided
+      scaffold: S2
+      difficulty: 2
+      prompt: Mention one piece of furniture in your room using a or the.
+      correct_sentence: There is a wooden chair beside the window.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: art_speak_free_1
+      type: speak_free
+      scaffold: S1
+      difficulty: 1
+      prompt: Describe what you pack when you travel and one item you always forget.
+      correct_sentence: I pack a charger and the passport but I forget a toothbrush sometimes.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: art_choose_2
+      type: choose
+      scaffold: S3
+      difficulty: 1
+      prompt: Which sentence uses zero article for a general idea?
+      instructions: Pick one option.
+      hint: Abstract general truths often have no the.
+      options:
+        - text: The honesty is important in business.
+          keyed: false
+        - text: Honesty is important in business.
+          keyed: true
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: art_fill_2
+      type: fill
+      scaffold: S2
+      difficulty: 3
+      prompt: Please close _____ when you leave; we only have one entry.
+      instructions: Write determiner plus noun for the single entry you share.
+      hint: You mean a specific entry you both see.
+      accepted_answers:
+        - the door
+      distractors:
+        - a
+        - an
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: art_error_2
+      type: error_spot
+      scaffold: S3
+      difficulty: 3
+      prompt: Spot the unnecessary determiner before a general plural.
+      incorrect_sentence: The computers are useful tools in every office.
+      error_category: U:DET
+      correct_sentence: Computers are useful tools in every office.
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
+
+    - id: art_transform_2
+      type: transform
+      scaffold: S2
+      difficulty: 2
+      prompt: Fix only the determiner before hour in this appointment line.
+      instructions: Rewrite the full sentence.
+      hint: Hour starts with a vowel sound.
+      accepted_answers:
+        - The meeting starts in an hour.
+      distractors:
+        - a hour
+        - the hour
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
