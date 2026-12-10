@@ -84,6 +84,69 @@ class PromotionResult(BaseModel):
     promoted_ids: list[int]
 
 
+class PracticeItemRef(BaseModel):
+    item_id: int
+
+
+class MasteryChange(BaseModel):
+    concept_id: str
+    from_state: str | None
+    to_state: str
+    regressed: bool
+
+
+class ConceptState(BaseModel):
+    concept_id: str
+    title: str | None
+    state: str
+    regressed: bool
+    p_mean: float | None
+    p_low: float | None
+    n_eff: float | None
+    next_probe_due: str | None
+    updated_at: str | None
+
+
+class EvidenceObservation(BaseModel):
+    id: int
+    ts: str | None
+    kind: str | None
+    context: str | None
+    scaffold: str | None
+    quote: str | None
+    detail: dict[str, Any]
+
+
+class EvidenceBundle(BaseModel):
+    concept_id: str
+    state: ConceptState | None
+    observations: list[EvidenceObservation]
+    criteria: dict[str, Any] | None = None
+
+
+class ProbeDue(BaseModel):
+    concept_id: str
+    title: str | None
+    next_probe_due: str
+    state: str | None
+
+
+class DetectorUseInput(BaseModel):
+    concept_id: str
+    turn_id: int
+    span_start: int | None = None
+    span_end: int | None = None
+    original_text: str | None = None
+    status: str
+    opportunity_rule: str
+    card_version: int | str
+    span_agree: bool
+    votes_unchanged: bool
+    scaffold: ObservationScaffold = "S0"
+    context: ObservationContext = "conversation"
+    confidence: float = 1.0
+
+
 class ProfileFactView(BaseModel):
     id: int
     key: str

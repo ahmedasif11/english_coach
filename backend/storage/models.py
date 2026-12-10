@@ -141,6 +141,7 @@ class Concept(Base):
     level: Mapped[str | None] = mapped_column(Text)
     prereqs_json: Mapped[str | None] = mapped_column(Text)
     card_version: Mapped[str | None] = mapped_column(Text)
+    card_path: Mapped[str | None] = mapped_column(Text)
     reviewed_by_owner: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
@@ -348,6 +349,187 @@ class LiveSlot(Base):
         nullable=False,
     )
     acquired_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class MasteryState(Base):
+    __tablename__ = "mastery_state"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('unassessed','needs_practice','improving','mastered')",
+            name="ck_mastery_state_state",
+        ),
+        Index("ix_mastery_state_user_concept", "user_id", "concept_id"),
+    )
+
+    user_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    concept_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("concept.id"),
+        primary_key=True,
+    )
+    state: Mapped[str | None] = mapped_column(Text)
+    regressed: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    alpha: Mapped[float | None] = mapped_column(Float)
+    beta: Mapped[float | None] = mapped_column(Float)
+    n_eff: Mapped[float | None] = mapped_column(Float)
+    p_mean: Mapped[float | None] = mapped_column(Float)
+    p_low: Mapped[float | None] = mapped_column(Float)
+    independent_opps: Mapped[int | None] = mapped_column(Integer)
+    spontaneous_opps: Mapped[int | None] = mapped_column(Integer)
+    distinct_days: Mapped[int | None] = mapped_column(Integer)
+    distinct_sessions: Mapped[int | None] = mapped_column(Integer)
+    first_success_at: Mapped[str | None] = mapped_column(Text)
+    last_success_at: Mapped[str | None] = mapped_column(Text)
+    last_evidence_at: Mapped[str | None] = mapped_column(Text)
+    delayed_probe_passed: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_taught_at: Mapped[str | None] = mapped_column(Text)
+    next_probe_due: Mapped[str | None] = mapped_column(Text)
+    probe_interval_days: Mapped[int | None] = mapped_column(Integer)
+    criteria_json: Mapped[str | None] = mapped_column(Text)
+    config_version: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[str | None] = mapped_column(Text)
+
+
+class MasteryHistory(Base):
+    __tablename__ = "mastery_history"
+    __table_args__ = (Index("ix_mastery_history_user_concept", "user_id", "concept_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    concept_id: Mapped[str | None] = mapped_column(String)
+    ts: Mapped[str | None] = mapped_column(Text)
+    from_state: Mapped[str | None] = mapped_column(Text)
+    to_state: Mapped[str | None] = mapped_column(Text)
+    reason_json: Mapped[str | None] = mapped_column(Text)
+    config_version: Mapped[str | None] = mapped_column(Text)
+
+
+class ExerciseItem(Base):
+    __tablename__ = "exercise_item"
+    __table_args__ = (
+        CheckConstraint(
+            "type IN ('choose','fill','transform','error_spot','speak_guided','speak_free')",
+            name="ck_exercise_item_type",
+        ),
+        CheckConstraint(
+            "scaffold IN ('S1','S2','S3')",
+            name="ck_exercise_item_scaffold",
+        ),
+        CheckConstraint(
+            "source IN ('curated','generated','personal_error')",
+            name="ck_exercise_item_source",
+        ),
+        UniqueConstraint("content_key", name="uq_exercise_item_content_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    concept_id: Mapped[str | None] = mapped_column(String)
+    type: Mapped[str | None] = mapped_column(Text)
+    scaffold: Mapped[str | None] = mapped_column(Text)
+    difficulty: Mapped[int | None] = mapped_column(Integer)
+    prompt_json: Mapped[str | None] = mapped_column(Text)
+    answer_key_json: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str | None] = mapped_column(Text)
+    validated: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    guard_json: Mapped[str | None] = mapped_column(Text)
+    card_version: Mapped[str | None] = mapped_column(Text)
+    content_key: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str | None] = mapped_column(Text)
+    source_observation_id: Mapped[int | None] = mapped_column(Integer)
+
+
+class PracticeRun(Base):
+    __tablename__ = "practice_run"
+    __table_args__ = (
+        CheckConstraint(
+            (
+                "stage IN ('diagnose','teach','noticing','controlled',"
+                "'guided','transfer','verdict','abandoned')"
+            ),
+            name="ck_practice_run_stage",
+        ),
+        CheckConstraint(
+            "verdict IN ('improving','needs_more') OR verdict IS NULL",
+            name="ck_practice_run_verdict",
+        ),
+        Index("ix_practice_run_user_concept", "user_id", "concept_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    session_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("session.id", ondelete="CASCADE"),
+    )
+    concept_id: Mapped[str | None] = mapped_column(String)
+    card_version: Mapped[str | None] = mapped_column(Text)
+    card_reviewed: Mapped[int | None] = mapped_column(Integer)
+    source_observation_id: Mapped[int | None] = mapped_column(Integer)
+    recommendation_id: Mapped[int | None] = mapped_column(Integer)
+    stage: Mapped[str | None] = mapped_column(Text)
+    scaffold_level: Mapped[str | None] = mapped_column(Text)
+    item_queue_json: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[str | None] = mapped_column(Text)
+    ended_at: Mapped[str | None] = mapped_column(Text)
+    verdict: Mapped[str | None] = mapped_column(Text)
+    verdict_json: Mapped[str | None] = mapped_column(Text)
+    stage_log_json: Mapped[str | None] = mapped_column(Text)
+
+
+class Attempt(Base):
+    __tablename__ = "attempt"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome IN ('correct','incorrect','not_attempted')",
+            name="ck_attempt_outcome",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    practice_run_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("practice_run.id", ondelete="CASCADE"),
+    )
+    item_id: Mapped[int | None] = mapped_column(Integer)
+    ts: Mapped[str | None] = mapped_column(Text)
+    try_no: Mapped[int | None] = mapped_column(Integer)
+    response_text: Mapped[str | None] = mapped_column(Text)
+    asr_json: Mapped[str | None] = mapped_column(Text)
+    outcome: Mapped[str | None] = mapped_column(Text)
+    ladder_rung: Mapped[int | None] = mapped_column(Integer)
+    credit: Mapped[float | None] = mapped_column(Float)
+    final: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    observation_id: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    evaluator_json: Mapped[str | None] = mapped_column(Text)
+
+
+class Recommendation(Base):
+    __tablename__ = "recommendation"
+    __table_args__ = (
+        CheckConstraint(
+            "activity IN ('practice','conversation')",
+            name="ck_recommendation_activity",
+        ),
+        CheckConstraint(
+            "status IN ('open','accepted','skipped','done','expired')",
+            name="ck_recommendation_status",
+        ),
+        Index("ix_recommendation_user_concept", "user_id", "concept_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    plan_date: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str | None] = mapped_column(Text)
+    concept_id: Mapped[str | None] = mapped_column(String)
+    activity: Mapped[str | None] = mapped_column(Text)
+    reason_json: Mapped[str | None] = mapped_column(Text)
+    score: Mapped[float | None] = mapped_column(Float)
+    rank: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[str | None] = mapped_column(Text)
 
 
 class Usage(Base):

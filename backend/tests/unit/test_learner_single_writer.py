@@ -10,8 +10,16 @@ _FORBIDDEN_PATTERNS = (
     re.compile(r"\bObservation\s*\("),
     re.compile(r"\bDispute\s*\("),
     re.compile(r"\bProfileFact\s*\("),
+    re.compile(r"\bMasteryState\s*\("),
+    re.compile(r"\bMasteryHistory\s*\("),
+    re.compile(r"\bPracticeRun\s*\("),
+    re.compile(r"\bAttempt\s*\("),
+    re.compile(r"\bExerciseItem\s*\("),
+    re.compile(r"\bRecommendation\s*\("),
     re.compile(r"\bupdate\s*\(\s*Observation\b"),
     re.compile(r"\bupdate\s*\(\s*ProfileFact\b"),
+    re.compile(r"\bupdate\s*\(\s*MasteryState\b"),
+    re.compile(r"\bupdate\s*\(\s*PracticeRun\b"),
 )
 
 _ALLOWED_PREFIXES = (

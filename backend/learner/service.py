@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -10,20 +11,46 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.analysis.gec_diff import DiffEdit, apply_diff_edits
 from backend.core.clock import Clock
 from backend.core.errors import Conflict, NotFound
+from backend.learner.evidence import (
+    apply_fold_result,
+    clear_mastery_cache,
+    confirmed_concept_ids,
+    fold_for_concept,
+)
+from backend.learner.mastery import load_mastery_yaml
 from backend.learner.schemas import (
     AddFactInput,
+    ConceptState,
+    DetectorUseInput,
     DisputeResult,
+    EvidenceBundle,
+    EvidenceObservation,
+    LearnerValidationError,
+    MasteryChange,
     NewObservation,
     ObservationDetail,
+    PracticeItemRef,
+    ProbeDue,
     ProfileFactView,
     PromotionResult,
     UpdateFactInput,
+    default_observation_weight,
     normalize_fact_key_value,
     validate_dispute_note,
     validate_dispute_reason,
     validate_new_observation,
 )
-from backend.storage.models import Concept, Dispute, Observation, ProfileFact
+from backend.storage.models import (
+    Attempt,
+    Concept,
+    Dispute,
+    MasteryHistory,
+    MasteryState,
+    Observation,
+    PracticeRun,
+    ProfileFact,
+    Recommendation,
+)
 from backend.storage.models import Session as SessionRow
 
 _LOG = logging.getLogger(__name__)
@@ -424,9 +451,342 @@ class LearnerService:
         return int(result.rowcount or 0)
 
     def delete_all_personal(self, db: Session, user_id: int) -> None:
+        db.execute(delete(Attempt).where(Attempt.practice_run_id.in_(
+            select(PracticeRun.id).where(PracticeRun.user_id == user_id)
+        )))
+        db.execute(delete(PracticeRun).where(PracticeRun.user_id == user_id))
+        db.execute(delete(Recommendation).where(Recommendation.user_id == user_id))
+        db.execute(delete(MasteryHistory).where(MasteryHistory.user_id == user_id))
+        db.execute(delete(MasteryState).where(MasteryState.user_id == user_id))
         db.execute(delete(Dispute).where(Dispute.user_id == user_id))
         db.execute(delete(Observation).where(Observation.user_id == user_id))
         db.execute(delete(ProfileFact).where(ProfileFact.user_id == user_id))
+
+    def _ensure_user_scope(self, user_id: int) -> None:
+        if self._user_id is not None and int(self._user_id) != int(user_id):
+            raise NotFound(f"user not found: {user_id}")
+
+    def rebuild_mastery(
+        self,
+        user_id: int,
+        concept_ids: list[str] | None = None,
+    ) -> list[MasteryChange]:
+        self._ensure_user_scope(user_id)
+        with self._session_factory() as db:
+            clear_mastery_cache(db, user_id)
+            db.commit()
+        return self.recompute(user_id, concept_ids)
+
+    def recompute(
+        self,
+        user_id: int,
+        concept_ids: list[str] | None = None,
+    ) -> list[MasteryChange]:
+        self._ensure_user_scope(user_id)
+        cfg = load_mastery_yaml()
+        now = self._clock.now()
+        now_iso = _iso_now(self._clock)
+        changes: list[MasteryChange] = []
+        targets = concept_ids
+        with self._session_factory() as db:
+            if targets is None:
+                targets = confirmed_concept_ids(db, user_id)
+            for cid in targets:
+                fold, counting, concept_row = fold_for_concept(
+                    db,
+                    user_id=user_id,
+                    concept_id=cid,
+                    cfg=cfg,
+                    now=now,
+                )
+                prev = db.get(MasteryState, {"user_id": user_id, "concept_id": cid})
+                prev_state = prev.state if prev else None
+                changed = apply_fold_result(
+                    db,
+                    user_id=user_id,
+                    concept_id=cid,
+                    concept=concept_row,
+                    fold=fold,
+                    counting=counting,
+                    cfg=cfg,
+                    now_iso=now_iso,
+                    prev_state=prev.state if prev and prev.state else None,  # type: ignore[arg-type]
+                )
+                if changed:
+                    changes.append(
+                        MasteryChange(
+                            concept_id=cid,
+                            from_state=prev_state,
+                            to_state=fold.state,
+                            regressed=fold.regressed,
+                        ),
+                    )
+            db.commit()
+        _LOG.info(
+            "recompute user_id=%s concepts=%s changes=%s",
+            user_id,
+            len(targets),
+            len(changes),
+        )
+        return changes
+
+    def mastery_map(self, user_id: int) -> list[ConceptState]:
+        self._ensure_user_scope(user_id)
+        with self._session_factory() as db:
+            rows = db.execute(
+                select(MasteryState, Concept)
+                .join(Concept, Concept.id == MasteryState.concept_id)
+                .where(MasteryState.user_id == user_id)
+                .order_by(MasteryState.concept_id),
+            ).all()
+            out: list[ConceptState] = []
+            for state_row, concept_row in rows:
+                out.append(
+                    ConceptState(
+                        concept_id=str(state_row.concept_id),
+                        title=concept_row.title,
+                        state=str(state_row.state or "unassessed"),
+                        regressed=bool(state_row.regressed),
+                        p_mean=state_row.p_mean,
+                        p_low=state_row.p_low,
+                        n_eff=state_row.n_eff,
+                        next_probe_due=state_row.next_probe_due,
+                        updated_at=state_row.updated_at,
+                    ),
+                )
+            return out
+
+    def evidence(self, user_id: int, concept_id: str, *, limit: int = 50) -> EvidenceBundle:
+        self._ensure_user_scope(user_id)
+        with self._session_factory() as db:
+            state_row = db.get(MasteryState, {"user_id": user_id, "concept_id": concept_id})
+            concept_row = db.get(Concept, concept_id)
+            state_view: ConceptState | None = None
+            criteria: dict[str, Any] | None = None
+            if state_row is not None:
+                state_view = ConceptState(
+                    concept_id=concept_id,
+                    title=concept_row.title if concept_row else None,
+                    state=str(state_row.state or "unassessed"),
+                    regressed=bool(state_row.regressed),
+                    p_mean=state_row.p_mean,
+                    p_low=state_row.p_low,
+                    n_eff=state_row.n_eff,
+                    next_probe_due=state_row.next_probe_due,
+                    updated_at=state_row.updated_at,
+                )
+                if state_row.criteria_json:
+                    criteria = json.loads(state_row.criteria_json)
+            obs_rows = db.scalars(
+                select(Observation)
+                .where(
+                    Observation.user_id == user_id,
+                    Observation.concept_id == concept_id,
+                )
+                .order_by(Observation.ts.desc())
+                .limit(limit),
+            ).all()
+            observations = [
+                EvidenceObservation(
+                    id=int(o.id),
+                    ts=o.ts,
+                    kind=o.kind,
+                    context=o.context,
+                    scaffold=o.scaffold,
+                    quote=o.original_text,
+                    detail=_parse_detail_json(o.detail_json),
+                )
+                for o in obs_rows
+            ]
+            return EvidenceBundle(
+                concept_id=concept_id,
+                state=state_view,
+                observations=observations,
+                criteria=criteria,
+            )
+
+    def due_probes(self, user_id: int, now: datetime | None = None) -> list[ProbeDue]:
+        from datetime import UTC
+
+        self._ensure_user_scope(user_id)
+        instant = now or self._clock.now()
+        if instant.tzinfo is None:
+            instant = instant.replace(tzinfo=UTC)
+        now_iso = instant.isoformat().replace("+00:00", "Z")
+        with self._session_factory() as db:
+            rows = db.execute(
+                select(MasteryState, Concept)
+                .join(Concept, Concept.id == MasteryState.concept_id)
+                .where(
+                    MasteryState.user_id == user_id,
+                    MasteryState.next_probe_due.is_not(None),
+                    MasteryState.next_probe_due <= now_iso,
+                )
+                .order_by(MasteryState.next_probe_due),
+            ).all()
+            return [
+                ProbeDue(
+                    concept_id=str(st.concept_id),
+                    title=concept.title,
+                    next_probe_due=str(st.next_probe_due),
+                    state=st.state,
+                )
+                for st, concept in rows
+            ]
+
+    def record_item_outcome(
+        self,
+        user_id: int,
+        run_id: int,
+        item: PracticeItemRef,
+        final_rung: int,
+        outcome: str,
+        scaffold: str,
+        card_version: int | str,
+        quote: str | None,
+        *,
+        try_no: int = 1,
+        response_text: str | None = None,
+    ) -> int:
+        self._ensure_user_scope(user_id)
+        if final_rung not in (1, 2, 3):
+            raise LearnerValidationError(f"invalid final_rung: {final_rung}")
+        if outcome not in ("correct", "incorrect", "not_attempted"):
+            raise LearnerValidationError(f"invalid outcome: {outcome}")
+
+        kind: str
+        detail_extra: dict[str, Any] = {
+            "practice_run_id": run_id,
+            "item_id": item.item_id,
+            "card_version": card_version,
+        }
+        if final_rung == 1:
+            kind = "correct_use"
+            detail_extra["ladder_rung"] = 1
+            credit = 1.0
+        elif final_rung == 2:
+            kind = "correct_use"
+            detail_extra["ladder_rung"] = 2
+            credit = 0.6
+        else:
+            kind = "error"
+            detail_extra["ladder_rung"] = 3
+            credit = 0.2
+
+        now = _iso_now(self._clock)
+        with self._session_factory() as db:
+            run = db.get(PracticeRun, run_id)
+            if run is None or int(run.user_id) != user_id:
+                raise NotFound(f"practice run not found: {run_id}")
+            concept_id = run.concept_id
+            if not concept_id:
+                raise LearnerValidationError("practice run missing concept_id")
+            session_id = run.session_id
+
+            attempt = Attempt(
+                practice_run_id=run_id,
+                item_id=item.item_id,
+                ts=now,
+                try_no=try_no,
+                response_text=response_text or quote,
+                outcome=outcome,
+                ladder_rung=final_rung,
+                credit=credit,
+                final=1,
+            )
+            db.add(attempt)
+            db.flush()
+            detail_extra["attempt_id"] = attempt.id
+
+            obs_in = NewObservation(
+                concept_id=str(concept_id),
+                kind=kind,
+                context="exercise",
+                scaffold=scaffold,
+                status="confirmed",
+                confidence=1.0,
+                weight=default_observation_weight("exercise", scaffold),
+                session_id=session_id,
+                original_text=quote,
+                detail=ObservationDetail.model_validate(
+                    {**detail_extra, "confirmed_by": ["practice_item"]},
+                ),
+                detector="practice.item",
+            )
+            concept_ids = frozenset(db.scalars(select(Concept.id)).all())
+            validated = validate_new_observation(obs_in, concept_ids=concept_ids)
+            obs_row = Observation(
+                user_id=user_id,
+                concept_id=validated.concept_id,
+                kind=validated.kind,
+                context=validated.context,
+                scaffold=validated.scaffold,
+                status=validated.status,
+                confidence=validated.confidence,
+                weight=validated.weight,
+                ts=now,
+                created_at=now,
+                session_id=validated.session_id,
+                original_text=validated.original_text,
+                detail_json=_detail_to_json(validated.detail),
+                detector=validated.detector,
+            )
+            db.add(obs_row)
+            db.flush()
+            obs_id = int(obs_row.id)
+            attempt.observation_id = obs_id
+            db.commit()
+        _LOG.info(
+            "record_item_outcome user_id=%s run_id=%s item_id=%s observation_id=%s",
+            user_id,
+            run_id,
+            item.item_id,
+            obs_id,
+        )
+        return obs_id
+
+    def insert_detector_uses(
+        self,
+        session_id: int,
+        uses: list[DetectorUseInput],
+    ) -> list[int]:
+        if not uses:
+            return []
+        with self._session_factory() as db:
+            session_row = db.get(SessionRow, session_id)
+            if session_row is None:
+                raise NotFound(f"session not found: {session_id}")
+            user_id = int(session_row.user_id)
+        self._ensure_user_scope(user_id)
+
+        payload: list[NewObservation] = []
+        for u in uses:
+            detail: dict[str, Any] = {
+                "opportunity_rule": u.opportunity_rule,
+                "card_version": u.card_version,
+                "span_agree": u.span_agree,
+                "votes_unchanged": u.votes_unchanged,
+            }
+            if u.status == "confirmed":
+                detail["confirmed_by"] = ["detector"]
+            payload.append(
+                NewObservation(
+                    concept_id=u.concept_id,
+                    kind="correct_use",
+                    context=u.context,
+                    scaffold=u.scaffold,
+                    status=u.status,
+                    confidence=u.confidence,
+                    session_id=session_id,
+                    turn_id=u.turn_id,
+                    span_start=u.span_start,
+                    span_end=u.span_end,
+                    original_text=u.original_text,
+                    detail=ObservationDetail.model_validate(detail),
+                    detector="card.correct_use",
+                ),
+            )
+        return self.add_observations(payload)
 
 
 def _edit_key_from_parts(
