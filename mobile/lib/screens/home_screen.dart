@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import 'account_screen.dart';
+import 'progress_screen.dart';
 import 'review_screen.dart';
 import 'talk_screen.dart';
+import 'today_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.appState});
@@ -28,6 +30,15 @@ class HomeScreen extends StatelessWidget {
       body: ListView(
         children: [
           ListTile(
+            title: const Text('Today'),
+            subtitle: const Text('Your plan for today'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TodayScreen(appState: appState),
+              ),
+            ),
+          ),
+          ListTile(
             title: const Text('Conversation'),
             subtitle: const Text('Talk with the coach'),
             onTap: () => Navigator.of(context).push(
@@ -42,6 +53,15 @@ class HomeScreen extends StatelessWidget {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => ReviewScreen(appState: appState),
+              ),
+            ),
+          ),
+          ListTile(
+            title: const Text('Progress'),
+            subtitle: const Text('Mastery and metrics'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ProgressScreen(appState: appState),
               ),
             ),
           ),

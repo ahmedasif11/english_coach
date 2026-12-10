@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
+import 'practice_screen.dart';
 
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key, required this.appState, this.initialSessionId});
@@ -125,6 +126,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
             ));
           }
         }
+      }
+      final practise = item['practise'];
+      if (practise is Map && practise['concept_id'] is String) {
+        final conceptId = practise['concept_id'] as String;
+        final observationId = practise['observation_id'] as int?;
+        out.add(TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PracticeScreen(
+                appState: widget.appState,
+                conceptId: conceptId,
+                observationId: observationId,
+              ),
+            ),
+          ),
+          child: const Text('Practise this'),
+        ));
       }
     }
     return out;

@@ -326,6 +326,96 @@ class ApiClient {
   Future<void> deleteAccount() async {
     await request(pathMe, method: 'DELETE');
   }
+
+  Future<Map<String, dynamic>> getPlanToday() async {
+    final body = await request(pathPlanToday);
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> acceptPlanItem(int itemId) async {
+    final path = fillApiPath(pathPlanItemsItem_idAccept, {
+      'item_id': itemId.toString(),
+    });
+    final body = await request(path, method: 'POST', jsonBody: {});
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> skipPlanItem(int itemId) async {
+    final path = fillApiPath(pathPlanItemsItem_idSkip, {
+      'item_id': itemId.toString(),
+    });
+    final body = await request(path, method: 'POST', jsonBody: {});
+    return body as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> getLearnerMastery() async {
+    final body = await request(pathLearnerMastery);
+    return body as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getLearnerMetrics({String range = '30d'}) async {
+    final path = '$pathLearnerMetrics?range=${Uri.encodeQueryComponent(range)}';
+    final body = await request(path);
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> createPracticeRun({
+    required String conceptId,
+    int? sourceObservationId,
+    int? recommendationId,
+  }) async {
+    final body = await request(
+      pathPracticeRuns,
+      method: 'POST',
+      jsonBody: {
+        'concept_id': conceptId,
+        if (sourceObservationId != null) 'source_observation_id': sourceObservationId,
+        if (recommendationId != null) 'recommendation_id': recommendationId,
+      },
+      idempotencyKey: newIdempotencyKey(),
+    );
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getPracticeRun(int runId) async {
+    final path = fillApiPath(pathPracticeRunsRun_id, {'run_id': runId.toString()});
+    final body = await request(path);
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getPracticeNext(int runId) async {
+    final path = fillApiPath(pathPracticeRunsRun_idNext, {'run_id': runId.toString()});
+    final body = await request(path);
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> advancePracticeRun(
+    int runId,
+    String action,
+  ) async {
+    final path = fillApiPath(pathPracticeRunsRun_idAdvance, {'run_id': runId.toString()});
+    final body = await request(path, method: 'POST', jsonBody: {'action': action});
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> submitPracticeAttempt(
+    int runId,
+    int itemId,
+    String answer,
+  ) async {
+    final path = fillApiPath(pathPracticeRunsRun_idAttempts, {'run_id': runId.toString()});
+    final body = await request(
+      path,
+      method: 'POST',
+      jsonBody: {'item_id': itemId, 'answer': answer},
+    );
+    return body as Map<String, dynamic>;
+  }
+
+  Future<void> endPracticeRun(int runId) async {
+    final path = fillApiPath(pathPracticeRunsRun_idEnd, {'run_id': runId.toString()});
+    await request(path, method: 'POST', jsonBody: {});
+  }
 }
 
 class ReviewFetchResult {
