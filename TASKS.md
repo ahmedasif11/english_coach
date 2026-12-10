@@ -2798,7 +2798,7 @@ Depends on:  T-063        Risks: a topic line that changes between turns (breaks
 | T-071 | Eight grammar cards (`reviewed_by_owner: false`) + `gmap.v2` refine rules | FR-050, doc 10 §11.6 | agent (`composer-2.5`) | T-070 | **done** |
 | T-072 | Analysis: concept refine, detector `correct_use`, nudge scaffold. Locked evals stay | FR-030, FR-024, ADR-025 | agent (`composer-2.5`) | T-067, T-069, T-071 | **done** |
 | T-073 | Stage 10b personal-item guard + Review `practise` field | FR-056, doc 08 §4.2 | agent (`composer-2.5`) | T-072 | **done** 2026-12-10 — `practise` on each focus point (null when no card); `personal_item` after one temperature-0 corrector call; skip when the job is past 540 s. 17 review pytest + ruff `[M]` |
-| T-074 | Practice stage machine, item load, text evaluator, ladder, verdict (no HTTP, no ASR) | FR-051, FR-052, FR-053, FR-054 | agent (`composer-2.5`) | T-069, T-071 | **todo** |
+| T-074 | Practice stage machine, item load, text evaluator, ladder, verdict (no HTTP, no ASR) | FR-051, FR-052, FR-053, FR-054 | agent (`composer-2.5`) | T-069, T-071 | **done** |
 | T-075 | Practice HTTP routes (JSON attempts) + session mode `practice` + OpenAPI/clients | FR-051, NFR-014, NFR-017 | agent (`composer-2.5`) | T-074 | **todo** |
 | T-076 | Temp learner audio until the job ends; existing archives deleted on the first sweep | ADR-024, FR-014 | agent (`composer-2.5`) | T-073 | **todo** |
 | T-077 | Spoken practice attempts (ASR-B check, clip deleted in the request) | FR-052, ADR-024, doc 08 §5 | agent (`composer-2.5`) | T-075, T-076 | **todo** |
