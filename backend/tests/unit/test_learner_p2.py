@@ -242,6 +242,7 @@ def test_insert_detector_uses(learner_stack) -> None:
         session_id = int(sess.id)
 
     ids = service.insert_detector_uses(
+        user_id,
         session_id,
         [
             DetectorUseInput(

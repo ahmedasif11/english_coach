@@ -747,17 +747,17 @@ class LearnerService:
 
     def insert_detector_uses(
         self,
+        user_id: int,
         session_id: int,
         uses: list[DetectorUseInput],
     ) -> list[int]:
         if not uses:
             return []
+        self._ensure_user_scope(user_id)
         with self._session_factory() as db:
             session_row = db.get(SessionRow, session_id)
-            if session_row is None:
+            if session_row is None or int(session_row.user_id) != user_id:
                 raise NotFound(f"session not found: {session_id}")
-            user_id = int(session_row.user_id)
-        self._ensure_user_scope(user_id)
 
         payload: list[NewObservation] = []
         for u in uses:
