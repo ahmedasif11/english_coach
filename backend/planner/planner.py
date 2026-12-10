@@ -309,6 +309,20 @@ class PlannerService:
                     },
                 )
             seen = {r["concept_id"] for r in out}
+            for cid in sorted(card_ids - seen):
+                concept = db.get(Concept, cid)
+                out.append(
+                    {
+                        "concept_id": cid,
+                        "title": concept.title if concept else cid,
+                        "state": "unassessed",
+                        "regressed": False,
+                        "card_reviewed": bool(concept.reviewed_by_owner) if concept else False,
+                        "n_eff": None,
+                        "last_evidence_at": None,
+                    },
+                )
+                seen.add(cid)
             for cid in sorted(confirmed - seen):
                 concept = db.get(Concept, cid)
                 out.append(
@@ -329,6 +343,17 @@ class PlannerService:
         bundle = self._learner.evidence(user_id, concept_id)
         if bundle.state is None and not bundle.observations:
             raise NotFound(f"concept not found: {concept_id}")
+        obs_ids = [int(o.id) for o in bundle.observations]
+        status_by_id: dict[int, str | None] = {}
+        with self._session_factory() as db:
+            if obs_ids:
+                for row in db.scalars(
+                    select(Observation).where(
+                        Observation.user_id == user_id,
+                        Observation.id.in_(obs_ids),
+                    ),
+                ):
+                    status_by_id[int(row.id)] = row.status
         criteria = bundle.criteria or {}
         counts: dict[str, int] = {}
         quotes: list[dict[str, Any]] = []
@@ -343,9 +368,7 @@ class PlannerService:
                         "text": obs.quote,
                         "date": (obs.ts or "")[:10] if obs.ts else None,
                         "kind": obs.kind,
-                        "status": "confirmed"
-                        if obs.detail.get("status") == "confirmed"
-                        else "confirmed",
+                        "status": status_by_id.get(int(obs.id)) or "suspected",
                         "source": obs.context,
                     },
                 )
@@ -480,17 +503,26 @@ class PlannerService:
             if r not in kept:
                 db.delete(r)
         budget = self._available_minutes(db, user_id)
-        ranked = self._rank_candidates(
-            db,
-            user_id=user_id,
-            plan_date=plan_date,
-            now=now,
-            skipped_concepts=skipped_concepts,
-            kept_concepts=kept_concepts,
-        )
-        slots = max(cfg.min_items, cfg.max_items - len(kept))
-        picks = select_within_budget(ranked, budget_min=budget, cfg=cfg)
-        picks = picks[:slots]
+        kept_minutes = sum(_est_min_for_row(r, cfg) for r in kept)
+        remaining_budget = budget - kept_minutes
+        slots = cfg.max_items - len(kept)
+        picks: list[ScoredCandidate] = []
+        can_add = slots > 0 and (not kept or remaining_budget > 0)
+        if can_add:
+            ranked = self._rank_candidates(
+                db,
+                user_id=user_id,
+                plan_date=plan_date,
+                now=now,
+                skipped_concepts=skipped_concepts,
+                kept_concepts=kept_concepts,
+            )
+            picks = select_within_budget(
+                ranked,
+                budget_min=remaining_budget if kept else budget,
+                cfg=cfg,
+            )
+            picks = picks[:slots]
         created_iso = now.isoformat().replace("+00:00", "Z")
         for rank, cand in enumerate(picks, start=len(kept) + 1):
             db.add(

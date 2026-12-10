@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from backend.analysis.correct_use import P2_CARD_IDS, load_p2_card
 from backend.core.clock import Clock
 from backend.core.config import PlannerSettings, load_settings
 from backend.learner.concepts import load_concepts, sync_concepts
@@ -26,7 +28,7 @@ from backend.planner.planner import (
     utc_plan_date,
 )
 from backend.storage.db import create_engine_for_settings, run_migrations
-from backend.storage.models import Profile, Recommendation, User
+from backend.storage.models import Concept, Profile, Recommendation, User
 from backend.storage.models import Session as SessionRow
 from backend.tests.unit.test_api_rest import _API_BASE, _auth_headers
 
@@ -141,6 +143,76 @@ def test_skip_excludes_concept_for_day(planner_stack) -> None:
     assert skipped_concept not in practice_concepts
 
 
+def test_mastery_lists_all_card_concepts_unassessed(planner_stack) -> None:
+    planner, _learner, _factory, _settings, _clock, user_id = planner_stack
+    rows = planner.list_mastery(user_id)
+    card_ids = {cid for cid in P2_CARD_IDS if load_p2_card(cid) is not None}
+    by_id = {r["concept_id"]: r for r in rows}
+    assert card_ids.issubset(by_id)
+    never_observed = card_ids - {_WEAK, _OTHER}
+    if never_observed:
+        sample = next(iter(never_observed))
+        assert by_id[sample]["state"] == "unassessed"
+        assert by_id[sample]["n_eff"] is None
+
+
+def test_concept_detail_quote_reports_suspected_status(planner_stack) -> None:
+    planner, learner, _factory, _settings, _clock, user_id = planner_stack
+    learner.add_observations(
+        [
+            NewObservation(
+                concept_id=_WEAK,
+                kind="error",
+                context="conversation",
+                scaffold="S0",
+                status="suspected",
+                session_id=40,
+                original_text="maybe wrong",
+                detector="test.sim",
+            ),
+        ],
+    )
+    detail = planner.get_concept_detail(user_id, _WEAK)
+    statuses = {q["status"] for q in detail["quotes"]}
+    assert "suspected" in statuses
+
+
+def test_rebuild_respects_budget_after_kept_done_item(planner_stack) -> None:
+    planner, learner, factory, _settings, clock, user_id = planner_stack
+    with factory() as db:
+        profile = db.scalars(select(Profile).where(Profile.user_id == user_id)).first()
+        assert profile is not None
+        profile.available_min_per_day = 12
+        db.commit()
+    _seed_confirmed_error(learner, user_id, _WEAK, session_id=50)
+    _seed_confirmed_error(learner, user_id, _OTHER, session_id=51)
+    learner.recompute(user_id, [_WEAK, _OTHER])
+    plan_date = utc_plan_date(clock.now())
+    with factory() as db:
+        db.add(
+            Recommendation(
+                user_id=user_id,
+                plan_date=plan_date,
+                activity="practice",
+                concept_id=_WEAK,
+                status="done",
+                rank=1,
+                reason_json=json.dumps({"text": "finished"}),
+            ),
+        )
+        db.commit()
+    planner.mark_stale(user_id)
+    rebuilt = planner.get_today_plan(user_id)
+    open_practice = [
+        i
+        for i in rebuilt["items"]
+        if i["activity"] == "practice" and i["status"] in ("open", "accepted")
+    ]
+    assert len(open_practice) == 0
+    total_min = sum(i["est_min"] for i in rebuilt["items"] if i["status"] != "expired")
+    assert total_min <= 12
+
+
 def test_stale_rebuild_keeps_done_and_skipped(planner_stack) -> None:
     planner, learner, _factory, _settings, _clock, user_id = planner_stack
     _seed_confirmed_error(learner, user_id, _WEAK, session_id=20)
@@ -229,12 +301,49 @@ def test_api_plan_routes_and_user_isolation(tmp_path, monkeypatch) -> None:
 def test_simulated_learner_targets_weakness(planner_stack) -> None:
     planner, learner, factory, _settings, clock, user_id = planner_stack
     weak = _WEAK
-    distractor = "gram.prep.dependent"
-    seen_weak = False
+    distractor = _OTHER
+
+    with factory() as db:
+        concept = db.get(Concept, weak)
+        assert concept is not None
+        concept.reviewed_by_owner = 1
+        concept.card_version = "1"
+        db.commit()
+
+    def _practice_ids() -> tuple[str, ...]:
+        plan = planner.get_today_plan(user_id)
+        return tuple(
+            sorted(
+                i["concept_id"]
+                for i in plan["items"]
+                if i["activity"] == "practice" and i.get("concept_id")
+            ),
+        )
+
+    for sid in range(300, 303):
+        _seed_confirmed_error(learner, user_id, distractor, session_id=sid)
+    learner.recompute(user_id, [distractor, weak])
+    for _ in range(310, 313):
+        with factory() as db:
+            db.add(
+                SessionRow(
+                    user_id=user_id,
+                    mode="conversation",
+                    status="analyzed",
+                    started_at=clock.now().isoformat().replace("+00:00", "Z"),
+                    ended_at=clock.now().isoformat().replace("+00:00", "Z"),
+                ),
+            )
+            db.commit()
+
+    planner.mark_stale(user_id)
+    plan_before_weak_errors = _practice_ids()
+    assert weak not in plan_before_weak_errors
+
+    weak_seen_by_day5 = False
     mastered_too_early = False
-    first_plan: list[str] | None = None
+
     for day in range(30):
-        sid = 100 + day
         with factory() as db:
             sess = SessionRow(
                 user_id=user_id,
@@ -246,47 +355,51 @@ def test_simulated_learner_targets_weakness(planner_stack) -> None:
             db.add(sess)
             db.commit()
             sid = int(sess.id)
-        if day % 3 == 0:
+
+        if day <= 4:
             planner.simulate_day_observations(
                 user_id,
                 weak_concept=weak,
                 day_index=day,
                 session_id=sid,
             )
-        elif day % 5 == 0:
+            learner.recompute(user_id, [weak])
+            if weak in _practice_ids():
+                weak_seen_by_day5 = True
+
+        if day < 7:
             learner.add_observations(
                 [
                     NewObservation(
-                        concept_id=distractor,
-                        kind="error",
-                        context="conversation",
-                        scaffold="S0",
+                        concept_id=weak,
+                        kind="correct_use",
+                        context="exercise",
+                        scaffold="S1",
                         status="confirmed",
                         session_id=sid,
                         ts=clock.now().isoformat().replace("+00:00", "Z"),
-                        original_text="distractor",
-                        detector="test.sim",
-                        detail=ObservationDetail(confirmed_by=["test"]),
+                        original_text="I went yesterday.",
+                        detector="practice.item",
+                        detail=ObservationDetail(
+                            confirmed_by=["test"],
+                            card_version=1,
+                            ladder_rung=1,
+                        ),
                     ),
                 ],
             )
-            learner.recompute(user_id, [distractor])
-        learner.recompute(user_id, [weak])
-        plan = planner.get_today_plan(user_id)
-        concepts = [
-            i.get("concept_id") for i in plan["items"] if i["activity"] == "practice"
-        ]
-        if day <= 5 and any(c == weak for c in concepts):
-            seen_weak = True
-        if first_plan is None:
-            first_plan = concepts.copy()
-        elif concepts != first_plan and day > 3:
-            first_plan = concepts
-        for row in planner.list_mastery(user_id):
-            if row["concept_id"] == weak and row["state"] == "mastered" and day < 7:
+            learner.recompute(user_id, [weak])
+            row = next(r for r in planner.list_mastery(user_id) if r["concept_id"] == weak)
+            if row["state"] == "mastered":
                 mastered_too_early = True
+
         clock.advance_days(1)
-    assert seen_weak
+
+    planner.mark_stale(user_id)
+    plan_after_three_weak = _practice_ids()
+    assert weak in plan_after_three_weak
+    assert plan_before_weak_errors != plan_after_three_weak
+    assert weak_seen_by_day5
     assert not mastered_too_early
 
 
