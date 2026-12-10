@@ -324,19 +324,43 @@ def test_three_consecutive_rung3_needs_more(practice_stack) -> None:
 
 
 def test_end_from_each_stage_abandoned(practice_stack) -> None:
-    practice, learner, factory, _ = practice_stack
-    for stage_name in ("diagnose", "teach", "noticing", "controlled"):
+    practice, learner, factory, mini = practice_stack
+
+    def _reach_stage(target: str, user_id: int, run_id: int) -> None:
+        practice.advance(user_id, run_id, "start")
+        practice.advance(user_id, run_id, "continue")
+        if target == "controlled":
+            return
+        for _ in range(60):
+            step = practice.get_step(user_id, run_id)
+            if step.kind == "verdict":
+                pytest.fail("run finished before target stage")
+            if step.kind != "item":
+                pytest.fail(f"unexpected step {step.kind}")
+            if step.spoken and target in ("guided", "transfer"):
+                if step.stage == target:
+                    return
+                practice.pass_spoken_item(user_id, run_id, step.item_id)
+            elif step.spoken:
+                practice.pass_spoken_item(user_id, run_id, step.item_id)
+            else:
+                _submit_correct_for_item(practice, user_id, run_id, step, mini)
+            if step.stage == target and not step.spoken:
+                return
+
+    for stage_name in ("diagnose", "teach", "noticing", "controlled", "guided", "transfer"):
         user_id, run_id = _create_run(practice, factory)
-        if stage_name == "teach":
+        if stage_name == "diagnose":
+            pass
+        elif stage_name == "teach":
             practice.advance(user_id, run_id, "start")
         elif stage_name == "noticing":
             sess = _session_id(factory, user_id)
             learner.add_observations([_error_obs(sess)])
             practice.advance(user_id, run_id, "start")
             practice.advance(user_id, run_id, "continue")
-        elif stage_name == "controlled":
-            practice.advance(user_id, run_id, "start")
-            practice.advance(user_id, run_id, "continue")
+        elif stage_name in ("controlled", "guided", "transfer"):
+            _reach_stage(stage_name, user_id, run_id)
         abandoned = practice.end_run(user_id, run_id)
         assert abandoned.kind == "abandoned"
         with factory() as db:
