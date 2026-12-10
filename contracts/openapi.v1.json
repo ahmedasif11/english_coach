@@ -212,7 +212,7 @@
       "MetaFeatures": {
         "properties": {
           "practice": {
-            "default": false,
+            "default": true,
             "title": "Practice",
             "type": "boolean"
           },
@@ -324,6 +324,368 @@
           "dispute_id"
         ],
         "title": "ObservationDisputeResponse",
+        "type": "object"
+      },
+      "PracticeAdvanceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "start",
+              "continue"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "PracticeAdvanceRequest",
+        "type": "object"
+      },
+      "PracticeCardView": {
+        "properties": {
+          "card_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Version"
+          },
+          "common_mistakes": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Common Mistakes"
+          },
+          "concept_id": {
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "contrast": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast"
+          },
+          "examples": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Examples"
+          },
+          "explain": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explain"
+          },
+          "l1_notes": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "L1 Notes"
+          },
+          "ladder": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ladder"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "reviewed_by_owner": {
+            "title": "Reviewed By Owner",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "concept_id",
+          "reviewed_by_owner"
+        ],
+        "title": "PracticeCardView",
+        "type": "object"
+      },
+      "PracticeConceptSummary": {
+        "properties": {
+          "card_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Version"
+          },
+          "concept_id": {
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "reviewed_by_owner": {
+            "title": "Reviewed By Owner",
+            "type": "boolean"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept_id",
+          "title",
+          "reviewed_by_owner",
+          "state"
+        ],
+        "title": "PracticeConceptSummary",
+        "type": "object"
+      },
+      "PracticeRunCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "concept_id": {
+            "maxLength": 200,
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "source_observation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Observation Id"
+          }
+        },
+        "required": [
+          "concept_id"
+        ],
+        "title": "PracticeRunCreateRequest",
+        "type": "object"
+      },
+      "PracticeRunCreatedResponse": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "integer"
+          },
+          "stage": {
+            "enum": [
+              "diagnose",
+              "teach",
+              "noticing",
+              "controlled",
+              "guided",
+              "transfer",
+              "verdict",
+              "abandoned"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "session_id",
+          "stage"
+        ],
+        "title": "PracticeRunCreatedResponse",
+        "type": "object"
+      },
+      "PracticeRunEndResponse": {
+        "properties": {
+          "stage": {
+            "const": "abandoned",
+            "default": "abandoned",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "title": "PracticeRunEndResponse",
+        "type": "object"
+      },
+      "PracticeRunProgress": {
+        "properties": {
+          "done": {
+            "minimum": 0.0,
+            "title": "Done",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
+        ],
+        "title": "PracticeRunProgress",
+        "type": "object"
+      },
+      "PracticeRunStatus": {
+        "properties": {
+          "card_reviewed": {
+            "title": "Card Reviewed",
+            "type": "boolean"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/PracticeRunProgress"
+          },
+          "scaffold_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scaffold Level"
+          },
+          "stage": {
+            "enum": [
+              "diagnose",
+              "teach",
+              "noticing",
+              "controlled",
+              "guided",
+              "transfer",
+              "verdict",
+              "abandoned"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "improving",
+                  "needs_more"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "stage",
+          "progress",
+          "card_reviewed"
+        ],
+        "title": "PracticeRunStatus",
         "type": "object"
       },
       "ProfileFactCreateRequest": {
@@ -720,7 +1082,8 @@
           "mode": {
             "enum": [
               "conversation",
-              "baseline"
+              "baseline",
+              "practice"
             ],
             "title": "Mode",
             "type": "string"
@@ -777,23 +1140,32 @@
       "SessionEndResponse": {
         "properties": {
           "job_id": {
-            "title": "Job Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
           },
           "session_id": {
             "title": "Session Id",
             "type": "integer"
           },
           "status": {
-            "const": "analyzing",
+            "enum": [
+              "analyzing",
+              "ended"
+            ],
             "title": "Status",
             "type": "string"
           }
         },
         "required": [
           "session_id",
-          "status",
-          "job_id"
+          "status"
         ],
         "title": "SessionEndResponse",
         "type": "object"
@@ -1550,6 +1922,348 @@
         "summary": "Dispute Observation",
         "tags": [
           "api"
+        ]
+      }
+    },
+    "/api/practice/concepts": {
+      "get": {
+        "operationId": "list_practice_concepts_api_practice_concepts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PracticeConceptSummary"
+                  },
+                  "title": "Response List Practice Concepts Api Practice Concepts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Practice Concepts",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/concepts/{concept_id}/card": {
+      "get": {
+        "operationId": "get_practice_card_api_practice_concepts__concept_id__card_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "concept_id",
+            "required": true,
+            "schema": {
+              "title": "Concept Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeCardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Practice Card",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/runs": {
+      "post": {
+        "operationId": "create_practice_run_api_practice_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeRunCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRunCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Practice Run",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/runs/{run_id}": {
+      "get": {
+        "operationId": "get_practice_run_api_practice_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRunStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Practice Run",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/runs/{run_id}/advance": {
+      "post": {
+        "operationId": "advance_practice_run_api_practice_runs__run_id__advance_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeAdvanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Advance Practice Run Api Practice Runs  Run Id  Advance Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Advance Practice Run",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/runs/{run_id}/attempts": {
+      "post": {
+        "operationId": "submit_practice_attempt_api_practice_runs__run_id__attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Submit Practice Attempt Api Practice Runs  Run Id  Attempts Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Practice Attempt",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/runs/{run_id}/end": {
+      "post": {
+        "operationId": "end_practice_run_api_practice_runs__run_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRunEndResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Practice Run",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/practice/runs/{run_id}/next": {
+      "get": {
+        "operationId": "get_practice_next_api_practice_runs__run_id__next_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Practice Next Api Practice Runs  Run Id  Next Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Practice Next",
+        "tags": [
+          "api",
+          "practice"
         ]
       }
     },
@@ -2529,6 +3243,348 @@
         "summary": "Dispute Observation",
         "tags": [
           "api"
+        ]
+      }
+    },
+    "/api/v1/practice/concepts": {
+      "get": {
+        "operationId": "list_practice_concepts_api_v1_practice_concepts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PracticeConceptSummary"
+                  },
+                  "title": "Response List Practice Concepts Api V1 Practice Concepts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Practice Concepts",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/v1/practice/concepts/{concept_id}/card": {
+      "get": {
+        "operationId": "get_practice_card_api_v1_practice_concepts__concept_id__card_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "concept_id",
+            "required": true,
+            "schema": {
+              "title": "Concept Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeCardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Practice Card",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/v1/practice/runs": {
+      "post": {
+        "operationId": "create_practice_run_api_v1_practice_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeRunCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRunCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Practice Run",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/v1/practice/runs/{run_id}": {
+      "get": {
+        "operationId": "get_practice_run_api_v1_practice_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRunStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Practice Run",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/v1/practice/runs/{run_id}/advance": {
+      "post": {
+        "operationId": "advance_practice_run_api_v1_practice_runs__run_id__advance_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeAdvanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Advance Practice Run Api V1 Practice Runs  Run Id  Advance Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Advance Practice Run",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/v1/practice/runs/{run_id}/attempts": {
+      "post": {
+        "operationId": "submit_practice_attempt_api_v1_practice_runs__run_id__attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Submit Practice Attempt Api V1 Practice Runs  Run Id  Attempts Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Practice Attempt",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/v1/practice/runs/{run_id}/end": {
+      "post": {
+        "operationId": "end_practice_run_api_v1_practice_runs__run_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRunEndResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Practice Run",
+        "tags": [
+          "api",
+          "practice"
+        ]
+      }
+    },
+    "/api/v1/practice/runs/{run_id}/next": {
+      "get": {
+        "operationId": "get_practice_next_api_v1_practice_runs__run_id__next_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Practice Next Api V1 Practice Runs  Run Id  Next Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Practice Next",
+        "tags": [
+          "api",
+          "practice"
         ]
       }
     },

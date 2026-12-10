@@ -15,6 +15,14 @@ export const PATH_API_V1_ME = "/api/v1/me";
 export const PATH_API_V1_ME_USAGE = "/api/v1/me/usage";
 export const PATH_API_V1_META = "/api/v1/meta";
 export const PATH_API_V1_OBSERVATIONS_OBSERVATION_ID_DISPUTE = "/api/v1/observations/{observation_id}/dispute";
+export const PATH_API_V1_PRACTICE_CONCEPTS = "/api/v1/practice/concepts";
+export const PATH_API_V1_PRACTICE_CONCEPTS_CONCEPT_ID_CARD = "/api/v1/practice/concepts/{concept_id}/card";
+export const PATH_API_V1_PRACTICE_RUNS = "/api/v1/practice/runs";
+export const PATH_API_V1_PRACTICE_RUNS_RUN_ID = "/api/v1/practice/runs/{run_id}";
+export const PATH_API_V1_PRACTICE_RUNS_RUN_ID_ADVANCE = "/api/v1/practice/runs/{run_id}/advance";
+export const PATH_API_V1_PRACTICE_RUNS_RUN_ID_ATTEMPTS = "/api/v1/practice/runs/{run_id}/attempts";
+export const PATH_API_V1_PRACTICE_RUNS_RUN_ID_END = "/api/v1/practice/runs/{run_id}/end";
+export const PATH_API_V1_PRACTICE_RUNS_RUN_ID_NEXT = "/api/v1/practice/runs/{run_id}/next";
 export const PATH_API_V1_PROFILE = "/api/v1/profile";
 export const PATH_API_V1_PROFILE_FACTS = "/api/v1/profile/facts";
 export const PATH_API_V1_PROFILE_FACTS_FACT_ID = "/api/v1/profile/facts/{fact_id}";
@@ -27,6 +35,11 @@ export const PATH_API_V1_SESSIONS_SESSION_ID_TURNS = "/api/v1/sessions/{session_
 export type MetaFeatures = {
   practice?: boolean;
   pronunciation?: boolean;
+};
+
+export type PracticeRunProgress = {
+  done: number;
+  total: number;
 };
 
 export type ProfileFactResponse = {

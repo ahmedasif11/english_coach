@@ -247,6 +247,25 @@ class PracticeEngine:
     def _save(self, run: PracticeRun, runtime: _RunRuntime) -> None:
         run.item_queue_json = runtime.model_dump_json()
 
+    def get_run_status(self, user_id: int, run_id: int) -> dict[str, Any]:
+        with self._session_factory() as db:
+            run, runtime, _card = self._load(db, user_id, run_id)
+            done = len(runtime.credits)
+            remaining = len(runtime.stage_requeue)
+            for stage in ("controlled", "guided", "transfer"):
+                queue, _kind = self._current_queue(runtime, stage)
+                idx = self._queue_index(runtime, stage)
+                remaining += max(0, len(queue) - idx)
+            status: dict[str, Any] = {
+                "stage": run.stage,
+                "progress": {"done": done, "total": done + remaining},
+                "scaffold_level": run.scaffold_level,
+                "card_reviewed": bool(run.card_reviewed),
+            }
+            if run.verdict:
+                status["verdict"] = run.verdict
+            return status
+
     def end_run(self, user_id: int, run_id: int) -> AbandonedStep:
         now = _iso_now(self._clock)
         with self._session_factory() as db:

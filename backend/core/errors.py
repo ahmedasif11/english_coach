@@ -23,6 +23,21 @@ class NotFound(CoachError):
     http_status = 404
 
 
+class NoCard(CoachError):
+    code = "NO_CARD"
+    http_status = 404
+
+
+class SessionActive(CoachError):
+    code = "SESSION_ACTIVE"
+    http_status = 409
+
+
+class AudioLater(CoachError):
+    code = "AUDIO_LATER"
+    http_status = 422
+
+
 class Conflict(CoachError):
     code = "CONFLICT"
     http_status = 409

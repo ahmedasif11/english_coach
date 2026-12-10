@@ -52,7 +52,7 @@ class ProfileUpdateRequest(BaseModel):
 class SessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    mode: Literal["conversation", "baseline"]
+    mode: Literal["conversation", "baseline", "practice"]
     scenario: str | None = Field(default=None, max_length=_MAX_STR)
     topic_id: str | None = Field(default=None, max_length=32)
     concept_id: str | None = Field(default=None, max_length=_MAX_STR)
@@ -82,8 +82,8 @@ class SessionListResponse(BaseModel):
 
 class SessionEndResponse(BaseModel):
     session_id: int
-    status: Literal["analyzing"]
-    job_id: int
+    status: Literal["analyzing", "ended"]
+    job_id: int | None = None
 
 
 class ReviewResponse(BaseModel):
@@ -108,7 +108,7 @@ class HealthReadyResponse(BaseModel):
 
 
 class MetaFeatures(BaseModel):
-    practice: bool = False
+    practice: bool = True
     pronunciation: bool = False
 
 
@@ -187,3 +187,82 @@ class UsageResponse(BaseModel):
 class AudioSignedUrlResponse(BaseModel):
     url: str
     expires_in: Literal[120] = 120
+
+
+PracticeStage = Literal[
+    "diagnose",
+    "teach",
+    "noticing",
+    "controlled",
+    "guided",
+    "transfer",
+    "verdict",
+    "abandoned",
+]
+
+
+class PracticeConceptSummary(BaseModel):
+    concept_id: str
+    title: str
+    level: str | int | None = None
+    card_version: str | int | None = None
+    reviewed_by_owner: bool
+    state: str
+
+
+class PracticeCardView(BaseModel):
+    concept_id: str
+    title: str | None = None
+    level: str | int | None = None
+    card_version: str | int | None = None
+    reviewed_by_owner: bool
+    explain: dict[str, Any] | None = None
+    contrast: str | None = None
+    examples: dict[str, Any] | None = None
+    common_mistakes: list[Any] | None = None
+    l1_notes: dict[str, Any] | None = None
+    ladder: dict[str, Any] | None = None
+
+
+class PracticeRunCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    concept_id: str = Field(max_length=_MAX_STR)
+    source_observation_id: int | None = None
+    recommendation_id: int | None = None
+
+
+class PracticeRunCreatedResponse(BaseModel):
+    run_id: int
+    session_id: int
+    stage: PracticeStage
+
+
+class PracticeRunProgress(BaseModel):
+    done: int = Field(ge=0)
+    total: int = Field(ge=0)
+
+
+class PracticeRunStatus(BaseModel):
+    stage: PracticeStage
+    progress: PracticeRunProgress
+    scaffold_level: str | None = None
+    card_reviewed: bool
+    verdict: Literal["improving", "needs_more"] | None = None
+
+
+class PracticeAdvanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["start", "continue"]
+
+
+class PracticeAttemptRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: int
+    answer: str = Field(max_length=2000)
+
+
+class PracticeRunEndResponse(BaseModel):
+    stage: Literal["abandoned"] = "abandoned"

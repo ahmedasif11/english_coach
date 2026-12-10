@@ -15,6 +15,14 @@ const String pathMe = '/api/v1/me';
 const String pathMeUsage = '/api/v1/me/usage';
 const String pathMeta = '/api/v1/meta';
 const String pathObservationsObservation_idDispute = '/api/v1/observations/{observation_id}/dispute';
+const String pathPracticeConcepts = '/api/v1/practice/concepts';
+const String pathPracticeConceptsConcept_idCard = '/api/v1/practice/concepts/{concept_id}/card';
+const String pathPracticeRuns = '/api/v1/practice/runs';
+const String pathPracticeRunsRun_id = '/api/v1/practice/runs/{run_id}';
+const String pathPracticeRunsRun_idAdvance = '/api/v1/practice/runs/{run_id}/advance';
+const String pathPracticeRunsRun_idAttempts = '/api/v1/practice/runs/{run_id}/attempts';
+const String pathPracticeRunsRun_idEnd = '/api/v1/practice/runs/{run_id}/end';
+const String pathPracticeRunsRun_idNext = '/api/v1/practice/runs/{run_id}/next';
 const String pathProfile = '/api/v1/profile';
 const String pathProfileFacts = '/api/v1/profile/facts';
 const String pathProfileFactsFact_id = '/api/v1/profile/facts/{fact_id}';
@@ -28,6 +36,12 @@ class MetaFeatures {
   final bool? practice;
   final bool? pronunciation;
   const MetaFeatures({this.practice, this.pronunciation});
+}
+
+class PracticeRunProgress {
+  final int done;
+  final int total;
+  const PracticeRunProgress({required this.done, required this.total});
 }
 
 class ProfileFactResponse {

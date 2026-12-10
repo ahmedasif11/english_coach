@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.api import schemas
 from backend.api.idempotency import remember_idempotency, replay_idempotency
 from backend.api.live_slot import session_is_live_sync, user_is_live_sync
+from backend.api.practice import router as practice_router
 from backend.api.security import Conflict, Unauthorized
 from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_duration_ms
 from backend.auth.context import learner_for_request, request_user_id
@@ -59,6 +60,7 @@ from backend.usage.meter import (
 _LOG = logging.getLogger(__name__)
 
 router = APIRouter(tags=["api"])
+router.include_router(practice_router)
 
 _REVIEW_NOT_READY = "REVIEW_NOT_READY"
 _AUDIO_SIGNED_URL_TTL_S = 120
@@ -265,6 +267,44 @@ def _get_session_sync(
         if row is None or int(row.user_id) != user_id:
             raise NotFound(f"session not found: {session_id}")
         return _session_to_summary(row)
+
+
+def _end_practice_session_sync(
+    session_factory: sessionmaker[Session],
+    clock: Clock,
+    user_id: int,
+    session_id: int,
+) -> None:
+    now = clock.now().isoformat().replace("+00:00", "Z")
+    with session_factory() as db:
+        result = db.execute(
+            update(SessionRow)
+            .where(
+                SessionRow.id == session_id,
+                SessionRow.user_id == user_id,
+                SessionRow.status == "active",
+            )
+            .values(status="ended", ended_at=now)
+        )
+        if result.rowcount == 0:
+            exists_row = db.get(SessionRow, session_id)
+            exists = exists_row is not None and int(exists_row.user_id) == user_id
+            if exists:
+                raise Conflict("session is not active")
+            raise NotFound(f"session not found: {session_id}")
+        db.commit()
+
+
+def _session_mode_sync(
+    session_factory: sessionmaker[Session],
+    user_id: int,
+    session_id: int,
+) -> str | None:
+    with session_factory() as db:
+        row = db.get(SessionRow, session_id)
+        if row is None or int(row.user_id) != user_id:
+            raise NotFound(f"session not found: {session_id}")
+        return row.mode
 
 
 def _end_session_begin_sync(
@@ -820,9 +860,30 @@ async def end_session(
     clock = request.app.state.clock
     runner: JobRunner = request.app.state.job_runner
 
-    job_id = await end_session_and_enqueue(session_factory, clock, runner, user_id, session_id)
-
-    response = schemas.SessionEndResponse(session_id=session_id, status="analyzing", job_id=job_id)
+    mode = await asyncio.to_thread(
+        _session_mode_sync,
+        session_factory,
+        user_id,
+        session_id,
+    )
+    if mode == "practice":
+        await asyncio.to_thread(
+            _end_practice_session_sync,
+            session_factory,
+            clock,
+            user_id,
+            session_id,
+        )
+        response = schemas.SessionEndResponse(session_id=session_id, status="ended")
+    else:
+        job_id = await end_session_and_enqueue(
+            session_factory, clock, runner, user_id, session_id
+        )
+        response = schemas.SessionEndResponse(
+            session_id=session_id,
+            status="analyzing",
+            job_id=job_id,
+        )
     if _is_v1_request(request):
         remember_idempotency(
             request,
@@ -831,7 +892,14 @@ async def end_session(
             body=response.model_dump(),
             body_bytes=body_bytes,
         )
-    _LOG.info("POST /api/sessions/%s/end status=202 job_id=%s", session_id, job_id)
+    if response.status == "ended":
+        _LOG.info("POST /api/sessions/%s/end status=202 session_status=ended", session_id)
+    else:
+        _LOG.info(
+            "POST /api/sessions/%s/end status=202 job_id=%s",
+            session_id,
+            response.job_id,
+        )
     return response
 
 

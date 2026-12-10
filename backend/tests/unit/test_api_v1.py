@@ -52,7 +52,7 @@ def test_v1_health_and_meta_no_token() -> None:
         assert body["audio_in"] == ["pcm16_16k"]
         assert body["audio_out"] == ["pcm16_24k"]
         assert body["voices"] == ["af_sarah"]
-        assert body["features"] == {"practice": False, "pronunciation": False}
+        assert body["features"] == {"practice": True, "pronunciation": False}
 
 
 def test_unversioned_session_relative_ws_url() -> None:

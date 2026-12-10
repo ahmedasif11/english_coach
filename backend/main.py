@@ -43,6 +43,7 @@ from backend.jobs.wiring import register_analyze_handler
 from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
 from backend.learner.service import LearnerService
 from backend.models_mgr import ModelManager
+from backend.practice.engine import PracticeEngine
 from backend.providers.models_config import PROVIDER_ROLE_NAMES, load_models_yaml
 from backend.storage.audio_store import AudioStore
 from backend.storage.blobs import FileBlobStore
@@ -106,7 +107,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             sync_concepts(db, concept_entries)
             db.commit()
         app.state.user_id = user_id
-        app.state.learner = LearnerService(session_factory, clock, user_id=user_id)
+        learner = LearnerService(session_factory, clock, user_id=user_id)
+        app.state.learner = learner
+        app.state.practice = PracticeEngine(session_factory, clock, learner)
         model_manager = ModelManager()
         app.state.model_manager = model_manager
         job_runner = JobRunner(session_factory, clock=clock)

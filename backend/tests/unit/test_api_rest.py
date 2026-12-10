@@ -158,16 +158,6 @@ def test_session_create_list_get_404() -> None:
         assert missing.status_code == 404
 
 
-def test_session_practice_mode_422() -> None:
-    app = create_app(_test_settings(offline_guard=False))
-    token = app.state.api_token
-    with TestClient(app, base_url=_API_BASE) as client:
-        resp = client.post(
-            "/api/sessions",
-            headers=_auth_headers(token),
-            json={"mode": "practice"},
-        )
-    assert resp.status_code == 422
 
 
 async def _wait_job_done(runner: JobRunner, job_id: int, *, timeout: float = 5.0) -> None:
