@@ -122,6 +122,7 @@ class Turn(Base):
     idx: Mapped[int] = mapped_column(Integer, nullable=False)
     speaker: Mapped[str | None] = mapped_column(Text)
     text_display: Mapped[str | None] = mapped_column(Text)
+    text_live: Mapped[str | None] = mapped_column(Text)
     text_verbatim: Mapped[str | None] = mapped_column(Text)
     words_json: Mapped[str | None] = mapped_column(Text)
     started_ms: Mapped[int | None] = mapped_column(Integer)

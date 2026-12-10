@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.providers.base import Transcript, Word
 from backend.storage.audio_store import AudioStore
 from backend.storage.models import Turn
+from backend.voice.text_live import clean_text_live
 
 _SAMPLE_RATE = 16_000
 
@@ -66,6 +67,7 @@ def _insert_learner_turn_sync(
     ended_ms: int | None,
     pcm16: bytes | None,
     text_display: str | None,
+    text_live: str | None = None,
     asr_info: dict[str, Any],
 ) -> tuple[int, int, str | None]:
     with session_factory() as db:
@@ -83,6 +85,7 @@ def _insert_learner_turn_sync(
             idx=idx,
             speaker="learner",
             text_display=text_display,
+            text_live=text_live,
             started_ms=started_ms,
             ended_ms=ended_ms,
             audio_path=audio_rel,
@@ -118,6 +121,7 @@ async def persist_learner_turn_audio(
         ended_ms=ended_ms,
         pcm16=pcm16,
         text_display=None,
+        text_live=None,
         asr_info={},
     )
     assert audio_rel is not None
@@ -139,6 +143,7 @@ async def persist_typed_turn(
         ended_ms=None,
         pcm16=None,
         text_display=text,
+        text_live=text,
         asr_info={"source": "typed"},
     )
     return turn_id, idx
@@ -152,7 +157,7 @@ def _update_turn_asr_sync(
     audio_ms: int,
     asr_ms: int,
     error_code: str | None = None,
-) -> None:
+) -> str | None:
     with session_factory() as db:
         turn = db.get(Turn, turn_id)
         if turn is None:
@@ -160,19 +165,23 @@ def _update_turn_asr_sync(
             raise RuntimeError(msg)
         if error_code is not None:
             turn.asr_info_json = json.dumps({"error": error_code})
-        else:
-            avg = transcript.avg_conf
-            turn.text_display = transcript.text
-            turn.words_json = words_to_json(transcript.words)
-            turn.asr_info_json = json.dumps(
-                {
-                    "model": transcript.model,
-                    "avg_conf": _conf_json(avg) if avg is not None else None,
-                    "verbatim": transcript.verbatim,
-                }
-            )
-            turn.latency_json = json.dumps({"audio_ms": audio_ms, "asr_ms": asr_ms})
+            db.commit()
+            return None
+        avg = transcript.avg_conf
+        raw = transcript.text
+        turn.text_display = raw
+        turn.text_live = clean_text_live(raw)
+        turn.words_json = words_to_json(transcript.words)
+        turn.asr_info_json = json.dumps(
+            {
+                "model": transcript.model,
+                "avg_conf": _conf_json(avg) if avg is not None else None,
+                "verbatim": transcript.verbatim,
+            }
+        )
+        turn.latency_json = json.dumps({"audio_ms": audio_ms, "asr_ms": asr_ms})
         db.commit()
+        return turn.text_live
 
 
 async def update_turn_after_asr(
@@ -183,8 +192,8 @@ async def update_turn_after_asr(
     audio_ms: int,
     asr_ms: int,
     error_code: str | None = None,
-) -> None:
-    await asyncio.to_thread(
+) -> str | None:
+    return await asyncio.to_thread(
         _update_turn_asr_sync,
         session_factory,
         turn_id,

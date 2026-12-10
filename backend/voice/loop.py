@@ -379,18 +379,19 @@ class VoiceLoop:
                 )
                 return
 
-            await update_turn_after_asr(
+            live_text = await update_turn_after_asr(
                 self._session_factory,
                 turn_id,
                 transcript,
                 audio_ms=audio_ms,
                 asr_ms=asr_ms,
             )
-            await self._emit(AsrEvent(text=transcript.text, final=True, turn=idx))
+            caption = live_text if live_text is not None else transcript.text
+            await self._emit(AsrEvent(text=caption, final=True, turn=idx))
             await self._handle_reply(
                 turn_id=turn_id,
                 idx=idx,
-                text=transcript.text,
+                text=caption,
                 end_mono=end_mono,
                 asr_ms=asr_ms,
             )

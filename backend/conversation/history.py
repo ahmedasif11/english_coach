@@ -14,6 +14,15 @@ class TurnRowView:
     idx: int
     speaker: str
     text_display: str | None
+    text_live: str | None = None
+
+
+def learner_text_for_history(row: TurnRowView) -> str | None:
+    if row.speaker != "learner":
+        return row.text_display
+    if row.text_live is not None:
+        return row.text_live
+    return row.text_display
 
 
 @dataclass
@@ -80,17 +89,18 @@ def rebuild_from_rows(turns: list[TurnRowView]) -> ConversationHistory:
     saw_learner = False
 
     for row in ordered:
-        if not row.text_display:
+        text = learner_text_for_history(row) if row.speaker == "learner" else row.text_display
+        if not text:
             continue
         if row.speaker == "learner":
             saw_learner = True
-            pending_user = row.text_display
+            pending_user = text
         elif row.speaker == "coach":
             if pending_user is not None:
-                pairs.append((pending_user, row.text_display))
+                pairs.append((pending_user, text))
                 pending_user = None
             elif not saw_learner and leading is None:
-                leading = row.text_display
+                leading = text
             elif pending_user is None and pairs:
                 pass
     return ConversationHistory(system_text="", leading_assistant=leading, pairs=pairs)

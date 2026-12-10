@@ -78,7 +78,12 @@ def _load_context_sync(session_factory: sessionmaker[Session], session_id: int) 
             select(Turn).where(Turn.session_id == session_id).order_by(Turn.idx.asc())
         ).all()
         turn_views = [
-            TurnRowView(idx=int(t.idx), speaker=str(t.speaker or ""), text_display=t.text_display)
+            TurnRowView(
+                idx=int(t.idx),
+                speaker=str(t.speaker or ""),
+                text_display=t.text_display,
+                text_live=t.text_live,
+            )
             for t in turns
         ]
         return SessionContext(
