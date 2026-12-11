@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-10 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-083** is **done**. **T-082** is the next code task.
+> **Updated:** 2026-12-11 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082** and **T-083** are **done**; no P2 code task queued.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2806,7 +2806,7 @@ Depends on:  T-063        Risks: a topic line that changes between turns (breaks
 | T-079 | Web: Practice, Today, Progress; Review "Practise this" enabled | FR-044, FR-050, FR-070 | agent (`composer-2.5`) | T-076, T-078 | **done** 2026-12-10 — `046398b`, `655167d`; `pnpm typecheck && pnpm test && pnpm build` green (**86** Vitest) `[M]`. Accept on `open`; Skip on `open` or `accepted`. No browser pass (app not running). |
 | T-080 | Flutter: same three screens; playback already hidden if T-076 removed it | FR-044, FR-070, NFR-014 | agent (`composer-2.5`) | T-079 | **done** 2026-12-10 — mobile `flutter test` 19 passed |
 | T-081 | P2 exit: AC-4/5/6 evidence, owner card review, two weeks of use. No features | AC-4, AC-5, AC-6 | agent+owner | T-079, T-080 | **open** — evidence `evals/reports/t081-p2-exit-2026-12-10.md`. Exit not closed. AC-6 unit test and simulated learner passed `[M]` 2026-12-10. Eight cards still `reviewed_by_owner: false`. Two weeks of use and Playwright have no run. Suite: 2 failed, 759 passed, 1 skipped. |
-| T-082 | Hosted app answers `/api/health/ready` when Alembic is not at head (lifespan must not select `concept.card_path` on revision 004) | NFR-015 | agent (`composer-2.5`) | T-069 | **todo** |
+| T-082 | Hosted app answers `/api/health/ready` when Alembic is not at head (lifespan must not select `concept.card_path` on revision 004) | NFR-015 | agent (`composer-2.5`) | T-069 | **done** 2026-12-11 — lifespan calls `sync_concepts` only when `schema_at_head`; `test_hosted_ready_requires_migrations` 1 passed `[M]`; ruff clean |
 | T-083 | Single-writer scan matches doc 10: `Recommendation(` allowed in `planner/`, `PracticeRun(` allowed in `practice/`. Other learner tables stay in `learner/` | ADR-002, doc 10 §4, §11.1 | agent (`composer-2.5`) | T-081 | **done** 2026-12-10 — test only; `test_learner_single_writer.py` 1 passed; ruff clean. Owner: follow doc 10, do not move the inserts. |
 
 ### Brief — T-066 Live text

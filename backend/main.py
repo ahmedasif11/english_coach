@@ -48,7 +48,7 @@ from backend.practice.engine import PracticeEngine
 from backend.providers.models_config import PROVIDER_ROLE_NAMES, load_models_yaml
 from backend.storage.audio_store import AudioStore
 from backend.storage.blobs import open_blob_store
-from backend.storage.db import open_database
+from backend.storage.db import open_database, schema_at_head
 from backend.storage.local_user import ensure_local_user_and_profile
 from backend.storage.retention import sweep_audio
 from backend.voice.events import AudioEvent, VoiceEvent
@@ -105,7 +105,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with session_factory() as db:
             user_id, _profile = ensure_local_user_and_profile(db, clock)
             concept_entries = load_concepts(default_concepts_path())
-            sync_concepts(db, concept_entries)
+            if schema_at_head(resolved):
+                sync_concepts(db, concept_entries)
             db.commit()
         app.state.user_id = user_id
         learner = LearnerService(session_factory, clock, user_id=user_id)
