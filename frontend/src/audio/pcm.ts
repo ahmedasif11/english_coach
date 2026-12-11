@@ -14,6 +14,10 @@ export function isUplinkGateOpen(playbackQueueLength: number, serverState: Voice
   return serverState === "listening";
 }
 
+export function float32ToPcm16Samples(chunk: Float32Array, inputSampleRate: number): Int16Array {
+  return resampleFloat32To16k(chunk, inputSampleRate);
+}
+
 function resampleFloat32To16k(input: Float32Array, inputSampleRate: number): Int16Array {
   if (inputSampleRate === TARGET_SAMPLE_RATE) {
     const out = new Int16Array(input.length);

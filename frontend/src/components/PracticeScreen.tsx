@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { float32ToPcm16Samples } from "@/audio/pcm";
+import { pcm16ToWav } from "@/audio/wav";
 import {
   advancePracticeRun,
   ApiError,
@@ -18,6 +20,30 @@ import type {
   PracticeRunStatus,
   PracticeStep,
 } from "@/api/types";
+
+const WORKLET_URL = "/pcm-capture-worklet.js";
+const MAX_PRACTICE_SAMPLES = 480_000;
+
+type AudioContextCtor = typeof AudioContext;
+
+function audioContextCtor(): AudioContextCtor | null {
+  if (typeof AudioContext !== "undefined") {
+    return AudioContext;
+  }
+  const webkit = (window as Window & { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
+  return webkit ?? null;
+}
+
+function mergePcmChunks(chunks: Int16Array[]): Int16Array {
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const out = new Int16Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return out;
+}
 
 type ScreenPhase =
   | { kind: "need_concept" }
@@ -126,13 +152,112 @@ export function PracticeScreen() {
   const [answer, setAnswer] = useState("");
   const [lastFeedback, setLastFeedback] = useState<PracticeAttemptResponse | null>(null);
   const [busy, setBusy] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+
+  const streamRef = useRef<MediaStream | null>(null);
+  const micCtxRef = useRef<AudioContext | null>(null);
+  const workletRef = useRef<AudioWorkletNode | null>(null);
+  const micGainRef = useRef<GainNode | null>(null);
+  const pcmChunksRef = useRef<Int16Array[]>([]);
+  const pcmTotalRef = useRef(0);
+  const captureActiveRef = useRef(false);
+  const finishRecordingRef = useRef<() => void>(() => {});
+
+  const stopMicTracks = useCallback(() => {
+    streamRef.current?.getTracks().forEach((track) => {
+      track.stop();
+    });
+    streamRef.current = null;
+  }, []);
+
+  const resetPcmBuffer = useCallback(() => {
+    pcmChunksRef.current = [];
+    pcmTotalRef.current = 0;
+  }, []);
+
+  const stopMicCapture = useCallback(() => {
+    workletRef.current?.disconnect();
+    workletRef.current = null;
+    micGainRef.current?.disconnect();
+    micGainRef.current = null;
+    stopMicTracks();
+    const ctx = micCtxRef.current;
+    micCtxRef.current = null;
+    if (ctx && ctx.state !== "closed") {
+      void ctx.close();
+    }
+  }, [stopMicTracks]);
+
+  const resetCaptureState = useCallback(() => {
+    captureActiveRef.current = false;
+    if (workletRef.current) {
+      workletRef.current.port.onmessage = null;
+    }
+    stopMicCapture();
+    resetPcmBuffer();
+    setIsRecording(false);
+    setAudioBlob(null);
+    setCaptureError(null);
+  }, [resetPcmBuffer, stopMicCapture]);
+
+  const finishRecording = useCallback(() => {
+    if (!captureActiveRef.current) {
+      return;
+    }
+    captureActiveRef.current = false;
+    if (workletRef.current) {
+      workletRef.current.port.onmessage = null;
+    }
+    stopMicCapture();
+    setIsRecording(false);
+    if (pcmTotalRef.current > 0) {
+      setAudioBlob(pcm16ToWav(mergePcmChunks(pcmChunksRef.current)));
+    } else {
+      setAudioBlob(null);
+    }
+  }, [stopMicCapture]);
+
+  useEffect(() => {
+    finishRecordingRef.current = finishRecording;
+  }, [finishRecording]);
+
+  const releaseMicInProgress = useCallback(() => {
+    captureActiveRef.current = false;
+    if (workletRef.current) {
+      workletRef.current.port.onmessage = null;
+    }
+    stopMicCapture();
+    setIsRecording(false);
+  }, [stopMicCapture]);
+
+  const appendPcmSamples = useCallback((fresh: Int16Array) => {
+    if (!captureActiveRef.current || pcmTotalRef.current >= MAX_PRACTICE_SAMPLES) {
+      return;
+    }
+    const room = MAX_PRACTICE_SAMPLES - pcmTotalRef.current;
+    const slice = fresh.length > room ? fresh.subarray(0, room) : fresh;
+    pcmChunksRef.current.push(slice);
+    pcmTotalRef.current += slice.length;
+    if (pcmTotalRef.current >= MAX_PRACTICE_SAMPLES) {
+      finishRecordingRef.current();
+    }
+  }, []);
 
   const loadRun = useCallback(async (runId: number) => {
+    resetCaptureState();
     const [step, status] = await Promise.all([getPracticeNext(runId), getPracticeRun(runId)]);
     setPhase({ kind: "ready", runId, step, status });
     setLastFeedback(null);
     setAnswer("");
-  }, []);
+  }, [resetCaptureState]);
+
+  useEffect(() => {
+    return () => {
+      stopMicCapture();
+    };
+  }, [stopMicCapture]);
 
   useEffect(() => {
     if (phase.kind !== "starting") {
@@ -206,22 +331,93 @@ export function PracticeScreen() {
     }
   }
 
-  async function handleSubmitItem(item: PracticeItemStep, spokenFile?: File | null) {
+  const handleStartRecord = useCallback(async () => {
     if (phase.kind !== "ready") {
+      return;
+    }
+    setCaptureError(null);
+    setAudioBlob(null);
+    resetPcmBuffer();
+    stopMicCapture();
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCaptureError("Microphone API unavailable.");
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, channelCount: 1 },
+      });
+    } catch (err) {
+      setCaptureError(err instanceof Error ? err.message : "Microphone blocked or unavailable.");
+      return;
+    }
+    streamRef.current = stream;
+
+    const Ctor = audioContextCtor();
+    if (!Ctor) {
+      stopMicTracks();
+      setCaptureError("AudioContext unavailable.");
+      return;
+    }
+    const ctx = new Ctor();
+    micCtxRef.current = ctx;
+    try {
+      await ctx.audioWorklet.addModule(WORKLET_URL);
+    } catch {
+      stopMicTracks();
+      micCtxRef.current = null;
+      void ctx.close();
+      setCaptureError("Could not load audio worklet.");
+      return;
+    }
+
+    const source = ctx.createMediaStreamSource(stream);
+    const worklet = new AudioWorkletNode(ctx, "pcm-capture-processor");
+    const silent = ctx.createGain();
+    silent.gain.value = 0;
+    worklet.port.onmessage = (event: MessageEvent<Float32Array>) => {
+      if (!captureActiveRef.current) {
+        return;
+      }
+      const pcm = float32ToPcm16Samples(event.data, ctx.sampleRate);
+      appendPcmSamples(pcm);
+    };
+    source.connect(worklet);
+    worklet.connect(silent);
+    silent.connect(ctx.destination);
+    workletRef.current = worklet;
+    micGainRef.current = silent;
+    captureActiveRef.current = true;
+    setIsRecording(true);
+  }, [appendPcmSamples, phase, resetPcmBuffer, stopMicCapture, stopMicTracks]);
+
+  const handleStopRecord = useCallback(() => {
+    finishRecording();
+  }, [finishRecording]);
+
+  async function handleSubmitItem(item: PracticeItemStep) {
+    if (phase.kind !== "ready") {
+      return;
+    }
+    if (item.spoken && !audioBlob && !answer.trim()) {
+      setCaptureError("Add a short recording or type your answer.");
       return;
     }
     setBusy(true);
     setLastFeedback(null);
+    setCaptureError(null);
     try {
       let result: PracticeAttemptResponse;
-      if (item.spoken && spokenFile) {
-        result = await submitPracticeAttemptAudio(phase.runId, item.item_id, spokenFile, spokenFile.name);
-      } else if (item.spoken && !spokenFile && answer.trim()) {
+      if (item.spoken && audioBlob) {
+        result = await submitPracticeAttemptAudio(phase.runId, item.item_id, audioBlob, "practice.wav");
+      } else if (item.spoken && answer.trim()) {
         result = await submitPracticeAttempt(phase.runId, item.item_id, answer.trim());
       } else if (!item.spoken) {
         result = await submitPracticeAttempt(phase.runId, item.item_id, answer.trim());
       } else {
-        setPhase({ kind: "error", message: "Add a short recording or type your answer." });
+        setCaptureError("Add a short recording or type your answer.");
         setBusy(false);
         return;
       }
@@ -241,6 +437,7 @@ export function PracticeScreen() {
     if (phase.kind !== "ready") {
       return;
     }
+    releaseMicInProgress();
     setBusy(true);
     try {
       await endPracticeRun(phase.runId);
@@ -391,10 +588,33 @@ export function PracticeScreen() {
                 </p>
               )}
               {phase.step.spoken && (
-                <p>
-                  <label htmlFor="practice-audio">Or upload a short recording (wav)</label>
-                  <input id="practice-audio" type="file" accept="audio/wav,audio/*" />
-                </p>
+                <>
+                  <p className="headphones-notice">
+                    Use headphones so the coach&apos;s voice is not picked up by the microphone.
+                  </p>
+                  <p>
+                    {!isRecording ? (
+                      <button type="button" disabled={busy} onClick={() => void handleStartRecord()}>
+                        Record
+                      </button>
+                    ) : (
+                      <button type="button" disabled={busy} onClick={() => handleStopRecord()}>
+                        Stop
+                      </button>
+                    )}
+                    {audioBlob ? (
+                      <>
+                        {" "}
+                        <span className="status-label">Recording ready</span>
+                      </>
+                    ) : null}
+                  </p>
+                  {captureError && (
+                    <p className="status-error">
+                      <span className="status-label">Error:</span> {captureError}
+                    </p>
+                  )}
+                </>
               )}
               {lastFeedback?.feedback?.text && (
                 <p aria-live="polite">
@@ -404,12 +624,14 @@ export function PracticeScreen() {
               <p>
                 <button
                   type="button"
-                  disabled={busy || (!phase.step.spoken && !answer.trim() && !phase.step.choices)}
-                  onClick={() => {
-                    const fileInput = document.getElementById("practice-audio") as HTMLInputElement | null;
-                    const file = fileInput?.files?.[0] ?? null;
-                    void handleSubmitItem(phase.step as PracticeItemStep, file);
-                  }}
+                  disabled={
+                    busy ||
+                    isRecording ||
+                    (phase.step.spoken
+                      ? !audioBlob && !answer.trim()
+                      : !answer.trim() && !phase.step.choices)
+                  }
+                  onClick={() => void handleSubmitItem(phase.step as PracticeItemStep)}
                 >
                   Submit
                 </button>

@@ -3,6 +3,7 @@
 > **Status:** Draft v0.1 — awaiting owner approval (MVP scope = decision D-03).
 > **Summary:** Five surfaces (Today, Conversation, Practice, Review, Progress). The MVP is the **smallest closed loop**: voice conversation → evidence-backed review → grammar practice with mastery gates → planner. Everything else is sequenced by learning value ÷ (effort × technical risk).
 > **2026-12-11 (T-084):** "Do it again" is P4 (one retell). Listening is P3. Weekly check-in facts are P4; the time-capsule prompt stays P5.
+> **2026-12-11 (T-100):** Web Practice records a spoken item from the mic (16 kHz WAV, 30 s). Flutter Practice is still typed.
 
 ## 1. Information architecture
 ```
@@ -33,7 +34,7 @@ Navigation: left rail with Today · Conversation · Practice · Progress · Sett
 3. **Today** — plan cards (reason line), streak/minutes, "start" buttons.
 4. **Conversation (Live)** — large state indicator (Listening · Thinking · Speaking), live captions for both sides, push-to-talk/hands-free toggle, mission chip (optional), end button, latency debug toggle. *No grammar UI visible.* **As built (T-028):** `/talk/` starts `POST /sessions` mode `conversation`, streams 16 kHz PCM16 from an AudioWorklet (silent gain into the graph), plays tagged TTS on a separate context, holds the mic uplink until local playback ends and state is `listening`, and shows analysis progress after End. Mission chip is not built. Real-mic timing is not measured.
 5. **Review** — header (duration, words, rate); **Focus 1–3** cards (your sentence, what's different, why, "Practise this"); "Did well"; fluency strip (this session vs your baseline); new words; "Also noticed" (collapsed); each flag has ⋯ dispute. **As built (T-029):** `/history/` lists `GET /sessions`. `/review/?session=<id>&job=<id>` renders `review.v1` (summary, focus, positives, fluency vs baseline, new words, collapsed also-noticed). Own audio is fetched with the token, not put in the URL. Dispute posts the four reasons. "Practise this" is visible and disabled. A failed analyze job stops the wait. Real playback and a persisted dispute are not measured in the browser.
-6. **Practice** — card view (Teach) → exercise view (prompt, record/answer, feedback ladder panel) → verdict.
+6. **Practice** — card view (Teach) → exercise view (prompt, record/answer, feedback ladder panel) → verdict. **As built (T-079, T-100):** `/practice/` runs Diagnose → Teach → Noticing → items → verdict. A spoken item has Record/Stop (mic, 16 kHz WAV, 30 s cap) plus a typed answer. Teach shows correct examples only. No browser mic pass. Flutter Practice is still typed (T-080).
 7. **Progress** — mastery map (grouped by domain; 3 colours + unassessed), errors/100 words trend, fluency trend, click concept → evidence drill-down.
 8. **Settings/Data** — devices, voices, models, retention, correction toggle, export, delete. **As built (T-030):** `/settings/` lists model roles from `GET /health` (loaded or not), edits personal facts, downloads `GET /export`, deletes one session, and deletes all data after the field is exactly `DELETE`. Coach voice, retention days, and live correction are explained and not editable (no API). A real file download is not measured in the browser.
 

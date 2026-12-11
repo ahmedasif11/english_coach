@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-11 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082** and **T-083** are **done**; no P2 code task queued. **P4 gate 1 approved** 2026-12-11. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-093 dropped.** Gate 2 (code) still required.
+> **Updated:** 2026-12-11 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, and **T-100** are **done**. **P4 gate 1 approved** 2026-12-11. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-093 dropped.** Gate 2 (code) still required.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2808,6 +2808,7 @@ Depends on:  T-063        Risks: a topic line that changes between turns (breaks
 | T-081 | P2 exit: AC-4/5/6 evidence, owner card review, two weeks of use. No features | AC-4, AC-5, AC-6 | agent+owner | T-079, T-080 | **open** — evidence `evals/reports/t081-p2-exit-2026-12-10.md`. Exit not closed. AC-6 unit test and simulated learner passed `[M]` 2026-12-10. Eight cards still `reviewed_by_owner: false`. Two weeks of use and Playwright have no run. Suite: 2 failed, 759 passed, 1 skipped. |
 | T-082 | Hosted app answers `/api/health/ready` when Alembic is not at head (lifespan must not select `concept.card_path` on revision 004) | NFR-015 | agent (`composer-2.5`) | T-069 | **done** 2026-12-11 — lifespan calls `sync_concepts` only when `schema_at_head`; `test_hosted_ready_requires_migrations` 1 passed `[M]`; ruff clean |
 | T-083 | Single-writer scan matches doc 10: `Recommendation(` allowed in `planner/`, `PracticeRun(` allowed in `practice/`. Other learner tables stay in `learner/` | ADR-002, doc 10 §4, §11.1 | agent (`composer-2.5`) | T-081 | **done** 2026-12-10 — test only; `test_learner_single_writer.py` 1 passed; ruff clean. Owner: follow doc 10, do not move the inserts. |
+| T-100 | Web spoken practice: mic → 16 kHz mono WAV → existing multipart attempt. Typed fallback stays | FR-052, ADR-024 | agent (`composer-2.5`) | T-077, T-079 | **done** 2026-12-11 — Record/Stop, 30 s cap releases the mic, Leave releases the mic. Frontend **96** Vitest + typecheck + build `[M]`. No browser mic pass. Flutter practice stays typed. |
 
 ### Brief — T-066 Live text
 ```
@@ -3198,6 +3199,29 @@ Verify:
   uv run pytest -q backend/tests/unit/test_learner_single_writer.py
   uv run ruff check backend/tests/unit/test_learner_single_writer.py
 Depends on:  T-081        Risks: allowing a whole package so Observation( in planner/ or practice/ would also pass
+```
+
+### Brief — T-100 Web spoken-practice mic capture
+```
+T-100 Web spoken-practice mic capture
+What:        A spoken practice item records from the microphone on a user click, builds a 16 kHz mono PCM16 WAV of at most 30 s, and posts it with the existing multipart attempt API. A typed answer still works when there is no recording. The file picker goes away.
+Requirements: FR-052          Decisions/ADRs: ADR-024 (server already deletes the clip; this task does not keep or play it)
+Docs to read: doc 10 §11 spoken upload paragraph; doc 08 §5 "As built (T-077)"; .cursor/rules/frontend-nextjs.mdc audio bullet; frontend/src/components/TalkScreen.tsx startMic; frontend/public/pcm-capture-worklet.js; frontend/src/audio/pcm.ts
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first for the WAV builder. Then coach-verify (frontend only) and coach-docs-handoff. Do not mark T-081 or T-055 done. Do not set reviewed_by_owner.
+Files/components touched:
+  frontend/src/audio/pcm.ts (export a resample that does not touch the Talk pcmCarry)
+  frontend/src/audio/wav.ts (new) and frontend/src/audio/wav.test.ts
+  frontend/src/components/PracticeScreen.tsx
+  frontend/src/components/PracticeScreen.test.tsx (new)
+Out of scope:
+  backend, OpenAPI, clients, Flutter
+  playing the clip
+  a new capture plugin
+  file upload
+Rules:
+  getUserMedia only on Record, with echoCancellation: true and channelCount: 1. Same AudioWorklet and silent-gain graph as Talk (public/pcm-capture-worklet.js). Do not call float32ToPcm16Frames from this screen (it shares Talk's module-level carry). Accumulate Int16 at 16 kHz. Stop at 30 s (480000 samples) and ignore further samples. WAV is RIFF/WAVE, 1 channel, 16000 Hz, 16-bit. Empty capture does not POST. Mic denial or a missing AudioContext shows an error and does not POST. Headphones sentence matches Talk: "Use headphones so the coach's voice is not picked up by the microphone." Submit sends the WAV via submitPracticeAttemptAudio when a recording is ready; otherwise the typed answer via submitPracticeAttempt. A non-spoken item has no Record control. Release the mic tracks and close the AudioContext on Stop and on unmount.
+Verify:      cd frontend && pnpm typecheck && pnpm test && pnpm build. Vitest: WAV header (rate 16000, 1 channel, 16-bit, data bytes = samples*2); spoken item shows Record; getUserMedia called with echoCancellation; Stop then Submit posts a wav Blob and does not post typed text; mic rejection shows the error and does not post; a text item still submits the typed answer.
+Depends on:  T-077, T-079        Risks: sharing Talk's pcmCarry so a practice clip includes leftover frames; a webm MediaRecorder blob the ingest path will reject; leaving the mic open after unmount
 ```
 
 ## Phase P4 — Vocabulary · Expression · Scenarios (runs before P3)
