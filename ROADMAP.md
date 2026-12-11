@@ -1,7 +1,7 @@
 # ROADMAP
 
 > **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
-> **Updated:** 2026-12-11 (T-082 and T-083 done; T-081 and T-055 open; **P4 gate 1 approved**) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed. P4 design and spikes may start; code waits for gate 2.
+> **Updated:** 2026-12-11 (T-082 and T-083 done; T-081 and T-055 open; **P4 gate 1 approved; T-084 done**) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed. P4 spikes may start; architecture waits for S8; code waits for gate 2.
 
 ```
 P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Master ══ MVP ══► P4 Vocabulary·Expression·Scenarios ─► P3 Pronunciation & Listening ─► P5 Depth & Polish
@@ -38,7 +38,7 @@ P4 runs before P3 (DECISIONS 2026-12-11): S5 failed, so the dependency rule belo
 - **Exit criteria:** AC-4, AC-5, AC-6; 2 weeks real use; at least 3 concepts moved Needs practice→Improving with evidence; no premature "Mastered"; owner has reviewed ≥ 8 cards (doc 05 §13).
 - **Owner gates carried from P1 (T-034, closed by owner 2026-12-10):** (1) one conversation with the network disabled; (2) one week of owner use; (3) owner audit of ≥ 20 confirmed flags at ≥ 85 % valid; (4) one measured delete-all. No new evidence file. Already measured: session 18 (2026-11-24) first-audio p50 5.1 s `[M]`, review 579 s `[M]`. AC-2 is judged on quoted sentences (ADR-024).
 
-## P4 — Vocabulary, Expression & Scenarios  *(status: **gate 1 approved** 2026-12-11; design and spikes may start; code waits for gate 2; TASKS T-084…T-099)*
+## P4 — Vocabulary, Expression & Scenarios  *(status: **gate 1 approved** 2026-12-11; **T-084 done** (doc 05 §9); spikes may start; code waits for gate 2; TASKS T-084…T-099)*
 - **Objective:** speak with purpose. Grow and use a personal vocabulary, practise the situations the owner cares about (interviews, meetings, presenting and Q&A), and structure a spoken answer. Every gain cites evidence from the owner's own speech.
 - **Why now (owner goals, D-02):** conversational confidence, presenting to large audiences, choosing the right sentence at the right time. It runs on the shipped models and reuses P2's practice engine, planner, probes, and nudges. Pronunciation waits: S5 failed (precision 0.49 `[M]`), and no open CPU model has published learner-speech precision clearly above 0.70 `[S]` (research 2026-12-11).
 - **Features in:** FR-021 scenarios (5, curated, owner-reviewed); FR-027 better ways to say it (**only if spike S8 passes**); FR-029 do it again (moved from P2); FR-032 full vocabulary capture; FR-058 lexicon + FSRS + productive recall; FR-060 timed talks with point-reason-example structure; FR-071 weekly summary. Web and Flutter both (NFR-014).

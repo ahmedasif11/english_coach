@@ -3,6 +3,7 @@
 > **Status:** Draft v0.1 — awaiting owner approval (mastery thresholds = decision D-09). Source of truth for teaching, feedback, evidence, and mastery logic. Implementation must match this doc exactly; tune numbers only via `config/mastery.yaml` + DECISIONS entry.
 > **Summary:** Teach curated content, practise with a feedback ladder (prompt before answer), and certify mastery only from **independent, spontaneous, spaced** evidence. Conversation Mode gathers evidence silently; Practice Mode repairs weaknesses; later conversation verifies transfer. Evidence is weighted, time-decayed, and always explainable.
 > **2026-12-10:** five ambiguity clarifications (§3 scaffold of covert nudges, §5 rung→observation, §7 verdict, §10 reply rules, §13 unreviewed cards); no threshold changed (DECISIONS 2026-12-10).
+> **2026-12-11 (T-084):** §9.1–§9.5 vocabulary, scenarios, timed talk, retell, better ways, weekly summary. Numbers are `[E]`. Lexicon Established is not §6 Mastered.
 > **Evidence base:** `[S]` = fetched this session (doc 02 §3); `[B]` = background SLA/assessment knowledge, not re-verified now.
 
 ## 1. Pedagogical foundations
@@ -11,7 +12,7 @@
 | Corrective feedback works; **prompts > recasts** for learning, esp. free production `[S]` | Lyster & Saito 2010; Brown 2016 | Practice: prompt/clue first, explicit last. Conversation: silent, review-time feedback; optional implicit recast. |
 | Spaced, longer-gap practice improves delayed retention `[S]` | Kim 2022 | Mastery requires ≥7-day span + delayed probe; vocab via FSRS. |
 | **Noticing** own errors drives uptake `[B]` | Schmidt; Swain output hypothesis | Review/Practice always quote the learner's own sentences. |
-| Pushed output & task repetition improve fluency/complexity `[B]` | Swain; Bygate; 4/3/2 | Coach asks for elaboration; "Do it again" retell loop. |
+| Pushed output & task repetition improve fluency/complexity `[B]` | Swain; Bygate; 4/3/2 | Coach asks for elaboration. P4 retell is one pass (§9.3); the full 4/3/2 sequence is later. |
 | Input slightly above level (i+1) `[B]` | Krashen | Adaptive coach complexity; challenge ladder. |
 | Mastery learning with prerequisites `[B]` | Bloom | Concept graph with prerequisites; no skipping gates. |
 | Intelligibility principle > nativeness `[S][B]` | native-speakerism critique (Curran et al. 2025); Lingua Franca Core | Pronunciation priority by communicative impact. |
@@ -103,21 +104,70 @@ Mastered concepts get **retention probes** (spacing ~7→14→30→60 days, jitt
 - **Mastery:** same rules as §6, with scaffold S0 = spontaneous speech tokens; `pron.*` concepts require ≥ 12 tokens across ≥3 sessions.
 
 ## 9. Fluency, vocabulary, communication
-- **Fluency (objective):** articulation rate, speech rate, mean length of run, mid-clause pause rate, filler rate, repetitions/self-repairs per 100 words, lexical diversity (MTLD). Baseline per owner; trend vs own baseline (not vs "native" norms). Drills: task repetition, 4/3/2 retell, chunk practice. Fluency "mastery" = sustained improvement vs baseline over 3 weeks, not a threshold state.
-- **Vocabulary (P4):** personal lexicon from `gap` observations and new-word captures; FSRS scheduling; **productive recall** in conversation (coach steers to elicit target words); "mastered" = used correctly unprompted on ≥2 distinct days after ≥7-day gap.
-- **Communication (P4):** structure (point-reason-example), clarifying/rephrasing, hedging, openers/closers; assessed by rubric-driven LLM scoring *with* deterministic structure markers; low-stakes, trend only.
+- **Fluency (objective):** articulation rate, speech rate, mean length of run, mid-clause pause rate, filler rate, repetitions/self-repairs per 100 words, lexical diversity (MTLD). Baseline per owner; trend vs own baseline (not vs "native" norms). Drills: task repetition, 4/3/2 retell, chunk practice. Fluency "mastery" = sustained improvement vs baseline over 3 weeks, not a threshold state. The full 4/3/2 sequence is not in P4; P4 retell is one pass (§9.3).
+- **P4 (T-084, 2026-12-11):** §9.1–§9.5. Every new number is `[E]`. None of these states is §6 Mastered. An FSRS review, a practice item, and the turn right after a nudge never satisfy the unprompted-use rule (same principle as AC-6).
+
+### 9.1 Vocabulary (FR-032, FR-058)
+A session proposes at most **8** lexicon candidates `[E]`. Review shows at most **5** `[E]`, gaps first.
+
+| Source | Becomes a candidate when |
+|---|---|
+| Gap | A gap cue ("how do you say", an L1 insertion, or a circumlocution cue) on the readable transcript. ASR-B is not required. |
+| Above-level use | A content word (not a name, not a function word) whose lemma is in both ASR passes, is not inside a confirmed grammar-error span, and did not appear in the immediately previous coach turn. CEFR-J band strictly above the learner's self-level (B1 → B2 or higher). If CEFR-J has no band, Zipf frequency below **4.0** `[E]`. |
+
+The owner keeps or skips each shown candidate. Only a kept item is scheduled. Three skips of the same lemma stop further proposals `[E]`. A skip is not a dispute. A candidate, a kept item, and a qualifying use are lexicon events, not observations on `vocab.*` or any other concept. They cannot satisfy §6.
+
+| State | Meaning |
+|---|---|
+| Proposed | Captured, not kept. Not scheduled. |
+| Learning | Kept. FSRS schedules reviews. |
+| Used unprompted | One qualifying use. |
+| Established | Qualifying uses on ≥ 2 distinct days, first to second ≥ 7 days. Replaces the old "mastered" line for words. Never shown as Mastered. |
+
+A **qualifying use** needs all of: lemma match; both ASR passes contain it; the turn is conversation scaffold S0; the previous coach turn did not nudge this lemma; the token is not inside a confirmed grammar-error span. "Correctly" means that check. No LLM judgement of collocation. FSRS reviews and practice items may update the schedule only.
+
+A due Learning item may appear on Today. Productive recall in conversation is a stretch target (§10), disclosed in Review. That nudged turn does not count. Planner `need` for a due Learning item is **0.6** `[E]`. Needs practice (1.0) and Regressed (0.9) still rank above it. It can outrank Improving (0.5). Established items are not Today items unless a retention review is due.
+
+### 9.2 Scenarios (FR-021)
+Five curated scenarios. `reviewed_by_owner: false` until the owner reads that scenario; an unreviewed scenario can be played and its checklist shown, and it does not count toward the P4 exit realism rating. The coach stays in character: §10 still holds (one question, no live correction, no teaching). The steer is one brief line. Review lists each goal as met or not seen; a met goal quotes one learner sentence. Checklist results are not observations and do not change §6 state. Default level is the owner's self-level, with one easier and one harder steer.
+
+| Id | Situation | Goals |
+|---|---|---|
+| `scn.interview` | Job interview | A specific example; a result; one question back; answers the question that was asked |
+| `scn.meeting` | Work update | Point in the first sentence; one reason; disagrees without a personal attack; names a next step |
+| `scn.small_talk` | Social chat | Opens with more than "how are you"; follows the other person's topic; adds one detail of their own; closes |
+| `scn.phone` | Phone call | Says who they are; says why they called; leaves a callback detail; confirms the message |
+| `scn.presentation_qa` | Audience question | Restates the question in one clause; a point; a reason or example; if unsure, says what they would check instead of inventing |
+
+### 9.3 Timed talk and retell (FR-060, FR-029)
+One prompt: an opinion, a process, or an event. Length **90 s** default; the owner may pick **60** or **120** `[E]`. A silence does not end the talk. The learner ends it, or the timer does.
+
+Structure markers are present or absent, each with a quote. This is the only discourse slice in P4 (FR-036 itself is P5):
+- **Point:** a claim or stance in the first **40 words** `[E]`.
+- **Reason:** a because / so / since clause, or "the reason is".
+- **Example:** "for example", "for instance", or a specific name or number.
+
+Fluency numbers are this talk versus the owner's baseline (a trend). Coherence, hedging, and clarity are not scored. A marker is not an observation and does not change §6 state, including `comm.structure`.
+
+**Retell:** Review may offer one retell of the same prompt. The delta shows word count, fillers per 100 words, and any marker absent last time and present this time. No improvement sentence without a cited number. Grammar analysis still runs; the delta is not a mastery shortcut.
+
+### 9.4 Better ways to say it (FR-027)
+Ships only if spike S8 passes. A suggestion, never an observation, never written by the Learner Model. At most **3** shown per session `[E]` (inside the requirement's 3–5). Never on a sentence Review already shows as a confirmed grammar error. One rewrite or none.
+
+### 9.5 Weekly summary (FR-071)
+Facts only. Every number is copied from stored metrics or counts: minutes, sessions, and words; grammar concepts whose §6 state changed, naming the rule; lexicon items kept and items that became Established; the top recurring grammar category and its count; next week's focus as the planner's top item and its one-line reason. Optional LLM prose is kept only when every number in it appears in those facts; otherwise the template is shown. No advice beyond the facts.
 
 ## 10. Conversation Mode methodology
 - **Reply rules (clarification 2026-12-10, ADR-025):** one question at most per reply; never repeat a question, summary or prompt the coach already gave in this session; reply to what the learner means even when the words are broken. A topic (pack or steer) is a starting point, not a lock: when the learner changes subject, follow them. Probe targets are reached by occasional hidden nudges, never by pulling every turn back to the opening topic.
 - **Coach behaviour:** ≤3 sentences, one question, level i+1 vocabulary; asks for elaboration/examples (pushed output); clarification requests when ASR is uncertain (realistic signal); remembers profile facts; no meta-teaching; no unsolicited corrections.
-- **Session plan (hidden):** ≤2 **probe targets** (weak concepts to elicit covertly via topic choice, e.g. "last weekend" → past simple) + ≤2 **stretch targets** (new structures/vocab). Disclosed in Review ("I steered toward past tense today").
+- **Session plan (hidden):** ≤2 **probe targets** (weak concepts to elicit covertly via topic choice, e.g. "last weekend" → past simple) + ≤2 **stretch targets** (new structures, or a kept lexicon lemma). A lexicon nudge is disclosed in Review. The next learner turn does not count as an unprompted use of that lemma (§9.1).
 - **Challenge ladder:** share facts → opinion → hypothetical → argue/defend → narrative → professional register. Moves up when fluency metrics + error rate allow; moves down on long pauses/abandonments.
 - **Optional visible "mission"** (user-chosen): e.g., "use 3 new words today".
 - **Length:** 10–20 min; coach wraps up with a one-sentence recap, then Review.
 
 ## 11. Planner (what next)
 Deterministic scoring (LLM-free), each candidate activity gets `score = need × evidence_confidence × due × variety`:
-`need` from state (Needs practice 1.0 > Regressed 0.9 > Improving 0.5 > Unassessed 0.4 > Mastered 0.1 unless probe due); `due` boosts overdue probes/FSRS items; `variety` avoids same concept 2 days running and balances domains; daily budget respects owner's available minutes. Output = Today plan of ≤3 items, each with a one-line **evidence-cited reason**. Owner can swap/skip; skips are logged as signal.
+`need` from state (Needs practice 1.0 > Regressed 0.9 > Improving 0.5 > Unassessed 0.4 > Mastered 0.1 unless probe due); a due lexicon review uses `need` 0.6 `[E]` (§9.1); `due` boosts overdue probes/FSRS items; `variety` avoids same concept 2 days running and balances domains; daily budget respects owner's available minutes. Output = Today plan of ≤3 items, each with a one-line **evidence-cited reason**. A lexicon reason cites the lemma and the due date. Proposed items are not candidates. Owner can swap/skip; skips are logged as signal.
 
 ## 12. Cold start
 First sessions have little evidence: P1 baseline conversation + level self-rating seed priors; planner prefers conversation until ≥3 sessions; first Practice suggestions come from the top confirmed categories only.

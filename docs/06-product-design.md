@@ -2,6 +2,7 @@
 
 > **Status:** Draft v0.1 — awaiting owner approval (MVP scope = decision D-03).
 > **Summary:** Five surfaces (Today, Conversation, Practice, Review, Progress). The MVP is the **smallest closed loop**: voice conversation → evidence-backed review → grammar practice with mastery gates → planner. Everything else is sequenced by learning value ÷ (effort × technical risk).
+> **2026-12-11 (T-084):** "Do it again" is P4 (one retell). Listening is P3. Weekly check-in facts are P4; the time-capsule prompt stays P5.
 
 ## 1. Information architecture
 ```
@@ -21,7 +22,9 @@ Navigation: left rail with Today · Conversation · Practice · Progress · Sett
 | J4 | **Learn a concept** | Practice → Diagnose → Teach → Noticing → Controlled → Guided → Free transfer → Verdict (Improving/Needs more) | Concept state moves with explained evidence |
 | J5 | **Prove mastery** | Delayed probe appears next day (warm-up or covert in talk) → pass → repeated across days → Mastered; later regress → flagged → light re-teach | State changes only on rule-satisfying evidence |
 | J6 | **Pronunciation (P3)** | Pick/planned sound → perceive → produce → replay vs model → words → sentences → spontaneous probe | Confusions decrease; flags precise |
-| J7 | **Weekly check-in** | Progress → trends, mastered this week, top focus, one time-capsule prompt | Motivation + honest picture |
+| J7 | **Weekly check-in** | Progress → cited counts (minutes, sessions, words, state changes, lexicon kept / Established), next-week focus from the planner | Every number traces to a stored fact (P4, doc 05 §9.5). Time-capsule playback stays P5 |
+| J9 | **Scenario (P4)** | Pick one of five situations → talk in character → Review checklist, each met goal with a quote | Checklist is not a mastery change |
+| J10 | **Timed talk (P4)** | One prompt, 60, 90, or 120 s, pauses do not end the turn → point / reason / example markers → optional one retell with a cited delta | Markers are present or absent; fluency is a trend vs self |
 | J8 | **Dispute** | In Review/Practice tap "not an error / I didn't say that / ASR wrong" → thanked, evidence updated | Precision improves; trust kept |
 
 ## 3. Screens (MVP)
@@ -55,7 +58,7 @@ Exceptions: ASR empty/low-confidence → coach asks natural clarification; model
 | Dispute button | Precision + trust loop for imperfect AI | P1 |
 | Covert elicitation + transfer probes | Only way to measure spontaneous mastery | P2 |
 | Noticing from own sentences | Strongest evidence-based hook | P1 |
-| Task repetition ("Do it again") | Cheap measurable fluency gain | P2 |
+| Task repetition ("Do it again") | One retell; delta is cited counts and markers (doc 05 §9.3) | P4 |
 | Time-capsule | Visible long-term progress → motivation | P5 |
 | Pre-task planning option (30 s think-time) | Supports complexity/fluency | P2 |
 Rejected: avatars, leaderboards, exam prediction, multi-user, cloud sync (no learning value for this owner / violate constraints).
@@ -87,7 +90,7 @@ Rejected: avatars, leaderboards, exam prediction, multi-user, cloud sync (no lea
 | Planner | M-H | L | L | 5 → P2 |
 | Pronunciation phoneme feedback | H | H | **H** | 6 → P3 (after S5) |
 | Vocabulary SRS + productive recall | M-H | M | L | 7 → P4 |
-| Listening/shadowing | M | M | M (TTS-only audio) | 8 → P3/P4 |
+| Listening/shadowing | M | M | M (TTS-only audio) | 8 → P3 |
 | Express/impromptu | M-H | M | L | 9 → P4 |
 | Scenarios/role-plays | M | L | L | 10 → P4 |
 | Naturalness upgrades | M | L | M (LLM quality) | 11 → P4 |

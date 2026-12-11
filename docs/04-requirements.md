@@ -1,6 +1,6 @@
 # 04 — Requirements & Scope
 
-> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL. 2026-12-10: FR-014, FR-026, FR-028, FR-082, and AC-2 audio clauses follow ADR-024 (accepted). The running app still stores audio until that task is built.
+> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL. 2026-12-10: FR-014, FR-026, FR-028, FR-082, and AC-2 audio clauses follow ADR-024 (accepted). The running app still stores audio until that task is built. 2026-12-11 (T-084, gate 1): FR-029 → P4; FR-059 → P3; FR-061 and FR-036 → P5 (P4 keeps only the FR-060 structure markers).
 > **Summary:** ID'd functional (FR) and non-functional (NFR) requirements with MoSCoW priority and target phase. **MVP = Phases 0–2** (Talk & Review → Teach & Master for grammar). Pronunciation, vocabulary SRS, listening, scenarios, cloning come later. IDs are referenced by tasks, tests, and architecture docs.
 > **Legend:** Pri M/S/C/W = Must/Should/Could/Won't(yet). Phase P0–P5 (see ROADMAP.md).
 
@@ -41,18 +41,18 @@
 | FR-026 | **Post-session Review**: ≤3 prioritised focus points quoting the learner's own sentences, positives, fluency numbers, new vocabulary, recommended practice. | M | P1 |
 | FR-027 | "Better ways to say it" naturalness upgrades (3–5 per session). | S | P4 |
 | FR-028 | Autosave the transcript (and the turn's temp audio until its job ends) so a crash loses ≤ last turn. | S | P1 |
-| FR-029 | "Do it again" task repetition from Review (retell with improvements; measure delta). | C | P2 |
+| FR-029 | "Do it again" task repetition from Review (one retell of the same prompt; measure delta). | C | P4 |
 
 ### 2.4 Analysis
 | ID | Requirement | Pri | Ph |
 |---|---|---|---|
 | FR-030 | Grammar error detection and classification into the taxonomy (doc 05 §4) with confidence tier (confirmed/suspected). | M | P1 |
 | FR-031 | Fluency metrics: speech rate, articulation rate, mean length of run, pause stats, fillers, repetitions, lexical diversity. | M | P1 |
-| FR-032 | Vocabulary capture: new/advanced words used, gaps ("how do you say…", L1 fallback, circumlocution), repeated words. | S | P1→P4 |
+| FR-032 | Vocabulary capture: gap cues ("how do you say…", L1 fallback, circumlocution) and above-level words the learner used (doc 05 §9.1). Repeated words stay a Review count, not a scheduled item. | S | P1→P4 |
 | FR-033 | Pronunciation analysis on read-aloud items at phoneme level with confidence. | M | P3 |
 | FR-034 | Pronunciation flags in free speech only when consistent across ≥3 tokens. | S | P3 |
 | FR-035 | Owner can **dispute** any flag (“not an error”, “didn’t say that”, “ASR wrong”); disputes adjust evidence and tune thresholds. | M | P1 |
-| FR-036 | Discourse/communication analysis (structure, coherence, hedging, clarity). | C | P4 |
+| FR-036 | Discourse/communication analysis (structure, coherence, hedging, clarity). P4 ships only the point-reason-example markers inside FR-060. | C | P5 |
 
 ### 2.5 Learner model & planner
 | ID | Requirement | Pri | Ph |
@@ -76,9 +76,9 @@
 | FR-056 | Practice built from the owner's own recorded mistakes. | S | P2 |
 | FR-057 | Pronunciation practice flow (perception → production → words → sentences → spontaneous). | M | P3 |
 | FR-058 | Vocabulary practice (personal lexicon, FSRS, productive recall inside conversation). | M | P4 |
-| FR-059 | Listening: dictation, shadowing, comprehension at adjustable speed. | S | P3–P4 |
+| FR-059 | Listening: dictation, shadowing, comprehension at adjustable speed. | S | P3 |
 | FR-060 | Express: timed impromptu talks with structure coaching (point-reason-example). | S | P4 |
-| FR-061 | "Ask the coach" Q&A on English, grounded in the concept library. | C | P4 |
+| FR-061 | "Ask the coach" Q&A on English, grounded in the concept library. | C | P5 |
 
 ### 2.7 Progress & system
 | ID | Requirement | Pri | Ph |

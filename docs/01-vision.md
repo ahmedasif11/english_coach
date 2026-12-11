@@ -38,7 +38,7 @@ Learners with decent passive English plateau because:
 | **Progress** | Mastery map (Needs practice / Improving / Mastered), trends, evidence drill-down. | Weekly |
 | *Later:* Express (impromptu talks), Listening/Shadowing, Time-capsule (re-do a prompt monthly) | Fill the gaps in "thinking in English" and listening. | Phases 3–5 |
 
-**Original requirements → where they live**: grammar → Practice+Conversation; pronunciation → Practice (P3) + free-speech flags; fluency → metrics every session; vocabulary → Lexicon (P4); listening → Practice (P3–P4); "thinking in English" → Express + Conversation challenge ladder; confidence → low-stakes loop, positive evidence in every Review, visible progress.
+**Original requirements → where they live**: grammar → Practice+Conversation; pronunciation → Practice (P3) + free-speech flags; fluency → metrics every session; vocabulary → Lexicon (P4); listening → Practice (P3); "thinking in English" → Express + Conversation challenge ladder; confidence → low-stakes loop, positive evidence in every Review, visible progress.
 
 ## 4. Objectives and success measures (owner-centred)
 
