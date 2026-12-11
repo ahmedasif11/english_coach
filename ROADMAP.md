@@ -1,12 +1,13 @@
 # ROADMAP
 
 > **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
-> **Updated:** 2026-12-10 (T-081 open; T-083 done; T-082 next code; T-055 still open) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed.
+> **Updated:** 2026-12-11 (T-082 and T-083 done; T-081 and T-055 open; **next phase planned: P4**, waiting for owner gate 1) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed.
 
 ```
-P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Master ══ MVP ══► P3 Pronunciation & Listening ─► P4 Vocabulary·Expression·Scenarios ─► P5 Depth & Polish
-   (1–2 wk)          (3–5 wk)         (4–7 wk)         (4–6 wk)                      (4–6 wk, gated by S5)          (4–6 wk)                              (open-ended)
+P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Master ══ MVP ══► P4 Vocabulary·Expression·Scenarios ─► P3 Pronunciation & Listening ─► P5 Depth & Polish
+   (1–2 wk)          (3–5 wk)         (4–7 wk)         (4–6 wk)                      (4–6 wk; next)                        (4–6 wk; shape set by S5b)      (open-ended)
 ```
+P4 runs before P3 (DECISIONS 2026-12-11): S5 failed, so the dependency rule below puts P3 second. Phase names and FR phase tags keep their IDs.
 
 ## P0 — Feasibility & Foundation  *(status: **done** 2026-11-11; D-13 conditional GO)*
 - **Deliverables:** spike report, `config/models.yaml`, harness, bootstrap — **delivered** (T-011).
@@ -28,23 +29,30 @@ P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Mast
 - **Why before P2:** P2 adds `mastery_state` and practice tables; adding `user_id` first avoids a second tenancy migration.
 - **Exit criteria:** `local-offline` passes all P1 tests and evals unchanged; one role switched to a paid API by config only, with no route or engine diff; analysis on any new provider passes the locked eval gates or stays disabled; two-user isolation tests green; web + Flutter complete Talk → Review against a deployed backend over TLS; account deletion works; cost limits enforced.
 
-## P2 — Teach & Master (grammar)  *(MVP complete, v0.2; **approved for code 2026-12-10**, tasks T-066…T-083; T-066…T-080 and T-083 done. T-081 evidence `evals/reports/t081-p2-exit-2026-12-10.md` — phase not closed. T-082 next code.)*
+## P2 — Teach & Master (grammar)  *(MVP complete, v0.2; **approved for code 2026-12-10**, tasks T-066…T-083; T-066…T-080 and T-083 done. T-081 evidence `evals/reports/t081-p2-exit-2026-12-10.md` — phase not closed. T-082 done; no P2 code queued.)*
 - **Objective:** close the loop — practise weaknesses with teaching, gated by honest mastery; planner decides what's next.
 - **Demo path (order fixed):** Talk (stays on meaning, no repeated question, follows a topic change; ADR-025) → Review (quoted text, ≤3 focus, dispute; no stored-audio playback, ADR-024 accepted) → "Practise this" (evidence, card, exercises, spoken retry, verdict "Needs more"/"Improving") → Today (≤3 actions, one cited reason each) + Progress (4 states).
-- **Features:** FR-022, 024, 029, 041–044, 050–056, 070; ≥8 concept cards (`reviewed_by_owner: false` until the owner reviews; doc 10 §11.6); delayed probes; Today screen; simulated-learner tests. Design: doc 07 §10, doc 08 §2.2/§4.2/§5, doc 09 P2 tables, doc 10 §3.1/§4/§11, doc 12 §1.1.
-- **Depends on:** D-09; PL per-user data (T-046 done). T-034 is owner-closed (2026-12-10). PL exit (T-055) is open and does not block these tasks. ADR-024 (temp audio) is accepted (T-076 job audio; T-077 practice clips). ADR-023 (Gemini) is postponed. FR-029 has no design and no task.
+- **Features:** FR-022, 024, 041–044, 050–056, 070; ≥8 concept cards (`reviewed_by_owner: false` until the owner reviews; doc 10 §11.6); delayed probes; Today screen; simulated-learner tests. Design: doc 07 §10, doc 08 §2.2/§4.2/§5, doc 09 P2 tables, doc 10 §3.1/§4/§11, doc 12 §1.1.
+- **Depends on:** D-09; PL per-user data (T-046 done). T-034 is owner-closed (2026-12-10). PL exit (T-055) is open and does not block these tasks. ADR-024 (temp audio) is accepted (T-076 job audio; T-077 practice clips). ADR-023 (Gemini) is postponed. FR-029 moved to P4 (DECISIONS 2026-12-11).
 - **Deliverables:** Practice Engine, mastery engine live, planner, Progress screen, content validator, content cards.
 - **Exit criteria:** AC-4, AC-5, AC-6; 2 weeks real use; at least 3 concepts moved Needs practice→Improving with evidence; no premature "Mastered"; owner has reviewed ≥ 8 cards (doc 05 §13).
 - **Owner gates carried from P1 (T-034, closed by owner 2026-12-10):** (1) one conversation with the network disabled; (2) one week of owner use; (3) owner audit of ≥ 20 confirmed flags at ≥ 85 % valid; (4) one measured delete-all. No new evidence file. Already measured: session 18 (2026-11-24) first-audio p50 5.1 s `[M]`, review 579 s `[M]`. AC-2 is judged on quoted sentences (ADR-024).
 
-## P3 — Pronunciation & Listening  *(gated by spike S5 result)*
+## P4 — Vocabulary, Expression & Scenarios  *(status: **planned next** 2026-12-11, not approved; TASKS T-084…T-099)*
+- **Objective:** speak with purpose. Grow and use a personal vocabulary, practise the situations the owner cares about (interviews, meetings, presenting and Q&A), and structure a spoken answer. Every gain cites evidence from the owner's own speech.
+- **Why now (owner goals, D-02):** conversational confidence, presenting to large audiences, choosing the right sentence at the right time. It runs on the shipped models and reuses P2's practice engine, planner, probes, and nudges. Pronunciation waits: S5 failed (precision 0.49 `[M]`), and no open CPU model has published learner-speech precision clearly above 0.70 `[S]` (research 2026-12-11).
+- **Features in:** FR-021 scenarios (5, curated, owner-reviewed); FR-027 better ways to say it (**only if spike S8 passes**); FR-029 do it again (moved from P2); FR-032 full vocabulary capture; FR-058 lexicon + FSRS + productive recall; FR-060 timed talks with point-reason-example structure; FR-071 weekly summary. Web and Flutter both (NFR-014).
+- **Features out:** FR-036 full discourse analysis (only the structure markers inside FR-060); FR-061 Ask the coach (→ P5); FR-059 listening (→ P3); paid providers (ADR-023 postponed).
+- **Order:** gate 1 (owner approves this plan) → learning design T-084 and spikes S8 (T-086) and S5b (T-087) in parallel → architecture T-085 → gate 2 (owner approves code) → migration 010 + lexicon writes → word resources → capture → FSRS practice → productive recall → better ways (if S8 passed) → scenarios → timed talk + retell → weekly summary → web → Flutter → exit verify. Risky items first: S8 decides FR-027 before any design depends on it.
+- **Depends on:** P2 code done (T-066…T-083). **T-081 is not a blocker for design or spikes.** T-091 and T-092 change Practice, Today, and nudges, so they wait until the owner's two-week P2 trial ends (keeps AC-5 evidence clean). T-055 does not block.
+- **Design constraints for T-085:** review time is already 579 s `[M]` against the 600 s bar (NFR-006), so new LLM work must not delay the Review; NLP models load in analysis only, never beside the live stack (NFR-005, 6.5 GB); no runtime network for word lists (NFR-001); only shippable word lists (CEFR-J/Octanove, wordfreq; not Oxford, EVP, or COCA `[S]`); `lexicon_item` gets `user_id` (ADR-018) and the Learner service is its only writer (ADR-002); scenario steer fits the ADR-013 brief budget; a timed talk must not end on the 2 s silence rule.
+- **Exit criteria** (numbers `[E]` until T-084/T-085 confirm them): (1) owner audit of ≥ 20 captured lexicon candidates, ≥ 85 % worth learning; (2) ≥ 5 lexicon items reach "used correctly unprompted on ≥ 2 distinct days after a ≥ 7-day gap" (doc 05 §9) within 3 weeks of real use, counting only spontaneous (S0) conversation use: not FSRS reviews, practice items, or a turn right after a nudge toward that word; (3) if FR-027 shipped: owner audit of ≥ 30 shown suggestions, ≥ 85 % meaning kept and better; (4) each of the 5 scenarios run once, owner realism rating ≥ 4/5 on ≥ 4 of them, turn p50 ≤ 6 s on a scenario session (NFR-004); (5) ≥ 3 timed talks and ≥ 1 retell with the delta shown, structure-marker precision ≥ 85 % on a gold set; (6) weekly summary rated useful two weeks running; (7) no regression: full pytest green, locked evals PASS, live RSS ≤ 6.5 GB, 10-min session analysed ≤ 10 min, offline guards, two-user isolation on every new table, web + Flutter parity.
+
+## P3 — Pronunciation & Listening  *(after P4; shape set by spike S5b, T-087)*
 - **Objective:** phoneme-level, L1-aware pronunciation practice with honest confidence; listening via dictation/shadowing.
 - **Features:** FR-033, 034, 057, 059(part); phoneme provider, tips table, replay-vs-model; pron concepts.
 - **Exit criteria:** ≥70% of pronunciation flags judged valid by owner over 100 samples; measurable reduction in targeted confusions across 3 weeks. If S5 fails, re-scope to read-aloud + shadowing only.
-
-## P4 — Vocabulary, Expression & Scenarios
-- **Features:** FR-021, 027, 032(full), 036, 058, 060, 061, 071; FSRS lexicon; productive-recall steering; scenarios; impromptu talks; naturalness upgrades; weekly summary.
-- **Exit criteria:** lexicon items reach "used unprompted" criterion; weekly summary useful (owner rating); scenario realism acceptable.
+- **S5b (T-087, runs during P4):** re-scores the owner's existing 60 S5 takes with ZIPA-Cr-small and POWSM-CTC (both CC BY 4.0 `[S]`). **Pass** (precision ≥ 0.70, careful false alarm ≤ 0.20 `[E]`) → P3 as above on read-aloud items. **Fail** → P3 is the re-scoped version: read-aloud word recognition, minimal-pair recognisability, shadowing with pitch/energy/timing compared to the Kokoro reference, plus listening (FR-059); no phoneme verdicts.
 
 ## P5 — Depth & Polish *(optional items chosen by data)*
 FR-015 barge-in, FR-016 own-voice playback (D-06), FR-072 time-capsule; L1-adaptive tuning; BKT/Elo if data justify; installer/packaging; performance upgrade path (second machine/GPU on LAN, TLS+auth ADR first).
@@ -53,4 +61,4 @@ FR-015 barge-in, FR-016 own-voice playback (D-06), FR-072 time-capsule; L1-adapt
 1. Run `coach-verify` (tests, evals, privacy checklist, DoD). 2. Compare delivered vs exit criteria; list gaps. 3. Update docs via `coach-docs-handoff` (status, decisions, requirement statuses). 4. Owner retro: what hurt/helped in real use. 5. Re-prioritise remaining phases using real data (`coach-plan-tasks`); owner approves next phase. 6. Tag release; refresh HANDOFF.md.
 
 ## Dependency summary
-P0 → P1 → PL → P2 → (P3, P4 independent after P2; P3 first if S5 passes) → P5. Content authoring (concept cards) is a continuous track from P2 onward.
+P0 → P1 → PL → P2 → (P3, P4 independent after P2; P3 first if S5 passes) → P5. S5 failed, so the order is P2 → P4 → P3 → P5 (DECISIONS 2026-12-11). Content authoring (concept cards) is a continuous track from P2 onward.

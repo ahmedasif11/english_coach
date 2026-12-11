@@ -1,6 +1,6 @@
 # HANDOFF
 
-> **Updated:** 2026-12-11 · **Phase:** P2 (**T-081** open, not closed) + **PL** (T-055 open) · **Next code:** none queued
+> **Updated:** 2026-12-11 · **Phase:** P2 (**T-081** open, not closed) + **PL** (T-055 open) · **Next code:** none queued · **Next phase:** P4 planned (gate 1 pending)
 
 ## Project in one paragraph
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
@@ -22,6 +22,10 @@ Voice-first English coach; default `local-offline` profile is offline and free, 
 - Do not stage `mobile/android/build.gradle.kts`, `Untitled`, or stray `evals/reports/p1-eval-*` dumps.
 - Flutter SDK: `/home/ahmed-asif/develop/flutter/bin/flutter`.
 
+## Next phase (planned 2026-12-11, not approved)
+**P4 — Vocabulary · Expression · Scenarios**, before P3 (S5 failed). Plan: ROADMAP P4 section; TASKS "Phase P4" (T-084…T-099, briefs for T-084…T-087); DECISIONS 2026-12-11. Gate 1 = owner approves the plan → T-084 (learning design), T-086 (spike S8), T-087 (spike S5b) may start. Gate 2 after T-085 → code. T-091/T-092 wait for the end of the T-081 two-week trial. Spike recordings for S5b stay in `~/.local/share/english_coach/recordings/s5/`; reports aggregate only.
+
 ## Immediate next steps
 1. **Owner (T-081):** read the eight cards, set `reviewed_by_owner`; two weeks of Practice; optional full `uv run pytest -q`.
 2. **Owner (T-055):** device Talk → Review; Compose smoke when Docker is up.
+3. **Owner (P4 gate 1):** approve, trim, or veto the P4 plan.
