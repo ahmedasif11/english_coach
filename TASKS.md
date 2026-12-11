@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-11 · **Current phase:** P4 (gate 2 approved; **T-089** next) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done.** **T-093 dropped.**
+> **Updated:** 2026-12-11 · **Current phase:** P4 (gate 2 approved; **T-090** blocked) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3262,7 +3262,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-086 | Spike S8: better-way rewrites with qwen3:4b-instruct + deterministic guard; owner blind rating decides FR-027 | FR-027, NFR-007 | agent (`composer-2.5`) + owner | gate 1 done | **done** 2026-12-11 — **fail**. Control show rate 0.20 `[M]` (4/20) vs ≤ 0.10 `[E]`. Mean 1.948 s, p50 1.870 s, p95 2.194 s `[M]` (n=60). Owner delegated the 8 shown-row ratings; agent judgment 3/8 = 0.375 meaning kept and better (not a blind owner rating). FR-027 not shipped (ADR-028). |
 | T-087 | Spike S5b: re-score the owner's 60 S5 takes with ZIPA-Cr-small int8; result shapes P3 (not a P4 exit item) | FR-033, D-13 | agent (`composer-2.5`) | gate 1 done | **done** 2026-12-11 — both models **fail** on 60/60 takes. ZIPA precision 0.34, careful false-alarm 0.77, RTF 0.012, peak RSS 172 MB `[M]`. POWSM precision 0.30, careful false-alarm 0.77, RTF 0.085, peak RSS 348 MB `[M]`. Bar: precision ≥ 0.70, false-alarm ≤ 0.20 `[E]`. P3 stays the no-phoneme path. 5 pytest + ruff. |
 | T-088 | Migration 010 (all P4 tables, `user_id` on each) + Learner service writes for lexicon items | FR-058, ADR-002, ADR-018 | agent (`composer-2.5`) | T-085, gate 2 | **done** 2026-12-11 — migration 010, Learner lexicon/FSRS helpers, export + delete-all; **12** pytest in `test_learner_lexicon.py` + single-writer ruff `[M]` |
-| T-089 | Word resources: CEFR-J + Octanove level table fetched by `scripts/bootstrap`, `wordfreq` dependency, lemmatizer; no runtime network | FR-032, NFR-001, NFR-002 | agent (`composer-2.5`) | T-088 | **todo** — brief when started |
+| T-089 | Word resources: CEFR-J + Octanove level table fetched by `scripts/bootstrap`, `wordfreq` dependency, lemmatizer; no runtime network | FR-032, NFR-001, NFR-002 | agent (`composer-2.5`) | T-088 | **done** 2026-12-11 — `build_lemma_band.py` + bootstrap; **12** pytest + ruff `[M]`; live fetch **8690** lemma rows |
 | T-090 | Analysis stage 8 full: new and above-level words, gap phrases → lexicon candidates (precision-first) | FR-032 | agent (`composer-2.5`) | T-088, T-089 | **blocked** |
 | T-091 | FSRS schedule + vocabulary practice items in the practice engine + planner `due` for lexicon items | FR-058, FR-044 | agent (`composer-2.5`) | T-090, T-081 trial ended | **blocked** |
 | T-092 | Productive recall: lexicon targets in nudges; unprompted use detected → "used unprompted" status | FR-058, FR-024, ADR-025 | agent (`composer-2.5`) | T-091 | **blocked** |
@@ -3394,5 +3394,52 @@ Verify:
   propose writes at most 8; a fourth skip of the same lemma is not proposed again; keep on a non-proposed row conflicts; qualifying use on proposed or skipped does not change status; established is not a mastery_state row; record_lexicon_review does not write lexicon_event kind qualifying_use.
 Depends on:  T-085, gate 2 approved 2026-12-11
 Risks: a CHECK change on session.mode that drops an existing mode; fsrs class names differing from VocabCard / VocabRating (ADR-027 says they changed across majors — wrap them, do not import fsrs elsewhere); delete order that leaves lexicon_event rows
+```
+
+### Brief — T-089 Word resources
+```
+T-089 Word resources
+What:        Bootstrap (not the running app) fetches the CEFR-J vocabulary list and the Octanove C1/C2 table, writes lemma_band.tsv plus SHA256SUMS under the data dir, and does not commit those files. wordfreq and simplemma are installed library dependencies. No backend module imports them yet.
+Requirements: FR-032, NFR-001, NFR-002          Decisions/ADRs: ADR-026
+Docs to read: ADR-026; doc 08 §4.3 (lemma_band.tsv only); doc 10 §12.7 T-089 row; doc 12 §1.2 rows "Live stack" and "Offline"; scripts/bootstrap; scripts/fetch_speech_models (idempotent download style only)
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  scripts/build_lemma_band.py (new; stdlib only)
+  scripts/bootstrap (call the script after uv sync, before the Ollama check)
+  pyproject.toml and uv.lock (uv add wordfreq and simplemma into main dependencies)
+  content/ATTRIBUTION.md (new)
+  backend/tests/unit/test_lemma_band.py (new)
+Out of scope:
+  analysis stage 8, resources_missing, Zipf cut, gap cues, propose_lexicon (T-090)
+  content/lexicon/function_words.txt and the capitalisation name rule (T-090; ADR-026)
+  any import of simplemma or wordfreq under backend/ (T-090 imports them in the analysis worker only)
+  the CEFR-J grammar profile
+  Oxford 3000/5000, EVP, COCA, NGSL, spaCy
+  HTTP routes, models.yaml, flipping reviewed_by_owner
+Rules:
+  Sources, raw, branch master of https://github.com/openlanguageprofiles/olp-en-cefrj (researched 2026-12-11 [S]):
+    cefrj-vocabulary-profile-1.5.csv
+    octanove-vocabulary-profile-c1c2-1.0.csv
+  Save both CSVs under {data_dir}/resources/cefrj/. data_dir is ENGLISH_COACH_DATA_DIR or ~/.local/share/english_coach. Refuse a destination inside the git repo.
+  Build lemma_band.tsv from those two files only. Columns read: headword, CEFR. Ignore pos and every other column.
+  Normalise each headword: strip, lowercase, split on "/". Drop an empty token and any token that contains whitespace (a phrase is not a lemma). Keep hyphens and apostrophes.
+  Allowed bands, lowest to highest: A1, A2, B1, B2, C1, C2. Any other CEFR value is skipped.
+  One row per lemma. When the same lemma has several bands, keep the lowest. A lemma with an at-or-below sense is then not above-level; Zipf applies only when the map has no row (doc 08 §4.3, T-090). This is the two-column file ADR-026 already requires, not a new threshold.
+  File shape: UTF-8, LF, header line "lemma\tband", then one lemma and one band per line, lemmas sorted. No POS column.
+  SHA256SUMS in the same directory lists the two CSVs and lemma_band.tsv (hash, two spaces, filename). If those three files exist and match SHA256SUMS, do not download again.
+  The builder is a pure function of two CSV paths plus an output directory. Tests call that function with fixture CSVs in a temp dir. pytest does not open a socket.
+  The download function runs only from the CLI (scripts/bootstrap and `python scripts/build_lemma_band.py`). No module under backend/ contains these URLs or writes resources/cefrj/.
+  wordfreq and simplemma are main dependencies (ADR-026: library deps, not models.yaml roles). Do not import them anywhere under backend/. A test may import them to show the pins work: wordfreq.zipf_frequency(..., "en") returns a float; simplemma lemmatises one English token (use the installed package's documented function; do not add a backend wrapper).
+  content/ATTRIBUTION.md names: wordfreq (Apache-2.0 code, CC BY-SA 4.0 data, frozen ~2021), simplemma (MIT), CEFR-J Vocabulary Profile 1.5 (Tono Laboratory, TUFS; cite https://www.cefr-j.org/), Octanove Vocabulary Profile C1/C2 1.0 (CC BY-SA 4.0, Octanove Labs). No word rows in that file.
+  Static test (doc 12): voice/, conversation/, api/, and practice/ do not import simplemma or wordfreq. Also assert no file under backend/ imports them (this task does not wire stage 8).
+Verify:
+  uv run pytest -q backend/tests/unit/test_lemma_band.py
+  uv run ruff check on the touched Python files
+  bash -n scripts/bootstrap
+  Fixture cases: slash-split, whitespace phrase dropped, lowest band kept, unknown band skipped, second build is a no-op on bytes, destination inside the repo is refused.
+  If the network is up, run the CLI once into the default data dir and confirm git status does not list resources/cefrj/. If it is down, say so; unit tests still pass.
+  Do not run a full ./scripts/bootstrap (that pulls models).
+Depends on:  T-088 done, gate 2 approved 2026-12-11
+Risks: CEFR-J terms do not clearly allow verbatim redistribution, so the CSVs and the tsv stay in the data dir; a highest-band merge would flag polysemous A1 words as advanced (the brief keeps the lowest); wordfreq's data is large but it is a library, not a vendored CSV
 ```
 
