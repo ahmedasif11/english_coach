@@ -21,6 +21,7 @@
 5. **At-rest encryption**: rely on OS full-disk encryption (recommended); optional SQLCipher is *not* in MVP (decision pending, low priority).
 6. Logs never contain transcripts/audio at INFO level; debug logs opt-in and rotate.
 7. **Live vs analysis text (ADR-025):** `turn.text_live` is a derived copy of the learner's words for the conversation; it is exported and deleted with the turn and never feeds observations.
+8. **P4 quotes (ADR-027, ADR-028):** lexicon events, scenario goal quotes, timed-talk marker quotes, and the weekly summary are personal, scoped by `user_id`, included in `data.json`, and removed by delete-all and delete-my-account. They are not observations. Word-list files under `resources/cefrj/` are not personal.
 
 ## 3. Development-time vs runtime boundary
 Runtime app = fully local. **Development uses Cursor (cloud models)** for authoring code/content — a separate concern from the offline runtime. To protect privacy: only synthetic or consented samples in evals committed to git; real recordings stay in the data dir (ignored). Decision D-07 asks the owner to confirm this boundary.

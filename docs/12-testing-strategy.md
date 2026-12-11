@@ -1,6 +1,6 @@
 # 12 — Testing & Quality Strategy
 
-> **Status:** Draft v0.1 (2026-12-10: §1.1 P2 test plan; T-081 replayed locked evals PASS, Playwright still absent). **Summary:** Most risk is in *AI quality* and *state logic*, not CRUD. So: deterministic engines get strong unit/property tests; AI components get **gold-set evals with numeric gates**; the whole loop gets **simulated-learner** tests; latency/RAM/offline are checked by harnesses; real-world precision is measured by the owner's weekly audit.
+> **Status:** Draft v0.1 (2026-12-10: §1.1 P2 test plan; T-081 replayed locked evals PASS, Playwright still absent; 2026-12-11: §1.2 P4 test plan, design only). **Summary:** Most risk is in *AI quality* and *state logic*, not CRUD. So: deterministic engines get strong unit/property tests; AI components get **gold-set evals with numeric gates**; the whole loop gets **simulated-learner** tests; latency/RAM/offline are checked by harnesses; real-world precision is measured by the owner's weekly audit.
 
 ## 1. Test layers
 | Layer | Scope | Tools | Gate |
@@ -37,6 +37,22 @@
 | Gemini (ADR-023, postponed; do not build) | recorded SSE fixtures: deltas, final `Usage`, safety block → `ProviderUnavailable`, timeout; `local-offline` + gemini endpoint → `ConfigError`; hosted allow-list = Gemini host only (+ blob host if set); `analysis_llm: gemini` → `ConfigError`; `run_evals --role analysis_llm --provider gemini` exits 1 `no locked eval` with zero HTTP calls; consent gate 409 | provider conformance | no live Google call |
 | E2E | fake-mic Talk → Review → Practise this → verdict → Today changed (doc 12 §1 E2E row) | Playwright | smoke passes. **T-081 (2026-12-10):** Playwright is still absent from the repo. This row has no run. |
 | Regression | locked evals (`scripts/run_evals`) unchanged after `gmap.v2` refinement and stage 10/10b; analysis wall time on session-18-sized fixture ≤ 600 s | eval + bench | precision ≥ 0.85, S2 gates, NFR-006. **T-081 `[M]` 2026-12-10:** harness exit 0, precision 0.8795, S2 0.875/0.875/0.906. Wall-time bench was not re-run. |
+
+## 1.2 P4 tests (design 2026-12-11, T-085; written with the code after gate 2)
+| Area | Test | Layer | Gate |
+|---|---|---|---|
+| Lexicon capture | ≤ 8 candidates; gap does not need ASR-B; above-level needs both passes, function-word and name skips, grammar-span skip, previous-coach skip; missing `lemma_band.tsv` → gaps only; Zipf under 4.0 only when the map has no row | unit | doc 05 §9.1 |
+| Lexicon state | keep schedules; skip × 3 stops proposals; qualifying use ignores proposed/skipped, FSRS reviews, practice, and the nudged turn; Established is never a §6 Mastered row | unit | ADR-027 |
+| FSRS wrapper | `practice/` and `analysis/` do not import `fsrs`; again/hard/good map `[E]`; due date moves only through `review_card` | unit + static | ADR-027 |
+| Isolation | two users: each new 010 table, export, delete-my-account | isolation | zero cross-user rows (NFR-017) |
+| Live stack | `voice/`, `conversation/`, `api/`, `practice/` do not import `simplemma` or `wordfreq` | static | ADR-026 |
+| Scenario brief | `SCENARIO:` present, `TOPIC:` absent, line kept by the trim; both ids → 422; unknown id → 422 | unit | ADR-013, ADR-022, ADR-028 |
+| Timed talk | 2000 ms silence does not end the turn; `end_turn` and the timer do; retell with another prompt → 422; delta numbers match the two rows | unit | ADR-028 |
+| Markers | gold set precision ≥ 85% `[E]`; a point cue outside the first 40 words does not count; no LLM client in the marker module | unit | T-095; a miss stops, it does not add a model call |
+| Scenario goals | job elapsed ≥ 570 s → all "not seen" and zero LLM calls; a quote that is not a learner substring is not met | unit | ADR-028 |
+| Weekly summary | a number absent from `facts_json` → template; route does not enqueue `analyze_session` | unit | doc 05 §9.5 |
+| No better-way | analysis pipeline has no rewrite stage; `review.v1` schema has no rewrite list | static | ADR-028 |
+| Offline | runtime does not fetch word lists; bootstrap is the only writer of `resources/cefrj/` | unit | NFR-001 |
 
 ## 2. Gold sets (see doc 08 §9)
 Sources: owner-recorded planted-error sentences (consented, stays local), public learner corpora for GEC dev (licence checked, not committed if restricted), synthetic dialogues. Each set: README (provenance, licence), JSONL schema, versioned. **Do not tune on the test split.**

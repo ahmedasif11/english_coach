@@ -1,6 +1,6 @@
 # 04 — Requirements & Scope
 
-> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL. 2026-12-10: FR-014, FR-026, FR-028, FR-082, and AC-2 audio clauses follow ADR-024 (accepted). The running app still stores audio until that task is built. 2026-12-11 (T-084, gate 1): FR-029 → P4; FR-059 → P3; FR-061 and FR-036 → P5 (P4 keeps only the FR-060 structure markers).
+> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL. 2026-12-10: FR-014, FR-026, FR-028, FR-082, and AC-2 audio clauses follow ADR-024 (accepted). The running app still stores audio until that task is built. 2026-12-11 (T-084, gate 1): FR-029 → P4; FR-059 → P3; FR-061 and FR-036 → P5 (P4 keeps only the FR-060 structure markers). 2026-12-11 (T-086): FR-027 is not shipped (S8 fail, ADR-028).
 > **Summary:** ID'd functional (FR) and non-functional (NFR) requirements with MoSCoW priority and target phase. **MVP = Phases 0–2** (Talk & Review → Teach & Master for grammar). Pronunciation, vocabulary SRS, listening, scenarios, cloning come later. IDs are referenced by tasks, tests, and architecture docs.
 > **Legend:** Pri M/S/C/W = Must/Should/Could/Won't(yet). Phase P0–P5 (see ROADMAP.md).
 
@@ -39,7 +39,7 @@
 | FR-024 | Covert elicitation: session plan steers questions toward weak structures from the learner model (disclosed afterwards). | S | P2 |
 | FR-025 | Session end triggers background analysis job; resumable if app closes. | M | P1 |
 | FR-026 | **Post-session Review**: ≤3 prioritised focus points quoting the learner's own sentences, positives, fluency numbers, new vocabulary, recommended practice. | M | P1 |
-| FR-027 | "Better ways to say it" naturalness upgrades (3–5 per session). | S | P4 |
+| FR-027 | "Better ways to say it" naturalness upgrades (3–5 per session). Not shipped: S8 fail 2026-12-11 (ADR-028). | S | — |
 | FR-028 | Autosave the transcript (and the turn's temp audio until its job ends) so a crash loses ≤ last turn. | S | P1 |
 | FR-029 | "Do it again" task repetition from Review (one retell of the same prompt; measure delta). | C | P4 |
 

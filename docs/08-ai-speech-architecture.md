@@ -1,6 +1,6 @@
 # 08 — AI & Speech-Processing Architecture
 
-> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13). §10 adds provider capabilities and fallbacks for swappable providers (PL, ADR-016). P2 design 2026-12-10: §2.2 live vs verbatim text + reply rules (ADR-025), §4.2 analysis additions, §5 P2 scope. Stage 10b as built in T-073. §10 Gemini is postponed (ADR-023). ADR-024 temp audio is accepted.
+> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13). §10 adds provider capabilities and fallbacks for swappable providers (PL, ADR-016). P2 design 2026-12-10: §2.2 live vs verbatim text + reply rules (ADR-025), §4.2 analysis additions, §5 P2 scope. Stage 10b as built in T-073. §10 Gemini is postponed (ADR-023). ADR-024 temp audio is accepted. P4 design 2026-12-11: §2.3 timed talk, §4.3 lexicon and markers (T-085, ADR-026…028). No better-way stage.
 > **Summary:** Live path is minimal (VAD → ASR-A → LLM → TTS). All judgement happens **after** the turn/session in a staged, idempotent pipeline that converts audio into *observations*. The LLM is used only for conversation, constrained classification/explanation, and prose — every output is schema-validated and cross-checked by deterministic code.
 
 ## 1. Guardrail principles
@@ -30,7 +30,7 @@ sequenceDiagram
   C->>T: sentence chunks
   T-->>B: audio chunks (WS) + captions
 ```
-- **Turn policy:** hands-free (VAD) or push-to-talk; ignore segments <0.4 s; headphones assumed (no AEC reliance); barge-in off (P5).
+- **Turn policy:** hands-free (VAD) or push-to-talk; ignore segments <0.4 s; headphones assumed (no AEC reliance); barge-in off (P5). **Timed talk (ADR-028, §2.3):** the 2000 ms hangover does not end the turn.
 - **First-turn pre-warm:** at session start send the system prefix + Brief to Ollama (`num_predict:1`) while the coach greeting is synthesised, so KV cache is hot.
 - **History control:** keep last ~6 turns verbatim + rolling 100-token summary; never truncate the stable prefix (cache invalidation).
 - **Persistence:** each turn row + audio file written before LLM call (crash-safe). Under ADR-024 (accepted) that file is temp audio, deleted when the session's analysis job ends (doc 09 §3). The running app still keeps the WAV until that task is built.
@@ -61,6 +61,11 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 - **Probe nudge:** ≤ 2 probe targets per session (doc 05 §10), each from the planner (weak or probe-due concept) with a topic-only steer from the card (`probe_topics`, no grammar terms). A nudge is a ≤ 25-token hidden line appended to the learner message: `(Hidden: if it fits, ask about {topic}. If the learner is on another subject, stay with them.)`. Eligible only when learner turn ≥ 3, ≥ 4 learner turns since the last nudge, that target has < 2 nudges, and the learner's turn has ≥ 4 words `[E]`. Stored as `session.plan_json.nudges[] = {concept_id, coach_idx, due}` so the history rebuild sends the same bytes (ADR-013). Cost: ≈ 0.4 s `[E]` extra prefill on a nudge turn only (25 tokens at 50–65 tok/s `[M]` S1); zero on other turns.
 - **Topic packs:** ADR-022 unchanged; omitting `topic_id` is still a free conversation.
 
+### 2.3 Timed talk and scenario steer (P4, ADR-028)
+- **Scenario session:** `scenario_id` set, `topic_id` empty (both set → 422). Brief line `SCENARIO: {title}. {steer}` after `LEVEL:`, ≤ 40 tokens `[E]`, not dropped by the trim. `TOPIC:` is omitted. The coach stays under §10 / ADR-025 (one question, no live correction). Level is the owner's self-level unless the client sends `level: easier|default|harder`.
+- **Timed talk:** `session.mode = timed_talk`. Voice Loop concatenates PCM until `{type: end_turn}` or the server clock hits `target_s` (60, 90, or 120; default 90 `[E]`). Silence does not end the turn. No coach LLM turn. The close is the template "Thanks. I'll review that talk." Then `analyze_session`. One learner turn holds the whole talk.
+- **Retell:** a second session with the same `prompt_id` and `retell_of_session_id`. A different prompt is 422.
+
 ## 3. Dual-pass ASR and verbatim fidelity (FR-012)
 **Problem:** Whisper-class decoders contain a language model that "repairs" learner grammar (86–99% of erroneous verb/noun forms modified in a published L2 study). Errors vanish before analysis.
 **Design:**
@@ -87,7 +92,7 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 | 5 | Grammar classify | per edit → `{category_id}` (ERRANT op×type) | **Code** derives op (M/R/U) from diff; **LLM** picks type only from short enum, JSON schema, `think:false` | **No LLM veto** / no `no_error`; dialect/style via tiny deterministic allow-list only (ADR-004) |
 | 6 | Confirm | `confirmed` if edit in ≥2/3 corrector samples + valid type + passes allow-list; else `suspected` | code | then doc 05 §3.1 recurrence / ASR rules; analysis model = `qwen3:4b-instruct` |
 | 7 | Fluency metrics | word times → metrics JSON | code (numpy) | deterministic |
-| 8 | Vocabulary capture | transcript + word-freq lists + gap phrases ("how do you say", L1 insertions) → lexicon candidates | code + small LLM check | P1 basic, P4 full |
+| 8 | Vocabulary capture | transcript + lemma/Zipf/CEFR map + gap phrases → lexicon candidates; timed-talk markers | code (simplemma, wordfreq) | P1 basic metrics; P4 full is still code only (ADR-026). No better-way stage (S8 fail, ADR-028) |
 | 9 | Pronunciation (P3) | audio + expected/aligned text → phone-level flags | wav2vec2 phone recogniser + GOP | only when enabled; consistent-token rule |
 | 10 | Persist observations | validated findings → Learner Model API | code | sole write path |
 | 11 | Review build | observations (+ metrics + positives) → Review JSON | code select + LLM prose | prioritisation score doc 05 §4; fact-checked |
@@ -111,6 +116,14 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 - **Practice guard for personal items (stage 10b):** for the ≤ 3 Review focus observations, one corrector call at temperature 0 on `corrected_text`; zero edits → the observation can seed a personal error-spot item; else it cannot. ≤ 3 calls ≈ +25 s `[E]` on a job measured at 579 s `[M]` (NFR-006 limit 600 s; if the job is already past 540 s, skip 10b and those focus points open Practice with curated items only).
 - **As built (T-073):** stage 10b runs inside stage 11 (`analysis/review.py`). A focus point with a card file gets `practise: {concept_id, observation_id}` (the top example); no card → `practise: null` and no corrector call. One temperature-0 corrector call on `corrected_text`; zero edits → `personal_item: true`, otherwise false (including a skipped call when `job.started_at` is already past 540 s). `also_noticed` is unchanged. Observation rows are not rewritten.
 - **Temp audio (ADR-024, T-076):** the job's terminal transition deletes the session's temp audio; stage 2 on missing audio records `no_audio` (existing `skipped` path).
+
+### 4.3 P4 additions (design 2026-12-11, T-085; no code until gate 2)
+Stage 8 keeps the P1 metrics (new words, overused words, gap phrases). It then builds lexicon candidates and, when `mode = timed_talk`, structure markers. No LLM in this stage. simplemma loads here and is released before stage 11 (~50 MB `[S]`).
+**Candidates (doc 05 §9.1).** At most 8 per session `[E]`. A gap cue on `text_display` ("how do you say", an L1 insertion, or a circumlocution cue) is `source: gap` and does not need ASR-B. An above-level candidate needs the same lemma in both ASR passes, a content word (not in `content/lexicon/function_words.txt`, not a name under the ADR-026 capitalisation rule), not inside a confirmed grammar-error span, and not in the previous coach turn. Band comes from `resources/cefrj/lemma_band.tsv`. The band must be strictly above `profile.self_level` (B1 → B2 or higher). No row in the map → Zipf under 4.0 `[E]` via `wordfreq`. Missing map → `resources_missing` and no above-level candidates. Stage 8 only returns candidates. Stage 10 calls `LearnerService.propose_lexicon`.
+**Qualifying use (stage 10, kept items only).** Lemma match, both ASR passes, conversation scaffold S0, previous coach turn did not nudge the lemma, token outside a confirmed grammar span. The Learner Model appends `lexicon_event` and moves Learning → Used unprompted → Established (doc 05 §9.1). FSRS reviews, practice items, and the nudged turn never count.
+**Markers.** Cue match only, from `content/timed_talk/markers.yaml`. Point cues count only when the cue itself sits inside the first 40 words `[E]`. The quote is that sentence. A marker is not an observation. Precision is gated in T-095 on a gold set (≥ 85% `[E]`, ROADMAP). A miss does not add an LLM call.
+**Scenario goals.** Not in stage 8. Stage 11 upserts Review first. If `scenario_id` is set and elapsed is under 570 s `[E]`, one temperature-0 call (20 s timeout `[E]`) may mark a goal met when `quote` is a substring of a learner turn of ≥ 4 words `[E]`. Otherwise every goal stays "not seen". Session 18 at 579 s `[M]` would skip the call. No rewrite call (ADR-028).
+**Time.** No new per-sentence LLM work on this job. Headroom against NFR-006 remains the gap from 579 s `[M]` to 600 s. The scenario call is skipped rather than allowed to close that gap.
 
 ## 5. Evaluation of open production in Practice (speak items)
 Order: (1) deterministic checks (target structure present via detector/regex-on-POS; GEC edits restricted to target category), (2) GEC result for correctness, (3) LLM rubric (structured: `target_attempted`, `target_correct`, `other_issues[]`) only for freer prompts; if (1) and (3) disagree → treat as `suspected` and prefer asking the learner to retry.

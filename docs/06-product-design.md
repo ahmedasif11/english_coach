@@ -93,7 +93,7 @@ Rejected: avatars, leaderboards, exam prediction, multi-user, cloud sync (no lea
 | Listening/shadowing | M | M | M (TTS-only audio) | 8 → P3 |
 | Express/impromptu | M-H | M | L | 9 → P4 |
 | Scenarios/role-plays | M | L | L | 10 → P4 |
-| Naturalness upgrades | M | L | M (LLM quality) | 11 → P4 |
+| Naturalness upgrades | M | L | M (LLM quality) | 11 — not shipped (S8 fail, ADR-028) |
 | Time-capsule | M | L | L | 12 → P5 |
 | Voice cloning | L | M | M | 13 → P5 optional |
 | Barge-in | L-M | H | H | 14 → P5 |

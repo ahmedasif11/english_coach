@@ -1,6 +1,6 @@
 # 07 — High-Level Design (System Architecture)
 
-> **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries. §9 adds the PL `hosted` profile (D-14, ADR-016…019); §1–8 describe `local-offline`. §10 + flows C/D: P2 design, approved for implementation 2026-12-10 (T-066…T-081). ADR-024 accepted (temp audio, task T-076). ADR-023 postponed (no Gemini).
+> **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries. §9 adds the PL `hosted` profile (D-14, ADR-016…019); §1–8 describe `local-offline`. §10 + flows C/D: P2 design, approved for implementation 2026-12-10 (T-066…T-081). ADR-024 accepted (temp audio, task T-076). ADR-023 postponed (no Gemini). §11: P4 design (T-085, ADR-026…028); code waits for gate 2.
 > **Summary:** A single-machine **local web application**: browser UI ⇄ FastAPI backend (one process, asyncio) ⇄ Ollama + local speech models, with PostgreSQL on loopback (D-18) as the single source of truth. A **Learner Model** module owns all state; AI components sit behind provider interfaces; heavy models are managed by a **ModelManager** under a RAM budget; slow analysis runs as background **jobs**.
 
 ## 1. Architecture drivers
@@ -132,3 +132,14 @@ Demo path, in order: Talk (ADR-025 reply rules) → Review (quoted text, ≤3 fo
 | Conversation Engine | probe targets from planner, nudge schedule, repeat filter, `text_live` | write state |
 **Model/RAM per surface `[E]`:** Talk unchanged (peak 5.5 GB `[M]` P0). Practice: ASR-A 1240 + ASR-B 1300 = 2540 MB, no LLM, no TTS, no VAD (clips are recorded client-side and uploaded). The idle Ollama entry is LRU-evicted before ASR-B loads (ADR-019 ceiling 6500).
 **Hosted Gemini (ADR-023, postponed 2026-12-10):** do not add a `gemini` provider. The sketch stays for a later decision. `analysis_llm` stays the gated local model.
+
+## 11. Phase P4 — Vocabulary, scenarios, timed talk (design 2026-12-11, T-085; code waits for gate 2)
+No better-way stage (S8 fail, ADR-028). Live Talk RAM is unchanged (peak 5.5 GB `[M]`). Stage 8 adds simplemma (~50 MB `[S]`) inside the analysis worker only (ADR-026).
+| Module | P4 job | Never does |
+|---|---|---|
+| Analysis stage 8 | Gap cues and above-level lemmas → lexicon candidates; timed-talk markers from cue lists | Call an LLM for vocabulary or markers; import simplemma outside the worker |
+| Learner Model | Writes lexicon rows, FSRS state, qualifying uses, scenario results, timed-talk rows, weekly facts | Treat a lexicon event as an observation or as §6 Mastered |
+| Conversation Engine | One `SCENARIO:` brief line, or a timed-talk template close | Put the scenario id in the `scenario` column; end a timed talk on 2 s of silence |
+| Planner | A due kept lemma is a Today item (`activity: lexicon`, need 0.6 `[E]`) | Schedule a proposed or skipped lemma |
+| Review Builder | ≤5 lexicon candidates, scenario goals, marker quotes, retell delta | Show a rewrite suggestion |
+**Flow B addition:** after fluency, stage 8 proposes candidates and (timed talk only) markers. Stage 10 asks the Learner Model to store them. Stage 11 publishes Review, then may fill scenario goals only when the job is under 570 s `[E]` (ADR-028). **Flow E (timed talk):** mic stays open across silences until the learner ends or `target_s` elapses → template close → the same analysis job. **Flow F (weekly):** `GET` builds facts from stored counts; the analysis job does not.

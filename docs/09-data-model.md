@@ -1,6 +1,6 @@
 # 09 — Database & Data Design
 
-> **Status:** Draft v0.1. **`local-offline`:** PostgreSQL 16 on loopback (D-18), `foreign_keys=ON`, full-text search via generated `tsvector` + GIN on `turn`. Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations. §7: per-user data and `hosted` storage (PL, ADR-018, D-16). P2 design 2026-12-10: `turn.text_live` (migration 008), user-scoped P2 tables (009), temp-audio rule (ADR-024 accepted; not in the running app yet).
+> **Status:** Draft v0.1. **`local-offline`:** PostgreSQL 16 on loopback (D-18), `foreign_keys=ON`, full-text search via generated `tsvector` + GIN on `turn`. Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations. §7: per-user data and `hosted` storage (PL, ADR-018, D-16). P2 design 2026-12-10: `turn.text_live` (migration 008), user-scoped P2 tables (009), temp-audio rule (ADR-024). P4 design 2026-12-11: migration 010 (ADR-027); not migrated until gate 2.
 > **Summary:** Evidence-centred schema. `observation` is the atomic fact; `mastery_state` is a derived, rebuildable cache. Audio lives on disk. The learner model is fully reconstructible from observations + config.
 
 ## 1. ER overview
@@ -114,15 +114,43 @@ CREATE TABLE recommendation(
   score REAL, rank INT, status TEXT CHECK(status IN('open','accepted','skipped','done','expired')), expires_at TEXT);
 -- Consent for a future non-loopback conversation provider (ADR-023 postponed; do not add Gemini): app_setting row (user_id, key 'consent.<role>.<provider>', value_json {granted_at, revoked_at}). No new table.
 
--- P4 ---------------------------------------------------------
+-- P4 (migration 010, ADR-027; sketch only until gate 2) ---
+-- session.mode gains 'timed_talk'. session.scenario_id TEXT NULL.
+-- recommendation.activity gains 'lexicon'. recommendation.lexicon_item_id INT NULL.
+-- practice_run.lexicon_item_id INT NULL.
 CREATE TABLE lexicon_item(
-  id INTEGER PRIMARY KEY, lemma TEXT, pos TEXT, definition TEXT, example TEXT, source_turn_id INT,
-  status TEXT, productive_uses INT DEFAULT 0, fsrs_due TEXT, fsrs_stability REAL, fsrs_difficulty REAL,
-  fsrs_state INT, last_review TEXT);
+  id INTEGER PRIMARY KEY, user_id INT NOT NULL, lemma TEXT NOT NULL,  -- lemma or normalised gap phrase
+  status TEXT CHECK(status IN('proposed','learning','used_unprompted','established','skipped')),
+  source TEXT CHECK(source IN('gap','above_level')),
+  source_turn_id INT, source_session_id INT, zipf REAL, cefr_band TEXT,
+  skip_count INT NOT NULL DEFAULT 0,
+  fsrs_due TEXT, fsrs_stability REAL, fsrs_difficulty REAL, fsrs_state INT,
+  fsrs_reps INT NOT NULL DEFAULT 0, last_review TEXT, established_at TEXT, created_at TEXT NOT NULL,
+  UNIQUE(user_id, lemma));
+CREATE TABLE lexicon_event(
+  id INTEGER PRIMARY KEY, user_id INT NOT NULL,
+  lexicon_item_id INT NOT NULL REFERENCES lexicon_item(id) ON DELETE CASCADE,
+  session_id INT, turn_id INT,
+  kind TEXT CHECK(kind IN('proposed','kept','skipped','review','qualifying_use')),
+  ts TEXT NOT NULL, detail_json TEXT);
+CREATE TABLE scenario_result(
+  id INTEGER PRIMARY KEY, user_id INT NOT NULL, session_id INT NOT NULL,
+  scenario_id TEXT NOT NULL, goal_id TEXT NOT NULL, met INT NOT NULL, quote TEXT,
+  UNIQUE(session_id, goal_id));
+CREATE TABLE timed_talk(
+  id INTEGER PRIMARY KEY, user_id INT NOT NULL, session_id INT NOT NULL UNIQUE,
+  prompt_id TEXT NOT NULL, target_s INT NOT NULL CHECK(target_s IN(60,90,120)),
+  word_count INT, fillers_per_100 REAL, markers_json TEXT, retell_of_session_id INT, created_at TEXT NOT NULL);
+CREATE TABLE weekly_summary(
+  id INTEGER PRIMARY KEY, user_id INT NOT NULL, week_start TEXT NOT NULL,
+  facts_json TEXT NOT NULL, prose TEXT,
+  prose_source TEXT CHECK(prose_source IN('llm','template')),
+  UNIQUE(user_id, week_start));
 ```
-`mastery_state` and `recommendation` can be dropped and recomputed at any time; observations are never mutated except `status` (via dispute/promotion), with every status change logged in `detail_json.history`.
+`mastery_state` and `recommendation` can be dropped and recomputed at any time; observations are never mutated except `status` (via dispute/promotion), with every status change logged in `detail_json.history`. Lexicon rows are not observations. FSRS columns stay null while status is `proposed` or `skipped`.
+**Migration 010 (down drops the new tables and columns; observations untouched):** the five tables above, indexes on `user_id`, `session.scenario_id`, the `timed_talk` mode, `recommendation.activity` including `lexicon`, and the two `lexicon_item_id` columns. No better-way table (ADR-028).
 **P2 observation fields (no new columns):** exercise observations put `{practice_run_id, item_id, attempt_id, ladder_rung, card_version}` in `detail_json`; detector `correct_use` puts `{opportunity_rule, card_version, span_agree, votes_unchanged}`; nudge-derived evidence puts `{nudge_coach_idx, due}`. The fold reads `card_version` to apply doc 05 §13.
-**Migrations:** 008 = `turn.text_live` (nullable; old rows NULL → history falls back to `text_display`). 009 = P2 tables above + `concept.card_path` + indexes `(user_id, concept_id)` on `mastery_state`, `mastery_history`, `practice_run`, `recommendation`. Down-migrations drop them; observations are untouched, so `rebuild_mastery` recreates state.
+**Migrations:** 008 = `turn.text_live` (nullable; old rows NULL → history falls back to `text_display`). 009 = P2 tables above + `concept.card_path` + indexes `(user_id, concept_id)` on `mastery_state`, `mastery_history`, `practice_run`, `recommendation`. 010 = P4 tables in the sketch above (not applied until gate 2). Down-migrations drop them; observations are untouched, so `rebuild_mastery` recreates state.
 
 ## 3. File layout (outside the repo)
 ```
@@ -151,7 +179,7 @@ Retention: learner audio kept `audio_retention_days` (default 90; 0 = delete aft
 `rebuild_mastery(concept_id|all)`: fold observations (status=confirmed, ts order) with weights, decay, thresholds from `config/mastery.yaml`; deterministic; used in tests (simulated learners) and when thresholds change (history rows record `config_version`).
 
 ## 5. Data lifecycle
-Create (turn/obs/jobs) → derive (mastery/recommendations/review) → export (JSON + audio zip) → delete (session cascade; "delete everything" wipes DB + audio dir after confirmation). **Under ADR-024:** export = `data.json` only (adds P2 rows: `practice_run`, `attempt`, personal `exercise_item`, `mastery_state`, `mastery_history`, `recommendation`; no audio, temp audio is never exported); session delete (still 409 while its job is queued or running), delete-all (stops the runner first, unchanged) and delete-my-account also delete temp audio. No data leaves the machine; backups are the owner's responsibility (documented `scripts/backup`).
+Create (turn/obs/jobs) → derive (mastery/recommendations/review) → export (JSON + audio zip) → delete (session cascade; "delete everything" wipes DB + audio dir after confirmation). **Under ADR-024:** export = `data.json` only (adds P2 rows: `practice_run`, `attempt`, personal `exercise_item`, `mastery_state`, `mastery_history`, `recommendation`; P4 rows when 010 has run: `lexicon_item`, `lexicon_event`, `scenario_result`, `timed_talk`, `weekly_summary`; no audio, temp audio is never exported); session delete (still 409 while its job is queued or running), delete-all (stops the runner first, unchanged) and delete-my-account also delete temp audio. No data leaves the machine; backups are the owner's responsibility (documented `scripts/backup`).
 
 ## 6. Integrity rules
 Foreign keys on; observation requires valid `concept_id`; `status='confirmed'` requires `confidence ≥ threshold` or recurrence evidence stored in `detail_json`; mastery transitions only inside Learner Model service (single writer, enforced by module API + test).

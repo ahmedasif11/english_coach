@@ -152,7 +152,7 @@ Fluency numbers are this talk versus the owner's baseline (a trend). Coherence, 
 **Retell:** Review may offer one retell of the same prompt. The delta shows word count, fillers per 100 words, and any marker absent last time and present this time. No improvement sentence without a cited number. Grammar analysis still runs; the delta is not a mastery shortcut.
 
 ### 9.4 Better ways to say it (FR-027)
-Ships only if spike S8 passes. A suggestion, never an observation, never written by the Learner Model. At most **3** shown per session `[E]` (inside the requirement's 3–5). Never on a sentence Review already shows as a confirmed grammar error. One rewrite or none.
+S8 failed on 2026-12-11 (ADR-028). This subsection is not built. The rule if a later decision retries it: a suggestion, never an observation, never written by the Learner Model. At most **3** shown per session `[E]` (inside the requirement's 3–5). Never on a sentence Review already shows as a confirmed grammar error. One rewrite or none.
 
 ### 9.5 Weekly summary (FR-071)
 Facts only. Every number is copied from stored metrics or counts: minutes, sessions, and words; grammar concepts whose §6 state changed, naming the rule; lexicon items kept and items that became Established; the top recurring grammar category and its count; next week's focus as the planner's top item and its one-line reason. Optional LLM prose is kept only when every number in it appears in those facts; otherwise the template is shown. No advice beyond the facts.

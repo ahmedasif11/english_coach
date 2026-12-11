@@ -7,7 +7,7 @@
     "python_version": "3.12.16",
     "total_ram_mb": 15219.390625
   },
-  "notes": "Aggregate-only S8 naturalness spike; per-sentence text lives in evals/s8_items.jsonl and owner ratings CSV. Lemma check uses stdlib crude_lemma (no spaCy/simplemma).",
+  "notes": "Aggregate-only S8 naturalness spike; per-sentence text lives in evals/s8_items.jsonl and spikes/out/s8/ratings.csv. Closed 2026-12-11 as fail (ADR-028). The eight shown-row ratings are an agent judgment under owner delegation, not a blind owner rating. Lemma check uses stdlib crude_lemma (no spaCy/simplemma).",
   "results": [
     {
       "control_count": 20,
@@ -15,7 +15,7 @@
         "measurement_label": "measured",
         "value": 0.2
       },
-      "fr_027_decision": "undecided_pending_owner_ratings",
+      "fr_027_decision": "fail_not_shipped",
       "guard_reject_reason_counts": {
         "content_lemma_dropped": 45,
         "corrector_like": 4,
@@ -24,7 +24,7 @@
       },
       "items_total": 60,
       "model": "qwen3:4b-instruct",
-      "owner_rating_status": "pending",
+      "owner_rating_status": "agent_judgment_owner_delegated",
       "pass_bars": {
         "control_rewrite_shown_rate_max": {
           "measurement_label": "estimate",
@@ -36,7 +36,7 @@
         },
         "meaning_kept_and_better_rate_min": {
           "measurement_label": "estimate",
-          "note": "owner rates shown rewrites only",
+          "note": "bar for shown rewrites; recorded score is an agent judgment under owner delegation, 3/8 = 0.375, not a blind owner rating",
           "value": 0.85
         }
       },

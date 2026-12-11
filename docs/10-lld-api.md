@@ -3,6 +3,7 @@
 > **Status:** Draft v0.1. **Detail level:** P1 interfaces specified fully; P2+ marked *outline* and are detailed (via `coach-architecture` skill) at the start of their phase to avoid speculative design.
 > **PL (2026-12-07):** §10 is the v1 contract (ADR-016/017). The web client uses it (T-052). §5–6 stay the unversioned P1 contract.
 > **P2 (2026-12-10, approved for implementation):** §3.1 fold, §4 planner, §11 practice/plan/progress routes. Tasks T-066…T-081. Stage 10b `practise` / `personal_item` as built (T-073). ADR-024 temp audio is accepted (T-076). The Gemini sketch in §10 is postponed (ADR-023); do not build it.
+> **P4 (2026-12-11, T-085, design only):** §12. Gate 2 is still required before code. No better-way route (ADR-028).
 > **Summary:** Repo layout, provider Protocols, Learner Model API (single writer), mastery fold algorithm, REST/WebSocket contract, config files, error model.
 
 ## 1. Repository layout (created in P0/P1)
@@ -187,7 +188,7 @@ Origin and Host validated on upgrade (DNS-rebinding defence). One active session
 `ProviderTimeout` → retry once → degrade (ASR-B skipped; TTS fallback to Piper; LLM fallback to smaller model; else text-only). Jobs: max 3 attempts, resumable stage checkpoints. Startup installs the socket guard (T-042): `local-offline` allows loopback only and raises `ConfigError` if a role endpoint or `ENGLISH_COACH_LLM_PROVIDER=openai` is non-loopback; `hosted` also allows hostnames from configured role endpoints (and the OpenAI base host only when that env is `openai`).
 
 ## 9. P2+ outline (to be detailed at phase start)
-P2 is detailed in §11 (2026-12-10). Still outline: LLM item generators and rubric schemas (doc 08 §5 steps 2–3) · Pronunciation provider + tips table · Lexicon/FSRS service · Express/Scenario engines.
+P2 is detailed in §11 (2026-12-10). P4 lexicon, scenarios, timed talk, and the weekly summary are §12 (2026-12-11). Still outline: LLM item generators and rubric schemas (doc 08 §5 steps 2–3) · Pronunciation provider + tips table.
 
 ## 10. Platform phase PL — interface sketches (ADR-016, ADR-017)
 **Role config v2** (`config/models.yaml`):
@@ -296,3 +297,42 @@ A practice run is a `session` row with mode `practice` and `concept_id`; it ends
 | Gemini | do not build (ADR-023 postponed) | — | — | **ADR-023 postponed** |
 | Contract | OpenAPI + WS snapshots, regenerated `clients/ts`, `clients/dart` | — | snapshot | each route slice |
 Live-path cost `[E]`: < 1 ms clean + < 1 ms filter per turn; ≈ 0.4 s extra prefill on ≤ 4 nudge turns per session; no new model or dependency on the live path (peak 5.5 GB `[M]` P0 unchanged).
+
+## 12. Phase P4 — lexicon, scenarios, timed talk, weekly summary (design 2026-12-11, T-085)
+Code waits for gate 2. Tasks cite this section. There is no better-way route or stage (ADR-028, T-093 dropped).
+### 12.1 Learner service (T-088)
+`propose_lexicon(user_id, candidates)` writes at most 8 `proposed` rows `[E]`, skips a lemma already `skipped` or with `skip_count` ≥ 3, and does not schedule. `keep_lexicon` / `skip_lexicon` are the only transitions out of `proposed` (`skip` increments `skip_count`; the third sets `skipped`). `record_lexicon_review` calls `learner/vocab_schedule.py` and stores the returned `VocabCard` fields. `record_qualifying_use` applies doc 05 §9.1 and ignores `proposed` and `skipped`. `due_lexicon(user_id, now)` returns kept items whose `fsrs_due` ≤ now. `replace_scenario_results(user_id, session_id, rows)` writes `scenario_result` only. `upsert_timed_talk(user_id, session_id, row)` writes `timed_talk` only. `upsert_weekly_summary(user_id, week_start, facts, prose, prose_source)` writes `weekly_summary` only. No method here writes `observation`. The scenario-goal LLM and the weekly-summary LLM return proposals; these methods store the code-checked rows.
+### 12.2 Practice and planner (T-091, T-092)
+A due lemma is a `recommendation` with `activity: lexicon`, `concept_id` null, `lexicon_item_id` set, `need` 0.6 `[E]`, reason text naming the lemma and the due date. `POST /practice/runs` accepts `lexicon_item_id` instead of `concept_id` (one of the two required). The run asks for one spoken or typed sentence that contains the lemma. The lemma in the answer → good, or hard if a hint was shown `[E]`; missing lemma → again. That review is not a qualifying use. A conversation nudge toward the lemma is the existing stretch-target path (doc 05 §10); the next learner turn does not count. T-091 and T-092 do not merge until the T-081 two-week trial ends.
+### 12.3 Scenarios (T-094)
+`content/scenarios/<id>.yaml`: `id`, `title`, `reviewed_by_owner`, `goals[{id, text}]`, `steer` (one sentence), `level_steers.{easier, default, harder}`. Ids: `scn.interview`, `scn.meeting`, `scn.small_talk`, `scn.phone`, `scn.presentation_qa` (doc 05 §9.2). `POST /api/v1/sessions` accepts optional `scenario_id` and `level`. Unknown id → 422. `scenario_id` and `topic_id` together → 422. The free-text `scenario` column stays unused for this id (ADR-022).
+### 12.4 Timed talk and retell (T-095)
+`content/timed_talk/prompts.yaml`: `id`, `kind` (`opinion|process|event`), `text`, `reviewed_by_owner`. `content/timed_talk/markers.yaml`: cue lists for point, reason, example. `POST /api/v1/sessions` with `mode: timed_talk`, `prompt_id`, `duration_s` ∈ {60, 90, 120}, optional `retell_of_session_id` (same prompt required). WS: after `hello`, audio until `end_turn` or the server timer; server sends `talk_end` with `reason: user|timer`. No VAD hangover end (doc 08 §2.3). Review of a retell adds `retell_delta: {word_count, fillers_per_100, markers_gained[]}` copied from the two `timed_talk` rows. No sentence that is not one of those numbers.
+### 12.5 Weekly summary (T-096)
+`GET /api/v1/summary/week?start=` builds `facts_json` from stored minutes, sessions, words, §6 state changes, lexicon kept/established counts, top grammar category count, and the planner's top item plus its one-line reason (doc 05 §9.5). One optional LLM paragraph is stored only when every number in it occurs in `facts_json`; otherwise `prose_source: template`. This route is not part of `analyze_session`.
+### 12.6 Routes and clients (T-097, T-098)
+Bearer or launch token, `user_id` from auth, other user's id → 404. OpenAPI and both clients regenerate (ADR-017).
+
+| Method & path | Body → response |
+|---|---|
+| `GET /lexicon?status=` | → `[{id, lemma, status, source, cefr_band, zipf, fsrs_due}]` |
+| `POST /lexicon/{id}/keep` · `/skip` | → the item · 409 unless `proposed` |
+| `GET /scenarios` | → catalog without hiding goals (the checklist is what the learner practises) |
+| `GET /summary/week` | → `{week_start, facts, prose, prose_source}` |
+
+`review.v1` gains `lexicon_candidates` (≤ 5, gaps first `[E]`), `scenario_goals[{id, met, quote}]`, `markers[{id, present, quote}]`, and `retell_delta` when those apply. It does not gain a rewrite list. Web routes: `/words/`, `/scenarios/`, `/talk/?mode=timed_talk`, `/week/`. Flutter uses the same routes and the same Review fields (NFR-014). Spoken lexicon practice stays the typed-or-upload attempt the practice API already has.
+### 12.7 What each implementation row cites
+| Task | Section |
+|---|---|
+| T-088 | §12.1, doc 09 migration 010, ADR-027 |
+| T-089 | ADR-026, doc 08 §4.3 (`lemma_band.tsv`, attribution file) |
+| T-090 | doc 08 §4.3 candidates |
+| T-091 | §12.2 (after the T-081 trial) |
+| T-092 | §12.2 qualifying-use exclusion, doc 08 §4.3 |
+| T-093 | dropped (ADR-028) |
+| T-094 | §12.3, doc 08 §2.3 |
+| T-095 | §12.4, doc 08 §2.3 and §4.3 markers. Not split: one `timed_talk` row covers the turn policy, the markers, and the retell |
+| T-096 | §12.5 |
+| T-097 | §12.6 web paths |
+| T-098 | §12.6 Flutter |
+| T-099 | ROADMAP P4 exit, doc 12 §1.2 |

@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-11 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082** and **T-083** are **done**; no P2 code task queued. **P4 gate 1 approved** 2026-12-11. **T-084 done.** T-086 measured 2026-12-11 (owner ratings open). **T-087 done** (S5b fail, both models). T-085 waits for T-086. Gate 2 (code) still required after T-085.
+> **Updated:** 2026-12-11 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082** and **T-083** are **done**; no P2 code task queued. **P4 gate 1 approved** 2026-12-11. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-093 dropped.** Gate 2 (code) still required.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3203,26 +3203,26 @@ Depends on:  T-081        Risks: allowing a whole package so Observation( in pla
 ## Phase P4 — Vocabulary · Expression · Scenarios (runs before P3)
 > **Gate 1 approved 2026-12-11** (owner: "approve the P4 plan"). T-084, T-086, and T-087 may start (docs and spikes only). **Gate 2** ("approve P4 for code") after T-085 is still required before implementation rows get briefs and start. This plan closes neither P2 (T-081) nor PL (T-055). Implementer for every spike or code task: **`composer-2.5`** (D-10).
 > **Why P4 before P3:** the ROADMAP rule says P3 goes first only if S5 passes. S5 failed: flag precision 0.49, careful-speech false alarm 0.63 `[M]`. Research on 2026-12-11 found no open, CPU-sized phoneme model with published learner-speech precision clearly above 0.70 `[S]`. L2-ARCTIC fine-tunes are non-commercial `[S]`. P4 fits the owner's D-02 goals (confidence, presenting, choosing the right sentence) and runs on the models already shipped. It reuses P2's practice engine, planner, probes, and nudges.
-> **Scope in:** FR-021 scenarios, FR-027 better ways to say it (only if S8 passes), FR-029 do it again (one retell, doc 05 §9.3), FR-032 full vocabulary capture, FR-058 lexicon + FSRS + productive recall, FR-060 timed talks, FR-071 weekly summary. **Out:** FR-036 discourse analysis (only the point-reason-example markers inside FR-060), FR-061 Ask the coach (→ P5), FR-059 listening (→ P3), any pronunciation feature (→ P3, shaped by S5b), paid providers (ADR-023 postponed).
+> **Scope in:** FR-021 scenarios, FR-029 do it again (one retell, doc 05 §9.3), FR-032 full vocabulary capture, FR-058 lexicon + FSRS + productive recall, FR-060 timed talks, FR-071 weekly summary. **Out:** FR-027 (S8 fail, ADR-028; T-093 dropped), FR-036 discourse analysis (only the point-reason-example markers inside FR-060), FR-061 Ask the coach (→ P5), FR-059 listening (→ P3), any pronunciation feature (→ P3, shaped by S5b), paid providers (ADR-023 postponed).
 > **T-081 trial guard:** T-091 and T-092 change Practice, Today, and nudges. They do not merge until the owner's two-week P2 trial ends, so AC-5 evidence is not mixed with new behaviour. Other rows may land earlier.
-> **Same files run in order:** docs T-084 → T-085; `analysis/` T-090 → T-092 → T-093 → T-095; `learner/` + migration 010 T-088 only (all P4 tables in one migration, like 009); `practice/` + `planner/` T-091 → T-092; `api/` + OpenAPI + clients in row order; `frontend/` T-097; `mobile/` T-098.
+> **Same files run in order:** docs T-084 → T-085 (done); `analysis/` T-090 → T-092 → T-095 (T-093 dropped); `learner/` + migration 010 T-088 only (all P4 tables in one migration, like 009); `practice/` + `planner/` T-091 → T-092; `api/` + OpenAPI + clients in row order; `frontend/` T-097; `mobile/` T-098.
 
 | ID | Task | Req/Decision | Owner | Depends | Status |
 |---|---|---|---|---|---|
 | T-084 | P4 learning design: doc 05 lexicon capture and status rules, scenario, timed talk, retell, and better-way methodology; doc 04 phase moves (FR-029 → P4, FR-061 → P5) | FR-021, 027, 029, 032, 058, 060, 071 | agent (docs) | gate 1 done | **done** — doc 05 §9.1–§9.5; FR-029 → P4, FR-059 → P3, FR-036 and FR-061 → P5. Numbers `[E]` (DECISIONS 2026-12-11). |
-| T-085 | P4 architecture: docs 07–10 and 12 plus ADRs (word lists, lemmatizer, FSRS wrapper, better-way stage and time budget, timed-talk turn policy, scenario content, `lexicon_item.user_id`, migration 010) | NFR-005, 006, 017, ADR-002, 007, 013, 018 | agent (docs) | T-084, T-086 | **todo** |
-| T-086 | Spike S8: better-way rewrites with qwen3:4b-instruct + deterministic guard; owner blind rating decides FR-027 | FR-027, NFR-007 | agent (`composer-2.5`) + owner | gate 1 done | **doing** — live run 2026-12-11: 8/60 shown (4 unnatural, 4 control), control show rate 0.20 `[M]` vs 0.10 bar. Mean 1.948 s, p50 1.870 s, p95 2.194 s `[M]` (n=60). Dominant reject `content_lemma_dropped` (45). Owner ratings of the 8 shown rows still open. |
+| T-085 | P4 architecture: docs 07–10 and 12 plus ADRs (word lists, lemmatizer, FSRS wrapper, better-way stage and time budget, timed-talk turn policy, scenario content, `lexicon_item.user_id`, migration 010) | NFR-005, 006, 017, ADR-002, 007, 013, 018 | agent (docs) | T-084, T-086 | **done** 2026-12-11 — ADR-026…028, doc 07 §11, doc 08 §2.3 and §4.3, doc 09 migration 010, doc 10 §12, doc 12 §1.2. No better-way stage. Gate 2 still required. |
+| T-086 | Spike S8: better-way rewrites with qwen3:4b-instruct + deterministic guard; owner blind rating decides FR-027 | FR-027, NFR-007 | agent (`composer-2.5`) + owner | gate 1 done | **done** 2026-12-11 — **fail**. Control show rate 0.20 `[M]` (4/20) vs ≤ 0.10 `[E]`. Mean 1.948 s, p50 1.870 s, p95 2.194 s `[M]` (n=60). Owner delegated the 8 shown-row ratings; agent judgment 3/8 = 0.375 meaning kept and better (not a blind owner rating). FR-027 not shipped (ADR-028). |
 | T-087 | Spike S5b: re-score the owner's 60 S5 takes with ZIPA-Cr-small int8; result shapes P3 (not a P4 exit item) | FR-033, D-13 | agent (`composer-2.5`) | gate 1 done | **done** 2026-12-11 — both models **fail** on 60/60 takes. ZIPA precision 0.34, careful false-alarm 0.77, RTF 0.012, peak RSS 172 MB `[M]`. POWSM precision 0.30, careful false-alarm 0.77, RTF 0.085, peak RSS 348 MB `[M]`. Bar: precision ≥ 0.70, false-alarm ≤ 0.20 `[E]`. P3 stays the no-phoneme path. 5 pytest + ruff. |
 | T-088 | Migration 010 (all P4 tables, `user_id` on each) + Learner service writes for lexicon items | FR-058, ADR-002, ADR-018 | agent (`composer-2.5`) | T-085, gate 2 | **blocked** — brief after T-085 |
 | T-089 | Word resources: CEFR-J + Octanove level table fetched by `scripts/bootstrap`, `wordfreq` dependency, lemmatizer; no runtime network | FR-032, NFR-001, NFR-002 | agent (`composer-2.5`) | T-085, gate 2 | **blocked** |
 | T-090 | Analysis stage 8 full: new and above-level words, gap phrases → lexicon candidates (precision-first) | FR-032 | agent (`composer-2.5`) | T-088, T-089 | **blocked** |
 | T-091 | FSRS schedule + vocabulary practice items in the practice engine + planner `due` for lexicon items | FR-058, FR-044 | agent (`composer-2.5`) | T-090, T-081 trial ended | **blocked** |
 | T-092 | Productive recall: lexicon targets in nudges; unprompted use detected → "used unprompted" status | FR-058, FR-024, ADR-025 | agent (`composer-2.5`) | T-091 | **blocked** |
-| T-093 | Better-way stage + Review section, inside the analysis time budget | FR-027, NFR-006 | agent (`composer-2.5`) | T-086 pass, T-090 | **blocked** — dropped if S8 fails |
+| T-093 | Better-way stage + Review section, inside the analysis time budget | FR-027, NFR-006 | agent (`composer-2.5`) | T-086 pass, T-090 | **dropped** 2026-12-11 — S8 fail (ADR-028). No stage, no Review section. |
 | T-094 | Scenario catalog (5 curated, `reviewed_by_owner: false`), `scenario_id` on session start, brief line, Review scenario goals | FR-021, ADR-022, ADR-013 | agent (`composer-2.5`) | T-085, gate 2 | **blocked** |
-| T-095 | Timed talk mode: turn policy that does not end on a 2 s pause, point-reason-example markers, retell with delta | FR-060, FR-029, FR-031 | agent (`composer-2.5`) | T-085, gate 2 | **blocked** — T-085 may split it |
+| T-095 | Timed talk mode: turn policy that does not end on a 2 s pause, point-reason-example markers, retell with delta | FR-060, FR-029, FR-031 | agent (`composer-2.5`) | T-085, gate 2 | **blocked** — not split (doc 10 §12.7) |
 | T-096 | Weekly summary: deterministic facts; optional LLM prose checked in code with template fallback | FR-071, NFR-012 | agent (`composer-2.5`) | T-091 | **blocked** |
-| T-097 | Web: Words, Scenarios, Timed talk, Review better ways, Weekly | FR-021, 027, 058, 060, 071 | agent (`composer-2.5`) | T-092…T-096 | **blocked** |
+| T-097 | Web: Words, Scenarios, Timed talk, Review lexicon/goals/markers, Weekly | FR-021, 058, 060, 071 | agent (`composer-2.5`) | T-092, T-094…T-096 | **blocked** — no better-way section (ADR-028) |
 | T-098 | Flutter: same screens | NFR-014 | agent (`composer-2.5`) | T-097 | **blocked** |
 | T-099 | P4 exit verify (ROADMAP P4 exit criteria) | P4 exit | agent+owner | T-098 | **blocked** |
 
@@ -3285,6 +3285,7 @@ Method:
 Pass bar [E]: >= 85% of shown rewrites rated meaning kept AND better; <= 10% of controls get a rewrite shown; the spike measures seconds per sentence (input to the T-085 time budget).
 Verify:      uv run python spikes/s8_naturalness.py exits 0 and writes an aggregate-only report; owner rating file complete.
 Depends on:  gate 1 approved 2026-12-11        Risks: a 4B model rewriting style it does not understand; owner rating fatigue (keep to 60 items)
+Result:      FAIL 2026-12-11. Control show rate 0.20 [M] vs <= 0.10 [E]. The owner delegated the eight shown-row ratings; agent judgment 3/8 = 0.375 (not a blind owner rating). FR-027 not shipped (ADR-028).
 ```
 
 ### Brief — T-087 Spike S5b pronunciation re-test
