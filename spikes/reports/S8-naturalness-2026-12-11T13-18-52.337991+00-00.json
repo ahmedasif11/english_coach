@@ -1,0 +1,59 @@
+{
+  "created_at": "2026-12-11T13:18:52.337991+00:00",
+  "host": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11320H @ 3.20GHz",
+    "hostname": "ahmedasif",
+    "python_version": "3.12.16",
+    "total_ram_mb": 15219.390625
+  },
+  "notes": "Aggregate-only S8 naturalness spike; per-sentence text lives in evals/s8_items.jsonl and owner ratings CSV. Lemma check uses stdlib crude_lemma (no spaCy/simplemma).",
+  "results": [
+    {
+      "control_count": 20,
+      "control_rewrite_shown_rate": {
+        "measurement_label": "measured",
+        "value": 0.2
+      },
+      "fr_027_decision": "undecided_pending_owner_ratings",
+      "guard_reject_reason_counts": {
+        "content_lemma_dropped": 45,
+        "corrector_like": 4,
+        "token_edit_distance": 1,
+        "unchanged": 3
+      },
+      "items_total": 60,
+      "model": "qwen3:4b-instruct",
+      "owner_rating_status": "pending",
+      "pass_bars": {
+        "control_rewrite_shown_rate_max": {
+          "measurement_label": "estimate",
+          "value": 0.1
+        },
+        "max_token_edit_distance_cap": {
+          "measurement_label": "estimate",
+          "value": 8
+        },
+        "meaning_kept_and_better_rate_min": {
+          "measurement_label": "estimate",
+          "note": "owner rates shown rewrites only",
+          "value": 0.85
+        }
+      },
+      "ratings_csv": "spikes/out/s8/ratings.csv",
+      "seconds_per_sentence": {
+        "mean_s": 1.9482809620333303,
+        "measurement_label": "measured",
+        "n": 60,
+        "p50_s": 1.8696836940002868,
+        "p95_s": 2.193592530999922
+      },
+      "shown_on_control": 4,
+      "shown_on_unnatural": 4,
+      "shown_rewrite_count": 8,
+      "unnatural_count": 40
+    }
+  ],
+  "spike_id": "S8-naturalness",
+  "system_memory": null
+}

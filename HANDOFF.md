@@ -23,6 +23,6 @@ Voice-first English coach; default `local-offline` profile is offline and free, 
 - Flutter SDK: `/home/ahmed-asif/develop/flutter/bin/flutter`. Spikes and code: `composer-2.5` (D-10).
 
 ## Immediate next steps
-1. **T-086 / T-087** (`composer-2.5`): spike S8 (better-way rewrites; owner rates) and spike S5b (re-score the 60 S5 takes).
+1. **T-086:** live run done. Control show rate 0.20 `[M]` vs 0.10 bar. Latency mean 1.948 s, p50 1.870 s, p95 2.194 s `[M]` (n=60). Owner rates the 8 shown rows in `spikes/out/s8/ratings.csv`. **T-087** S5b still running.
 2. **T-085** after T-086: P4 architecture. Then owner gate 2 before any code.
 3. **Owner (T-081):** read the eight cards; two weeks of Practice. **T-055:** device Talk → Review; Compose smoke when Docker is up.
