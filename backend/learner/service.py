@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, Literal
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -26,6 +26,7 @@ from backend.learner.schemas import (
     EvidenceBundle,
     EvidenceObservation,
     LearnerValidationError,
+    LexiconCandidate,
     MasteryChange,
     NewObservation,
     ObservationDetail,
@@ -33,6 +34,8 @@ from backend.learner.schemas import (
     ProbeDue,
     ProfileFactView,
     PromotionResult,
+    ScenarioResultInput,
+    TimedTalkInput,
     UpdateFactInput,
     default_observation_weight,
     normalize_fact_key_value,
@@ -40,16 +43,22 @@ from backend.learner.schemas import (
     validate_dispute_reason,
     validate_new_observation,
 )
+from backend.learner.vocab_schedule import VocabCard, VocabRating, new_card, review_card
 from backend.storage.models import (
     Attempt,
     Concept,
     Dispute,
+    LexiconEvent,
+    LexiconItem,
     MasteryHistory,
     MasteryState,
     Observation,
     PracticeRun,
     ProfileFact,
     Recommendation,
+    ScenarioResult,
+    TimedTalk,
+    WeeklySummary,
 )
 from backend.storage.models import Session as SessionRow
 
@@ -463,6 +472,11 @@ class LearnerService:
         db.execute(delete(Dispute).where(Dispute.user_id == user_id))
         db.execute(delete(Observation).where(Observation.user_id == user_id))
         db.execute(delete(ProfileFact).where(ProfileFact.user_id == user_id))
+        db.execute(delete(LexiconEvent).where(LexiconEvent.user_id == user_id))
+        db.execute(delete(LexiconItem).where(LexiconItem.user_id == user_id))
+        db.execute(delete(ScenarioResult).where(ScenarioResult.user_id == user_id))
+        db.execute(delete(TimedTalk).where(TimedTalk.user_id == user_id))
+        db.execute(delete(WeeklySummary).where(WeeklySummary.user_id == user_id))
 
     def _ensure_user_scope(self, user_id: int) -> None:
         if self._user_id is not None and int(self._user_id) != int(user_id):
@@ -802,6 +816,363 @@ class LearnerService:
                 ),
             )
         return self.add_observations(payload)
+
+    def propose_lexicon(
+        self,
+        user_id: int,
+        candidates: list[LexiconCandidate],
+        *,
+        session_id: int | None = None,
+    ) -> list[int]:
+        self._ensure_user_scope(user_id)
+        now = _iso_now(self._clock)
+        created_ids: list[int] = []
+        with self._session_factory() as db:
+            existing = {
+                row.lemma: row
+                for row in db.scalars(
+                    select(LexiconItem).where(LexiconItem.user_id == user_id),
+                ).all()
+            }
+            proposed_count = sum(
+                1 for row in existing.values() if row.status == "proposed"
+            )
+            for cand in candidates:
+                if proposed_count >= 8:
+                    break
+                lemma = cand.lemma.strip()
+                if not lemma:
+                    continue
+                row = existing.get(lemma)
+                if row is not None:
+                    if row.status == "skipped" or int(row.skip_count) >= 3:
+                        continue
+                    continue
+                item = LexiconItem(
+                    user_id=user_id,
+                    lemma=lemma,
+                    status="proposed",
+                    source=cand.source,
+                    source_turn_id=cand.source_turn_id,
+                    source_session_id=cand.source_session_id or session_id,
+                    zipf=cand.zipf,
+                    cefr_band=cand.cefr_band,
+                    skip_count=0,
+                    fsrs_reps=0,
+                    created_at=now,
+                )
+                db.add(item)
+                db.flush()
+                db.add(
+                    LexiconEvent(
+                        user_id=user_id,
+                        lexicon_item_id=int(item.id),
+                        session_id=session_id or cand.source_session_id,
+                        turn_id=cand.source_turn_id,
+                        kind="proposed",
+                        ts=now,
+                    ),
+                )
+                existing[lemma] = item
+                created_ids.append(int(item.id))
+                proposed_count += 1
+            db.commit()
+        return created_ids
+
+    def keep_lexicon(self, user_id: int, lexicon_item_id: int) -> LexiconItem:
+        self._ensure_user_scope(user_id)
+        now = _iso_now(self._clock)
+        with self._session_factory() as db:
+            row = db.get(LexiconItem, lexicon_item_id)
+            if row is None or int(row.user_id) != user_id:
+                raise NotFound(f"lexicon item not found: {lexicon_item_id}")
+            if row.status != "proposed":
+                raise Conflict("lexicon item is not proposed")
+            card = new_card()
+            _apply_vocab_card(row, card, now)
+            row.status = "learning"
+            db.add(
+                LexiconEvent(
+                    user_id=user_id,
+                    lexicon_item_id=int(row.id),
+                    kind="kept",
+                    ts=now,
+                ),
+            )
+            db.commit()
+            db.refresh(row)
+        return row
+
+    def skip_lexicon(self, user_id: int, lexicon_item_id: int) -> LexiconItem:
+        self._ensure_user_scope(user_id)
+        now = _iso_now(self._clock)
+        with self._session_factory() as db:
+            row = db.get(LexiconItem, lexicon_item_id)
+            if row is None or int(row.user_id) != user_id:
+                raise NotFound(f"lexicon item not found: {lexicon_item_id}")
+            if row.status != "proposed":
+                raise Conflict("lexicon item is not proposed")
+            row.skip_count = int(row.skip_count) + 1
+            if int(row.skip_count) >= 3:
+                row.status = "skipped"
+            db.add(
+                LexiconEvent(
+                    user_id=user_id,
+                    lexicon_item_id=int(row.id),
+                    kind="skipped",
+                    ts=now,
+                    detail_json=json.dumps({"skip_count": row.skip_count}, separators=(",", ":")),
+                ),
+            )
+            db.commit()
+            db.refresh(row)
+        return row
+
+    def record_lexicon_review(
+        self,
+        user_id: int,
+        lexicon_item_id: int,
+        rating: VocabRating,
+    ) -> LexiconItem:
+        self._ensure_user_scope(user_id)
+        now = _iso_now(self._clock)
+        with self._session_factory() as db:
+            row = db.get(LexiconItem, lexicon_item_id)
+            if row is None or int(row.user_id) != user_id:
+                raise NotFound(f"lexicon item not found: {lexicon_item_id}")
+            if row.status not in ("learning", "used_unprompted", "established"):
+                raise Conflict("lexicon item is not scheduled")
+            card = _vocab_card_from_row(row)
+            updated = review_card(card, rating)
+            _apply_vocab_card(row, updated, now)
+            row.fsrs_reps = int(row.fsrs_reps) + 1
+            db.add(
+                LexiconEvent(
+                    user_id=user_id,
+                    lexicon_item_id=int(row.id),
+                    kind="review",
+                    ts=now,
+                    detail_json=json.dumps({"rating": rating.value}, separators=(",", ":")),
+                ),
+            )
+            db.commit()
+            db.refresh(row)
+        return row
+
+    def record_qualifying_use(
+        self,
+        user_id: int,
+        lexicon_item_id: int,
+        *,
+        session_id: int | None = None,
+        turn_id: int | None = None,
+        ts: str | None = None,
+    ) -> LexiconItem:
+        self._ensure_user_scope(user_id)
+        event_ts = ts or _iso_now(self._clock)
+        with self._session_factory() as db:
+            row = db.get(LexiconItem, lexicon_item_id)
+            if row is None or int(row.user_id) != user_id:
+                raise NotFound(f"lexicon item not found: {lexicon_item_id}")
+            if row.status in ("proposed", "skipped"):
+                return row
+            db.add(
+                LexiconEvent(
+                    user_id=user_id,
+                    lexicon_item_id=int(row.id),
+                    session_id=session_id,
+                    turn_id=turn_id,
+                    kind="qualifying_use",
+                    ts=event_ts,
+                ),
+            )
+            if row.status == "learning":
+                row.status = "used_unprompted"
+            elif row.status == "used_unprompted":
+                first_ts = db.scalars(
+                    select(LexiconEvent.ts)
+                    .where(
+                        LexiconEvent.lexicon_item_id == int(row.id),
+                        LexiconEvent.kind == "qualifying_use",
+                    )
+                    .order_by(LexiconEvent.ts)
+                    .limit(1),
+                ).first()
+                if first_ts and _qualifying_use_establishes(first_ts, event_ts):
+                    row.status = "established"
+                    row.established_at = event_ts
+            db.commit()
+            db.refresh(row)
+        return row
+
+    def due_lexicon(self, user_id: int, now: datetime | None = None) -> list[LexiconItem]:
+        self._ensure_user_scope(user_id)
+        instant = now or self._clock.now()
+        if instant.tzinfo is None:
+            instant = instant.replace(tzinfo=UTC)
+        now_iso = instant.isoformat().replace("+00:00", "Z")
+        with self._session_factory() as db:
+            return list(
+                db.scalars(
+                    select(LexiconItem)
+                    .where(
+                        LexiconItem.user_id == user_id,
+                        LexiconItem.status.in_(("learning", "used_unprompted", "established")),
+                        LexiconItem.fsrs_due.is_not(None),
+                        LexiconItem.fsrs_due <= now_iso,
+                    )
+                    .order_by(LexiconItem.fsrs_due),
+                ).all(),
+            )
+
+    def replace_scenario_results(
+        self,
+        user_id: int,
+        session_id: int,
+        scenario_id: str,
+        rows: list[ScenarioResultInput],
+    ) -> None:
+        self._ensure_user_scope(user_id)
+        with self._session_factory() as db:
+            session_row = db.get(SessionRow, session_id)
+            if session_row is None or int(session_row.user_id) != user_id:
+                raise NotFound(f"session not found: {session_id}")
+            db.execute(
+                delete(ScenarioResult).where(
+                    ScenarioResult.user_id == user_id,
+                    ScenarioResult.session_id == session_id,
+                ),
+            )
+            for r in rows:
+                db.add(
+                    ScenarioResult(
+                        user_id=user_id,
+                        session_id=session_id,
+                        scenario_id=scenario_id,
+                        goal_id=r.goal_id,
+                        met=r.met,
+                        quote=r.quote,
+                    ),
+                )
+            db.commit()
+
+    def upsert_timed_talk(
+        self,
+        user_id: int,
+        session_id: int,
+        row: TimedTalkInput,
+    ) -> TimedTalk:
+        self._ensure_user_scope(user_id)
+        now = _iso_now(self._clock)
+        with self._session_factory() as db:
+            session_row = db.get(SessionRow, session_id)
+            if session_row is None or int(session_row.user_id) != user_id:
+                raise NotFound(f"session not found: {session_id}")
+            existing = db.scalars(
+                select(TimedTalk).where(TimedTalk.session_id == session_id),
+            ).first()
+            if existing is not None:
+                talk = existing
+                talk.prompt_id = row.prompt_id
+                talk.target_s = row.target_s
+                talk.word_count = row.word_count
+                talk.fillers_per_100 = row.fillers_per_100
+                talk.markers_json = row.markers_json
+                talk.retell_of_session_id = row.retell_of_session_id
+            else:
+                talk = TimedTalk(
+                    user_id=user_id,
+                    session_id=session_id,
+                    prompt_id=row.prompt_id,
+                    target_s=row.target_s,
+                    word_count=row.word_count,
+                    fillers_per_100=row.fillers_per_100,
+                    markers_json=row.markers_json,
+                    retell_of_session_id=row.retell_of_session_id,
+                    created_at=now,
+                )
+                db.add(talk)
+            db.commit()
+            db.refresh(talk)
+        return talk
+
+    def upsert_weekly_summary(
+        self,
+        user_id: int,
+        week_start: str,
+        facts: dict[str, Any],
+        prose: str | None,
+        prose_source: Literal["llm", "template"] | None,
+    ) -> WeeklySummary:
+        self._ensure_user_scope(user_id)
+        facts_json = json.dumps(facts, separators=(",", ":"))
+        with self._session_factory() as db:
+            row = db.scalars(
+                select(WeeklySummary).where(
+                    WeeklySummary.user_id == user_id,
+                    WeeklySummary.week_start == week_start,
+                ),
+            ).first()
+            if row is None:
+                row = WeeklySummary(
+                    user_id=user_id,
+                    week_start=week_start,
+                    facts_json=facts_json,
+                    prose=prose,
+                    prose_source=prose_source,
+                )
+                db.add(row)
+            else:
+                row.facts_json = facts_json
+                row.prose = prose
+                row.prose_source = prose_source
+            db.commit()
+            db.refresh(row)
+        return row
+
+
+def _dt_to_iso(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _iso_to_dt(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed
+
+
+def _vocab_card_from_row(row: LexiconItem) -> VocabCard:
+    return VocabCard(
+        due=_iso_to_dt(row.fsrs_due),
+        stability=row.fsrs_stability,
+        difficulty=row.fsrs_difficulty,
+        state=row.fsrs_state,
+        last_review=_iso_to_dt(row.last_review),
+    )
+
+
+def _apply_vocab_card(row: LexiconItem, card: VocabCard, now_iso: str) -> None:
+    row.fsrs_due = _dt_to_iso(card.due)
+    row.fsrs_stability = card.stability
+    row.fsrs_difficulty = card.difficulty
+    row.fsrs_state = card.state
+    row.last_review = _dt_to_iso(card.last_review) or now_iso
+
+
+def _qualifying_use_establishes(first_ts: str, current_ts: str) -> bool:
+    first = _iso_to_dt(first_ts)
+    current = _iso_to_dt(current_ts)
+    if first is None or current is None:
+        return False
+    if first.date() == current.date():
+        return False
+    gap_days = (current.date() - first.date()).days
+    return gap_days >= 7
 
 
 def _edit_key_from_parts(

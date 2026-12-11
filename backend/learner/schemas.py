@@ -241,3 +241,30 @@ def validate_dispute_reason(reason: str) -> None:
 def validate_dispute_note(note: str | None) -> None:
     if note is not None and len(note) > DISPUTE_NOTE_MAX:
         raise LearnerValidationError(f"note must be at most {DISPUTE_NOTE_MAX} characters")
+
+
+LexiconSource = Literal["gap", "above_level"]
+
+
+class LexiconCandidate(BaseModel):
+    lemma: str
+    source: LexiconSource
+    source_turn_id: int | None = None
+    source_session_id: int | None = None
+    zipf: float | None = None
+    cefr_band: str | None = None
+
+
+class ScenarioResultInput(BaseModel):
+    goal_id: str
+    met: int
+    quote: str | None = None
+
+
+class TimedTalkInput(BaseModel):
+    prompt_id: str
+    target_s: Literal[60, 90, 120]
+    word_count: int | None = None
+    fillers_per_100: float | None = None
+    markers_json: str | None = None
+    retell_of_session_id: int | None = None

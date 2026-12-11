@@ -74,7 +74,7 @@ class Session(Base):
     __tablename__ = "session"
     __table_args__ = (
         CheckConstraint(
-            "mode IN ('conversation', 'practice', 'baseline')",
+            "mode IN ('conversation', 'practice', 'baseline', 'timed_talk')",
             name="ck_session_mode",
         ),
         CheckConstraint(
@@ -93,6 +93,7 @@ class Session(Base):
     mode: Mapped[str | None] = mapped_column(Text)
     scenario: Mapped[str | None] = mapped_column(Text)
     topic_id: Mapped[str | None] = mapped_column(Text)
+    scenario_id: Mapped[str | None] = mapped_column(Text)
     concept_id: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[str | None] = mapped_column(Text)
     ended_at: Mapped[str | None] = mapped_column(Text)
@@ -475,6 +476,7 @@ class PracticeRun(Base):
     verdict: Mapped[str | None] = mapped_column(Text)
     verdict_json: Mapped[str | None] = mapped_column(Text)
     stage_log_json: Mapped[str | None] = mapped_column(Text)
+    lexicon_item_id: Mapped[int | None] = mapped_column(Integer)
 
 
 class Attempt(Base):
@@ -509,7 +511,7 @@ class Recommendation(Base):
     __tablename__ = "recommendation"
     __table_args__ = (
         CheckConstraint(
-            "activity IN ('practice','conversation')",
+            "activity IN ('practice','conversation','lexicon')",
             name="ck_recommendation_activity",
         ),
         CheckConstraint(
@@ -530,6 +532,124 @@ class Recommendation(Base):
     rank: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[str | None] = mapped_column(Text)
     expires_at: Mapped[str | None] = mapped_column(Text)
+    lexicon_item_id: Mapped[int | None] = mapped_column(Integer)
+
+
+class LexiconItem(Base):
+    __tablename__ = "lexicon_item"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('proposed','learning','used_unprompted','established','skipped')",
+            name="ck_lexicon_item_status",
+        ),
+        CheckConstraint(
+            "source IN ('gap','above_level')",
+            name="ck_lexicon_item_source",
+        ),
+        UniqueConstraint("user_id", "lemma", name="uq_lexicon_item_user_lemma"),
+        Index("ix_lexicon_item_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    lemma: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str | None] = mapped_column(Text)
+    source_turn_id: Mapped[int | None] = mapped_column(Integer)
+    source_session_id: Mapped[int | None] = mapped_column(Integer)
+    zipf: Mapped[float | None] = mapped_column(Float)
+    cefr_band: Mapped[str | None] = mapped_column(Text)
+    skip_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    fsrs_due: Mapped[str | None] = mapped_column(Text)
+    fsrs_stability: Mapped[float | None] = mapped_column(Float)
+    fsrs_difficulty: Mapped[float | None] = mapped_column(Float)
+    fsrs_state: Mapped[int | None] = mapped_column(Integer)
+    fsrs_reps: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_review: Mapped[str | None] = mapped_column(Text)
+    established_at: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class LexiconEvent(Base):
+    __tablename__ = "lexicon_event"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('proposed','kept','skipped','review','qualifying_use')",
+            name="ck_lexicon_event_kind",
+        ),
+        Index("ix_lexicon_event_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    lexicon_item_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("lexicon_item.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    session_id: Mapped[int | None] = mapped_column(Integer)
+    turn_id: Mapped[int | None] = mapped_column(Integer)
+    kind: Mapped[str | None] = mapped_column(Text)
+    ts: Mapped[str] = mapped_column(Text, nullable=False)
+    detail_json: Mapped[str | None] = mapped_column(Text)
+
+
+class ScenarioResult(Base):
+    __tablename__ = "scenario_result"
+    __table_args__ = (
+        UniqueConstraint("session_id", "goal_id", name="uq_scenario_result_session_goal"),
+        Index("ix_scenario_result_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    session_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    scenario_id: Mapped[str] = mapped_column(Text, nullable=False)
+    goal_id: Mapped[str] = mapped_column(Text, nullable=False)
+    met: Mapped[int] = mapped_column(Integer, nullable=False)
+    quote: Mapped[str | None] = mapped_column(Text)
+
+
+class TimedTalk(Base):
+    __tablename__ = "timed_talk"
+    __table_args__ = (
+        CheckConstraint(
+            "target_s IN (60, 90, 120)",
+            name="ck_timed_talk_target_s",
+        ),
+        UniqueConstraint("session_id", name="uq_timed_talk_session_id"),
+        Index("ix_timed_talk_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    session_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    prompt_id: Mapped[str] = mapped_column(Text, nullable=False)
+    target_s: Mapped[int] = mapped_column(Integer, nullable=False)
+    word_count: Mapped[int | None] = mapped_column(Integer)
+    fillers_per_100: Mapped[float | None] = mapped_column(Float)
+    markers_json: Mapped[str | None] = mapped_column(Text)
+    retell_of_session_id: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class WeeklySummary(Base):
+    __tablename__ = "weekly_summary"
+    __table_args__ = (
+        CheckConstraint(
+            "prose_source IN ('llm','template')",
+            name="ck_weekly_summary_prose_source",
+        ),
+        UniqueConstraint("user_id", "week_start", name="uq_weekly_summary_user_week"),
+        Index("ix_weekly_summary_user_id", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    week_start: Mapped[str] = mapped_column(Text, nullable=False)
+    facts_json: Mapped[str] = mapped_column(Text, nullable=False)
+    prose: Mapped[str | None] = mapped_column(Text)
+    prose_source: Mapped[str | None] = mapped_column(Text)
 
 
 class Usage(Base):

@@ -13,11 +13,16 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.storage.models import (
     Dispute,
+    LexiconEvent,
+    LexiconItem,
     Observation,
     Profile,
     ProfileFact,
     Review,
+    ScenarioResult,
+    TimedTalk,
     Turn,
+    WeeklySummary,
 )
 from backend.storage.models import Session as SessionRow  # noqa: N811
 
@@ -152,12 +157,58 @@ def build_export_zip(
                 }
             )
 
+        lexicon_items = [
+            _row_export_dict(row)
+            for row in db.scalars(
+                select(LexiconItem)
+                .where(LexiconItem.user_id == user_id)
+                .order_by(LexiconItem.id),
+            ).all()
+        ]
+        lexicon_events = [
+            _row_export_dict(row)
+            for row in db.scalars(
+                select(LexiconEvent)
+                .where(LexiconEvent.user_id == user_id)
+                .order_by(LexiconEvent.id),
+            ).all()
+        ]
+        scenario_results = [
+            _row_export_dict(row)
+            for row in db.scalars(
+                select(ScenarioResult)
+                .where(ScenarioResult.user_id == user_id)
+                .order_by(ScenarioResult.id),
+            ).all()
+        ]
+        timed_talks = [
+            _row_export_dict(row)
+            for row in db.scalars(
+                select(TimedTalk)
+                .where(TimedTalk.user_id == user_id)
+                .order_by(TimedTalk.id),
+            ).all()
+        ]
+        weekly_summaries = [
+            _row_export_dict(row)
+            for row in db.scalars(
+                select(WeeklySummary)
+                .where(WeeklySummary.user_id == user_id)
+                .order_by(WeeklySummary.id),
+            ).all()
+        ]
+
     payload = {
         "format": _EXPORT_FORMAT,
         "exported_at": instant.astimezone(UTC).isoformat().replace("+00:00", "Z"),
         "profile": profile,
         "profile_facts": profile_facts,
         "sessions": sessions_payload,
+        "lexicon_item": lexicon_items,
+        "lexicon_event": lexicon_events,
+        "scenario_result": scenario_results,
+        "timed_talk": timed_talks,
+        "weekly_summary": weekly_summaries,
     }
     data_bytes = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
