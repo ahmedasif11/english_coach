@@ -140,6 +140,32 @@ Verdict: **CONDITIONAL PASS** — bars still met after owner_reviewed_v1; accept
 
 ---
 
+## S5b — Pronunciation re-test (T-087)
+
+Re-scores the owner's **existing 60/60** S5 minimal-pair takes (no new recordings) with two CC BY 4.0 phone recognisers:
+
+| Model | Package / weights | Licence `[S]` |
+|---|---|---|
+| ZIPA-Cr-small int8 | `sherpa-onnx` zipformer CTC (`sherpa-onnx-zipa-small-crctc-multi-lang-int8-2026-02-12`) | CC BY 4.0 (ZIPA paper); runtime Apache-2.0 (`sherpa-onnx`) |
+| POWSM-CTC int8 | `allan-valin/powsm-ctc-onnx` via **onnxruntime** (transitive in uv env) | CC BY 4.0 (espnet/powsm derivative); runtime MIT (`onnxruntime`) |
+
+Report: `S5b-pron-owner-2026-12-11T13-30-00.280954+00-00.json` (aggregate only).
+
+### Owner speech `[M]` 2026-12-11
+
+| Model | Planted recall | Careful false-alarm rate | Flag precision | Peak RSS (MB) | Mean RTF |
+|---|---:|---:|---:|---:|---:|
+| ZIPA-Cr-small int8 | **0.40** | **0.77** | **0.34** | **172** | **0.012** |
+| POWSM-CTC int8 | **0.33** | **0.77** | **0.30** | **348** | **0.085** |
+
+Pass bar (same as S5 spike, doc 03 / ROADMAP): flag precision ≥ **0.70**; careful-speech false alarm ≤ **0.20** `[E]`.
+
+**Verdict:** **FAIL** on **both** models (neither hits precision; both far above the false-alarm cap). Do **not** treat a single-model pass as a product pass without **owner sign-off** (two models, one fixed 60-take set).
+
+**Result use (P3 shape):** **Fail** → re-scope P3 per ROADMAP: read-aloud **word** recognition, minimal-pair **recognisability**, shadowing with pitch/energy/timing vs Kokoro reference; **no phoneme verdicts**. If a future spike clears the bar on both metrics, P3 may plan phoneme practice on read-aloud items.
+
+---
+
 ## S6 / S7 — Full loop latency + memory soak `[M]`
 
 Reports: `S6-loop-latency-2026-11-08T16-56-23.146646+00-00.json`, `S7-loop-soak-2026-11-08T17-14-53.054304+00-00.json`.
@@ -188,7 +214,7 @@ Reports: `S6-loop-latency-2026-11-08T16-56-23.146646+00-00.json`, `S7-loop-soak-
 
 ## Adopted configuration
 
-See `config/models.yaml`: analysis + conversation **qwen3:4b-instruct**, ASR-B **wav2vec2-base-960h**, TTS **Kokoro**, ASR-A **Parakeet leading** (S2 owner conditional), pronunciation phoneme path **deferred (S5 fail)**.
+See `config/models.yaml`: analysis + conversation **qwen3:4b-instruct**, ASR-B **wav2vec2-base-960h**, TTS **Kokoro**, ASR-A **Parakeet leading** (S2 owner conditional), pronunciation phoneme path **deferred (S5 fail; S5b also fail 2026-12-11)**.
 
 ---
 
