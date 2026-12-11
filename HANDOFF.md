@@ -1,6 +1,6 @@
 # HANDOFF
 
-> **Updated:** 2026-12-11 · **Phase:** P4 gate 2 approved · **Doing:** T-089 · **P2** T-081 open · **PL** T-055 open
+> **Updated:** 2026-12-11 · **Phase:** P4 gate 2 approved · **Next:** T-089 · **P2** T-081 open · **PL** T-055 open
 
 ## Project in one paragraph
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
