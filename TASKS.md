@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-11 · **Current phase:** P4 (gate 2 approved; **T-090** blocked) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
+> **Updated:** 2026-12-11 · **Current phase:** P4 (gate 2 approved; **T-090** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3263,7 +3263,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-087 | Spike S5b: re-score the owner's 60 S5 takes with ZIPA-Cr-small int8; result shapes P3 (not a P4 exit item) | FR-033, D-13 | agent (`composer-2.5`) | gate 1 done | **done** 2026-12-11 — both models **fail** on 60/60 takes. ZIPA precision 0.34, careful false-alarm 0.77, RTF 0.012, peak RSS 172 MB `[M]`. POWSM precision 0.30, careful false-alarm 0.77, RTF 0.085, peak RSS 348 MB `[M]`. Bar: precision ≥ 0.70, false-alarm ≤ 0.20 `[E]`. P3 stays the no-phoneme path. 5 pytest + ruff. |
 | T-088 | Migration 010 (all P4 tables, `user_id` on each) + Learner service writes for lexicon items | FR-058, ADR-002, ADR-018 | agent (`composer-2.5`) | T-085, gate 2 | **done** 2026-12-11 — migration 010, Learner lexicon/FSRS helpers, export + delete-all; **12** pytest in `test_learner_lexicon.py` + single-writer ruff `[M]` |
 | T-089 | Word resources: CEFR-J + Octanove level table fetched by `scripts/bootstrap`, `wordfreq` dependency, lemmatizer; no runtime network | FR-032, NFR-001, NFR-002 | agent (`composer-2.5`) | T-088 | **done** 2026-12-11 — `build_lemma_band.py` + bootstrap; **12** pytest + ruff `[M]`; live fetch **8690** lemma rows |
-| T-090 | Analysis stage 8 full: new and above-level words, gap phrases → lexicon candidates (precision-first) | FR-032 | agent (`composer-2.5`) | T-088, T-089 | **blocked** |
+| T-090 | Analysis stage 8 full: new and above-level words, gap phrases → lexicon candidates (precision-first) | FR-032 | agent (`composer-2.5`) | T-088, T-089 | **done** 2026-12-11 — candidates + `propose_lexicon`; **35** pytest `[M]`; ruff clean |
 | T-091 | FSRS schedule + vocabulary practice items in the practice engine + planner `due` for lexicon items | FR-058, FR-044 | agent (`composer-2.5`) | T-090, T-081 trial ended | **blocked** |
 | T-092 | Productive recall: lexicon targets in nudges; unprompted use detected → "used unprompted" status | FR-058, FR-024, ADR-025 | agent (`composer-2.5`) | T-091 | **blocked** |
 | T-093 | Better-way stage + Review section, inside the analysis time budget | FR-027, NFR-006 | agent (`composer-2.5`) | T-086 pass, T-090 | **dropped** 2026-12-11 — S8 fail (ADR-028). No stage, no Review section. |
@@ -3441,5 +3441,58 @@ Verify:
   Do not run a full ./scripts/bootstrap (that pulls models).
 Depends on:  T-088 done, gate 2 approved 2026-12-11
 Risks: CEFR-J terms do not clearly allow verbatim redistribution, so the CSVs and the tsv stay in the data dir; a highest-band merge would flag polysemous A1 words as advanced (the brief keeps the lowest); wordfreq's data is large but it is a library, not a vendored CSV
+```
+
+### Brief — T-090 Analysis stage 8 lexicon candidates
+```
+T-090 Analysis stage 8 lexicon candidates
+What:        Stage 8 keeps the P1 vocabulary metrics and also returns at most 8 lexicon candidates (gaps first, then above-level words). Stage 10 passes that list to LearnerService.propose_lexicon. No new LLM call, no Review change, no practice item.
+Requirements: FR-032, NFR-001, NFR-005          Decisions/ADRs: ADR-002, ADR-026, ADR-027
+Docs to read: doc 08 §4.3 (candidates paragraph only); doc 05 §9.1 (the candidate table, not the qualifying-use paragraph); doc 09 lexicon_item columns; doc 10 §12.1 propose_lexicon; doc 12 §1.2 "Lexicon capture" and "Live stack"; ADR-026
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify. The reviewing session runs coach-docs-handoff. Implementer does not edit TASKS, PROJECT_STATUS, HANDOFF, DECISIONS, or docs/.
+Files/components touched:
+  content/lexicon/function_words.txt (new)
+  backend/analysis/vocab.py
+  backend/analysis/persist.py
+  backend/jobs/analyze.py (the stage "8", stage "10", and stage "11" vocab fallback call sites only)
+  backend/tests/unit/test_vocab_lexicon.py (new)
+  backend/tests/unit/test_lemma_band.py (narrow the import ban)
+  backend/tests/unit/test_persist_observations.py only if the new optional argument forces a fixture update
+Out of scope:
+  qualifying use, record_qualifying_use, nudges, FSRS (T-092, T-091)
+  timed-talk markers and content/timed_talk/markers.yaml (T-095)
+  review.v1 lexicon_candidates, HTTP /lexicon, OpenAPI, clients, web, Flutter (T-097, T-098)
+  changing propose_lexicon's write rules or its cap of 8 existing proposed rows
+  changing P1 new_words, overused, gaps, distinct_words, first_session, or STOPWORDS
+  downloading CEFR-J, writing resources/cefrj/, or importing simplemma/wordfreq outside backend/analysis/vocab.py
+  a better-way stage (ADR-028)
+  flipping reviewed_by_owner
+  reading turn.text_live (ADR-025)
+Rules:
+  P1 checkpoint fields stay, including version "voc.v1". Add "candidates" and "resources_missing".
+  candidates is a list of {lemma, source, turn_id, cefr_band, zipf}. source is "gap" or "above_level". cefr_band and zipf are null when that signal was not the reason. At most 8. First occurrence of a lemma wins. Gaps fill the list before above-level items. Turn order, then token order.
+  Gap source is only the six phrases already in _GAP_PHRASES, matched case-insensitively on the learner turn's text_display (the same match as the P1 gaps metric). The lemma is that phrase. ASR-B is not required. Doc 05 also names an L1 insertion and a circumlocution cue, and neither doc 05 nor doc 08 lists those strings. Do not invent Urdu tokens or extra English phrases. Those two cue kinds wait for a later checked-in list.
+  Above-level uses learner text_display (ASR-A) and text_verbatim (ASR-B). Never text_live. Tokenize with backend.analysis.gec_diff.token_spans (keeps case and char offsets). Lemmatize with simplemma.lemmatize(token.lower(), lang="en"), imported inside the candidate function, not at module import. A content token is above-level only when all of these hold:
+    - the lowercase surface token and the lemma are both absent from content/lexicon/function_words.txt
+    - it is not a name: the first character is uppercase and the token is not sentence-initial (not the first token, and the previous token does not end with ".", "!", or "?")
+    - the same lemma occurs in the verbatim token lemmas
+    - the token's char span does not overlap a stage-6 finding with tier "confirmed" and the same turn_id (finding "start"/"end" are text_display offsets)
+    - the lemma is not in the immediately previous turn when that turn's speaker is "coach" (that turn's text_display only, lemmatized the same way). A previous learner turn does not block.
+  Empty or missing text_verbatim means that turn has no above-level candidates. Typed turns follow the same rule.
+  Band file is {data_dir}/resources/cefrj/lemma_band.tsv (header "lemma\\tband"). data_dir is AnalyzeDeps.data_dir. Missing, unreadable, or no data rows → resources_missing true and zero above-level candidates. Gaps are still returned. Do not download and do not write that directory.
+  When the file loads, a lemma with a row is above-level only when its band is strictly above profile.self_level. Bands low to high: A1, A2, B1, B2, C1, C2. Map self_level with backend.learner.mastery._normalize_level (do not copy the alias table). "intermediate" is B1, so B2 or higher qualifies. A row at or below the level is not a candidate, and Zipf is not consulted. No row → wordfreq.zipf_frequency(lemma, "en") < 4.0. 4.0 does not qualify. Set cefr_band only for a map hit; set zipf only for a Zipf hit.
+  self_level null or unmapped → resources may still load, but there are no above-level candidates.
+  function_words.txt: one lowercase token per line, "#" comments and blank lines ignored. Seed it with the current STOPWORDS tokens, one per line, sorted. P1 STOPWORDS stays in vocab.py for the metrics.
+  Stage 8 reads stage-6 findings, the session's turns (learner and coach, ordered by idx), and profile.self_level for that session's user_id. Pass stage6 into run_vocab_stage. The stage 11 fallback that rebuilds an empty stage-8 checkpoint must pass the same arguments.
+  Stage 10 calls learner.propose_lexicon(user_id, candidates, session_id=session_id) with LexiconCandidate rows mapped from the stage-8 list, in that order. Read user_id from the session row (the existing _load_session_meta). Call it on the idempotent early return as well as on the normal path. Skip the call when the list is empty or user_id is missing. Do not write an observation for a candidate. Add "lexicon_proposed" (the count returned) to the stage-10 checkpoint. A second run proposes nothing new for the same lemmas.
+  Select logic is a pure function that takes the turn texts, confirmed spans, function-word set, optional lemma→band map (None means resources_missing), normalized self level, and injected lemmatize and zipf callables. Unit tests use fakes. They do not open a socket and do not require the real tsv.
+  Update test_backend_no_wordfreq_or_simplemma_imports so those two names may appear only in backend/analysis/vocab.py and in backend/tests/unit/test_lemma_band.py. The test that bans them from voice/, conversation/, api/, and practice/ stays as it is.
+Verify:
+  uv run pytest -q backend/tests/unit/test_vocab.py backend/tests/unit/test_vocab_lexicon.py backend/tests/unit/test_lemma_band.py backend/tests/unit/test_persist_observations.py
+  uv run ruff check on the touched Python files
+  Cases: at most 8 and gaps precede above-level; a gap with no verbatim text is still a candidate; above-level dropped when verbatim lacks the lemma, when the token is in the function list, when it is a mid-sentence capitalised name, when a confirmed finding overlaps it, when the previous coach turn contains the lemma; a sentence-initial capital is not dropped by the name rule; missing tsv → resources_missing and gaps only; Zipf 3.9 with no map row qualifies and 4.0 does not; a map row at or below self_level does not fall through to Zipf; a B2 row with self_level "intermediate" qualifies; null self_level → no above-level; propose_lexicon is invoked once with that list and a second persist does not insert another row; no file under voice/, conversation/, api/, or practice/ contains simplemma or wordfreq.
+Depends on:  T-088 done, T-089 done, gate 2 approved 2026-12-11
+Risks: the global proposed-row cap inside propose_lexicon can store fewer than the 8 stage-8 returned (do not change that cap); simplemma on a hyphenated token may not match the tsv lemma; a name at the start of a sentence can still be proposed if it passes the other checks
+Result:    done 2026-12-11. Stage 8 adds candidates and resources_missing; stage 10 calls propose_lexicon. Gap lemmas are the six P1 phrases. Trailing punctuation is stripped before the lemma lookup. 35 pytest passed [M]; ruff clean. L1-insertion and extra circumlocution strings are still not listed, so they are not captured.
 ```
 

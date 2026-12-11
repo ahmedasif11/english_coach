@@ -41,7 +41,7 @@
 ## 1.2 P4 tests (design 2026-12-11, T-085; gate 2 approved 2026-12-11; written with each task)
 | Area | Test | Layer | Gate |
 |---|---|---|---|
-| Lexicon capture | ≤ 8 candidates; gap does not need ASR-B; above-level needs both passes, function-word and name skips, grammar-span skip, previous-coach skip; missing `lemma_band.tsv` → gaps only; Zipf under 4.0 only when the map has no row | unit | doc 05 §9.1 |
+| Lexicon capture | ≤ 8 candidates; gap does not need ASR-B; above-level needs both passes, function-word and name skips, grammar-span skip, previous-coach skip; missing `lemma_band.tsv` → gaps only; Zipf under 4.0 only when the map has no row. **T-090:** 35 pytest `[M]` 2026-12-11 | unit | doc 05 §9.1 |
 | Lexicon state | keep schedules; skip × 3 stops proposals; qualifying use ignores proposed/skipped, FSRS reviews, practice, and the nudged turn; Established is never a §6 Mastered row | unit | ADR-027 |
 | FSRS wrapper | `practice/` and `analysis/` do not import `fsrs`; again/hard/good map `[E]`; due date moves only through `review_card` | unit + static | ADR-027 |
 | Isolation | two users: each new 010 table, export, delete-my-account | isolation | zero cross-user rows (NFR-017) |

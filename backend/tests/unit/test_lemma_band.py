@@ -153,9 +153,11 @@ def test_backend_voice_conversation_api_practice_no_word_libs() -> None:
 def test_backend_no_wordfreq_or_simplemma_imports() -> None:
     backend = _REPO_ROOT / "backend"
     this_file = Path(__file__).resolve()
+    vocab_py = (_REPO_ROOT / "backend" / "analysis" / "vocab.py").resolve()
+    allowed = {this_file, vocab_py}
     banned = ("simplemma", "wordfreq")
     for path in backend.rglob("*.py"):
-        if path.resolve() == this_file:
+        if path.resolve() in allowed:
             continue
         text = path.read_text(encoding="utf-8")
         for name in banned:

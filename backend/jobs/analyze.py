@@ -483,12 +483,16 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
             elif stage == "8":
                 if stage1_result is None:
                     stage1_result = _stage_result_from_payload(ctx.payload, "1") or {"turns": []}
+                if stage6_result is None:
+                    stage6_result = _stage_result_from_payload(ctx.payload, "6") or {}
                 result = await asyncio.to_thread(
                     run_vocab_stage,
                     stage1_result,
                     session_factory=deps.session_factory,
                     session_id=session_id,
                     new_words_max=deps.settings.review.new_words_max,
+                    stage6=stage6_result,
+                    data_dir=deps.data_dir,
                 )
             elif stage == "10":
                 if stage4_result is None:
@@ -497,6 +501,7 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                     stage5_result = _stage_result_from_payload(ctx.payload, "5") or {}
                 if stage6_result is None:
                     stage6_result = _stage_result_from_payload(ctx.payload, "6") or {}
+                stage8_for_10 = _stage_result_from_payload(ctx.payload, "8") or {}
                 result = await asyncio.to_thread(
                     run_persist_stage,
                     session_factory=deps.session_factory,
@@ -505,6 +510,7 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                     stage4=stage4_result,
                     stage5=stage5_result,
                     stage6=stage6_result,
+                    stage8=stage8_for_10,
                     grammar=deps.settings.grammar,
                     gmap_version=deps.gmap_version,
                 )
@@ -532,6 +538,8 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                         session_factory=deps.session_factory,
                         session_id=session_id,
                         new_words_max=deps.settings.review.new_words_max,
+                        stage6=stage6_result,
+                        data_dir=deps.data_dir,
                     )
                 review_llm_handle: Any = None
 

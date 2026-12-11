@@ -18,6 +18,7 @@ from backend.analysis.correct_use import (
     tokens_for_turn_verbatim,
 )
 from backend.core.config import GrammarSettings
+from backend.learner.schemas import LexiconCandidate
 from backend.learner.service import LearnerService
 from backend.storage.models import Observation, Turn
 from backend.storage.models import Session as SessionRow
@@ -199,6 +200,55 @@ def _collect_detector_uses(
     return uses
 
 
+def _lexicon_candidates_from_stage8(
+    stage8: dict[str, Any],
+    *,
+    session_id: int,
+) -> list[LexiconCandidate]:
+    raw = stage8.get("candidates")
+    if not isinstance(raw, list):
+        return []
+    out: list[LexiconCandidate] = []
+    for row in raw:
+        if not isinstance(row, dict):
+            continue
+        lemma = str(row.get("lemma") or "").strip()
+        source = row.get("source")
+        if not lemma or source not in ("gap", "above_level"):
+            continue
+        turn_raw = row.get("turn_id")
+        turn_id = int(turn_raw) if turn_raw is not None else None
+        out.append(
+            LexiconCandidate(
+                lemma=lemma,
+                source=source,
+                source_turn_id=turn_id,
+                source_session_id=session_id,
+                zipf=row.get("zipf"),
+                cefr_band=row.get("cefr_band"),
+            ),
+        )
+    return out
+
+
+def _propose_lexicon_from_stage8(
+    *,
+    learner: LearnerService,
+    session_factory: sessionmaker[Session],
+    session_id: int,
+    stage8: dict[str, Any] | None,
+) -> int:
+    if not stage8:
+        return 0
+    _mode, _nudges, user_id = _load_session_meta(session_factory, session_id)
+    if user_id is None:
+        return 0
+    candidates = _lexicon_candidates_from_stage8(stage8, session_id=session_id)
+    if not candidates:
+        return 0
+    return len(learner.propose_lexicon(user_id, candidates, session_id=session_id))
+
+
 def run_persist_stage(
     *,
     session_factory: sessionmaker[Session],
@@ -207,6 +257,7 @@ def run_persist_stage(
     stage4: dict[str, Any],
     stage5: dict[str, Any],
     stage6: dict[str, Any],
+    stage8: dict[str, Any] | None = None,
     grammar: GrammarSettings,
     gmap_version: str,
 ) -> dict[str, Any]:
@@ -216,12 +267,19 @@ def run_persist_stage(
         promo = learner.promote_or_demote(session_id)
         confirmed, suspected = _status_counts(session_factory, session_id)
         all_ids = list(existing_gec) + list(existing_cu)
+        lexicon_proposed = _propose_lexicon_from_stage8(
+            learner=learner,
+            session_factory=session_factory,
+            session_id=session_id,
+            stage8=stage8,
+        )
         return {
             "observation_ids": all_ids,
             "inserted": False,
             "confirmed": confirmed,
             "suspected": suspected,
             "promoted_ids": list(promo.promoted_ids),
+            "lexicon_proposed": lexicon_proposed,
         }
 
     session_mode, nudges, user_id = _load_session_meta(session_factory, session_id)
@@ -275,6 +333,12 @@ def run_persist_stage(
             cu_ids = learner.insert_detector_uses(user_id, session_id, uses)
 
     promo = learner.promote_or_demote(session_id)
+    lexicon_proposed = _propose_lexicon_from_stage8(
+        learner=learner,
+        session_factory=session_factory,
+        session_id=session_id,
+        stage8=stage8,
+    )
     gec_ids = inserted_ids or list(existing_gec) or learner.session_observation_ids(
         session_id, _DETECTOR
     )
@@ -296,4 +360,5 @@ def run_persist_stage(
         "confirmed": confirmed,
         "suspected": suspected,
         "promoted_ids": list(promo.promoted_ids),
+        "lexicon_proposed": lexicon_proposed,
     }
