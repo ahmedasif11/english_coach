@@ -1,10 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
+import '../audio/wav.dart';
 import '../practice/practice_teach.dart';
 import 'progress_screen.dart';
 import 'today_screen.dart';
+
+const int _maxPracticePcmBytes = 960000;
+const String _headphonesNotice =
+    'Use headphones so the coach\'s voice is not picked up by the microphone.';
 
 class PracticeScreen extends StatefulWidget {
   const PracticeScreen({
@@ -36,6 +43,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
   String _answer = '';
   Map<String, dynamic>? _lastFeedback;
   bool _busy = false;
+  bool _isRecording = false;
+  bool _captureActive = false;
+  String? _captureError;
+  List<int>? _recordedWav;
+  final List<int> _pcmBuffer = [];
 
   @override
   void initState() {
@@ -48,7 +60,93 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    unawaited(_releaseMicInProgress());
+    super.dispose();
+  }
+
+  void _resetCaptureState() {
+    _captureActive = false;
+    _pcmBuffer.clear();
+    _isRecording = false;
+    _recordedWav = null;
+    _captureError = null;
+  }
+
+  Future<void> _releaseMicInProgress() async {
+    if (_captureActive || _isRecording) {
+      _captureActive = false;
+      await widget.appState.capture.stop();
+    }
+    _isRecording = false;
+  }
+
+  void _onPcmFrame(List<int> frame) {
+    if (!_captureActive || _pcmBuffer.length >= _maxPracticePcmBytes) {
+      return;
+    }
+    final room = _maxPracticePcmBytes - _pcmBuffer.length;
+    if (frame.length > room) {
+      _pcmBuffer.addAll(frame.sublist(0, room));
+    } else {
+      _pcmBuffer.addAll(frame);
+    }
+    if (_pcmBuffer.length >= _maxPracticePcmBytes) {
+      unawaited(_finishRecording());
+    }
+  }
+
+  Future<void> _finishRecording() async {
+    if (!_captureActive && !_isRecording) {
+      return;
+    }
+    _captureActive = false;
+    await widget.appState.capture.stop();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _isRecording = false;
+      if (_pcmBuffer.isNotEmpty) {
+        _recordedWav = pcm16ToWav(_pcmBuffer);
+      } else {
+        _recordedWav = null;
+      }
+    });
+  }
+
+  Future<void> _startRecord() async {
+    await _releaseMicInProgress();
+    setState(() {
+      _captureError = null;
+      _recordedWav = null;
+      _pcmBuffer.clear();
+    });
+    _captureActive = true;
+    final ok = await widget.appState.capture.start(onFrame: _onPcmFrame);
+    if (!mounted) {
+      return;
+    }
+    if (!ok) {
+      _captureActive = false;
+      setState(() {
+        _captureError = 'Microphone blocked or unavailable.';
+      });
+      return;
+    }
+    if (!_captureActive) {
+      return;
+    }
+    setState(() => _isRecording = true);
+  }
+
+  Future<void> _stopRecord() async {
+    await _finishRecording();
+  }
+
   Future<void> _loadRun(int runId) async {
+    await _releaseMicInProgress();
     final results = await Future.wait([
       widget.appState.api.getPracticeNext(runId),
       widget.appState.api.getPracticeRun(runId),
@@ -60,6 +158,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       _starting = false;
       _lastFeedback = null;
       _answer = '';
+      _resetCaptureState();
     });
   }
 
@@ -139,16 +238,37 @@ class _PracticeScreenState extends State<PracticeScreen> {
       return;
     }
     final itemId = step['item_id'] as int;
+    final spoken = step['spoken'] == true;
     final choices = step['choices'];
     final hasChoices = choices is List && choices.isNotEmpty;
     final answer = _answer.trim();
-    if (!hasChoices && answer.isEmpty) {
+    final recordedWav = _recordedWav;
+    if (spoken) {
+      if (recordedWav == null && answer.isEmpty) {
+        setState(() {
+          _captureError = 'Add a short recording or type your answer.';
+        });
+        return;
+      }
+    } else if (!hasChoices && answer.isEmpty) {
       return;
     }
     setState(() => _busy = true);
-    setState(() => _lastFeedback = null);
+    setState(() {
+      _lastFeedback = null;
+      _captureError = null;
+    });
     try {
-      final result = await widget.appState.api.submitPracticeAttempt(runId, itemId, answer);
+      final Map<String, dynamic> result;
+      if (spoken && recordedWav != null) {
+        result = await widget.appState.api.submitPracticeAttemptAudio(
+          runId,
+          itemId,
+          recordedWav,
+        );
+      } else {
+        result = await widget.appState.api.submitPracticeAttempt(runId, itemId, answer);
+      }
       setState(() => _lastFeedback = Map<String, dynamic>.from(result));
       if (result['next'] == 'advance') {
         await _loadRun(runId);
@@ -167,6 +287,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
     if (runId == null) {
       return;
     }
+    await _releaseMicInProgress();
     setState(() => _busy = true);
     try {
       await widget.appState.api.endPracticeRun(runId);
@@ -290,6 +411,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   List<Widget> _item(Map<String, dynamic> step) {
     final prompt = step['prompt']?.toString() ?? '';
+    final spoken = step['spoken'] == true;
     final choices = step['choices'];
     final choiceList = choices is List ? choices : <dynamic>[];
     final feedbackText = _lastFeedback?['feedback'];
@@ -297,6 +419,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
     if (feedbackText is Map && feedbackText['text'] is String) {
       feedback = feedbackText['text'] as String;
     }
+    final answer = _answer.trim();
+    final canSubmit = spoken
+        ? !_isRecording && (_recordedWav != null || answer.isNotEmpty)
+        : answer.isNotEmpty;
     return [
       const Text('Exercise', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       Text(prompt),
@@ -314,12 +440,29 @@ class _PracticeScreenState extends State<PracticeScreen> {
         TextField(
           decoration: const InputDecoration(labelText: 'Your answer'),
           maxLines: 3,
-          onChanged: (v) => _answer = v,
+          onChanged: (v) => setState(() => _answer = v),
         ),
+      if (spoken) ...[
+        Text(_headphonesNotice),
+        const SizedBox(height: 8),
+        if (!_isRecording)
+          ElevatedButton(
+            onPressed: _busy ? null : () => unawaited(_startRecord()),
+            child: const Text('Record'),
+          )
+        else
+          ElevatedButton(
+            onPressed: _busy ? null : () => unawaited(_stopRecord()),
+            child: const Text('Stop'),
+          ),
+        if (_recordedWav != null) const Text('Recording ready'),
+        if (_captureError != null)
+          Text('Error: $_captureError', style: const TextStyle(color: Colors.red)),
+      ],
       if (feedback != null) Text('Feedback: $feedback'),
       const SizedBox(height: 8),
       ElevatedButton(
-        onPressed: _busy || (_answer.trim().isEmpty && choiceList.isEmpty) ? null : _submitItem,
+        onPressed: _busy || !canSubmit ? null : _submitItem,
         child: const Text('Submit'),
       ),
     ];

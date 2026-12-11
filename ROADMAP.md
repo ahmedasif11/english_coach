@@ -1,7 +1,7 @@
 # ROADMAP
 
 > **Plan the whole product, build one phase at a time.** Effort labels are *estimates* for one developer using Cursor at ~10–15 h/week; they are not commitments. Each phase ends with a **phase-exit review** (below) before the next starts.
-> **Updated:** 2026-12-11 (T-100 done; T-084, T-085, T-086, and T-087 done; T-093 dropped; T-081 and T-055 open; **P4 gate 1 approved**; gate 2 still required) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed. S5b failed. S8 failed, so P4 has no better-way stage. Code waits for gate 2.
+> **Updated:** 2026-12-11 (T-100 and T-101 done; T-084, T-085, T-086, and T-087 done; T-093 dropped; T-081 and T-055 open; **P4 gate 1 approved**; gate 2 still required) · **Current phase:** **P2 — Teach & Master**, alongside **PL** (T-055 open). P1 owner exit closed 2026-12-10. Session 18 (2026-11-24) remains the talk evidence: first-audio p50 5.1 s `[M]`, review 579 s `[M]`. PL exit is not closed. S5b failed. S8 failed, so P4 has no better-way stage. Code waits for gate 2.
 
 ```
 P0 Feasibility ─► P1 Talk & Review ─► PL Platform ─► P2 Teach & Master ══ MVP ══► P4 Vocabulary·Expression·Scenarios ─► P3 Pronunciation & Listening ─► P5 Depth & Polish
@@ -29,7 +29,7 @@ P4 runs before P3 (DECISIONS 2026-12-11): S5 failed, so the dependency rule belo
 - **Why before P2:** P2 adds `mastery_state` and practice tables; adding `user_id` first avoids a second tenancy migration.
 - **Exit criteria:** `local-offline` passes all P1 tests and evals unchanged; one role switched to a paid API by config only, with no route or engine diff; analysis on any new provider passes the locked eval gates or stays disabled; two-user isolation tests green; web + Flutter complete Talk → Review against a deployed backend over TLS; account deletion works; cost limits enforced.
 
-## P2 — Teach & Master (grammar)  *(MVP complete, v0.2; **approved for code 2026-12-10**, tasks T-066…T-083 and T-100. T-066…T-080, T-083, and T-100 done. T-081 evidence `evals/reports/t081-p2-exit-2026-12-10.md` — phase not closed. T-082 done. T-100: web mic WAV for spoken practice.)*
+## P2 — Teach & Master (grammar)  *(MVP complete, v0.2; **approved for code 2026-12-10**, tasks T-066…T-083, T-100, and T-101. T-066…T-080, T-083, T-100, and T-101 done. T-081 evidence `evals/reports/t081-p2-exit-2026-12-10.md` — phase not closed. T-082 done. T-100 and T-101: web and Flutter mic WAV for spoken practice.)*
 - **Objective:** close the loop — practise weaknesses with teaching, gated by honest mastery; planner decides what's next.
 - **Demo path (order fixed):** Talk (stays on meaning, no repeated question, follows a topic change; ADR-025) → Review (quoted text, ≤3 focus, dispute; no stored-audio playback, ADR-024 accepted) → "Practise this" (evidence, card, exercises, spoken retry, verdict "Needs more"/"Improving") → Today (≤3 actions, one cited reason each) + Progress (4 states).
 - **Features:** FR-022, 024, 041–044, 050–056, 070; ≥8 concept cards (`reviewed_by_owner: false` until the owner reviews; doc 10 §11.6); delayed probes; Today screen; simulated-learner tests. Design: doc 07 §10, doc 08 §2.2/§4.2/§5, doc 09 P2 tables, doc 10 §3.1/§4/§11, doc 12 §1.1.

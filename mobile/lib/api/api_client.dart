@@ -412,6 +412,127 @@ class ApiClient {
     return body as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> submitPracticeAttemptAudio(
+    int runId,
+    int itemId,
+    List<int> wavBytes,
+  ) async {
+    final path = fillApiPath(pathPracticeRunsRun_idAttempts, {'run_id': runId.toString()});
+    final body = await _postMultipart(
+      path,
+      fields: {'item_id': itemId.toString()},
+      fileField: 'audio',
+      fileName: 'practice.wav',
+      fileContentType: 'audio/wav',
+      fileBytes: wavBytes,
+    );
+    return body as Map<String, dynamic>;
+  }
+
+  Future<dynamic> _postMultipart(
+    String path, {
+    required Map<String, String> fields,
+    required String fileField,
+    required String fileName,
+    required String fileContentType,
+    required List<int> fileBytes,
+    bool retried = false,
+  }) async {
+    final hasBase = (_baseUrl ?? ApiConfig.base).isNotEmpty;
+    if (!hasBase) {
+      throw ApiException(
+        status: 0,
+        code: 'NO_API_BASE',
+        message: 'API_BASE is not configured',
+      );
+    }
+    final boundary = '----EnglishCoach${_newMultipartBoundarySuffix()}';
+    final bodyBytes = _buildMultipartBody(
+      boundary: boundary,
+      fields: fields,
+      fileField: fileField,
+      fileName: fileName,
+      fileContentType: fileContentType,
+      fileBytes: fileBytes,
+    );
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'multipart/form-data; boundary=$boundary',
+    };
+    final access = tokens.accessToken;
+    if (access == null || access.isEmpty) {
+      throw ApiException(status: 401, code: 'UNAUTHORIZED', message: 'Not signed in');
+    }
+    headers['Authorization'] = 'Bearer $access';
+
+    final uri = Uri.parse(_restUrl(path));
+    final response = await _http.post(uri, headers: headers, body: bodyBytes);
+    dynamic parsed;
+    if (response.body.isNotEmpty) {
+      try {
+        parsed = jsonDecode(response.body);
+      } catch (_) {
+        parsed = response.body;
+      }
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return parsed;
+    }
+    if (response.statusCode == 401 && !retried) {
+      try {
+        await refreshAccessToken();
+        return await _postMultipart(
+          path,
+          fields: fields,
+          fileField: fileField,
+          fileName: fileName,
+          fileContentType: fileContentType,
+          fileBytes: fileBytes,
+          retried: true,
+        );
+      } catch (_) {
+        tokens.clear();
+        onAuthRequired?.call();
+      }
+    }
+    throw parseApiError(response.statusCode, parsed);
+  }
+
+  static String _newMultipartBoundarySuffix() {
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final rng = Random.secure();
+    return List.generate(16, (_) => alphabet[rng.nextInt(alphabet.length)]).join();
+  }
+
+  static List<int> _buildMultipartBody({
+    required String boundary,
+    required Map<String, String> fields,
+    required String fileField,
+    required String fileName,
+    required String fileContentType,
+    required List<int> fileBytes,
+  }) {
+    const crlf = '\r\n';
+    final body = <int>[];
+    void writeString(String s) => body.addAll(utf8.encode(s));
+
+    for (final entry in fields.entries) {
+      writeString('--$boundary$crlf');
+      writeString('Content-Disposition: form-data; name="${entry.key}"$crlf');
+      writeString('$crlf');
+      writeString('${entry.value}$crlf');
+    }
+    writeString('--$boundary$crlf');
+    writeString(
+      'Content-Disposition: form-data; name="$fileField"; filename="$fileName"$crlf',
+    );
+    writeString('Content-Type: $fileContentType$crlf');
+    writeString('$crlf');
+    body.addAll(fileBytes);
+    writeString('$crlf--$boundary--$crlf');
+    return body;
+  }
+
   Future<void> endPracticeRun(int runId) async {
     final path = fillApiPath(pathPracticeRunsRun_idEnd, {'run_id': runId.toString()});
     await request(path, method: 'POST', jsonBody: {});

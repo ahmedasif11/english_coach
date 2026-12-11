@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-11 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, and **T-100** are **done**. **P4 gate 1 approved** 2026-12-11. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-093 dropped.** Gate 2 (code) still required.
+> **Updated:** 2026-12-11 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **P4 gate 1 approved** 2026-12-11. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-093 dropped.** Gate 2 (code) still required.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2809,6 +2809,7 @@ Depends on:  T-063        Risks: a topic line that changes between turns (breaks
 | T-082 | Hosted app answers `/api/health/ready` when Alembic is not at head (lifespan must not select `concept.card_path` on revision 004) | NFR-015 | agent (`composer-2.5`) | T-069 | **done** 2026-12-11 — lifespan calls `sync_concepts` only when `schema_at_head`; `test_hosted_ready_requires_migrations` 1 passed `[M]`; ruff clean |
 | T-083 | Single-writer scan matches doc 10: `Recommendation(` allowed in `planner/`, `PracticeRun(` allowed in `practice/`. Other learner tables stay in `learner/` | ADR-002, doc 10 §4, §11.1 | agent (`composer-2.5`) | T-081 | **done** 2026-12-10 — test only; `test_learner_single_writer.py` 1 passed; ruff clean. Owner: follow doc 10, do not move the inserts. |
 | T-100 | Web spoken practice: mic → 16 kHz mono WAV → existing multipart attempt. Typed fallback stays | FR-052, ADR-024 | agent (`composer-2.5`) | T-077, T-079 | **done** 2026-12-11 — Record/Stop, 30 s cap releases the mic, Leave releases the mic. Frontend **96** Vitest + typecheck + build `[M]`. No browser mic pass. Flutter practice stays typed. |
+| T-101 | Flutter spoken practice: existing `record` capture → 16 kHz mono WAV → existing multipart attempt. Typed fallback stays | FR-052, NFR-014, ADR-024 | agent (`composer-2.5`) | T-080, T-077 | **done** 2026-12-11 — Record/Stop, 30 s cap stops the mic, Leave and dispose stop the mic. `flutter test` **26** passed `[M]`. No device run. |
 
 ### Brief — T-066 Live text
 ```
@@ -3222,6 +3223,29 @@ Rules:
   getUserMedia only on Record, with echoCancellation: true and channelCount: 1. Same AudioWorklet and silent-gain graph as Talk (public/pcm-capture-worklet.js). Do not call float32ToPcm16Frames from this screen (it shares Talk's module-level carry). Accumulate Int16 at 16 kHz. Stop at 30 s (480000 samples) and ignore further samples. WAV is RIFF/WAVE, 1 channel, 16000 Hz, 16-bit. Empty capture does not POST. Mic denial or a missing AudioContext shows an error and does not POST. Headphones sentence matches Talk: "Use headphones so the coach's voice is not picked up by the microphone." Submit sends the WAV via submitPracticeAttemptAudio when a recording is ready; otherwise the typed answer via submitPracticeAttempt. A non-spoken item has no Record control. Release the mic tracks and close the AudioContext on Stop and on unmount.
 Verify:      cd frontend && pnpm typecheck && pnpm test && pnpm build. Vitest: WAV header (rate 16000, 1 channel, 16-bit, data bytes = samples*2); spoken item shows Record; getUserMedia called with echoCancellation; Stop then Submit posts a wav Blob and does not post typed text; mic rejection shows the error and does not post; a text item still submits the typed answer.
 Depends on:  T-077, T-079        Risks: sharing Talk's pcmCarry so a practice clip includes leftover frames; a webm MediaRecorder blob the ingest path will reject; leaving the mic open after unmount
+```
+
+### Brief — T-101 Flutter spoken-practice mic capture
+```
+T-101 Flutter spoken-practice mic capture
+What:        A spoken practice item records from the microphone on a user tap, using the Talk `record` plugin already in the app, builds a 16 kHz mono PCM16 WAV of at most 30 s, and posts it with the existing multipart attempt API. A typed answer still works when there is no recording. The clip is not played.
+Requirements: FR-052, NFR-014          Decisions/ADRs: ADR-024 (server already deletes the clip; this task does not keep or play it)
+Docs to read: doc 10 §11 spoken upload paragraph and the T-100 "as built" note; mobile/lib/screens/practice_screen.dart; mobile/lib/audio/capture.dart (PcmCapture); mobile/lib/talk/talk_session.dart (frames are PCM16 16 kHz, frameBytes 640)
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first for the WAV builder. Then coach-verify (flutter test only) and coach-docs-handoff. Do not mark T-081 or T-055 done. Do not set reviewed_by_owner.
+Files/components touched:
+  mobile/lib/audio/wav.dart (new) and mobile/test/wav_test.dart
+  mobile/lib/api/api_client.dart (multipart attempt; JSON submitPracticeAttempt stays)
+  mobile/lib/screens/practice_screen.dart
+  mobile/test/practice_screen_test.dart (new)
+Out of scope:
+  backend, OpenAPI, clients, web
+  a new plugin or a pubspec change
+  playing the clip
+  Talk's streaming path
+Rules:
+  Mic starts only on Record, via the existing PcmCapture (AppState.capture). start() false shows an error and does not POST audio. Accumulate the PCM16 frames. Stop at 30 s (480000 samples, 960000 bytes) and stop the capture the same way Stop does. WAV is RIFF/WAVE, 1 channel, 16000 Hz, 16-bit. Empty capture does not POST. Submit sends multipart fields item_id and audio (filename practice.wav) when a recording is ready; otherwise the typed answer via submitPracticeAttempt. A non-spoken item has no Record control. Spoken items still show the typed field. Headphones sentence: "Use headphones so the coach's voice is not picked up by the microphone." Stop the capture on Stop, on the 30 s cap, on Leave, and on dispose. Do not enqueue playback.
+Verify:      /home/ahmed-asif/develop/flutter/bin/flutter test in mobile/. WAV header (rate 16000, 1 channel, 16-bit, data bytes = samples*2). Spoken item shows Record. Stop then Submit posts a wav body and does not post the typed JSON answer. Capture start() false shows the error and does not post. A text item still submits the typed answer. Cap stops the capture without a Stop tap.
+Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's RecordCapture; a webm blob the ingest path will reject; leaving the mic open after Leave
 ```
 
 ## Phase P4 — Vocabulary · Expression · Scenarios (runs before P3)
