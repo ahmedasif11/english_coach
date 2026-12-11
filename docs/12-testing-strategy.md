@@ -1,6 +1,6 @@
 # 12 — Testing & Quality Strategy
 
-> **Status:** Draft v0.1 (2026-12-10: §1.1 P2 test plan; T-081 replayed locked evals PASS, Playwright still absent; 2026-12-11: §1.2 P4 test plan, design only). **Summary:** Most risk is in *AI quality* and *state logic*, not CRUD. So: deterministic engines get strong unit/property tests; AI components get **gold-set evals with numeric gates**; the whole loop gets **simulated-learner** tests; latency/RAM/offline are checked by harnesses; real-world precision is measured by the owner's weekly audit.
+> **Status:** Draft v0.1 (2026-12-10: §1.1 P2 test plan; T-081 replayed locked evals PASS, Playwright still absent; 2026-12-11: §1.2 P4 test plan; gate 2 approved, tests land with each task). **Summary:** Most risk is in *AI quality* and *state logic*, not CRUD. So: deterministic engines get strong unit/property tests; AI components get **gold-set evals with numeric gates**; the whole loop gets **simulated-learner** tests; latency/RAM/offline are checked by harnesses; real-world precision is measured by the owner's weekly audit.
 
 ## 1. Test layers
 | Layer | Scope | Tools | Gate |
@@ -38,7 +38,7 @@
 | E2E | fake-mic Talk → Review → Practise this → verdict → Today changed (doc 12 §1 E2E row) | Playwright | smoke passes. **T-081 (2026-12-10):** Playwright is still absent from the repo. This row has no run. |
 | Regression | locked evals (`scripts/run_evals`) unchanged after `gmap.v2` refinement and stage 10/10b; analysis wall time on session-18-sized fixture ≤ 600 s | eval + bench | precision ≥ 0.85, S2 gates, NFR-006. **T-081 `[M]` 2026-12-10:** harness exit 0, precision 0.8795, S2 0.875/0.875/0.906. Wall-time bench was not re-run. |
 
-## 1.2 P4 tests (design 2026-12-11, T-085; written with the code after gate 2)
+## 1.2 P4 tests (design 2026-12-11, T-085; gate 2 approved 2026-12-11; written with each task)
 | Area | Test | Layer | Gate |
 |---|---|---|---|
 | Lexicon capture | ≤ 8 candidates; gap does not need ASR-B; above-level needs both passes, function-word and name skips, grammar-span skip, previous-coach skip; missing `lemma_band.tsv` → gaps only; Zipf under 4.0 only when the map has no row | unit | doc 05 §9.1 |

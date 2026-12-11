@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-11 · **Current phase:** P2 Teach & Master (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **P4 gate 1 approved** 2026-12-11. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-093 dropped.** Gate 2 (code) still required.
+> **Updated:** 2026-12-11 · **Current phase:** P4 (gate 2 approved; **T-088** doing) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-093 dropped.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3249,7 +3249,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 ```
 
 ## Phase P4 — Vocabulary · Expression · Scenarios (runs before P3)
-> **Gate 1 approved 2026-12-11** (owner: "approve the P4 plan"). T-084, T-086, and T-087 may start (docs and spikes only). **Gate 2** ("approve P4 for code") after T-085 is still required before implementation rows get briefs and start. This plan closes neither P2 (T-081) nor PL (T-055). Implementer for every spike or code task: **`composer-2.5`** (D-10).
+> **Gate 1 approved 2026-12-11** (owner: "approve the P4 plan"). **Gate 2 approved 2026-12-11** (owner: "approve P4 for code"). Implementation rows may be briefed and started in the order below. This plan closes neither P2 (T-081) nor PL (T-055). Implementer for every spike or code task: **`composer-2.5`** (D-10).
 > **Why P4 before P3:** the ROADMAP rule says P3 goes first only if S5 passes. S5 failed: flag precision 0.49, careful-speech false alarm 0.63 `[M]`. Research on 2026-12-11 found no open, CPU-sized phoneme model with published learner-speech precision clearly above 0.70 `[S]`. L2-ARCTIC fine-tunes are non-commercial `[S]`. P4 fits the owner's D-02 goals (confidence, presenting, choosing the right sentence) and runs on the models already shipped. It reuses P2's practice engine, planner, probes, and nudges.
 > **Scope in:** FR-021 scenarios, FR-029 do it again (one retell, doc 05 §9.3), FR-032 full vocabulary capture, FR-058 lexicon + FSRS + productive recall, FR-060 timed talks, FR-071 weekly summary. **Out:** FR-027 (S8 fail, ADR-028; T-093 dropped), FR-036 discourse analysis (only the point-reason-example markers inside FR-060), FR-061 Ask the coach (→ P5), FR-059 listening (→ P3), any pronunciation feature (→ P3, shaped by S5b), paid providers (ADR-023 postponed).
 > **T-081 trial guard:** T-091 and T-092 change Practice, Today, and nudges. They do not merge until the owner's two-week P2 trial ends, so AC-5 evidence is not mixed with new behaviour. Other rows may land earlier.
@@ -3258,17 +3258,17 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | ID | Task | Req/Decision | Owner | Depends | Status |
 |---|---|---|---|---|---|
 | T-084 | P4 learning design: doc 05 lexicon capture and status rules, scenario, timed talk, retell, and better-way methodology; doc 04 phase moves (FR-029 → P4, FR-061 → P5) | FR-021, 027, 029, 032, 058, 060, 071 | agent (docs) | gate 1 done | **done** — doc 05 §9.1–§9.5; FR-029 → P4, FR-059 → P3, FR-036 and FR-061 → P5. Numbers `[E]` (DECISIONS 2026-12-11). |
-| T-085 | P4 architecture: docs 07–10 and 12 plus ADRs (word lists, lemmatizer, FSRS wrapper, better-way stage and time budget, timed-talk turn policy, scenario content, `lexicon_item.user_id`, migration 010) | NFR-005, 006, 017, ADR-002, 007, 013, 018 | agent (docs) | T-084, T-086 | **done** 2026-12-11 — ADR-026…028, doc 07 §11, doc 08 §2.3 and §4.3, doc 09 migration 010, doc 10 §12, doc 12 §1.2. No better-way stage. Gate 2 still required. |
+| T-085 | P4 architecture: docs 07–10 and 12 plus ADRs (word lists, lemmatizer, FSRS wrapper, better-way stage and time budget, timed-talk turn policy, scenario content, `lexicon_item.user_id`, migration 010) | NFR-005, 006, 017, ADR-002, 007, 013, 018 | agent (docs) | T-084, T-086 | **done** 2026-12-11 — ADR-026…028, doc 07 §11, doc 08 §2.3 and §4.3, doc 09 migration 010, doc 10 §12, doc 12 §1.2. No better-way stage. Gate 2 approved 2026-12-11. |
 | T-086 | Spike S8: better-way rewrites with qwen3:4b-instruct + deterministic guard; owner blind rating decides FR-027 | FR-027, NFR-007 | agent (`composer-2.5`) + owner | gate 1 done | **done** 2026-12-11 — **fail**. Control show rate 0.20 `[M]` (4/20) vs ≤ 0.10 `[E]`. Mean 1.948 s, p50 1.870 s, p95 2.194 s `[M]` (n=60). Owner delegated the 8 shown-row ratings; agent judgment 3/8 = 0.375 meaning kept and better (not a blind owner rating). FR-027 not shipped (ADR-028). |
 | T-087 | Spike S5b: re-score the owner's 60 S5 takes with ZIPA-Cr-small int8; result shapes P3 (not a P4 exit item) | FR-033, D-13 | agent (`composer-2.5`) | gate 1 done | **done** 2026-12-11 — both models **fail** on 60/60 takes. ZIPA precision 0.34, careful false-alarm 0.77, RTF 0.012, peak RSS 172 MB `[M]`. POWSM precision 0.30, careful false-alarm 0.77, RTF 0.085, peak RSS 348 MB `[M]`. Bar: precision ≥ 0.70, false-alarm ≤ 0.20 `[E]`. P3 stays the no-phoneme path. 5 pytest + ruff. |
-| T-088 | Migration 010 (all P4 tables, `user_id` on each) + Learner service writes for lexicon items | FR-058, ADR-002, ADR-018 | agent (`composer-2.5`) | T-085, gate 2 | **blocked** — brief after T-085 |
-| T-089 | Word resources: CEFR-J + Octanove level table fetched by `scripts/bootstrap`, `wordfreq` dependency, lemmatizer; no runtime network | FR-032, NFR-001, NFR-002 | agent (`composer-2.5`) | T-085, gate 2 | **blocked** |
+| T-088 | Migration 010 (all P4 tables, `user_id` on each) + Learner service writes for lexicon items | FR-058, ADR-002, ADR-018 | agent (`composer-2.5`) | T-085, gate 2 | **doing** — brief below |
+| T-089 | Word resources: CEFR-J + Octanove level table fetched by `scripts/bootstrap`, `wordfreq` dependency, lemmatizer; no runtime network | FR-032, NFR-001, NFR-002 | agent (`composer-2.5`) | T-088 | **blocked** — after T-088 |
 | T-090 | Analysis stage 8 full: new and above-level words, gap phrases → lexicon candidates (precision-first) | FR-032 | agent (`composer-2.5`) | T-088, T-089 | **blocked** |
 | T-091 | FSRS schedule + vocabulary practice items in the practice engine + planner `due` for lexicon items | FR-058, FR-044 | agent (`composer-2.5`) | T-090, T-081 trial ended | **blocked** |
 | T-092 | Productive recall: lexicon targets in nudges; unprompted use detected → "used unprompted" status | FR-058, FR-024, ADR-025 | agent (`composer-2.5`) | T-091 | **blocked** |
 | T-093 | Better-way stage + Review section, inside the analysis time budget | FR-027, NFR-006 | agent (`composer-2.5`) | T-086 pass, T-090 | **dropped** 2026-12-11 — S8 fail (ADR-028). No stage, no Review section. |
-| T-094 | Scenario catalog (5 curated, `reviewed_by_owner: false`), `scenario_id` on session start, brief line, Review scenario goals | FR-021, ADR-022, ADR-013 | agent (`composer-2.5`) | T-085, gate 2 | **blocked** |
-| T-095 | Timed talk mode: turn policy that does not end on a 2 s pause, point-reason-example markers, retell with delta | FR-060, FR-029, FR-031 | agent (`composer-2.5`) | T-085, gate 2 | **blocked** — not split (doc 10 §12.7) |
+| T-094 | Scenario catalog (5 curated, `reviewed_by_owner: false`), `scenario_id` on session start, brief line, Review scenario goals | FR-021, ADR-022, ADR-013 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **blocked** |
+| T-095 | Timed talk mode: turn policy that does not end on a 2 s pause, point-reason-example markers, retell with delta | FR-060, FR-029, FR-031 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **blocked** — not split (doc 10 §12.7) |
 | T-096 | Weekly summary: deterministic facts; optional LLM prose checked in code with template fallback | FR-071, NFR-012 | agent (`composer-2.5`) | T-091 | **blocked** |
 | T-097 | Web: Words, Scenarios, Timed talk, Review lexicon/goals/markers, Weekly | FR-021, 058, 060, 071 | agent (`composer-2.5`) | T-092, T-094…T-096 | **blocked** — no better-way section (ADR-028) |
 | T-098 | Flutter: same screens | NFR-014 | agent (`composer-2.5`) | T-097 | **blocked** |
@@ -3350,5 +3350,49 @@ Pass bar: flag precision >= 0.70 (S5 bar) and careful-speech false alarm <= 0.20
 Result use: pass → P3 may plan phoneme practice on read-aloud items. Fail → P3 is re-scoped (ROADMAP): read-aloud word recognition, minimal-pair recognisability, shadowing with pitch/energy/timing compared to the Kokoro reference, no phoneme verdicts.
 Verify:      the scorer exits 0 on all 60 takes; report has the same metric names as the S5 report.
 Depends on:  gate 1 approved 2026-12-11        Risks: recordings outside the repo must stay there; one owner voice is a small sample (60 takes)
+```
+
+### Brief — T-088 Migration 010 + Learner lexicon writes
+```
+T-088 Migration 010 + Learner lexicon writes
+What:        Apply migration 010 and the Learner service methods in doc 10 §12.1. The five P4 tables exist, are per-user, and are written only by the Learner Model. Export and delete-all include them. No HTTP route, no analysis stage, no practice item, no planner row.
+Requirements: FR-058, NFR-017          Decisions/ADRs: ADR-002, ADR-018, ADR-027, ADR-028 (no better-way table)
+Docs to read: doc 10 §12.1; doc 09 migration 010 sketch and the migration 010 paragraph; doc 05 §9.1 (states and qualifying use); ADR-027; doc 12 §1.2 rows "Lexicon state", "FSRS wrapper", "Isolation"; backend/storage/migrations/versions/009_p2_tables.py; backend/learner/service.py delete_all_personal; backend/tests/unit/test_learner_single_writer.py
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify and coach-docs-handoff.
+Files/components touched:
+  backend/storage/migrations/versions/010_p4_tables.py (new; revises 009)
+  backend/storage/models.py
+  backend/learner/service.py
+  backend/learner/vocab_schedule.py (new; the only module that imports fsrs)
+  pyproject.toml and uv.lock (fsrs ~=6.3, MIT)
+  backend/storage/export.py (add the five tables to data.json for this user only; do not backfill P2 tables)
+  backend/tests/unit/test_learner_lexicon.py (new)
+  backend/tests/unit/test_learner_single_writer.py
+Out of scope:
+  HTTP /api/v1/lexicon, scenarios, summary, OpenAPI, clients (later rows)
+  analysis stage 8, simplemma, wordfreq, lemma_band.tsv (T-089, T-090)
+  practice runs, planner due items, nudges (T-091, T-092; they wait for the T-081 trial)
+  a better-way table (ADR-028)
+  flipping reviewed_by_owner
+Rules:
+  Migration 010 matches the doc 09 sketch: lexicon_item, lexicon_event, scenario_result, timed_talk, weekly_summary, each with user_id NOT NULL and an index on user_id. session.scenario_id TEXT NULL. session.mode check gains timed_talk (keep every existing mode). recommendation.activity check gains lexicon. recommendation.lexicon_item_id and practice_run.lexicon_item_id are nullable integers. Down drops the new columns and the five tables. Observations are not touched.
+  FSRS columns stay null while status is proposed or skipped.
+  propose_lexicon(user_id, candidates) writes at most 8 proposed rows. Skip a lemma that is already skipped or has skip_count >= 3. Do not schedule. Do not write an observation.
+  keep_lexicon and skip_lexicon are the only transitions out of proposed. Any other status returns a conflict (the service's existing conflict error). skip increments skip_count; the third skip sets skipped. keep sets learning and stores the VocabCard from vocab_schedule.new_card. FSRS columns are filled only then.
+  record_lexicon_review calls vocab_schedule.review_card and stores the returned fields. It does not append a qualifying use and does not move the item to used_unprompted or established.
+  record_qualifying_use applies doc 05 §9.1 and ignores proposed and skipped. First qualifying use on a kept item sets used_unprompted. A later qualifying use on a different day, with >= 7 days between the first and that use, sets established and established_at. Each accepted use appends lexicon_event kind qualifying_use. The method does not scan transcripts; the caller passes the already-checked use.
+  due_lexicon(user_id, now) returns kept items (learning, used_unprompted, established) whose fsrs_due <= now. Proposed and skipped are absent.
+  replace_scenario_results writes scenario_result only. upsert_timed_talk writes timed_talk only. upsert_weekly_summary writes weekly_summary only.
+  vocab_schedule.py is the only importer of fsrs. Ratings are again, hard, and good. There is no Easy rating. Map [E]: incorrect → again, correct after a hint → hard, correct with no hint → good. practice/ and analysis/ do not import fsrs.
+  delete_all_personal deletes the five tables for that user_id (events before items). A second user's rows stay.
+  Export data.json adds lexicon_item, lexicon_event, scenario_result, timed_talk, and weekly_summary for that user_id only.
+  Extend the single-writer scan: LexiconItem(, LexiconEvent(, ScenarioResult(, TimedTalk(, WeeklySummary( are allowed only under backend/learner/ and backend/storage/.
+Verify:
+  uv run pytest -q backend/tests/unit/test_learner_lexicon.py backend/tests/unit/test_learner_single_writer.py
+  uv run ruff check on the touched Python files
+  Migration upgrade and downgrade on the test database. Two users: user B does not see user A's rows from the service, from export, or after user A's delete_all_personal.
+  propose writes at most 8; a fourth skip of the same lemma is not proposed again; keep on a non-proposed row conflicts; qualifying use on proposed or skipped does not change status; established is not a mastery_state row; record_lexicon_review does not write lexicon_event kind qualifying_use.
+Depends on:  T-085, gate 2 approved 2026-12-11
+Risks: a CHECK change on session.mode that drops an existing mode; fsrs class names differing from VocabCard / VocabRating (ADR-027 says they changed across majors — wrap them, do not import fsrs elsewhere); delete order that leaves lexicon_event rows
 ```
 

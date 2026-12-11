@@ -3,7 +3,7 @@
 > **Status:** Draft v0.1. **Detail level:** P1 interfaces specified fully; P2+ marked *outline* and are detailed (via `coach-architecture` skill) at the start of their phase to avoid speculative design.
 > **PL (2026-12-07):** §10 is the v1 contract (ADR-016/017). The web client uses it (T-052). §5–6 stay the unversioned P1 contract.
 > **P2 (2026-12-10, approved for implementation):** §3.1 fold, §4 planner, §11 practice/plan/progress routes. Tasks T-066…T-081. Stage 10b `practise` / `personal_item` as built (T-073). ADR-024 temp audio is accepted (T-076). Web and Flutter spoken practice record a mic WAV (T-100, T-101). The Gemini sketch in §10 is postponed (ADR-023); do not build it.
-> **P4 (2026-12-11, T-085, design only):** §12. Gate 2 is still required before code. No better-way route (ADR-028).
+> **P4 (2026-12-11, T-085; gate 2 approved 2026-12-11):** §12 is the implementation source. T-088 implements §12.1. No better-way route (ADR-028).
 > **Summary:** Repo layout, provider Protocols, Learner Model API (single writer), mastery fold algorithm, REST/WebSocket contract, config files, error model.
 
 ## 1. Repository layout (created in P0/P1)
@@ -301,7 +301,7 @@ A practice run is a `session` row with mode `practice` and `concept_id`; it ends
 Live-path cost `[E]`: < 1 ms clean + < 1 ms filter per turn; ≈ 0.4 s extra prefill on ≤ 4 nudge turns per session; no new model or dependency on the live path (peak 5.5 GB `[M]` P0 unchanged).
 
 ## 12. Phase P4 — lexicon, scenarios, timed talk, weekly summary (design 2026-12-11, T-085)
-Code waits for gate 2. Tasks cite this section. There is no better-way route or stage (ADR-028, T-093 dropped).
+Gate 2 approved 2026-12-11. Tasks cite this section. There is no better-way route or stage (ADR-028, T-093 dropped).
 ### 12.1 Learner service (T-088)
 `propose_lexicon(user_id, candidates)` writes at most 8 `proposed` rows `[E]`, skips a lemma already `skipped` or with `skip_count` ≥ 3, and does not schedule. `keep_lexicon` / `skip_lexicon` are the only transitions out of `proposed` (`skip` increments `skip_count`; the third sets `skipped`). `record_lexicon_review` calls `learner/vocab_schedule.py` and stores the returned `VocabCard` fields. `record_qualifying_use` applies doc 05 §9.1 and ignores `proposed` and `skipped`. `due_lexicon(user_id, now)` returns kept items whose `fsrs_due` ≤ now. `replace_scenario_results(user_id, session_id, rows)` writes `scenario_result` only. `upsert_timed_talk(user_id, session_id, row)` writes `timed_talk` only. `upsert_weekly_summary(user_id, week_start, facts, prose, prose_source)` writes `weekly_summary` only. No method here writes `observation`. The scenario-goal LLM and the weekly-summary LLM return proposals; these methods store the code-checked rows.
 ### 12.2 Practice and planner (T-091, T-092)

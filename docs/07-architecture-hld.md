@@ -1,6 +1,6 @@
 # 07 — High-Level Design (System Architecture)
 
-> **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries. §9 adds the PL `hosted` profile (D-14, ADR-016…019); §1–8 describe `local-offline`. §10 + flows C/D: P2 design, approved for implementation 2026-12-10 (T-066…T-081). ADR-024 accepted (temp audio, task T-076). ADR-023 postponed (no Gemini). §11: P4 design (T-085, ADR-026…028); code waits for gate 2.
+> **Status:** Draft v0.1 — awaiting owner approval (stack = decision D-01). Phase 0 may revise provider choices, not boundaries. §9 adds the PL `hosted` profile (D-14, ADR-016…019); §1–8 describe `local-offline`. §10 + flows C/D: P2 design, approved for implementation 2026-12-10 (T-066…T-081). ADR-024 accepted (temp audio, task T-076). ADR-023 postponed (no Gemini). §11: P4 design (T-085, ADR-026…028); approved for code 2026-12-11 (gate 2). T-088 implements the Learner writes.
 > **Summary:** A single-machine **local web application**: browser UI ⇄ FastAPI backend (one process, asyncio) ⇄ Ollama + local speech models, with PostgreSQL on loopback (D-18) as the single source of truth. A **Learner Model** module owns all state; AI components sit behind provider interfaces; heavy models are managed by a **ModelManager** under a RAM budget; slow analysis runs as background **jobs**.
 
 ## 1. Architecture drivers
@@ -133,7 +133,7 @@ Demo path, in order: Talk (ADR-025 reply rules) → Review (quoted text, ≤3 fo
 **Model/RAM per surface `[E]`:** Talk unchanged (peak 5.5 GB `[M]` P0). Practice: ASR-A 1240 + ASR-B 1300 = 2540 MB, no LLM, no TTS, no VAD (clips are recorded client-side and uploaded). The idle Ollama entry is LRU-evicted before ASR-B loads (ADR-019 ceiling 6500).
 **Hosted Gemini (ADR-023, postponed 2026-12-10):** do not add a `gemini` provider. The sketch stays for a later decision. `analysis_llm` stays the gated local model.
 
-## 11. Phase P4 — Vocabulary, scenarios, timed talk (design 2026-12-11, T-085; code waits for gate 2)
+## 11. Phase P4 — Vocabulary, scenarios, timed talk (design 2026-12-11, T-085; approved for code 2026-12-11, gate 2)
 No better-way stage (S8 fail, ADR-028). Live Talk RAM is unchanged (peak 5.5 GB `[M]`). Stage 8 adds simplemma (~50 MB `[S]`) inside the analysis worker only (ADR-026).
 | Module | P4 job | Never does |
 |---|---|---|

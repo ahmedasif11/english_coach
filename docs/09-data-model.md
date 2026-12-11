@@ -1,6 +1,6 @@
 # 09 — Database & Data Design
 
-> **Status:** Draft v0.1. **`local-offline`:** PostgreSQL 16 on loopback (D-18), `foreign_keys=ON`, full-text search via generated `tsvector` + GIN on `turn`. Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations. §7: per-user data and `hosted` storage (PL, ADR-018, D-16). P2 design 2026-12-10: `turn.text_live` (migration 008), user-scoped P2 tables (009), temp-audio rule (ADR-024). P4 design 2026-12-11: migration 010 (ADR-027); not migrated until gate 2.
+> **Status:** Draft v0.1. **`local-offline`:** PostgreSQL 16 on loopback (D-18), `foreign_keys=ON`, full-text search via generated `tsvector` + GIN on `turn`. Timestamps ISO-8601 UTC text; IDs = integer PK unless noted; JSON stored as TEXT (validated by Pydantic). Migrations via Alembic; **Phase 1 creates only P1 tables**, later phases add via migrations. §7: per-user data and `hosted` storage (PL, ADR-018, D-16). P2 design 2026-12-10: `turn.text_live` (migration 008), user-scoped P2 tables (009), temp-audio rule (ADR-024). P4 design 2026-12-11: migration 010 (ADR-027); gate 2 approved 2026-12-11; applied by T-088.
 > **Summary:** Evidence-centred schema. `observation` is the atomic fact; `mastery_state` is a derived, rebuildable cache. Audio lives on disk. The learner model is fully reconstructible from observations + config.
 
 ## 1. ER overview
@@ -114,7 +114,7 @@ CREATE TABLE recommendation(
   score REAL, rank INT, status TEXT CHECK(status IN('open','accepted','skipped','done','expired')), expires_at TEXT);
 -- Consent for a future non-loopback conversation provider (ADR-023 postponed; do not add Gemini): app_setting row (user_id, key 'consent.<role>.<provider>', value_json {granted_at, revoked_at}). No new table.
 
--- P4 (migration 010, ADR-027; sketch only until gate 2) ---
+-- P4 (migration 010, ADR-027; gate 2 approved 2026-12-11; applied by T-088) ---
 -- session.mode gains 'timed_talk'. session.scenario_id TEXT NULL.
 -- recommendation.activity gains 'lexicon'. recommendation.lexicon_item_id INT NULL.
 -- practice_run.lexicon_item_id INT NULL.
@@ -150,7 +150,7 @@ CREATE TABLE weekly_summary(
 `mastery_state` and `recommendation` can be dropped and recomputed at any time; observations are never mutated except `status` (via dispute/promotion), with every status change logged in `detail_json.history`. Lexicon rows are not observations. FSRS columns stay null while status is `proposed` or `skipped`.
 **Migration 010 (down drops the new tables and columns; observations untouched):** the five tables above, indexes on `user_id`, `session.scenario_id`, the `timed_talk` mode, `recommendation.activity` including `lexicon`, and the two `lexicon_item_id` columns. No better-way table (ADR-028).
 **P2 observation fields (no new columns):** exercise observations put `{practice_run_id, item_id, attempt_id, ladder_rung, card_version}` in `detail_json`; detector `correct_use` puts `{opportunity_rule, card_version, span_agree, votes_unchanged}`; nudge-derived evidence puts `{nudge_coach_idx, due}`. The fold reads `card_version` to apply doc 05 §13.
-**Migrations:** 008 = `turn.text_live` (nullable; old rows NULL → history falls back to `text_display`). 009 = P2 tables above + `concept.card_path` + indexes `(user_id, concept_id)` on `mastery_state`, `mastery_history`, `practice_run`, `recommendation`. 010 = P4 tables in the sketch above (not applied until gate 2). Down-migrations drop them; observations are untouched, so `rebuild_mastery` recreates state.
+**Migrations:** 008 = `turn.text_live` (nullable; old rows NULL → history falls back to `text_display`). 009 = P2 tables above + `concept.card_path` + indexes `(user_id, concept_id)` on `mastery_state`, `mastery_history`, `practice_run`, `recommendation`. 010 = P4 tables in the sketch above (gate 2 approved 2026-12-11; applied by T-088). Down-migrations drop them; observations are untouched, so `rebuild_mastery` recreates state.
 
 ## 3. File layout (outside the repo)
 ```
