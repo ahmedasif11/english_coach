@@ -1395,6 +1395,18 @@
             ],
             "title": "Concept Id"
           },
+          "level": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
           "mode": {
             "enum": [
               "conversation",
@@ -1415,6 +1427,18 @@
               }
             ],
             "title": "Scenario"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
           },
           "topic_id": {
             "anyOf": [
@@ -1561,6 +1585,17 @@
               }
             ],
             "title": "Scenario"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
           },
           "started_at": {
             "anyOf": [

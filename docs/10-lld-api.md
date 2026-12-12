@@ -3,7 +3,7 @@
 > **Status:** Draft v0.1. **Detail level:** P1 interfaces specified fully; P2+ marked *outline* and are detailed (via `coach-architecture` skill) at the start of their phase to avoid speculative design.
 > **PL (2026-12-07):** §10 is the v1 contract (ADR-016/017). The web client uses it (T-052). §5–6 stay the unversioned P1 contract.
 > **P2 (2026-12-10, approved for implementation):** §3.1 fold, §4 planner, §11 practice/plan/progress routes. Tasks T-066…T-081. Stage 10b `practise` / `personal_item` as built (T-073). ADR-024 temp audio is accepted (T-076). Web and Flutter spoken practice record a mic WAV (T-100, T-101). The Gemini sketch in §10 is postponed (ADR-023); do not build it.
-> **P4 (2026-12-11, T-085; gate 2 approved 2026-12-11):** §12 is the implementation source. T-088 implements §12.1. No better-way route (ADR-028).
+> **P4 (2026-12-11, T-085; gate 2 approved 2026-12-11):** §12 is the implementation source. T-088 implements §12.1. T-094 implements §12.3. No better-way route (ADR-028).
 > **Summary:** Repo layout, provider Protocols, Learner Model API (single writer), mastery fold algorithm, REST/WebSocket contract, config files, error model.
 
 ## 1. Repository layout (created in P0/P1)
@@ -308,6 +308,7 @@ Gate 2 approved 2026-12-11. Tasks cite this section. There is no better-way rout
 A due lemma is a `recommendation` with `activity: lexicon`, `concept_id` null, `lexicon_item_id` set, `need` 0.6 `[E]`, reason text naming the lemma and the due date. `POST /practice/runs` accepts `lexicon_item_id` instead of `concept_id` (one of the two required). The run asks for one spoken or typed sentence that contains the lemma. The lemma in the answer → good, or hard if a hint was shown `[E]`; missing lemma → again. That review is not a qualifying use. A conversation nudge toward the lemma is the existing stretch-target path (doc 05 §10); the next learner turn does not count. T-091 and T-092 do not merge until the T-081 two-week trial ends.
 ### 12.3 Scenarios (T-094)
 `content/scenarios/<id>.yaml`: `id`, `title`, `reviewed_by_owner`, `goals[{id, text}]`, `steer` (one sentence), `level_steers.{easier, default, harder}`. Ids: `scn.interview`, `scn.meeting`, `scn.small_talk`, `scn.phone`, `scn.presentation_qa` (doc 05 §9.2). `POST /api/v1/sessions` accepts optional `scenario_id` and `level`. Unknown id → 422. `scenario_id` and `topic_id` together → 422. The free-text `scenario` column stays unused for this id (ADR-022).
+**As built (T-094, 2026-12-12):** `level` is stored as `plan_json.scenario_level` (no new column). `GET` session includes `scenario_id`. `GET /scenarios` is still T-097.
 ### 12.4 Timed talk and retell (T-095)
 `content/timed_talk/prompts.yaml`: `id`, `kind` (`opinion|process|event`), `text`, `reviewed_by_owner`. `content/timed_talk/markers.yaml`: cue lists for point, reason, example. `POST /api/v1/sessions` with `mode: timed_talk`, `prompt_id`, `duration_s` ∈ {60, 90, 120}, optional `retell_of_session_id` (same prompt required). WS: after `hello`, audio until `end_turn` or the server timer; server sends `talk_end` with `reason: user|timer`. No VAD hangover end (doc 08 §2.3). Review of a retell adds `retell_delta: {word_count, fillers_per_100, markers_gained[]}` copied from the two `timed_talk` rows. No sentence that is not one of those numbers.
 ### 12.5 Weekly summary (T-096)

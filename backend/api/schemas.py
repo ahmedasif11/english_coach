@@ -54,6 +54,8 @@ class SessionCreateRequest(BaseModel):
 
     mode: Literal["conversation", "baseline", "practice"]
     scenario: str | None = Field(default=None, max_length=_MAX_STR)
+    scenario_id: str | None = Field(default=None, max_length=32)
+    level: str | None = Field(default=None, max_length=32)
     topic_id: str | None = Field(default=None, max_length=32)
     concept_id: str | None = Field(default=None, max_length=_MAX_STR)
 
@@ -67,6 +69,7 @@ class SessionSummary(BaseModel):
     id: int
     mode: str | None = None
     scenario: str | None = None
+    scenario_id: str | None = None
     topic_id: str | None = None
     concept_id: str | None = None
     started_at: str | None = None

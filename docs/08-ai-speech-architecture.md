@@ -1,6 +1,6 @@
 # 08 — AI & Speech-Processing Architecture
 
-> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13). §10 adds provider capabilities and fallbacks for swappable providers (PL, ADR-016). P2 design 2026-12-10: §2.2 live vs verbatim text + reply rules (ADR-025), §4.2 analysis additions, §5 P2 scope. Stage 10b as built in T-073. §10 Gemini is postponed (ADR-023). ADR-024 temp audio is accepted. P4 design 2026-12-11: §2.3 timed talk, §4.3 lexicon and markers (T-085, ADR-026…028). Stage 8 candidates as built in T-090. No better-way stage.
+> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13). §10 adds provider capabilities and fallbacks for swappable providers (PL, ADR-016). P2 design 2026-12-10: §2.2 live vs verbatim text + reply rules (ADR-025), §4.2 analysis additions, §5 P2 scope. Stage 10b as built in T-073. §10 Gemini is postponed (ADR-023). ADR-024 temp audio is accepted. P4 design 2026-12-11: §2.3 timed talk, §4.3 lexicon and markers (T-085, ADR-026…028). Stage 8 candidates as built in T-090. Scenario catalog as built in T-094. No better-way stage.
 > **Summary:** Live path is minimal (VAD → ASR-A → LLM → TTS). All judgement happens **after** the turn/session in a staged, idempotent pipeline that converts audio into *observations*. The LLM is used only for conversation, constrained classification/explanation, and prose — every output is schema-validated and cross-checked by deterministic code.
 
 ## 1. Guardrail principles
@@ -63,6 +63,7 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 
 ### 2.3 Timed talk and scenario steer (P4, ADR-028)
 - **Scenario session:** `scenario_id` set, `topic_id` empty (both set → 422). Brief line `SCENARIO: {title}. {steer}` after `LEVEL:`, ≤ 40 tokens `[E]`, not dropped by the trim. `TOPIC:` is omitted. The coach stays under §10 / ADR-025 (one question, no live correction). Level is the owner's self-level unless the client sends `level: easier|default|harder`.
+- **As built (T-094, 2026-12-12):** five files in `content/scenarios/` (`reviewed_by_owner: false`). `POST /sessions` takes `scenario_id` and `level`. The choice is `plan_json.scenario_level` (`easier|default|harder`; omitted → `default`). The `LEVEL:` line stays the profile level. Unreviewed scenarios still start.
 - **Timed talk:** `session.mode = timed_talk`. Voice Loop concatenates PCM until `{type: end_turn}` or the server clock hits `target_s` (60, 90, or 120; default 90 `[E]`). Silence does not end the turn. No coach LLM turn. The close is the template "Thanks. I'll review that talk." Then `analyze_session`. One learner turn holds the whole talk.
 - **Retell:** a second session with the same `prompt_id` and `retell_of_session_id`. A different prompt is 422.
 
@@ -124,6 +125,7 @@ Stage 8 keeps the P1 metrics (new words, overused words, gap phrases). It then b
 **Qualifying use (stage 10, kept items only).** Lemma match, both ASR passes, conversation scaffold S0, previous coach turn did not nudge the lemma, token outside a confirmed grammar span. The Learner Model appends `lexicon_event` and moves Learning → Used unprompted → Established (doc 05 §9.1). FSRS reviews, practice items, and the nudged turn never count.
 **Markers.** Cue match only, from `content/timed_talk/markers.yaml`. Point cues count only when the cue itself sits inside the first 40 words `[E]`. The quote is that sentence. A marker is not an observation. Precision is gated in T-095 on a gold set (≥ 85% `[E]`, ROADMAP). A miss does not add an LLM call.
 **Scenario goals.** Not in stage 8. Stage 11 upserts Review first. If `scenario_id` is set and elapsed is under 570 s `[E]`, one temperature-0 call (20 s timeout `[E]`) may mark a goal met when `quote` is a substring of a learner turn of ≥ 4 words `[E]`. Otherwise every goal stays "not seen". Session 18 at 579 s `[M]` would skip the call. No rewrite call (ADR-028).
+**As built (T-094, 2026-12-12):** the call is skipped when `started_at` is missing or elapsed ≥ 570 s. A later stage-11 run copies stored `scenario_result` rows and does not call again. The quote check is a case-sensitive substring of `text_display` on a learner turn of ≥ 4 words. **29** pytest passed in the scenario, brief, OpenAPI, review, text-live, and single-writer slice `[M]`.
 **Time.** No new per-sentence LLM work on this job. Headroom against NFR-006 remains the gap from 579 s `[M]` to 600 s. The scenario call is skipped rather than allowed to close that gap.
 
 ## 5. Evaluation of open production in Practice (speak items)

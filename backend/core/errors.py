@@ -91,6 +91,11 @@ class InvalidTopicId(CoachError):
     http_status = 422
 
 
+class InvalidScenarioId(CoachError):
+    code = "INVALID_SCENARIO"
+    http_status = 422
+
+
 class DecoderUnavailable(CoachError):
     code = "DECODER_UNAVAILABLE"
     retryable = True

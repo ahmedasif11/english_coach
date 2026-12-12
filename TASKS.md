@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-11 · **Current phase:** P4 (gate 2 approved; **T-090** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
+> **Updated:** 2026-12-12 · **Current phase:** P4 (gate 2 approved; **T-090** done; **T-094** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3267,7 +3267,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-091 | FSRS schedule + vocabulary practice items in the practice engine + planner `due` for lexicon items | FR-058, FR-044 | agent (`composer-2.5`) | T-090, T-081 trial ended | **blocked** |
 | T-092 | Productive recall: lexicon targets in nudges; unprompted use detected → "used unprompted" status | FR-058, FR-024, ADR-025 | agent (`composer-2.5`) | T-091 | **blocked** |
 | T-093 | Better-way stage + Review section, inside the analysis time budget | FR-027, NFR-006 | agent (`composer-2.5`) | T-086 pass, T-090 | **dropped** 2026-12-11 — S8 fail (ADR-028). No stage, no Review section. |
-| T-094 | Scenario catalog (5 curated, `reviewed_by_owner: false`), `scenario_id` on session start, brief line, Review scenario goals | FR-021, ADR-022, ADR-013 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **blocked** |
+| T-094 | Scenario catalog (5 curated, `reviewed_by_owner: false`), `scenario_id` on session start, brief line, Review scenario goals | FR-021, ADR-022, ADR-013 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **done** 2026-12-12 — five files, brief line, stage-11 goals; **29** pytest `[M]`; ruff clean; all `reviewed_by_owner: false` |
 | T-095 | Timed talk mode: turn policy that does not end on a 2 s pause, point-reason-example markers, retell with delta | FR-060, FR-029, FR-031 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **blocked** — not split (doc 10 §12.7) |
 | T-096 | Weekly summary: deterministic facts; optional LLM prose checked in code with template fallback | FR-071, NFR-012 | agent (`composer-2.5`) | T-091 | **blocked** |
 | T-097 | Web: Words, Scenarios, Timed talk, Review lexicon/goals/markers, Weekly | FR-021, 058, 060, 071 | agent (`composer-2.5`) | T-092, T-094…T-096 | **blocked** — no better-way section (ADR-028) |
@@ -3494,5 +3494,125 @@ Verify:
 Depends on:  T-088 done, T-089 done, gate 2 approved 2026-12-11
 Risks: the global proposed-row cap inside propose_lexicon can store fewer than the 8 stage-8 returned (do not change that cap); simplemma on a hyphenated token may not match the tsv lemma; a name at the start of a sentence can still be proposed if it passes the other checks
 Result:    done 2026-12-11. Stage 8 adds candidates and resources_missing; stage 10 calls propose_lexicon. Gap lemmas are the six P1 phrases. Trailing punctuation is stripped before the lemma lookup. 35 pytest passed [M]; ruff clean. L1-insertion and extra circumlocution strings are still not listed, so they are not captured.
+```
+
+### Brief — T-094 Scenario catalog
+```
+T-094 Scenario catalog
+What:        Five curated scenarios can start a conversation. The brief gets one SCENARIO line and no TOPIC line. After Review is saved, one temperature-0 call may mark goals met, and only a quote that is really in a learner turn counts. No web screen and no new table.
+Requirements: FR-021, NFR-006, NFR-014          Decisions/ADRs: ADR-007, ADR-013, ADR-022, ADR-025, ADR-028
+Docs to read: doc 10 §12.3; doc 08 §2.3 (scenario bullets only) and §4.3 "Scenario goals"; doc 05 §9.2; doc 12 §1.2 rows "Scenario brief" and "Scenario goals"; ADR-028 scenarios paragraph; backend/conversation/topics.py and brief.py (TOPIC line pattern)
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first. Then coach-verify. The reviewing session runs coach-docs-handoff. Implementer does not edit TASKS, PROJECT_STATUS, HANDOFF, DECISIONS, or docs/.
+Files/components touched:
+  content/scenarios/scn.interview.yaml, scn.meeting.yaml, scn.small_talk.yaml, scn.phone.yaml, scn.presentation_qa.yaml (new; copy the YAML below)
+  content/prompts/scenario_goals.yaml (new)
+  backend/conversation/scenarios.py (new loader)
+  backend/conversation/brief.py, engine.py, persist.py
+  backend/api/schemas.py, rest.py
+  backend/core/errors.py (InvalidScenarioId, 422, code INVALID_SCENARIO)
+  backend/analysis/scenario_goals.py (new; pure quote check; no LLM import)
+  backend/analysis/review.py
+  backend/learner/service.py (list_scenario_results read only; do not change replace_scenario_results)
+  backend/jobs/analyze.py (pass the job started_at and the learner service into stage 11)
+  contracts/openapi.v1.json, clients/ts/api_v1.ts, clients/dart/api_v1.dart, clients/dart/lib/api_v1.dart
+  backend/tests/unit/test_scenarios.py (new), test_conversation_brief.py, and the review/openapi tests the new arguments force
+Out of scope:
+  GET /scenarios, web, Flutter (T-097, T-098)
+  timed talk, retell, markers, lexicon candidates on the review, weekly summary (T-095, T-090, T-096)
+  a new column or migration (level is not a column; session.scenario_id already exists)
+  writing the id into session.scenario (ADR-022)
+  flipping reviewed_by_owner
+  observations, mastery, nudges, plan_stub's return shape
+  a second model call inside one stage-11 run, or any call at or after 570 s
+  playing an unreviewed scenario is allowed (doc 05 §9.2); do not block on reviewed_by_owner
+Rules:
+  Catalog. One YAML file per id, file name content/scenarios/<id>.yaml. Fields: id, title, reviewed_by_owner, goals[{id, text}], steer (one sentence), level_steers.easier, level_steers.default, level_steers.harder. steer must equal level_steers.default. Each of the four strings is one sentence. reviewed_by_owner is false. The loader requires exactly these five ids and no other file: scn.interview, scn.meeting, scn.small_talk, scn.phone, scn.presentation_qa. Duplicate goal id inside a file, a missing file, an extra file, a steer that differs from level_steers.default, or a non-bool reviewed_by_owner raises ConfigError. Copy this YAML. Do not reword the goal texts (they are the doc 05 §9.2 checklist). The brief line uses level_steers[level], not a second sentence.
+  Token cap. The line is SCENARIO: {title}. {steer} with the steer for the chosen level. est_tokens is len(line)//4, same estimator as the brief. The loader raises ConfigError when any of the three lines is over 40. The trim drops facts, interests, and goals first and never drops this line (same as TOPIC). TOPIC is omitted whenever scenario_id is set.
+  Copy these files exactly.
+  content/scenarios/scn.interview.yaml
+    id: scn.interview
+    title: Job interview
+    reviewed_by_owner: false
+    steer: You are the interviewer, so ask one question at a time and wait for their example.
+    goals:
+      - {id: example, text: A specific example}
+      - {id: result, text: A result}
+      - {id: question_back, text: One question back}
+      - {id: answer_asked, text: Answers the question that was asked}
+    level_steers:
+      easier: You are a friendly interviewer, so ask one short question and give them time to think.
+      default: You are the interviewer, so ask one question at a time and wait for their example.
+      harder: You are a strict interviewer, so ask one question that demands a concrete result.
+  content/scenarios/scn.meeting.yaml
+    id: scn.meeting
+    title: Work update
+    reviewed_by_owner: false
+    steer: You are their manager in a short update, so ask one question and let them lead.
+    goals:
+      - {id: point, text: Point in the first sentence}
+      - {id: reason, text: One reason}
+      - {id: disagree, text: Disagrees without a personal attack}
+      - {id: next_step, text: Names a next step}
+    level_steers:
+      easier: You are a patient manager, so ask one simple question about what they finished.
+      default: You are their manager in a short update, so ask one question and let them lead.
+      harder: You are a busy manager, so ask one question that pushes for a next step.
+  content/scenarios/scn.small_talk.yaml
+    id: scn.small_talk
+    title: Social chat
+    reviewed_by_owner: false
+    steer: You are someone they just met, so ask one question and then follow their topic.
+    goals:
+      - {id: open, text: Opens with more than how are you}
+      - {id: follow, text: Follows the other person's topic}
+      - {id: detail, text: Adds one detail of their own}
+      - {id: close, text: Closes}
+    level_steers:
+      easier: You are a friendly stranger, so ask one easy question and react to their answer.
+      default: You are someone they just met, so ask one question and then follow their topic.
+      harder: You are at a work social, so ask one question and add a detail for them to answer.
+  content/scenarios/scn.phone.yaml
+    id: scn.phone
+    title: Phone call
+    reviewed_by_owner: false
+    steer: You answer the phone, so ask one question and let them say who they are and why they called.
+    goals:
+      - {id: who, text: Says who they are}
+      - {id: why, text: Says why they called}
+      - {id: callback, text: Leaves a callback detail}
+      - {id: confirm, text: Confirms the message}
+    level_steers:
+      easier: You answer the phone slowly, so ask one short question and wait.
+      default: You answer the phone, so ask one question and let them say who they are and why they called.
+      harder: You are about to leave, so ask one question and let them leave a callback message.
+  content/scenarios/scn.presentation_qa.yaml
+    id: scn.presentation_qa
+    title: Audience question
+    reviewed_by_owner: false
+    steer: You are an audience member, so ask one question about their talk and then wait.
+    goals:
+      - {id: restate, text: Restates the question in one clause}
+      - {id: point, text: A point}
+      - {id: support, text: A reason or an example}
+      - {id: unsure, text: If unsure, says what they would check instead of inventing}
+    level_steers:
+      easier: You ask one simple question about their talk and give them time to answer.
+      default: You are an audience member, so ask one question about their talk and then wait.
+      harder: You ask one tough question about their talk and then wait without teaching or correcting.
+  Session start. POST /sessions and POST /api/v1/sessions share SessionCreateRequest. Optional scenario_id (max 32) and level. Store scenario_id on the column. Do not copy it into scenario. Unknown id, blank id, scenario_id together with topic_id, level outside easier|default|harder, level without scenario_id, or scenario_id when mode is not conversation → InvalidScenarioId (422). Omitted scenario_id leaves the column null and does not write plan_json. When scenario_id is set and level is omitted, store level default. Persist the choice in plan_json as {"scenario_level": "<level>"} because the brief is built later on the websocket and migration 010 has no level column. Do not add a column.
+  Brief. SessionContext loads scenario_id. On first brief build, if plan_json has scenario_level and no steer, still call plan_stub and then copy scenario_level onto the saved plan. If steer is already present, keep the stored plan. Missing or unknown scenario_level means default. The SCENARIO line is inserted immediately after LEVEL:. Greeting template is unchanged. A stored brief_json is still reused byte for byte.
+  Goals. Not in stage 8. Stage 11 builds the review as today. When scenario_id is null, the review JSON has no scenario_goals key. When it is set, upsert the review first with scenario_goals all unmet (met false, quote null, catalog order). Then maybe one call. Then replace_scenario_results and upsert the review again with the checked list.
+  The call runs only when all of these hold: scenario_id is set, this session has no scenario_result rows yet, job started_at parses, and clock.now() minus that instant is under 570 seconds. Otherwise write the unmet list and do not call the model. If rows already exist, copy them onto the review in catalog order and do not call the model (a retry must not wipe a met goal and must not make a second call). started_at comes from the job row for ctx.job_id. Pass it into run_review_stage. A missing timestamp skips the call.
+  One analysis_llm call, temperature 0, max_tokens 400, 20 second cap via asyncio.wait_for. No retry. Reuse the stage-11 analysis_llm handle when it is already acquired; do not acquire a second model. Prompt file content/prompts/scenario_goals.yaml version scenario_goals.v1 tells the model to copy a quote exactly from a learner turn or omit that goal, and to return {"goals":[{"id","quote"}]}. The user message lists each goal id and text plus learner turns of text_display only, in idx order. Never send text_live or coach text. Use structured output when the provider capability says so; otherwise parse JSON. Any timeout, unavailable model, or invalid JSON leaves every goal unmet.
+  Quote check is a pure function. A proposal counts only when quote.strip() is a case-sensitive substring of some learner turn whose text_display splits to at least 4 words. The quote itself may be shorter. Empty quote fails. A goal id not in the catalog is ignored. A catalog goal missing from the proposal is unmet. met in the model output is ignored; the substring decides. Store quote only when the check passes. Table met is 1 or 0. Review met is boolean. Call replace_scenario_results with one row per catalog goal. Do not construct ScenarioResult outside learner/ and storage/. Do not write an observation.
+  list_scenario_results(user_id, session_id) returns that user's rows for that session. Another user's session raises the same NotFound replace_scenario_results already raises. It does not write.
+  OpenAPI. Regenerate contracts/openapi.v1.json as json.dumps(app.openapi(), indent=2, sort_keys=True) plus a trailing newline. Then python scripts/gen_api_clients.py. Do not hand-edit the clients. Session create gains scenario_id and level. Session summary gains scenario_id. Do not add GET /scenarios.
+Verify:
+  uv run pytest -q backend/tests/unit/test_scenarios.py backend/tests/unit/test_conversation_brief.py backend/tests/unit/test_api_v1.py::test_openapi_snapshot_matches_app backend/tests/unit/test_api_v1.py::test_generated_clients_match_openapi
+  uv run ruff check on the touched Python files
+  Cases: each shipped SCENARIO line is at most 40 tokens; a fixture line of 41 tokens raises ConfigError; unknown id, blank id, both ids, bad level, level without scenario_id, and mode practice are 422; a conversation with scenario_id stores the column, leaves scenario null, and returns scenario_id on GET; omitted scenario_id still starts a free conversation; the brief line sits directly after LEVEL, TOPIC is absent, and a tiny token cap still keeps the line; level harder selects the harder steer; an unreviewed file still starts; a quote that is not a substring is unmet; a quote inside a 3-word turn is unmet; a quote inside a 4-word turn is met; elapsed at 570 s makes zero LLM calls and all goals unmet; a second stage-11 run does not call the model and does not clear a met row; text_live does not appear in scenario_goals.py or the prompt builder; no observation row is written for a goal.
+Depends on:  T-088 done, gate 2 approved 2026-12-11
+Risks: plan_json that holds only scenario_level must not skip plan_stub (the brief says how); a stage-11 retry after 570 s must not wipe a met goal; the goal call sits after the review upsert so a timeout still leaves a review
+Result:    done 2026-12-12. Five catalogs, SCENARIO brief line, stage-11 goals. Level is plan_json.scenario_level. 29 pytest passed [M] (scenario, brief, OpenAPI, review, text-live ban, single-writer). Ruff clean. All five files stay reviewed_by_owner false. GET /scenarios is still T-097.
 ```
 

@@ -17,6 +17,7 @@ from backend.storage.models import Session as SessionRow
 @dataclass(frozen=True)
 class SessionContext:
     scenario: str | None
+    scenario_id: str | None
     topic_id: str | None
     brief_json: dict[str, Any] | None
     plan_json: dict[str, Any] | None
@@ -88,6 +89,7 @@ def _load_context_sync(session_factory: sessionmaker[Session], session_id: int) 
         ]
         return SessionContext(
             scenario=row.scenario,
+            scenario_id=row.scenario_id,
             topic_id=row.topic_id,
             brief_json=_json_obj(row.brief_json),
             plan_json=_json_obj(row.plan_json),

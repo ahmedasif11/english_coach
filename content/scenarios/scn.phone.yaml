@@ -1,0 +1,13 @@
+id: scn.phone
+title: Phone call
+reviewed_by_owner: false
+steer: You answer the phone, so ask one question and let them say who they are and why they called.
+goals:
+  - {id: who, text: Says who they are}
+  - {id: why, text: Says why they called}
+  - {id: callback, text: Leaves a callback detail}
+  - {id: confirm, text: Confirms the message}
+level_steers:
+  easier: You answer the phone slowly, so ask one short question and wait.
+  default: You answer the phone, so ask one question and let them say who they are and why they called.
+  harder: You are about to leave, so ask one question and let them leave a callback message.

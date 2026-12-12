@@ -1,0 +1,13 @@
+id: scn.small_talk
+title: Social chat
+reviewed_by_owner: false
+steer: You are someone they just met, so ask one question and then follow their topic.
+goals:
+  - {id: open, text: Opens with more than how are you}
+  - {id: follow, text: Follows the other person's topic}
+  - {id: detail, text: Adds one detail of their own}
+  - {id: close, text: Closes}
+level_steers:
+  easier: You are a friendly stranger, so ask one easy question and react to their answer.
+  default: You are someone they just met, so ask one question and then follow their topic.
+  harder: You are at a work social, so ask one question and add a detail for them to answer.

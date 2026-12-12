@@ -103,10 +103,11 @@ class SessionSummary {
   final int id;
   final dynamic mode;
   final dynamic scenario;
+  final dynamic scenario_id;
   final dynamic started_at;
   final dynamic status;
   final dynamic topic_id;
-  const SessionSummary({this.concept_id, this.ended_at, required this.id, this.mode, this.scenario, this.started_at, this.status, this.topic_id});
+  const SessionSummary({this.concept_id, this.ended_at, required this.id, this.mode, this.scenario, this.scenario_id, this.started_at, this.status, this.topic_id});
 }
 
 class ValidationError {

@@ -27,6 +27,7 @@ from backend.conversation.persist import (
     update_coach_turn,
 )
 from backend.conversation.plan import plan_stub
+from backend.conversation.scenarios import lookup_scenario
 from backend.conversation.topics import lookup_topic
 from backend.core.clock import Clock, SystemClock
 from backend.core.config import Settings
@@ -117,7 +118,16 @@ class ConversationEngine:
         if self._closed:
             return
         ctx = await load_session_context(self._session_factory, self._session_id)
-        plan = ctx.plan_json or plan_stub(ctx.scenario, ctx.profile.interests)
+        stored_plan = ctx.plan_json
+        if stored_plan and stored_plan.get("steer"):
+            plan = dict(stored_plan)
+        elif stored_plan and stored_plan.get("scenario_level") is not None:
+            plan = plan_stub(ctx.scenario, ctx.profile.interests)
+            plan["scenario_level"] = stored_plan["scenario_level"]
+        else:
+            plan = dict(stored_plan) if stored_plan else plan_stub(
+                ctx.scenario, ctx.profile.interests
+            )
         if ctx.brief_json and ctx.brief_json.get("text"):
             stored_text = str(ctx.brief_json["text"])
             default_est = len(stored_text) // 4
@@ -127,13 +137,26 @@ class ConversationEngine:
                 est_tokens=int(ctx.brief_json.get("est_tokens", default_est)),
             )
         else:
-            topic = lookup_topic(ctx.topic_id) if ctx.topic_id else None
+            scenario_pack = lookup_scenario(ctx.scenario_id) if ctx.scenario_id else None
+            if ctx.scenario_id:
+                topic = None
+            else:
+                topic = lookup_topic(ctx.topic_id) if ctx.topic_id else None
+            scenario_level = None
+            if scenario_pack is not None:
+                raw_level = (stored_plan or plan).get("scenario_level")
+                if raw_level in ("easier", "default", "harder"):
+                    scenario_level = raw_level
+                else:
+                    scenario_level = "default"
             self._brief = build_brief(
                 ctx.profile,
                 ctx.facts,
                 plan,
                 self._prompt,
                 topic=topic,
+                scenario=scenario_pack,
+                scenario_level=scenario_level,
                 brief_token_cap=self._conv.brief_token_cap,
             )
             await save_session_meta(
@@ -152,7 +175,7 @@ class ConversationEngine:
                 },
             )
 
-        self._plan_json = dict(ctx.plan_json) if ctx.plan_json else dict(plan)
+        self._plan_json = dict(plan)
         if "nudges" not in self._plan_json:
             self._plan_json["nudges"] = []
         self._history = rebuild_from_rows(ctx.turns, plan_json=self._plan_json)

@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel
 
+from backend.conversation.scenarios import ScenarioPack, scenario_brief_line
 from backend.conversation.topics import TopicPack
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -76,15 +77,20 @@ def build_brief(
     prompt: CoachConversationPrompt,
     *,
     topic: TopicPack | None = None,
+    scenario: ScenarioPack | None = None,
+    scenario_level: str | None = None,
     brief_token_cap: int = 500,
 ) -> Brief:
     lines: list[str] = []
     lines.append(f"ROLE: {prompt.role.strip()}")
     lines.append(f"STYLE: {prompt.style.strip()}")
     lines.append(f"LEVEL: {_level_label(profile)}")
-    topic_line = _topic_line(topic)
-    if topic_line:
-        lines.append(topic_line)
+    if scenario is not None:
+        lines.append(scenario_brief_line(scenario, scenario_level))
+    else:
+        topic_line = _topic_line(topic)
+        if topic_line:
+            lines.append(topic_line)
 
     learner_parts: list[str] = []
     if profile.display_name:
@@ -121,6 +127,8 @@ def build_brief(
             plan,
             prompt,
             topic=topic,
+            scenario=scenario,
+            scenario_level=scenario_level,
             interests=interests,
             goals=goals,
         )
@@ -135,6 +143,8 @@ def build_brief(
             plan,
             prompt,
             topic=topic,
+            scenario=scenario,
+            scenario_level=scenario_level,
             interests=interests,
             goals=goals,
         )
@@ -149,6 +159,8 @@ def build_brief(
             plan,
             prompt,
             topic=topic,
+            scenario=scenario,
+            scenario_level=scenario_level,
             interests=interests,
             goals=goals,
         )
@@ -165,6 +177,8 @@ def _rebuild_lines(
     prompt: CoachConversationPrompt,
     *,
     topic: TopicPack | None,
+    scenario: ScenarioPack | None = None,
+    scenario_level: str | None = None,
     interests: list[str],
     goals: list[str],
 ) -> list[str]:
@@ -179,9 +193,12 @@ def _rebuild_lines(
     lines.append(f"ROLE: {prompt.role.strip()}")
     lines.append(f"STYLE: {prompt.style.strip()}")
     lines.append(f"LEVEL: {_level_label(sub)}")
-    topic_line = _topic_line(topic)
-    if topic_line:
-        lines.append(topic_line)
+    if scenario is not None:
+        lines.append(scenario_brief_line(scenario, scenario_level))
+    else:
+        topic_line = _topic_line(topic)
+        if topic_line:
+            lines.append(topic_line)
     learner_parts: list[str] = []
     if sub.display_name:
         learner_parts.append(sub.display_name)

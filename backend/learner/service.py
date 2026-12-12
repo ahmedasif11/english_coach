@@ -1025,6 +1025,23 @@ class LearnerService:
                 ).all(),
             )
 
+    def list_scenario_results(self, user_id: int, session_id: int) -> list[ScenarioResult]:
+        self._ensure_user_scope(user_id)
+        with self._session_factory() as db:
+            session_row = db.get(SessionRow, session_id)
+            if session_row is None or int(session_row.user_id) != user_id:
+                raise NotFound(f"session not found: {session_id}")
+            return list(
+                db.scalars(
+                    select(ScenarioResult)
+                    .where(
+                        ScenarioResult.user_id == user_id,
+                        ScenarioResult.session_id == session_id,
+                    )
+                    .order_by(ScenarioResult.id.asc()),
+                ).all(),
+            )
+
     def replace_scenario_results(
         self,
         user_id: int,

@@ -1,0 +1,12 @@
+version: scenario_goals.v1
+goals_user: |-
+  You judge whether a learner met scenario goals in a spoken English practice session.
+  For each goal listed below, copy one quote exactly as it appears in a learner turn, or omit that goal from your JSON if there is no good quote.
+  Do not paraphrase. Do not quote the coach. Do not invent text.
+  Return JSON: {"goals":[{"id":"<goal_id>","quote":"<exact substring from a learner turn>"}]}
+
+  Goals:
+  {goals_block}
+
+  Learner turns (in order):
+  {turns_block}

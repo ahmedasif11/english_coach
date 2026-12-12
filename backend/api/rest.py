@@ -24,11 +24,13 @@ from backend.api.security import Conflict, Unauthorized
 from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_duration_ms
 from backend.auth.context import learner_for_request, request_user_id
 from backend.auth.refresh_store import revoke_all_for_user
+from backend.conversation.scenarios import lookup_scenario
 from backend.conversation.topics import lookup_topic
 from backend.core.clock import Clock
 from backend.core.config import Settings
 from backend.core.errors import (
     AudioNotRetained,
+    InvalidScenarioId,
     InvalidTopicId,
     NotFound,
     PayloadTooLarge,
@@ -203,6 +205,29 @@ def _topic_id_for_create(raw: str | None) -> str | None:
     return raw
 
 
+def _scenario_fields_for_create(
+    body: schemas.SessionCreateRequest,
+) -> tuple[str | None, str | None, str | None]:
+    raw_id = body.scenario_id
+    raw_level = body.level
+    if raw_id is None and raw_level is None:
+        return None, None, None
+    if raw_id is None:
+        raise InvalidScenarioId("level requires scenario_id")
+    if body.mode != "conversation":
+        raise InvalidScenarioId("scenario_id requires conversation mode")
+    if not raw_id.strip():
+        raise InvalidScenarioId("scenario_id must be a known catalog id")
+    if lookup_scenario(raw_id) is None:
+        raise InvalidScenarioId(f"unknown scenario_id: {raw_id}")
+    if body.topic_id is not None:
+        raise InvalidScenarioId("scenario_id and topic_id cannot both be set")
+    level = raw_level if raw_level is not None else "default"
+    if level not in ("easier", "default", "harder"):
+        raise InvalidScenarioId(f"invalid level: {level}")
+    return raw_id, level, json.dumps({"scenario_level": level}, separators=(",", ":"))
+
+
 def _create_session_sync(
     session_factory: sessionmaker[Session],
     clock: Clock,
@@ -210,6 +235,7 @@ def _create_session_sync(
     body: schemas.SessionCreateRequest,
 ) -> schemas.SessionCreatedResponse:
     topic_id = _topic_id_for_create(body.topic_id)
+    scenario_id, _scenario_level, plan_json_str = _scenario_fields_for_create(body)
     now = clock.now().isoformat().replace("+00:00", "Z")
     with session_factory() as db:
         active = db.scalars(
@@ -224,8 +250,10 @@ def _create_session_sync(
             user_id=user_id,
             mode=body.mode,
             scenario=body.scenario,
+            scenario_id=scenario_id,
             topic_id=topic_id,
             concept_id=body.concept_id,
+            plan_json=plan_json_str,
             status="active",
             started_at=now,
         )
@@ -240,6 +268,7 @@ def _session_to_summary(row: SessionRow) -> schemas.SessionSummary:
         id=row.id,
         mode=row.mode,
         scenario=row.scenario,
+        scenario_id=row.scenario_id,
         topic_id=row.topic_id,
         concept_id=row.concept_id,
         started_at=row.started_at,

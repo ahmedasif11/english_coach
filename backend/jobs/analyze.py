@@ -30,8 +30,8 @@ from backend.jobs.runner import Handler, JobContext  # Handler = async (ctx) -> 
 from backend.learner.service import LearnerService
 from backend.models_mgr.manager import ModelManager, transcribe
 from backend.providers.base import LLMOptions, Msg, Transcript, Word
+from backend.storage.models import Job, Turn
 from backend.storage.models import Session as SessionRow
-from backend.storage.models import Turn
 
 _LOG = logging.getLogger(__name__)
 
@@ -69,6 +69,15 @@ class AnalyzeDeps:
 
 def _word_to_checkpoint(w: Word) -> dict[str, Any]:
     return {"w": w.text, "start_ms": w.start_ms, "end_ms": w.end_ms, "conf": w.conf}
+
+
+def _job_started_at(
+    session_factory: sessionmaker[Session],
+    job_id: int,
+) -> str | None:
+    with session_factory() as db:
+        job = db.get(Job, job_id)
+        return job.started_at if job is not None else None
 
 
 def _load_session_turns(
@@ -581,6 +590,11 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                     parsed = parse_corrector_response(str(raw))
                     return parsed or ""
 
+                job_started_at = await asyncio.to_thread(
+                    _job_started_at,
+                    deps.session_factory,
+                    ctx.job_id,
+                )
                 try:
                     result = await run_review_stage(
                         ctx,
@@ -598,6 +612,8 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                         stage8=s8,
                         clock=deps.clock,
                         correct_sentence=_correct_sentence_for_10b,
+                        learner=deps.learner,
+                        job_started_at=job_started_at,
                     )
                 finally:
                     if review_llm_handle is not None:

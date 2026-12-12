@@ -1,0 +1,13 @@
+id: scn.meeting
+title: Work update
+reviewed_by_owner: false
+steer: You are their manager in a short update, so ask one question and let them lead.
+goals:
+  - {id: point, text: Point in the first sentence}
+  - {id: reason, text: One reason}
+  - {id: disagree, text: Disagrees without a personal attack}
+  - {id: next_step, text: Names a next step}
+level_steers:
+  easier: You are a patient manager, so ask one simple question about what they finished.
+  default: You are their manager in a short update, so ask one question and let them lead.
+  harder: You are a busy manager, so ask one question that pushes for a next step.

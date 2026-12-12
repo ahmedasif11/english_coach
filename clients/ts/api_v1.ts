@@ -96,6 +96,7 @@ export type SessionSummary = {
   id: number;
   mode?: unknown;
   scenario?: unknown;
+  scenario_id?: unknown;
   started_at?: unknown;
   status?: unknown;
   topic_id?: unknown;

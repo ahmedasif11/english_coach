@@ -1,0 +1,13 @@
+id: scn.interview
+title: Job interview
+reviewed_by_owner: false
+steer: You are the interviewer, so ask one question at a time and wait for their example.
+goals:
+  - {id: example, text: A specific example}
+  - {id: result, text: A result}
+  - {id: question_back, text: One question back}
+  - {id: answer_asked, text: Answers the question that was asked}
+level_steers:
+  easier: You are a friendly interviewer, so ask one short question and give them time to think.
+  default: You are the interviewer, so ask one question at a time and wait for their example.
+  harder: You are a strict interviewer, so ask one question that demands a concrete result.

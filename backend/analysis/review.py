@@ -20,7 +20,12 @@ from backend.analysis.correct_use import load_p2_card
 from backend.analysis.fluency import median_metric, parse_fluency_metrics
 from backend.analysis.gec_diff import GEC_CATEGORY_IDS
 from backend.analysis.grammar import derive_edits_for_correction, load_grammar_runtime
+from backend.analysis.scenario_goals import (
+    resolve_scenario_goals,
+    unmet_scenario_goals,
+)
 from backend.analysis.vocab import vocab_new_word_count
+from backend.conversation.scenarios import ScenarioPack, lookup_scenario
 from backend.core.config import Settings
 from backend.core.errors import (
     ConfigError,
@@ -28,9 +33,11 @@ from backend.core.errors import (
     ProviderTimeout,
     ProviderUnavailable,
 )
+from backend.learner.schemas import ScenarioResultInput
+from backend.learner.service import LearnerService
 from backend.planner.planner import mark_plan_stale, utc_plan_date
 from backend.providers.base import LLMOptions, Msg
-from backend.storage.models import Concept, Job, Observation, Review, Turn
+from backend.storage.models import Concept, Job, Observation, Review, ScenarioResult, Turn
 from backend.storage.models import Session as SessionRow
 
 _LOG = logging.getLogger(__name__)
@@ -39,6 +46,9 @@ CorrectSentenceFn = Callable[[str], Awaitable[str]]
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_CATEGORIES = _REPO_ROOT / "content" / "review" / "categories.yaml"
 _DEFAULT_REVIEW_PROMPT = _REPO_ROOT / "content" / "prompts" / "review.yaml"
+_SCENARIO_GOALS_SKIP_ELAPSED_S = 570.0
+_SCENARIO_GOALS_CALL_TIMEOUT_S = 20.0
+_DEFAULT_SCENARIO_GOALS_PROMPT = _REPO_ROOT / "content" / "prompts" / "scenario_goals.yaml"
 
 
 class ReviewCategoryEntry(BaseModel):
@@ -52,6 +62,19 @@ class ReviewCategoriesBundle(BaseModel):
     version: str
     reviewed_by_owner: bool = False
     categories: dict[str, ReviewCategoryEntry]
+
+
+class ScenarioGoalsPromptBundle(BaseModel):
+    version: str
+    goals_user: str
+
+    @field_validator("goals_user")
+    @classmethod
+    def must_contain_blocks(cls, v: str) -> str:
+        if "{goals_block}" not in v or "{turns_block}" not in v:
+            msg = "scenario goals prompt must contain {goals_block} and {turns_block}"
+            raise ValueError(msg)
+        return v
 
 
 class ReviewPromptBundle(BaseModel):
@@ -92,6 +115,22 @@ def load_review_categories(path: Path | None = None) -> ReviewCategoriesBundle:
             f"review categories must match GEC taxonomy; missing={missing!r} extra={extra!r}"
         )
     return bundle
+
+
+def default_scenario_goals_prompts_path() -> Path:
+    return _DEFAULT_SCENARIO_GOALS_PROMPT
+
+
+def load_scenario_goals_prompts(path: Path | None = None) -> ScenarioGoalsPromptBundle:
+    resolved = path or default_scenario_goals_prompts_path()
+    if not resolved.is_file():
+        raise ConfigError(f"scenario goals prompts not found: {resolved}")
+    with resolved.open(encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh) or {}
+    try:
+        return ScenarioGoalsPromptBundle.model_validate(raw)
+    except ValidationError as exc:
+        raise ConfigError(f"invalid scenario goals prompts: {exc}") from exc
 
 
 def load_review_prompts(path: Path | None = None) -> ReviewPromptBundle:
@@ -393,6 +432,116 @@ def _build_positives(
     return out
 
 
+def _scenario_goals_review_rows_from_db(
+    pack: ScenarioPack,
+    rows: list[ScenarioResult],
+) -> list[dict[str, Any]]:
+    by_goal = {r.goal_id: r for r in rows}
+    out: list[dict[str, Any]] = []
+    for goal in pack.goals:
+        row = by_goal.get(goal.id)
+        if row is None:
+            out.append({"id": goal.id, "met": False, "quote": None})
+        else:
+            out.append(
+                {
+                    "id": goal.id,
+                    "met": bool(row.met),
+                    "quote": row.quote,
+                }
+            )
+    return out
+
+
+def _scenario_goals_job_elapsed_seconds(job_started_at: str | None, clock: Any) -> float | None:
+    if not job_started_at:
+        return None
+    started = _parse_ts(job_started_at)
+    if started is None:
+        return None
+    now = clock.now()
+    if started.tzinfo is None and now.tzinfo is not None:
+        started = started.replace(tzinfo=now.tzinfo)
+    elif started.tzinfo is not None and now.tzinfo is None:
+        now = now.replace(tzinfo=started.tzinfo)
+    return max(0.0, (now - started).total_seconds())
+
+
+def _build_scenario_goals_user_message(
+    pack: ScenarioPack,
+    turns: list[Turn],
+    template: str,
+) -> str:
+    goals_block = "\n".join(f"- {g.id}: {g.text}" for g in pack.goals)
+    turn_lines = [
+        f"{int(t.idx)}: {t.text_display}"
+        for t in turns
+        if t.text_display
+    ]
+    turns_block = "\n".join(turn_lines) if turn_lines else "(none)"
+    return template.replace("{goals_block}", goals_block).replace("{turns_block}", turns_block)
+
+
+async def _scenario_goals_llm_proposals(
+    *,
+    pack: ScenarioPack,
+    turns: list[Turn],
+    prompts: ScenarioGoalsPromptBundle,
+    handle: Any,
+    settings: Settings,
+) -> list[dict[str, Any]]:
+    runtime = load_grammar_runtime(grammar_seeds=settings.grammar.seeds)
+    llm = handle.provider
+    user_content = _build_scenario_goals_user_message(pack, turns, prompts.goals_user)
+    schema = {
+        "type": "object",
+        "properties": {
+            "goals": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "quote": {"type": "string"},
+                    },
+                    "required": ["id"],
+                },
+            },
+        },
+        "required": ["goals"],
+    }
+    schema_for_provider = schema if runtime.capabilities.structured_output else None
+    opts = LLMOptions(
+        temperature=0.0,
+        max_tokens=400,
+        extra=dict(runtime.llm_extra),
+    )
+
+    async def _chat() -> str:
+        raw = await llm.chat(
+            [Msg(role="user", content=user_content)],
+            schema=schema_for_provider,
+            stream=False,
+            options=opts,
+        )
+        return str(raw)
+
+    try:
+        raw = await asyncio.wait_for(_chat(), timeout=_SCENARIO_GOALS_CALL_TIMEOUT_S)
+    except (TimeoutError, ModelUnavailable, ProviderTimeout, ProviderUnavailable):
+        return []
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(data, dict):
+        return []
+    goals = data.get("goals")
+    if not isinstance(goals, list):
+        return []
+    return [g for g in goals if isinstance(g, dict)]
+
+
 def _upsert_review_sync(
     session_factory: sessionmaker[Session],
     *,
@@ -461,6 +610,9 @@ async def run_review_stage(
     stage8: dict[str, Any],
     clock: Any,
     correct_sentence: CorrectSentenceFn | None = None,
+    learner: LearnerService | None = None,
+    job_started_at: str | None = None,
+    scenario_goals_prompts: ScenarioGoalsPromptBundle | None = None,
 ) -> dict[str, Any]:
     with session_factory() as db:
         session_row = db.get(SessionRow, session_id)
@@ -655,69 +807,62 @@ async def run_review_stage(
     )
     summary_source = "template"
     model_name: str | None = None
+    analysis_handle: Any = None
+    mm = model_manager
 
     if learner_turns > 0:
         runtime = load_grammar_runtime(grammar_seeds=settings.grammar.seeds)
-        mm = model_manager
-        handle = None
         try:
             try:
-                try:
-                    handle = await mm.acquire("analysis_llm")
-                except (ModelUnavailable, ProviderUnavailable, ProviderTimeout):
-                    handle = None
-                if handle is not None:
-                    llm = handle.provider
-                    model_name = getattr(llm, "name", None)
-                    schema = {
-                        "type": "object",
-                        "properties": {"summary": {"type": "string"}},
-                        "required": ["summary"],
-                    }
-                    for _attempt, seed in enumerate(
-                        (settings.review.seed, settings.review.seed + 1)
-                    ):
-                        prompt = prompts.summary_user.replace("{facts_json}", facts_json)
-                        seed_eff = seed if runtime.capabilities.seed else None
-                        schema_for_provider = (
-                            schema if runtime.capabilities.structured_output else None
-                        )
-                        opts = LLMOptions(
-                            temperature=settings.review.temperature,
-                            seed=seed_eff,
-                            max_tokens=settings.review.num_predict,
-                            extra=dict(runtime.llm_extra),
-                        )
-                        try:
-                            raw = await llm.chat(
-                                [Msg(role="user", content=prompt)],
-                                schema=schema_for_provider,
-                                stream=False,
-                                options=opts,
-                            )
-                        except (ModelUnavailable, ProviderUnavailable, ProviderTimeout):
-                            break
-                        candidate = ""
-                        try:
-                            data = json.loads(str(raw))
-                            if isinstance(data, dict):
-                                raw_summary = data.get("summary")
-                                if isinstance(raw_summary, str):
-                                    candidate = raw_summary.strip()
-                        except json.JSONDecodeError:
-                            candidate = ""
-                        if _summary_valid(candidate, facts_json):
-                            summary_text = candidate
-                            summary_source = "llm"
-                            break
+                analysis_handle = await mm.acquire("analysis_llm")
             except (ModelUnavailable, ProviderUnavailable, ProviderTimeout):
-                pass
-        finally:
-            if handle is not None:
-                try:
-                    await mm.release(handle)
-                except (ModelUnavailable, ProviderUnavailable, ProviderTimeout, Exception):
-                    _LOG.warning("review stage release failed")
+                analysis_handle = None
+            if analysis_handle is not None:
+                llm = analysis_handle.provider
+                model_name = getattr(llm, "name", None)
+                schema = {
+                    "type": "object",
+                    "properties": {"summary": {"type": "string"}},
+                    "required": ["summary"],
+                }
+                for _attempt, seed in enumerate(
+                    (settings.review.seed, settings.review.seed + 1)
+                ):
+                    prompt = prompts.summary_user.replace("{facts_json}", facts_json)
+                    seed_eff = seed if runtime.capabilities.seed else None
+                    schema_for_provider = (
+                        schema if runtime.capabilities.structured_output else None
+                    )
+                    opts = LLMOptions(
+                        temperature=settings.review.temperature,
+                        seed=seed_eff,
+                        max_tokens=settings.review.num_predict,
+                        extra=dict(runtime.llm_extra),
+                    )
+                    try:
+                        raw = await llm.chat(
+                            [Msg(role="user", content=prompt)],
+                            schema=schema_for_provider,
+                            stream=False,
+                            options=opts,
+                        )
+                    except (ModelUnavailable, ProviderUnavailable, ProviderTimeout):
+                        break
+                    candidate = ""
+                    try:
+                        data = json.loads(str(raw))
+                        if isinstance(data, dict):
+                            raw_summary = data.get("summary")
+                            if isinstance(raw_summary, str):
+                                candidate = raw_summary.strip()
+                    except json.JSONDecodeError:
+                        candidate = ""
+                    if _summary_valid(candidate, facts_json):
+                        summary_text = candidate
+                        summary_source = "llm"
+                        break
+        except (ModelUnavailable, ProviderUnavailable, ProviderTimeout):
+            pass
 
     plan_disclosure = None
     if session_row.plan_json:
@@ -763,9 +908,7 @@ async def run_review_stage(
     }
 
     generated_at = clock.now().isoformat().replace("+00:00", "Z")
-    await asyncio.to_thread(
-        _upsert_review_sync,
-        session_factory,
+    upsert_kwargs = dict(
         session_id=session_id,
         content=content,
         generated_at=generated_at,
@@ -774,6 +917,79 @@ async def run_review_stage(
         fluency_metrics=metrics,
         vocab_checkpoint=stage8,
     )
+
+    scenario_pack = (
+        lookup_scenario(session_row.scenario_id) if session_row.scenario_id else None
+    )
+    sg_prompts = scenario_goals_prompts
+    if scenario_pack is not None and sg_prompts is None:
+        sg_prompts = load_scenario_goals_prompts()
+
+    try:
+        if scenario_pack is None or learner is None:
+            await asyncio.to_thread(_upsert_review_sync, session_factory, **upsert_kwargs)
+        else:
+            user_id = int(session_row.user_id)
+            existing = learner.list_scenario_results(user_id, session_id)
+            if existing:
+                content["scenario_goals"] = _scenario_goals_review_rows_from_db(
+                    scenario_pack,
+                    existing,
+                )
+                await asyncio.to_thread(_upsert_review_sync, session_factory, **upsert_kwargs)
+            else:
+                goal_ids = [g.id for g in scenario_pack.goals]
+                learner_texts = [t.text_display for t in turns if t.text_display]
+                content["scenario_goals"] = unmet_scenario_goals(goal_ids)
+                await asyncio.to_thread(_upsert_review_sync, session_factory, **upsert_kwargs)
+
+                final_goals = content["scenario_goals"]
+                elapsed = _scenario_goals_job_elapsed_seconds(job_started_at, clock)
+                should_call = (
+                    elapsed is not None and elapsed < _SCENARIO_GOALS_SKIP_ELAPSED_S
+                )
+                if should_call:
+                    if analysis_handle is None:
+                        try:
+                            analysis_handle = await mm.acquire("analysis_llm")
+                        except (ModelUnavailable, ProviderUnavailable, ProviderTimeout):
+                            analysis_handle = None
+                    if analysis_handle is not None:
+                        proposals = await _scenario_goals_llm_proposals(
+                            pack=scenario_pack,
+                            turns=list(turns),
+                            prompts=sg_prompts,
+                            handle=analysis_handle,
+                            settings=settings,
+                        )
+                        final_goals = resolve_scenario_goals(
+                            goal_ids,
+                            proposals,
+                            learner_texts,
+                        )
+
+                learner.replace_scenario_results(
+                    user_id,
+                    session_id,
+                    scenario_pack.id,
+                    [
+                        ScenarioResultInput(
+                            goal_id=str(g["id"]),
+                            met=1 if g["met"] else 0,
+                            quote=g["quote"] if g.get("quote") else None,
+                        )
+                        for g in final_goals
+                    ],
+                )
+                content["scenario_goals"] = final_goals
+                upsert_kwargs["content"] = content
+                await asyncio.to_thread(_upsert_review_sync, session_factory, **upsert_kwargs)
+    finally:
+        if analysis_handle is not None:
+            try:
+                await mm.release(analysis_handle)
+            except (ModelUnavailable, ProviderUnavailable, ProviderTimeout, Exception):
+                _LOG.warning("review stage release failed")
 
     _LOG.info(
         "analyze stage 11 session_id=%s focus=%s summary_source=%s",

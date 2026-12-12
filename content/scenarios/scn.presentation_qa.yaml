@@ -1,0 +1,13 @@
+id: scn.presentation_qa
+title: Audience question
+reviewed_by_owner: false
+steer: You are an audience member, so ask one question about their talk and then wait.
+goals:
+  - {id: restate, text: Restates the question in one clause}
+  - {id: point, text: A point}
+  - {id: support, text: A reason or an example}
+  - {id: unsure, text: If unsure, says what they would check instead of inventing}
+level_steers:
+  easier: You ask one simple question about their talk and give them time to answer.
+  default: You are an audience member, so ask one question about their talk and then wait.
+  harder: You ask one tough question about their talk and then wait without teaching or correcting.
