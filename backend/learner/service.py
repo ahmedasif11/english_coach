@@ -36,6 +36,7 @@ from backend.learner.schemas import (
     PromotionResult,
     ScenarioResultInput,
     TimedTalkInput,
+    TimedTalkView,
     UpdateFactInput,
     default_observation_weight,
     normalize_fact_key_value,
@@ -1112,6 +1113,44 @@ class LearnerService:
             db.commit()
             db.refresh(talk)
         return talk
+
+    def get_timed_talk(self, user_id: int, session_id: int) -> TimedTalkView | None:
+        self._ensure_user_scope(user_id)
+        with self._session_factory() as db:
+            session_row = db.get(SessionRow, session_id)
+            if session_row is None or int(session_row.user_id) != user_id:
+                return None
+            talk = db.scalars(
+                select(TimedTalk).where(TimedTalk.session_id == session_id),
+            ).first()
+            if talk is None:
+                return None
+            return TimedTalkView(
+                session_id=int(talk.session_id),
+                prompt_id=str(talk.prompt_id),
+                target_s=int(talk.target_s),
+                word_count=talk.word_count,
+                fillers_per_100=talk.fillers_per_100,
+                markers_json=talk.markers_json,
+                retell_of_session_id=talk.retell_of_session_id,
+            )
+
+    def find_retell_session_id(
+        self,
+        user_id: int,
+        original_session_id: int,
+    ) -> int | None:
+        self._ensure_user_scope(user_id)
+        with self._session_factory() as db:
+            row = db.scalars(
+                select(TimedTalk).where(
+                    TimedTalk.user_id == user_id,
+                    TimedTalk.retell_of_session_id == original_session_id,
+                ),
+            ).first()
+            if row is None:
+                return None
+            return int(row.session_id)
 
     def upsert_weekly_summary(
         self,

@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.core.clock import Clock, SystemClock
@@ -17,13 +18,15 @@ from backend.providers.base import Transcript
 from backend.providers.models_config import load_models_roles
 from backend.storage.audio_store import AudioStore
 from backend.storage.models import Session as SessionRow
+from backend.storage.models import TimedTalk
 from backend.usage.meter import session_over_cap_sync
-from backend.voice.events import AsrEvent, ErrorEvent, StateEvent, VoiceEvent
+from backend.voice.events import AsrEvent, ErrorEvent, StateEvent, TalkEndEvent, VoiceEvent
 from backend.voice.persist import (
     persist_learner_turn_audio,
     persist_typed_turn,
     update_turn_after_asr,
 )
+from backend.voice.timed_talk import TalkEndReason, TimedTalkBuffer
 from backend.voice.turn_policy import CompletedUtterance, TurnPolicy
 
 _LOG = logging.getLogger(__name__)
@@ -52,6 +55,8 @@ EmitFn = Callable[[VoiceEvent], Awaitable[None]]
 ReplyFn = Callable[[LearnerTurn], Awaitable[None]]
 StartHook = Callable[[], Awaitable[None]]
 CloseHook = Callable[[], Awaitable[None]]
+SpeakCloseFn = Callable[[], Awaitable[None]]
+TalkFinishedFn = Callable[[TalkEndReason], Awaitable[None]]
 
 
 class VoiceLoop:
@@ -67,6 +72,8 @@ class VoiceLoop:
         reply: ReplyFn | None = None,
         on_start: StartHook | None = None,
         on_close: CloseHook | None = None,
+        speak_close: SpeakCloseFn | None = None,
+        on_talk_finished: TalkFinishedFn | None = None,
         clock: Clock | None = None,
     ) -> None:
         self._session_id = session_id
@@ -78,7 +85,15 @@ class VoiceLoop:
         self._reply = reply
         self._on_start = on_start
         self._on_close = on_close
+        self._speak_close = speak_close
+        self._on_talk_finished = on_talk_finished
         self._clock = clock or SystemClock()
+        self._timed_talk = False
+        self._timed_buffer: TimedTalkBuffer | None = None
+        self._timer_task: asyncio.Task[None] | None = None
+        self._talk_end_reason: TalkEndReason | None = None
+        self._talk_session_finishing = False
+        self._talk_close_emitted = False
 
         tp = settings.turn_policy
         vad_ms = load_models_roles().vad.min_segment_ms
@@ -111,6 +126,17 @@ class VoiceLoop:
                 raise NotFound(f"session not found: {self._session_id}")
             if row.status != "active":
                 raise Conflict(f"session {self._session_id} is not active")
+            self._timed_talk = row.mode == "timed_talk"
+            if self._timed_talk:
+                talk = db.scalars(
+                    select(TimedTalk).where(TimedTalk.session_id == self._session_id),
+                ).first()
+                if talk is None:
+                    raise Conflict(f"timed_talk row missing for session {self._session_id}")
+                self._timed_buffer = TimedTalkBuffer.create(
+                    target_s=int(talk.target_s),
+                    started_at=self._clock.now(),
+                )
 
         self._vad_handle = await self._model_manager.acquire("vad")
         self._asr_handle = await self._model_manager.acquire("asr_a")
@@ -125,12 +151,23 @@ class VoiceLoop:
             await self._on_start()
         self._state = "listening"
         await self._emit(StateEvent(v="listening"))
+        if self._timed_talk and self._timed_buffer is not None:
+            self._timer_task = asyncio.create_task(
+                self._timed_talk_timer_loop(),
+                name=f"timed-talk-{self._session_id}",
+            )
 
     async def close(self) -> None:
         if self._closed:
             return
         self._accepting = False
         self._closed = True
+        timer = self._timer_task
+        if timer is not None and not timer.done():
+            timer.cancel()
+            with suppress(asyncio.CancelledError):
+                await timer
+        self._timer_task = None
         self._policy.discard_partial()
         task = self._process_task
         if task is not None and not task.done():
@@ -170,9 +207,22 @@ class VoiceLoop:
     async def on_ptt(self, on: bool) -> None:
         if not self._accepting or self._state != "listening":
             return
+        if self._timed_talk:
+            if self._timed_buffer is not None:
+                self._timed_buffer.on_ptt(on)
+            return
         result = self._policy.on_ptt(on)
         if result.utterance is not None:
             await self._enqueue_turn(result.utterance)
+
+    async def on_end_turn(self) -> None:
+        if not self._timed_talk or not self._accepting or self._talk_session_finishing:
+            return
+        if self._timed_buffer is None:
+            return
+        completed = self._timed_buffer.end_turn()
+        if completed is not None:
+            await self._complete_timed_talk(completed)
 
     async def on_audio(self, frame: bytes) -> None:
         if self._closed:
@@ -190,6 +240,14 @@ class VoiceLoop:
         if not self._accepting:
             return
 
+        if self._timed_talk:
+            if self._timed_buffer is None:
+                return
+            result = self._timed_buffer.on_frame(frame)
+            if result.bad_frame:
+                await self._emit(ErrorEvent(code="BAD_FRAME", message="invalid audio frame"))
+            return
+
         vad_event = None
         if self._policy.handsfree and self._vad_handle is not None:
             vad_event = self._vad_handle.provider.feed(frame)
@@ -203,6 +261,9 @@ class VoiceLoop:
 
     async def on_text(self, text: str) -> None:
         if not self._accepting or self._state != "listening":
+            return
+        if self._timed_talk:
+            await self._emit(ErrorEvent(code="BAD_TEXT", message="invalid text input"))
             return
         cleaned = text.strip()
         if not (_MIN_TYPED_LEN <= len(cleaned) <= _MAX_TYPED_LEN):
@@ -479,8 +540,62 @@ class VoiceLoop:
                 ErrorEvent(code="REPLY_FAILED", message="conversation reply failed")
             )
 
+    async def _timed_talk_timer_loop(self) -> None:
+        try:
+            while not self._closed and self._timed_buffer is not None:
+                completed = self._timed_buffer.try_timer(self._clock.now())
+                if completed is not None:
+                    await self._complete_timed_talk(completed)
+                    return
+                await asyncio.sleep(0.05)
+        except asyncio.CancelledError:
+            raise
+
+    async def _complete_timed_talk(self, completed: object) -> None:
+        from backend.voice.timed_talk import TimedTalkCompleteResult
+
+        if not isinstance(completed, TimedTalkCompleteResult):
+            return
+        if self._talk_session_finishing:
+            return
+        self._talk_session_finishing = True
+        self._talk_end_reason = completed.reason
+        timer = self._timer_task
+        current = asyncio.current_task()
+        if timer is not None and not timer.done() and timer is not current:
+            timer.cancel()
+            with suppress(asyncio.CancelledError):
+                await timer
+        self._timer_task = None
+        if completed.utterance is not None:
+            await self._enqueue_turn(completed.utterance)
+        else:
+            await self._finish_timed_talk_after_turn()
+
+    async def _finish_timed_talk_after_turn(self) -> None:
+        if self._talk_close_emitted:
+            return
+        self._talk_close_emitted = True
+        reason = self._talk_end_reason or "user"
+        await self._emit(TalkEndEvent(reason=reason))
+        if self._speak_close is not None:
+            try:
+                await self._speak_close()
+            except Exception as exc:
+                _LOG.warning(
+                    "speak_close failed session=%s type=%s",
+                    self._session_id,
+                    type(exc).__name__,
+                )
+        if self._on_talk_finished is not None:
+            await self._on_talk_finished(reason)
+        self._accepting = False
+
     async def _return_to_listening(self) -> None:
         if self._closed:
+            return
+        if self._timed_talk and self._talk_session_finishing:
+            await self._finish_timed_talk_after_turn()
             return
         if self._vad_handle is not None:
             vad = self._vad_handle.provider

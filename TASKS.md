@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-12 · **Current phase:** P4 (gate 2 approved; **T-090** done; **T-094** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
+> **Updated:** 2026-12-12 · **Current phase:** P4 (gate 2 approved; **T-090** done; **T-094** done; **T-095** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3268,7 +3268,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-092 | Productive recall: lexicon targets in nudges; unprompted use detected → "used unprompted" status | FR-058, FR-024, ADR-025 | agent (`composer-2.5`) | T-091 | **blocked** |
 | T-093 | Better-way stage + Review section, inside the analysis time budget | FR-027, NFR-006 | agent (`composer-2.5`) | T-086 pass, T-090 | **dropped** 2026-12-11 — S8 fail (ADR-028). No stage, no Review section. |
 | T-094 | Scenario catalog (5 curated, `reviewed_by_owner: false`), `scenario_id` on session start, brief line, Review scenario goals | FR-021, ADR-022, ADR-013 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **done** 2026-12-12 — five files, brief line, stage-11 goals; **29** pytest `[M]`; ruff clean; all `reviewed_by_owner: false` |
-| T-095 | Timed talk mode: turn policy that does not end on a 2 s pause, point-reason-example markers, retell with delta | FR-060, FR-029, FR-031 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **blocked** — not split (doc 10 §12.7) |
+| T-095 | Timed talk mode: turn policy that does not end on a 2 s pause, point-reason-example markers, retell with delta | FR-060, FR-029, FR-031 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **done** 2026-12-12 — one buffer, markers, retell delta; **69** pytest `[M]`; ruff clean; prompts stay `reviewed_by_owner: false` |
 | T-096 | Weekly summary: deterministic facts; optional LLM prose checked in code with template fallback | FR-071, NFR-012 | agent (`composer-2.5`) | T-091 | **blocked** |
 | T-097 | Web: Words, Scenarios, Timed talk, Review lexicon/goals/markers, Weekly | FR-021, 058, 060, 071 | agent (`composer-2.5`) | T-092, T-094…T-096 | **blocked** — no better-way section (ADR-028) |
 | T-098 | Flutter: same screens | NFR-014 | agent (`composer-2.5`) | T-097 | **blocked** |
@@ -3614,5 +3614,99 @@ Verify:
 Depends on:  T-088 done, gate 2 approved 2026-12-11
 Risks: plan_json that holds only scenario_level must not skip plan_stub (the brief says how); a stage-11 retry after 570 s must not wipe a met goal; the goal call sits after the review upsert so a timeout still leaves a review
 Result:    done 2026-12-12. Five catalogs, SCENARIO brief line, stage-11 goals. Level is plan_json.scenario_level. 29 pytest passed [M] (scenario, brief, OpenAPI, review, text-live ban, single-writer). Ruff clean. All five files stay reviewed_by_owner false. GET /scenarios is still T-097.
+```
+
+### Brief — T-095 Timed talk, markers, one retell
+```
+T-095 Timed talk, markers, one retell
+What:        A timed_talk session records one learner turn until the learner sends end_turn or the server clock hits 60, 90, or 120 seconds. Silence does not end it. Review shows point, reason, and example as present or absent with a quote. A retell of the same prompt stores a numeric delta. No new LLM call and no web screen.
+Requirements: FR-060, FR-029, FR-031, NFR-006, NFR-014          Decisions/ADRs: ADR-002, ADR-025, ADR-027, ADR-028
+Docs to read: doc 10 §12.4; doc 08 §2.3 timed-talk bullets and §4.3 Markers; doc 05 §9.3; doc 09 timed_talk columns; doc 12 §1.2 rows "Timed talk" and "Markers"; ADR-028 timed-talk sentences; backend/voice/loop.py; backend/api/ws.py; backend/analysis/vocab.py run_vocab_stage; backend/analysis/persist.py run_persist_stage; backend/learner/service.py upsert_timed_talk
+Workflow:    coach-implement, Agent mode, implementer composer-2.5 (D-10). Tests first for the marker function and the timed-talk buffer. Then coach-verify. The reviewing session runs coach-docs-handoff. Implementer does not edit TASKS, PROJECT_STATUS, HANDOFF, DECISIONS, or docs/. Do not commit.
+Files/components touched:
+  content/timed_talk/prompts.yaml (new; copy the YAML below)
+  content/timed_talk/markers.yaml (new; copy the YAML below)
+  content/timed_talk/markers_gold.jsonl (new; copy the rows below)
+  backend/analysis/markers.py (new; pure match and YAML load)
+  backend/analysis/vocab.py (call the matcher only when mode is timed_talk)
+  backend/analysis/persist.py (upsert the timed_talk metrics)
+  backend/analysis/review.py (copy markers and retell_delta onto review.v1)
+  backend/jobs/analyze.py (pass stage 7 into stage 10; pass stage 7 on the stage-11 fallback only if that fallback already rebuilds stage 8)
+  backend/voice/timed_talk.py (new; one buffer, no hangover end)
+  backend/voice/loop.py
+  backend/voice/events.py (TalkEndEvent)
+  backend/conversation/engine.py (speak_close only; no LLM)
+  backend/main.py (factory branch)
+  backend/api/ws.py and backend/api/ws_schemas.py
+  backend/api/schemas.py and backend/api/rest.py
+  backend/core/errors.py (InvalidTimedTalk, 422, code INVALID_TIMED_TALK)
+  backend/learner/service.py and backend/learner/schemas.py (read helpers only; do not change upsert write rules)
+  contracts/openapi.v1.json, contracts/ws.v1.json, clients/ts/api_v1.ts, clients/dart/api_v1.dart, clients/dart/lib/api_v1.dart
+  backend/tests/unit/test_timed_talk.py (new) and the vocab, persist, review, ws, and openapi tests the new arguments force
+Out of scope:
+  web and Flutter screens (T-097, T-098)
+  GET /scenarios, lexicon HTTP, weekly summary (T-096, T-097)
+  a new column or migration (prompt_id and target_s already live on timed_talk)
+  flipping reviewed_by_owner
+  observations, mastery, nudges, scenario goals, lexicon candidate rules
+  a name detector, an LLM marker call, or a better-way stage
+  changing the conversation hangover (still 2000 ms for every mode other than timed_talk)
+  changing max_utterance_ms in config/app.yaml (timed_talk must not use that 30000 ms cut)
+Rules:
+  Catalog. One file content/timed_talk/prompts.yaml, a list of exactly these three items. Copy the text. Do not reword it. Loader raises ConfigError on a missing id, an extra id, a duplicate id, a kind outside opinion|process|event, a non-bool reviewed_by_owner, or an empty text. reviewed_by_owner false still starts a session.
+  prompts.yaml
+    - id: tt.opinion
+      kind: opinion
+      text: Should people keep cameras off in online meetings?
+      reviewed_by_owner: false
+    - id: tt.process
+      kind: process
+      text: How do you get ready for work in the morning?
+      reviewed_by_owner: false
+    - id: tt.event
+      kind: event
+      text: Tell me about a time you were late.
+      reviewed_by_owner: false
+  markers.yaml cue lists. Copy them. Match is case-insensitive. A phrase matches on word boundaries (the letters "so" inside "also" do not match). Reason and example search the whole talk. A point cue counts only when the first word of that cue is among the first 40 whitespace-separated words of the joined learner text (index 0 through 39). A later point cue does not rescue one that starts at index 40 or later.
+  markers.yaml
+    point: [i think, i believe, in my opinion, my point is]
+    reason: [because, since, so, the reason is]
+    example: [for example, for instance]
+  Number. A whitespace token that is only digits after stripping one trailing .,!?;: counts as example (doc 05 "a specific number"). A capitalised name does not (ADR-028 is cue lists, and no name list is approved). Fifteen spelled out does not.
+  Quote. Split the talk on [.!?]. The quote is the stripped sentence that contains the first counted cue, including its ending punctuation when it has one. Absent markers have quote null. Ids and order are always point, reason, example. present is boolean. A marker is not an observation.
+  Gold. Copy these JSON lines to content/timed_talk/markers_gold.jsonl. The test loads that file, runs the pure matcher, and asserts every boolean. Precision is (present predictions that the row marks true) / (present predictions). It must be >= 0.85. Also assert the two word-index cases in code: thirty-nine words "w" then "I think yes." is point present; forty words "w" then "I think yes." is point absent. Quote checks: the hello row's point quote is "I think we should wait." The because row's reason quote is "I left because the bus was late."
+  {"text": "I think we should start now.", "point": true, "reason": false, "example": false}
+  {"text": "I believe this plan works well.", "point": true, "reason": false, "example": false}
+  {"text": "In my opinion this plan works.", "point": true, "reason": false, "example": false}
+  {"text": "My point is we should wait.", "point": true, "reason": false, "example": false}
+  {"text": "I left because the bus was late.", "point": false, "reason": true, "example": false}
+  {"text": "I left since the bus was late.", "point": false, "reason": true, "example": false}
+  {"text": "I left so we could start.", "point": false, "reason": true, "example": false}
+  {"text": "The reason is the bus was late.", "point": false, "reason": true, "example": false}
+  {"text": "I am also ready now.", "point": false, "reason": false, "example": false}
+  {"text": "For example I missed the bus.", "point": false, "reason": false, "example": true}
+  {"text": "For instance I missed the bus.", "point": false, "reason": false, "example": true}
+  {"text": "I waited 15 minutes at the stop.", "point": false, "reason": false, "example": true}
+  {"text": "I waited fifteen minutes.", "point": false, "reason": false, "example": false}
+  {"text": "Sarah called yesterday afternoon.", "point": false, "reason": false, "example": false}
+  {"text": "We should wait until the rain stops.", "point": false, "reason": false, "example": false}
+  {"text": "Hello there. I think we should wait.", "point": true, "reason": false, "example": false}
+  {"text": "SO I left early today.", "point": false, "reason": true, "example": false}
+  Text source. Join learner text_display in Turn.idx order with a single space. Never text_live, never coach text, never text_verbatim. Empty join → three absent markers. markers.py must not import an LLM client and must not contain the string text_live.
+  Session start. POST /sessions and POST /api/v1/sessions share SessionCreateRequest. mode gains timed_talk. Optional prompt_id (max 32), duration_s, retell_of_session_id. Omitted duration_s means 90. Store nothing in plan_json for this mode. After the session row exists, call LearnerService.upsert_timed_talk with prompt_id, target_s, retell_of_session_id, and null word_count, fillers_per_100, and markers_json. Do not construct TimedTalk outside learner/ and storage/.
+  422 InvalidTimedTalk when: mode is timed_talk and prompt_id is missing, blank, or unknown; duration_s is not 60, 90, or 120; prompt_id, duration_s, or retell_of_session_id is sent with any other mode; timed_talk is combined with scenario_id, topic_id, or level; retell_of_session_id points at a session that has no timed_talk row; the prompt_id differs from that row; that row's own retell_of_session_id is set; this user already has a timed_talk row whose retell_of_session_id is that session. Another user's session id, or a missing session id, is NotFound 404, same as get session. An unreviewed prompt still starts.
+  Add get_timed_talk(user_id, session_id) -> TimedTalkView | None and find_retell_session_id(user_id, original_session_id) -> int | None on the Learner service. TimedTalkView is a pydantic model in learner/schemas.py with session_id, prompt_id, target_s, word_count, fillers_per_100, markers_json, retell_of_session_id. Reads do not write.
+  Turn policy. When session.mode is timed_talk, do not feed VAD speech_end into the turn end and do not apply max_utterance_ms. Append every valid PCM16 frame to one buffer. A bad frame still emits BAD_FRAME. on_text emits BAD_TEXT and does not create a turn. on_ptt does not end the buffer. The buffer completes on end_turn (reason user) or when clock.now() is at or past the deadline (reason timer). Deadline is clock.now() plus target_s at VoiceLoop.start, read from the timed_talk row. Zero bytes still completes: no learner turn. One non-empty buffer is one learner turn, including silence inside it. The first completion wins; a second end_turn or a later timer is a no-op. Unit tests call the buffer with an injected now. They must not sleep 60 seconds. 2000 ms of zero PCM does not complete the buffer. 31000 ms of zero PCM does not complete it either. end_turn then returns one utterance of that PCM.
+  Close. No greeting, no conversation brief, no conversation_llm acquire, no reply(). Factory: for timed_talk, on_start is None and reply is None. After the buffer completes and ASR has finished (or there was no audio), emit {"t":"talk_end","reason":"user"|"timer"} then ConversationEngine.speak_close. speak_close acquires only tts_coach, inserts one coach turn, emits coach / audio / coach_done / metrics, and releases tts. The coach text is exactly "Thanks. I'll review that talk." TTS failure emits TTS_FAILED and still continues. Then the existing end path: close the loop, enqueue analyze_session, stream analysis. Client {"t":"end"} on a timed_talk session is the same as end_turn reason user. Add {"t":"end_turn"} to ClientFrame (extra forbid) and to contracts/ws.v1.json after_hello. Add talk_end under server_frames. Both /ws/session and /ws/v1 accept end_turn. Cancel the timer task on completion and on socket close.
+  Analysis. Stage 8 keeps the P1 vocab fields and the T-090 candidates. When mode is timed_talk, add "markers": the three-item list. Otherwise omit the key. No new model call. Stage 10, on the normal path and on the idempotent early return, loads the existing timed_talk row and upserts word_count, fillers_per_100, and markers_json. Keep that row's prompt_id, target_s, and retell_of_session_id. word_count is stage-7 metrics.words, or 0 when that field is missing. fillers_per_100 is metrics.fillers_per_100w, or null when that field is missing. markers_json is json.dumps of the stage-8 list with compact separators. A conversation session does not write a timed_talk row. A second stage-10 run updates the same row. Pass stage 7 into run_persist_stage as an optional dict defaulting to {}. Do not write an observation for a marker.
+  Review. When mode is not timed_talk, review.v1 has no markers key and no retell_delta key. When it is, markers is the stage-8 list, or three absent rows if that list is missing. retell_delta is present only when this session's timed_talk.retell_of_session_id is set and get_timed_talk finds that original row. Shape, and no other keys: word_count is (this word_count or 0) minus (original word_count or 0), an int; fillers_per_100 is round((this or 0) minus (original or 0), 1); markers_gained is the ids in order point, reason, example that are present now and not present on the original. Null original markers_json means every original marker is absent. Do not add a sentence. Grammar stages still run.
+  OpenAPI. Regenerate contracts/openapi.v1.json as json.dumps(app.openapi(), indent=2, sort_keys=True) plus a trailing newline. Then python scripts/gen_api_clients.py. Do not hand-edit the clients. Session create gains prompt_id, duration_s, and retell_of_session_id. Do not add a timed-talk GET route.
+Verify:
+  uv run pytest -q backend/tests/unit/test_timed_talk.py backend/tests/unit/test_vocab.py backend/tests/unit/test_vocab_lexicon.py backend/tests/unit/test_persist_observations.py backend/tests/unit/test_api_v1.py::test_openapi_snapshot_matches_app backend/tests/unit/test_api_v1.py::test_generated_clients_match_openapi backend/tests/unit/test_api_v1.py::test_ws_contract_snapshot_exists backend/tests/unit/test_learner_single_writer.py
+  uv run ruff check on the touched Python files
+  Cases: gold booleans all match and precision >= 0.85; point index 39 counts and index 40 does not; "also" is not a reason; 15 is an example and fifteen is not; Sarah is not an example; unknown prompt, blank prompt, duration 45, prompt_id on a conversation, scenario_id on timed_talk, and a second retell are 422; another user's retell target is 404; omitted duration_s stores target_s 90; reviewed_by_owner false still starts; 2000 ms and 31000 ms of silence do not end the buffer; end_turn ends it once; the timer path completes with reason timer without a real 60 s sleep; talk_end precedes the exact close sentence; conversation_llm is not acquired; one learner turn holds the whole buffer; a conversation session still ends on hangover; stage 8 omits markers unless mode is timed_talk; stage 10 upserts one row and a second run does not insert another; retell_delta numbers equal the subtraction of the two rows; markers_gained lists only a marker that was absent then present; no observation row is written for a marker; markers.py contains neither text_live nor an LLM import.
+Depends on:  T-088 done, T-094 done, gate 2 approved 2026-12-11
+Risks: max_utterance_ms is 30000, so a talk that still uses TurnPolicy would split before the timer; speak_close must not call engine.start (that acquires conversation_llm and writes a brief); the stage-10 early return must also upsert or a retry leaves the metrics null
+Result:    done 2026-12-12. One PCM buffer until end_turn or the deadline. Stage 8 markers. Stage 10 upserts the timed_talk row. Review retell_delta is the subtraction of the two rows. 69 pytest passed [M] (timed talk, WS, turn policy, vocab, persist, OpenAPI, single-writer). Ruff clean. All three prompts stay reviewed_by_owner false. A digits-only token counts as example; a capitalised name does not. Web screen is still T-097.
 ```
 

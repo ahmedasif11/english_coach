@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.analysis.divergence import normalize
 from backend.analysis.gec_diff import token_spans
+from backend.analysis.markers import join_learner_text_display, match_structure_markers
 from backend.learner import mastery as mastery_mod
 from backend.storage.models import Profile, Turn
 from backend.storage.models import Session as SessionRow
@@ -464,7 +465,7 @@ def run_vocab_stage(
         resources_missing=resources_missing,
     )
 
-    return {
+    out: dict[str, Any] = {
         "distinct_words": distinct,
         "new_words": new_words,
         "first_session": first_session,
@@ -474,6 +475,15 @@ def run_vocab_stage(
         "candidates": candidates,
         "resources_missing": resources_missing,
     }
+    session_mode: str | None = None
+    with session_factory() as db:
+        sess = db.get(SessionRow, session_id)
+        if sess is not None:
+            session_mode = sess.mode
+    if session_mode == "timed_talk":
+        joined = join_learner_text_display(session_turns)
+        out["markers"] = match_structure_markers(joined)
+    return out
 
 
 def vocab_new_word_count(vocab_checkpoint: dict[str, Any]) -> int:

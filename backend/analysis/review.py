@@ -882,6 +882,11 @@ async def run_review_stage(
             "reason": "Most frequent confirmed pattern today",
         }
 
+    absent_markers = [
+        {"id": "point", "present": False, "quote": None},
+        {"id": "reason", "present": False, "quote": None},
+        {"id": "example", "present": False, "quote": None},
+    ]
     content = {
         "version": "review.v1",
         "session": {
@@ -906,6 +911,56 @@ async def run_review_stage(
         "categories_version": categories.version,
         "model_name": model_name,
     }
+    if session_row.mode == "timed_talk":
+        raw_markers = stage8.get("markers") if isinstance(stage8, dict) else None
+        if isinstance(raw_markers, list) and raw_markers:
+            content["markers"] = raw_markers
+        else:
+            content["markers"] = absent_markers
+        if learner is not None:
+            current_talk = learner.get_timed_talk(int(session_row.user_id), session_id)
+            if (
+                current_talk is not None
+                and current_talk.retell_of_session_id is not None
+            ):
+                original = learner.get_timed_talk(
+                    int(session_row.user_id),
+                    int(current_talk.retell_of_session_id),
+                )
+                if original is not None:
+                    this_wc = current_talk.word_count or 0
+                    orig_wc = original.word_count or 0
+                    this_fill = current_talk.fillers_per_100 or 0.0
+                    orig_fill = original.fillers_per_100 or 0.0
+                    orig_markers = absent_markers
+                    if original.markers_json:
+                        try:
+                            parsed = json.loads(original.markers_json)
+                            if isinstance(parsed, list):
+                                orig_markers = parsed
+                        except json.JSONDecodeError:
+                            pass
+                    this_markers = content["markers"]
+                    orig_present = {
+                        str(m.get("id")): bool(m.get("present"))
+                        for m in orig_markers
+                        if isinstance(m, dict)
+                    }
+                    gained = [
+                        mid
+                        for mid in ("point", "reason", "example")
+                        if any(
+                            str(m.get("id")) == mid and bool(m.get("present"))
+                            for m in this_markers
+                            if isinstance(m, dict)
+                        )
+                        and not orig_present.get(mid, False)
+                    ]
+                    content["retell_delta"] = {
+                        "word_count": int(this_wc - orig_wc),
+                        "fillers_per_100": round(float(this_fill - orig_fill), 1),
+                        "markers_gained": gained,
+                    }
 
     generated_at = clock.now().isoformat().replace("+00:00", "Z")
     upsert_kwargs = dict(

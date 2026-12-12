@@ -52,12 +52,15 @@ class ProfileUpdateRequest(BaseModel):
 class SessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    mode: Literal["conversation", "baseline", "practice"]
+    mode: Literal["conversation", "baseline", "practice", "timed_talk"]
     scenario: str | None = Field(default=None, max_length=_MAX_STR)
     scenario_id: str | None = Field(default=None, max_length=32)
     level: str | None = Field(default=None, max_length=32)
     topic_id: str | None = Field(default=None, max_length=32)
     concept_id: str | None = Field(default=None, max_length=_MAX_STR)
+    prompt_id: str | None = Field(default=None, max_length=32)
+    duration_s: int | None = Field(default=None, ge=1, le=999)
+    retell_of_session_id: int | None = None
 
 
 class SessionCreatedResponse(BaseModel):

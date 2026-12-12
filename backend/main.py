@@ -50,6 +50,7 @@ from backend.storage.audio_store import AudioStore
 from backend.storage.blobs import open_blob_store
 from backend.storage.db import open_database, schema_at_head
 from backend.storage.local_user import ensure_local_user_and_profile
+from backend.storage.models import Session as SessionRow
 from backend.storage.retention import sweep_audio
 from backend.voice.events import AudioEvent, VoiceEvent
 from backend.voice.loop import VoiceLoop
@@ -180,6 +181,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             session_id: int,
             emit: Callable[[VoiceEvent], Awaitable[None]],
             emit_audio: Callable[[AudioEvent, bytes], Awaitable[None]],
+            *,
+            on_talk_finished: Callable[..., Awaitable[None]] | None = None,
         ) -> VoiceLoop:
             engine = ConversationEngine(
                 session_id,
@@ -190,6 +193,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 emit_audio=emit_audio,
                 clock=clock,
             )
+            with session_factory() as db:
+                row = db.get(SessionRow, session_id)
+                is_timed = row is not None and row.mode == "timed_talk"
+            if is_timed:
+                return VoiceLoop(
+                    session_id,
+                    session_factory=session_factory,
+                    model_manager=model_manager,
+                    audio_store=app.state.audio_store,
+                    settings=resolved,
+                    emit=emit,
+                    reply=None,
+                    on_start=None,
+                    on_close=engine.close,
+                    speak_close=engine.speak_close,
+                    on_talk_finished=on_talk_finished,
+                    clock=clock,
+                )
             return VoiceLoop(
                 session_id,
                 session_factory=session_factory,

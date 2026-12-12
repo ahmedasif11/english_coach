@@ -192,6 +192,68 @@ class ConversationEngine:
         if not ctx.turns:
             await self._play_greeting(ctx.profile.display_name)
 
+    async def speak_close(self) -> None:
+        """Timed-talk close: TTS only, no conversation LLM."""
+        if self._closed:
+            return
+        text = "Thanks. I'll review that talk."
+        if self._tts_handle is None:
+            self._tts_handle = await self._model_manager.acquire("tts_coach")
+        coach_idx = await next_turn_idx(self._session_factory, self._session_id)
+        turn_id = await insert_coach_turn(
+            self._session_factory,
+            self._session_id,
+            idx=coach_idx,
+            text_display=None,
+        )
+        t0 = time.monotonic()
+        await self._emit(CoachEvent(delta=text, turn=coach_idx))
+        tts_first_ms: int | None = None
+        total_ms: int | None = None
+        try:
+            tts_first_ms, total_ms = await self._speak_text(text, turn_idx=coach_idx, t0=t0)
+        except (ProviderUnavailable, ProviderTimeout):
+            await self._emit(
+                ErrorEvent(code="TTS_FAILED", message="text to speech failed"),
+            )
+            total_ms = int((time.monotonic() - t0) * 1000)
+        except Exception as exc:
+            _LOG.warning(
+                "speak_close tts error session=%s type=%s",
+                self._session_id,
+                type(exc).__name__,
+            )
+            await self._emit(
+                ErrorEvent(code="TTS_FAILED", message="text to speech failed"),
+            )
+            total_ms = int((time.monotonic() - t0) * 1000)
+        await self._emit(CoachDoneEvent(turn=coach_idx))
+        await update_coach_turn(
+            self._session_factory,
+            turn_id,
+            text_display=text,
+            latency={
+                "llm_first_ms": None,
+                "tts_first_ms": tts_first_ms,
+                "total_ms": total_ms,
+                "close": True,
+            },
+        )
+        await self._emit(
+            MetricsEvent(
+                turn=coach_idx,
+                asr_ms=None,
+                llm_first_ms=None,
+                tts_first_ms=tts_first_ms,
+                total_ms=total_ms or 0,
+            )
+        )
+        if self._tts_handle is not None:
+            try:
+                await self._model_manager.release(self._tts_handle)
+            finally:
+                self._tts_handle = None
+
     async def close(self) -> None:
         if self._closed:
             return

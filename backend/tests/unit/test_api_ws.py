@@ -91,6 +91,7 @@ def _install_fake_factory(
         session_id: int,
         emit: Callable[[VoiceEvent], Any],
         _emit_audio: Any = None,
+        **_: Any,
     ) -> VoiceLoop:
         return VoiceLoop(
             session_id,
@@ -129,6 +130,7 @@ def _install_conversation_factory(
         session_id: int,
         emit: Callable[[VoiceEvent], Any],
         emit_audio: Any,
+        **_: Any,
     ) -> VoiceLoop:
         conv_engine = ConversationEngine(
             session_id,

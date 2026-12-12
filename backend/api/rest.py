@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from backend.analysis.markers import lookup_timed_talk_prompt
 from backend.api import schemas
 from backend.api.idempotency import remember_idempotency, replay_idempotency
 from backend.api.live_slot import session_is_live_sync, user_is_live_sync
@@ -31,12 +32,13 @@ from backend.core.config import Settings
 from backend.core.errors import (
     AudioNotRetained,
     InvalidScenarioId,
+    InvalidTimedTalk,
     InvalidTopicId,
     NotFound,
     PayloadTooLarge,
 )
 from backend.jobs.runner import JobRunner, JobView, _parse_payload
-from backend.learner.schemas import AddFactInput, ProfileFactView, UpdateFactInput
+from backend.learner.schemas import AddFactInput, ProfileFactView, TimedTalkInput, UpdateFactInput
 from backend.learner.service import LearnerService
 from backend.models_mgr.manager import ModelManager
 from backend.models_mgr.registry import ALL_ROLES, LLM_ROLES
@@ -205,6 +207,52 @@ def _topic_id_for_create(raw: str | None) -> str | None:
     return raw
 
 
+def _timed_talk_fields_for_create(
+    body: schemas.SessionCreateRequest,
+    *,
+    learner: LearnerService,
+    user_id: int,
+) -> tuple[str, int, int | None]:
+    if body.mode != "timed_talk":
+        if (
+            body.prompt_id is not None
+            or body.duration_s is not None
+            or body.retell_of_session_id is not None
+        ):
+            raise InvalidTimedTalk("timed talk fields require timed_talk mode")
+        return "", 90, None
+
+    if body.scenario_id is not None or body.topic_id is not None or body.level is not None:
+        raise InvalidTimedTalk("timed_talk cannot be combined with scenario_id, topic_id, or level")
+
+    raw_prompt = body.prompt_id
+    if raw_prompt is None or not str(raw_prompt).strip():
+        raise InvalidTimedTalk("prompt_id is required for timed_talk mode")
+    prompt_id = str(raw_prompt).strip()
+    if lookup_timed_talk_prompt(prompt_id) is None:
+        raise InvalidTimedTalk(f"unknown prompt_id: {prompt_id}")
+
+    target_s = body.duration_s if body.duration_s is not None else 90
+    if target_s not in (60, 90, 120):
+        raise InvalidTimedTalk("duration_s must be 60, 90, or 120")
+
+    retell_of: int | None = body.retell_of_session_id
+    if retell_of is None:
+        return prompt_id, target_s, None
+
+    original = learner.get_timed_talk(user_id, retell_of)
+    if original is None:
+        raise NotFound(f"session not found: {retell_of}")
+    if original.prompt_id != prompt_id:
+        raise InvalidTimedTalk("retell prompt_id must match the original session")
+    if original.retell_of_session_id is not None:
+        raise InvalidTimedTalk("cannot retell a retell session")
+    existing_retell = learner.find_retell_session_id(user_id, retell_of)
+    if existing_retell is not None:
+        raise InvalidTimedTalk("a retell already exists for this session")
+    return prompt_id, target_s, retell_of
+
+
 def _scenario_fields_for_create(
     body: schemas.SessionCreateRequest,
 ) -> tuple[str | None, str | None, str | None]:
@@ -233,9 +281,27 @@ def _create_session_sync(
     clock: Clock,
     user_id: int,
     body: schemas.SessionCreateRequest,
+    *,
+    learner: LearnerService,
 ) -> schemas.SessionCreatedResponse:
-    topic_id = _topic_id_for_create(body.topic_id)
-    scenario_id, _scenario_level, plan_json_str = _scenario_fields_for_create(body)
+    if body.mode == "timed_talk":
+        prompt_id, target_s, retell_of = _timed_talk_fields_for_create(
+            body, learner=learner, user_id=user_id,
+        )
+        topic_id = None
+        scenario_id = None
+        plan_json = None
+    else:
+        if (
+            body.prompt_id is not None
+            or body.duration_s is not None
+            or body.retell_of_session_id is not None
+        ):
+            raise InvalidTimedTalk("timed talk fields require timed_talk mode")
+        prompt_id, target_s, retell_of = "", 90, None
+        topic_id = _topic_id_for_create(body.topic_id)
+        scenario_id, _scenario_level, plan_json_str = _scenario_fields_for_create(body)
+        plan_json = plan_json_str
     now = clock.now().isoformat().replace("+00:00", "Z")
     with session_factory() as db:
         active = db.scalars(
@@ -253,14 +319,28 @@ def _create_session_sync(
             scenario_id=scenario_id,
             topic_id=topic_id,
             concept_id=body.concept_id,
-            plan_json=plan_json_str,
+            plan_json=plan_json,
             status="active",
             started_at=now,
         )
         db.add(row)
         db.commit()
         db.refresh(row)
-        return schemas.SessionCreatedResponse(id=row.id, ws_url=f"/ws/session/{row.id}")
+        session_id = int(row.id)
+    if body.mode == "timed_talk":
+        learner.upsert_timed_talk(
+            user_id,
+            session_id,
+            TimedTalkInput(
+                prompt_id=prompt_id,
+                target_s=target_s,  # type: ignore[arg-type]
+                retell_of_session_id=retell_of,
+                word_count=None,
+                fillers_per_100=None,
+                markers_json=None,
+            ),
+        )
+    return schemas.SessionCreatedResponse(id=session_id, ws_url=f"/ws/session/{session_id}")
 
 
 def _session_to_summary(row: SessionRow) -> schemas.SessionSummary:
@@ -773,6 +853,7 @@ async def create_session(
         request.app.state.clock,
         user_id,
         body,
+        learner=learner_for_request(request),
     )
     if _is_v1_request(request):
         response = schemas.SessionCreatedResponse(

@@ -511,6 +511,7 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                 if stage6_result is None:
                     stage6_result = _stage_result_from_payload(ctx.payload, "6") or {}
                 stage8_for_10 = _stage_result_from_payload(ctx.payload, "8") or {}
+                stage7_for_10 = _stage_result_from_payload(ctx.payload, "7") or {}
                 result = await asyncio.to_thread(
                     run_persist_stage,
                     session_factory=deps.session_factory,
@@ -520,6 +521,7 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                     stage5=stage5_result,
                     stage6=stage6_result,
                     stage8=stage8_for_10,
+                    stage7=stage7_for_10,
                     grammar=deps.settings.grammar,
                     gmap_version=deps.gmap_version,
                 )

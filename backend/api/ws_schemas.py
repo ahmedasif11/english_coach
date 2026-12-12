@@ -32,8 +32,14 @@ class EndFrame(BaseModel):
     t: Literal["end"] = "end"
 
 
+class EndTurnFrame(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    t: Literal["end_turn"] = "end_turn"
+
+
 ClientFrame = Annotated[
-    PttFrame | ModeFrame | TextFrame | EndFrame,
+    PttFrame | ModeFrame | TextFrame | EndFrame | EndTurnFrame,
     Field(discriminator="t"),
 ]
 

@@ -268,3 +268,13 @@ class TimedTalkInput(BaseModel):
     fillers_per_100: float | None = None
     markers_json: str | None = None
     retell_of_session_id: int | None = None
+
+
+class TimedTalkView(BaseModel):
+    session_id: int
+    prompt_id: str
+    target_s: int
+    word_count: int | None = None
+    fillers_per_100: float | None = None
+    markers_json: str | None = None
+    retell_of_session_id: int | None = None

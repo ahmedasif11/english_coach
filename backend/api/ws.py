@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import struct
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -25,6 +25,7 @@ from backend.api.ws_schemas import (
     AnalysisEvent,
     ClientFrame,
     EndFrame,
+    EndTurnFrame,
     ModeFrame,
     PttFrame,
     TextFrame,
@@ -48,10 +49,7 @@ _ANALYSIS_POLL_S = 0.5
 _CLIENT_FRAME = TypeAdapter(ClientFrame)
 _V1_CODEC_PCM16_24K = 1
 
-VoiceLoopFactory = Callable[
-    [int, Callable[[VoiceEvent], Awaitable[None]], Callable[[AudioEvent, bytes], Awaitable[None]]],
-    VoiceLoop,
-]
+VoiceLoopFactory = Callable[..., VoiceLoop]
 
 
 class WsSender:
@@ -446,12 +444,58 @@ async def _run_live_session(
     loop: VoiceLoop | None = None
     ended = False
     text_frames = 0
+    is_timed_talk = session_row.mode == "timed_talk"
+    analysis_job_id: int | None = None
 
     async def emit(ev: VoiceEvent) -> None:
         await sender.send_json(ev.model_dump())
 
     async def emit_audio(ev: AudioEvent, data: bytes) -> None:
         await sender.send_tagged_bytes(ev.model_dump(), data)
+
+    async def _finish_session_after_talk() -> None:
+        nonlocal ended, analysis_job_id
+        if ended:
+            return
+        ended = True
+        if loop is not None:
+            await loop.close()
+        runner: JobRunner = app.state.job_runner
+        try:
+            analysis_job_id = await end_session_and_enqueue(
+                app.state.db,
+                app.state.clock,
+                runner,
+                ws_user_id,
+                session_id,
+            )
+        except CoachError as exc:
+            await _send_error_and_close(
+                sender,
+                websocket,
+                code=exc.code,
+                message=exc.message,
+                close_code=_coach_close_code(exc),
+            )
+            raise
+        except Exception:
+            await _send_error_and_close(
+                sender,
+                websocket,
+                code="INTERNAL",
+                message="internal error",
+                close_code=1011,
+            )
+            raise
+        await _stream_analysis_progress(
+            sender=sender,
+            websocket=websocket,
+            runner=runner,
+            job_id=analysis_job_id,
+        )
+
+    async def _on_talk_finished(_reason: str) -> None:
+        await _finish_session_after_talk()
 
     factory: VoiceLoopFactory = app.state.voice_loop_factory
     try:
@@ -465,7 +509,12 @@ async def _run_live_session(
             if not hello_ok:
                 return
 
-        loop = factory(session_id, emit, emit_audio)
+        loop = factory(
+            session_id,
+            emit,
+            emit_audio,
+            on_talk_finished=_on_talk_finished,
+        )
         try:
             await loop.start()
         except CoachError as exc:
@@ -537,7 +586,17 @@ async def _run_live_session(
                 )
                 continue
 
+            if isinstance(frame, EndTurnFrame):
+                await loop.on_end_turn()
+                if ended:
+                    return
+                continue
             if isinstance(frame, EndFrame):
+                if is_timed_talk:
+                    await loop.on_end_turn()
+                    if ended:
+                        return
+                    continue
                 ended = True
                 await loop.close()
                 runner: JobRunner = app.state.job_runner

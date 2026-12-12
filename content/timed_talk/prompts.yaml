@@ -1,0 +1,12 @@
+- id: tt.opinion
+  kind: opinion
+  text: Should people keep cameras off in online meetings?
+  reviewed_by_owner: false
+- id: tt.process
+  kind: process
+  text: How do you get ready for work in the morning?
+  reviewed_by_owner: false
+- id: tt.event
+  kind: event
+  text: Tell me about a time you were late.
+  reviewed_by_owner: false

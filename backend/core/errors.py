@@ -96,6 +96,11 @@ class InvalidScenarioId(CoachError):
     http_status = 422
 
 
+class InvalidTimedTalk(CoachError):
+    code = "INVALID_TIMED_TALK"
+    http_status = 422
+
+
 class DecoderUnavailable(CoachError):
     code = "DECODER_UNAVAILABLE"
     retryable = True

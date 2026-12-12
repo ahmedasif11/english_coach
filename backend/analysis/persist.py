@@ -18,7 +18,7 @@ from backend.analysis.correct_use import (
     tokens_for_turn_verbatim,
 )
 from backend.core.config import GrammarSettings
-from backend.learner.schemas import LexiconCandidate
+from backend.learner.schemas import LexiconCandidate, TimedTalkInput
 from backend.learner.service import LearnerService
 from backend.storage.models import Observation, Turn
 from backend.storage.models import Session as SessionRow
@@ -249,6 +249,42 @@ def _propose_lexicon_from_stage8(
     return len(learner.propose_lexicon(user_id, candidates, session_id=session_id))
 
 
+def _upsert_timed_talk_metrics(
+    *,
+    learner: LearnerService,
+    user_id: int,
+    session_id: int,
+    stage7: dict[str, Any],
+    stage8: dict[str, Any] | None,
+) -> None:
+    existing = learner.get_timed_talk(user_id, session_id)
+    if existing is None:
+        return
+    metrics = stage7.get("metrics") or {}
+    word_count = int(metrics.get("words") or 0)
+    raw_fillers = metrics.get("fillers_per_100w")
+    fillers_per_100 = float(raw_fillers) if raw_fillers is not None else None
+    markers = (stage8 or {}).get("markers")
+    markers_json = (
+        json.dumps(markers, separators=(",", ":")) if markers is not None else None
+    )
+    target_s = existing.target_s
+    if target_s not in (60, 90, 120):
+        target_s = 90
+    learner.upsert_timed_talk(
+        user_id,
+        session_id,
+        TimedTalkInput(
+            prompt_id=existing.prompt_id,
+            target_s=target_s,  # type: ignore[arg-type]
+            retell_of_session_id=existing.retell_of_session_id,
+            word_count=word_count,
+            fillers_per_100=fillers_per_100,
+            markers_json=markers_json,
+        ),
+    )
+
+
 def run_persist_stage(
     *,
     session_factory: sessionmaker[Session],
@@ -258,9 +294,21 @@ def run_persist_stage(
     stage5: dict[str, Any],
     stage6: dict[str, Any],
     stage8: dict[str, Any] | None = None,
+    stage7: dict[str, Any] | None = None,
     grammar: GrammarSettings,
     gmap_version: str,
 ) -> dict[str, Any]:
+    stage7 = stage7 or {}
+    session_mode, nudges, user_id = _load_session_meta(session_factory, session_id)
+    if user_id is not None:
+        _upsert_timed_talk_metrics(
+            learner=learner,
+            user_id=user_id,
+            session_id=session_id,
+            stage7=stage7,
+            stage8=stage8,
+        )
+
     existing_gec = learner.session_observation_ids(session_id, _DETECTOR)
     existing_cu = learner.session_observation_ids(session_id, DETECTOR_CORRECT_USE)
     if existing_gec and existing_cu:
@@ -281,8 +329,6 @@ def run_persist_stage(
             "promoted_ids": list(promo.promoted_ids),
             "lexicon_proposed": lexicon_proposed,
         }
-
-    session_mode, nudges, user_id = _load_session_meta(session_factory, session_id)
     default_context = _context_for_mode(session_mode)
 
     turn_by_id = {int(t["turn_id"]): t for t in (stage4.get("turns") or [])}

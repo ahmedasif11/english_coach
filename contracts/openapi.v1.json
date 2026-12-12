@@ -1395,6 +1395,19 @@
             ],
             "title": "Concept Id"
           },
+          "duration_s": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
           "level": {
             "anyOf": [
               {
@@ -1411,10 +1424,34 @@
             "enum": [
               "conversation",
               "baseline",
-              "practice"
+              "practice",
+              "timed_talk"
             ],
             "title": "Mode",
             "type": "string"
+          },
+          "prompt_id": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Id"
+          },
+          "retell_of_session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retell Of Session Id"
           },
           "scenario": {
             "anyOf": [

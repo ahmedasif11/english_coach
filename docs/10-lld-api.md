@@ -3,7 +3,7 @@
 > **Status:** Draft v0.1. **Detail level:** P1 interfaces specified fully; P2+ marked *outline* and are detailed (via `coach-architecture` skill) at the start of their phase to avoid speculative design.
 > **PL (2026-12-07):** §10 is the v1 contract (ADR-016/017). The web client uses it (T-052). §5–6 stay the unversioned P1 contract.
 > **P2 (2026-12-10, approved for implementation):** §3.1 fold, §4 planner, §11 practice/plan/progress routes. Tasks T-066…T-081. Stage 10b `practise` / `personal_item` as built (T-073). ADR-024 temp audio is accepted (T-076). Web and Flutter spoken practice record a mic WAV (T-100, T-101). The Gemini sketch in §10 is postponed (ADR-023); do not build it.
-> **P4 (2026-12-11, T-085; gate 2 approved 2026-12-11):** §12 is the implementation source. T-088 implements §12.1. T-094 implements §12.3. No better-way route (ADR-028).
+> **P4 (2026-12-11, T-085; gate 2 approved 2026-12-11):** §12 is the implementation source. T-088 implements §12.1. T-094 implements §12.3. T-095 implements §12.4. No better-way route (ADR-028).
 > **Summary:** Repo layout, provider Protocols, Learner Model API (single writer), mastery fold algorithm, REST/WebSocket contract, config files, error model.
 
 ## 1. Repository layout (created in P0/P1)
@@ -311,6 +311,7 @@ A due lemma is a `recommendation` with `activity: lexicon`, `concept_id` null, `
 **As built (T-094, 2026-12-12):** `level` is stored as `plan_json.scenario_level` (no new column). `GET` session includes `scenario_id`. `GET /scenarios` is still T-097.
 ### 12.4 Timed talk and retell (T-095)
 `content/timed_talk/prompts.yaml`: `id`, `kind` (`opinion|process|event`), `text`, `reviewed_by_owner`. `content/timed_talk/markers.yaml`: cue lists for point, reason, example. `POST /api/v1/sessions` with `mode: timed_talk`, `prompt_id`, `duration_s` ∈ {60, 90, 120}, optional `retell_of_session_id` (same prompt required). WS: after `hello`, audio until `end_turn` or the server timer; server sends `talk_end` with `reason: user|timer`. No VAD hangover end (doc 08 §2.3). Review of a retell adds `retell_delta: {word_count, fillers_per_100, markers_gained[]}` copied from the two `timed_talk` rows. No sentence that is not one of those numbers.
+**As built (T-095, 2026-12-12):** three prompts, cue lists plus a digits-only example token, one PCM buffer, close template, stage-8 `markers`, stage-10 upsert, `retell_delta` as this minus original. `GET` for timed talk is still T-097. **69** pytest `[M]`.
 ### 12.5 Weekly summary (T-096)
 `GET /api/v1/summary/week?start=` builds `facts_json` from stored minutes, sessions, words, §6 state changes, lexicon kept/established counts, top grammar category count, and the planner's top item plus its one-line reason (doc 05 §9.5). One optional LLM paragraph is stored only when every number in it occurs in `facts_json`; otherwise `prose_source: template`. This route is not part of `analyze_session`.
 ### 12.6 Routes and clients (T-097, T-098)

@@ -49,6 +49,11 @@ class MetricsEvent(BaseModel):
     total_ms: int
 
 
+class TalkEndEvent(BaseModel):
+    t: Literal["talk_end"] = "talk_end"
+    reason: Literal["user", "timer"]
+
+
 VoiceEvent = (
     StateEvent
     | AsrEvent
@@ -57,4 +62,5 @@ VoiceEvent = (
     | CoachDoneEvent
     | AudioEvent
     | MetricsEvent
+    | TalkEndEvent
 )

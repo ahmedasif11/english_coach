@@ -1,0 +1,17 @@
+{"text": "I think we should start now.", "point": true, "reason": false, "example": false}
+{"text": "I believe this plan works well.", "point": true, "reason": false, "example": false}
+{"text": "In my opinion this plan works.", "point": true, "reason": false, "example": false}
+{"text": "My point is we should wait.", "point": true, "reason": false, "example": false}
+{"text": "I left because the bus was late.", "point": false, "reason": true, "example": false}
+{"text": "I left since the bus was late.", "point": false, "reason": true, "example": false}
+{"text": "I left so we could start.", "point": false, "reason": true, "example": false}
+{"text": "The reason is the bus was late.", "point": false, "reason": true, "example": false}
+{"text": "I am also ready now.", "point": false, "reason": false, "example": false}
+{"text": "For example I missed the bus.", "point": false, "reason": false, "example": true}
+{"text": "For instance I missed the bus.", "point": false, "reason": false, "example": true}
+{"text": "I waited 15 minutes at the stop.", "point": false, "reason": false, "example": true}
+{"text": "I waited fifteen minutes.", "point": false, "reason": false, "example": false}
+{"text": "Sarah called yesterday afternoon.", "point": false, "reason": false, "example": false}
+{"text": "We should wait until the rain stops.", "point": false, "reason": false, "example": false}
+{"text": "Hello there. I think we should wait.", "point": true, "reason": false, "example": false}
+{"text": "SO I left early today.", "point": false, "reason": true, "example": false}
