@@ -320,6 +320,11 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
                 return Response(status_code=204, headers=_cors_headers(origin))
             return Response(status_code=204)
 
+        if profile == "local-offline" and request.method == "OPTIONS":
+            if origin is not None and _local_origin_allowed(origin, settings.port):
+                return Response(status_code=204, headers=_cors_headers(origin))
+            return Response(status_code=204)
+
         if profile == "local-offline":
             if logical_path == "/api/me" or logical_path.startswith("/api/me/"):
                 return _coach_error_response(NotFound("not found"))

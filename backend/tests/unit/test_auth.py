@@ -722,3 +722,35 @@ def test_password_register_blocked_for_existing_google_email() -> None:
             headers=h,
         )
         assert blocked.status_code == 409
+
+
+_FLUTTER_WEB_ORIGIN = "http://127.0.0.1:8080"
+
+
+def test_local_offline_options_login_preflight_8080() -> None:
+    settings = load_settings().model_copy(update={"offline_guard": False})
+    app = create_app(settings)
+    with TestClient(app, base_url=_API_BASE) as client:
+        preflight = client.options(
+            "/api/v1/auth/login",
+            headers={
+                "Origin": _FLUTTER_WEB_ORIGIN,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        assert preflight.status_code == 204
+        assert preflight.headers.get("access-control-allow-origin") == _FLUTTER_WEB_ORIGIN
+
+        denied = client.options(
+            "/api/v1/auth/login",
+            headers={"Origin": "http://evil.test:8080"},
+        )
+        assert denied.status_code == 403
+
+        reg = client.post(
+            "/api/v1/auth/register",
+            json=_password_body(email="preflight@example.com"),
+            headers={"Origin": _FLUTTER_WEB_ORIGIN},
+        )
+        assert reg.status_code == 201
