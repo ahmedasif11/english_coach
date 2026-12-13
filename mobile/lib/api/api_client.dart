@@ -46,10 +46,18 @@ class ApiClient {
   }
 
   static bool pathOpenWithoutAuth(String method, String path) {
-    if (method.toUpperCase() != 'GET') {
-      return false;
+    final upper = method.toUpperCase();
+    if (upper == 'GET') {
+      return path == pathHealth || path == pathMeta;
     }
-    return path == pathHealth || path == pathMeta;
+    if (upper == 'POST') {
+      return path == pathAuthRegister ||
+          path == pathAuthLogin ||
+          path == pathAuthRefresh ||
+          path == pathAuthLogout ||
+          path == pathAuthGoogle;
+    }
+    return false;
   }
 
   ApiException parseApiError(int status, dynamic body) {
@@ -201,6 +209,32 @@ class ApiClient {
       pathAuthGoogle,
       method: 'POST',
       jsonBody: {'id_token': idToken},
+      skipAuth: true,
+    ) as Map<String, dynamic>;
+    tokens.setTokens(
+      access: body['access_token'] as String,
+      refresh: body['refresh_token'] as String,
+    );
+  }
+
+  Future<void> loginWithEmailPassword(String email, String password) async {
+    final body = await request(
+      pathAuthLogin,
+      method: 'POST',
+      jsonBody: {'email': email, 'password': password},
+      skipAuth: true,
+    ) as Map<String, dynamic>;
+    tokens.setTokens(
+      access: body['access_token'] as String,
+      refresh: body['refresh_token'] as String,
+    );
+  }
+
+  Future<void> registerWithEmailPassword(String email, String password) async {
+    final body = await request(
+      pathAuthRegister,
+      method: 'POST',
+      jsonBody: {'email': email, 'password': password},
       skipAuth: true,
     ) as Map<String, dynamic>;
     tokens.setTokens(

@@ -1,12 +1,33 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from backend.auth.passwords import normalize_email
 
 
 class GoogleSignInRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id_token: str = Field(min_length=1)
+
+
+class EmailPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email_shape(cls, value: str) -> str:
+        normalized = normalize_email(value)
+        if "@" not in normalized:
+            msg = "invalid email"
+            raise ValueError(msg)
+        if len(normalized) > 254:
+            msg = "invalid email"
+            raise ValueError(msg)
+        return normalized
 
 
 class TokenResponse(BaseModel):

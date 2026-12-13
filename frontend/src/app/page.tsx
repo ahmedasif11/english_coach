@@ -3,23 +3,24 @@
 import { useEffect, useState } from "react";
 
 import { tryRestoreSessionFromRefresh } from "@/api/client";
-import { isHostedBuild, onAuthRequired } from "@/api/token";
+import { onAuthRequired } from "@/api/token";
 import { SetupScreen } from "@/components/SetupScreen";
 import { SignInScreen } from "@/components/SignInScreen";
+import { SignUpScreen } from "@/components/SignUpScreen";
+
+type AuthView = "login" | "signup";
 
 export default function HomePage() {
-  const hosted = isHostedBuild();
-  const [authed, setAuthed] = useState(!hosted);
-  const [checking, setChecking] = useState(hosted);
+  const [authed, setAuthed] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [authView, setAuthView] = useState<AuthView>("login");
 
   useEffect(() => {
-    if (!hosted) {
-      return;
-    }
     let cancelled = false;
     const unsub = onAuthRequired(() => {
       if (!cancelled) {
         setAuthed(false);
+        setAuthView("login");
       }
     });
     void (async () => {
@@ -33,7 +34,7 @@ export default function HomePage() {
       cancelled = true;
       unsub();
     };
-  }, [hosted]);
+  }, []);
 
   if (checking) {
     return (
@@ -44,7 +45,20 @@ export default function HomePage() {
   }
 
   if (!authed) {
-    return <SignInScreen onSignedIn={() => setAuthed(true)} />;
+    if (authView === "signup") {
+      return (
+        <SignUpScreen
+          onSignedIn={() => setAuthed(true)}
+          onBackToLogin={() => setAuthView("login")}
+        />
+      );
+    }
+    return (
+      <SignInScreen
+        onSignedIn={() => setAuthed(true)}
+        onOpenSignUp={() => setAuthView("signup")}
+      />
+    );
   }
 
   return <SetupScreen />;

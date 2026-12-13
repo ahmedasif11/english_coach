@@ -14,14 +14,19 @@ from backend.auth.refresh_store import (
     store_refresh,
 )
 from backend.auth.schemas import (
+    EmailPasswordRequest,
     GoogleSignInRequest,
     LogoutRequest,
     RefreshRequest,
     TokenResponse,
     WsTicketResponse,
 )
-from backend.auth.users import find_or_create_google_user
-from backend.core.errors import NotFound
+from backend.auth.users import (
+    authenticate_password_user,
+    find_or_create_google_user,
+    register_password_user,
+)
+from backend.core.errors import Conflict, NotFound
 
 _LOG = logging.getLogger(__name__)
 
@@ -30,6 +35,25 @@ router = APIRouter(tags=["auth"])
 
 def _unauthorized() -> Unauthorized:
     return Unauthorized("invalid credentials")
+
+
+async def _issue_token_response(request: Request, user_id: int) -> TokenResponse:
+    tokens = request.app.state.token_service
+    access, expires_in = tokens.issue_access(user_id)
+    raw_refresh = tokens.new_refresh_raw()
+    session_factory = request.app.state.db
+    await asyncio.to_thread(
+        store_refresh,
+        session_factory,
+        tokens,
+        user_id=user_id,
+        raw_refresh=raw_refresh,
+    )
+    return TokenResponse(
+        access_token=access,
+        refresh_token=raw_refresh,
+        expires_in=expires_in,
+    )
 
 
 @router.post("/google", response_model=TokenResponse)
@@ -51,29 +75,48 @@ async def google_sign_in(request: Request, body: GoogleSignInRequest) -> TokenRe
         claims,
     )
 
-    tokens = request.app.state.token_service
-    access, expires_in = tokens.issue_access(user_id)
-    raw_refresh = tokens.new_refresh_raw()
-    await asyncio.to_thread(
-        store_refresh,
-        session_factory,
-        tokens,
-        user_id=user_id,
-        raw_refresh=raw_refresh,
-    )
+    response = await _issue_token_response(request, user_id)
     _LOG.info("POST /api/auth/google status=200 user_id=%s", user_id)
-    return TokenResponse(
-        access_token=access,
-        refresh_token=raw_refresh,
-        expires_in=expires_in,
+    return response
+
+
+@router.post("/register", response_model=TokenResponse, status_code=201)
+async def register_account(request: Request, body: EmailPasswordRequest) -> TokenResponse:
+    session_factory = request.app.state.db
+    clock = request.app.state.clock
+    try:
+        user_id = await asyncio.to_thread(
+            register_password_user,
+            session_factory,
+            clock,
+            email=body.email,
+            password=body.password,
+        )
+    except Conflict:
+        raise
+    response = await _issue_token_response(request, user_id)
+    _LOG.info("POST /api/auth/register status=201 user_id=%s", user_id)
+    return response
+
+
+@router.post("/login", response_model=TokenResponse)
+async def login_account(request: Request, body: EmailPasswordRequest) -> TokenResponse:
+    session_factory = request.app.state.db
+    user_id = await asyncio.to_thread(
+        authenticate_password_user,
+        session_factory,
+        email=body.email,
+        password=body.password,
     )
+    if user_id is None:
+        raise _unauthorized()
+    response = await _issue_token_response(request, user_id)
+    _LOG.info("POST /api/auth/login status=200 user_id=%s", user_id)
+    return response
 
 
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh_tokens(request: Request, body: RefreshRequest) -> TokenResponse:
-    if request.app.state.settings.profile != "hosted":
-        raise NotFound("not found")
-
     session_factory = request.app.state.db
     clock = request.app.state.clock
     loaded = await asyncio.to_thread(load_valid_refresh, session_factory, body.refresh_token, clock)
@@ -104,8 +147,6 @@ async def refresh_tokens(request: Request, body: RefreshRequest) -> TokenRespons
 
 @router.post("/logout", status_code=204, response_class=Response)
 async def logout(request: Request, body: LogoutRequest) -> Response:
-    if request.app.state.settings.profile != "hosted":
-        raise NotFound("not found")
     session_factory = request.app.state.db
     clock = request.app.state.clock
     await asyncio.to_thread(revoke_refresh, session_factory, body.refresh_token, clock)

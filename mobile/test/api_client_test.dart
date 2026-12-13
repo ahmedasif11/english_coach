@@ -19,6 +19,28 @@ void main() {
     expect(b.length, inInclusiveRange(16, 64));
   });
 
+  test('email login posts to the login route', () async {
+    String? authUrl;
+    final client = ApiClient(
+      tokens: TokenStore(),
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        authUrl = request.url.toString();
+        return http.Response(
+          jsonEncode({
+            'access_token': 'a',
+            'refresh_token': 'r',
+            'token_type': 'bearer',
+            'expires_in': 900,
+          }),
+          201,
+        );
+      }),
+    );
+    await client.loginWithEmailPassword('u@example.com', 'password12');
+    expect(authUrl, '$base$pathAuthLogin');
+  });
+
   test('sign-in posts only to the API base', () async {
     String? authUrl;
     final client = ApiClient(

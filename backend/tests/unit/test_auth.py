@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import io
 import json
+import tempfile
 import wave
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -15,6 +17,7 @@ from starlette.websockets import WebSocketDisconnect
 import backend.api.rest as rest_api
 from backend.api.live_slot import acquire_live_slot_sync, release_live_slot_sync
 from backend.auth.google import GoogleIdTokenVerifier, sign_test_google_id_token
+from backend.auth.passwords import auth_subject_for_email
 from backend.auth.rate_limit import RateLimiter
 from backend.auth.tokens import WS_TICKET_LIFETIME_S, TokenService
 from backend.core.clock import FixedClock
@@ -608,3 +611,114 @@ def test_local_offline_delete_me_not_found(delete_path: str) -> None:
     headers = {"X-Coach-Token": launch, "Origin": _ORIGIN}
     with TestClient(app, base_url=_API_BASE) as client:
         assert client.delete(delete_path, headers=headers).status_code == 404
+
+
+def _password_body(
+    email: str = "learner@example.com",
+    password: str = "password12",
+) -> dict[str, str]:
+    return {"email": email, "password": password}
+
+
+def test_password_register_stores_hash_not_plaintext() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    client, app = _hosted_client(clock)
+    with client:
+        resp = client.post(
+            "/api/v1/auth/register",
+            json=_password_body(),
+            headers={"Origin": _ORIGIN},
+        )
+        assert resp.status_code == 201
+        assert "access_token" in resp.json()
+
+        engine = create_engine_for_settings(app.state.settings)
+        with OrmSession(engine) as db:
+            subject = auth_subject_for_email("learner@example.com")
+            row = db.scalars(select(User).where(User.auth_subject == subject)).one()
+            assert row.password_hash is not None
+            assert row.password_hash != "password12"
+            assert row.display_email == "learner@example.com"
+
+
+def test_password_duplicate_email_409() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        h = {"Origin": _ORIGIN}
+        first = client.post("/api/auth/register", json=_password_body(), headers=h)
+        second = client.post("/api/auth/register", json=_password_body(), headers=h)
+        assert first.status_code == 201
+        assert second.status_code == 409
+
+
+def test_password_wrong_password_401() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        h = {"Origin": _ORIGIN}
+        client.post("/api/auth/register", json=_password_body(), headers=h)
+        bad = client.post(
+            "/api/auth/login",
+            json=_password_body(password="wrongpass1"),
+            headers=h,
+        )
+        assert bad.status_code == 401
+        assert bad.json()["error"]["message"] == "invalid credentials"
+        missing = client.post(
+            "/api/auth/login",
+            json=_password_body(email="nobody@example.com"),
+            headers=h,
+        )
+        assert missing.status_code == 401
+        assert missing.json()["error"]["message"] == "invalid credentials"
+
+
+def test_local_offline_password_register_and_bearer() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        settings = load_settings().model_copy(
+            update={"offline_guard": False, "data_dir": Path(tmp)},
+        )
+        run_migrations(settings)
+        app = create_app(settings)
+        launch = app.state.api_token
+        with TestClient(app, base_url=_API_BASE) as client:
+            reg = client.post(
+                "/api/v1/auth/register",
+                json=_password_body(email="local@example.com"),
+                headers={"Origin": _ORIGIN},
+            )
+            assert reg.status_code == 201
+            tokens = reg.json()
+            bearer = _bearer(tokens["access_token"])
+            profile = client.get("/api/profile", headers=bearer)
+            assert profile.status_code == 200
+            assert client.post("/api/auth/google", json={"id_token": "x"}).status_code == 404
+            still_launch = client.get(
+                "/api/profile",
+                headers={"X-Coach-Token": launch, "Origin": _ORIGIN},
+            )
+            assert still_launch.status_code == 200
+
+
+def test_password_register_blocked_for_existing_google_email() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        h = {"Origin": _ORIGIN}
+        client.post(
+            "/api/auth/google",
+            json={
+                "id_token": sign_test_google_id_token(
+                    hmac_key=_TEST_HMAC,
+                    client_id=_CLIENT_ID,
+                    sub="google-only",
+                    exp=int((clock.now() + timedelta(hours=1)).timestamp()),
+                    email="shared@example.com",
+                )
+            },
+            headers=h,
+        )
+        blocked = client.post(
+            "/api/auth/register",
+            json=_password_body(email="shared@example.com"),
+            headers=h,
+        )
+        assert blocked.status_code == 409

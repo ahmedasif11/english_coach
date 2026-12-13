@@ -7,12 +7,12 @@ from backend.learner.service import LearnerService
 
 
 def request_user_id(request: Request) -> int:
+    uid = getattr(request.state, "user_id", None)
+    if uid is not None:
+        return int(uid)
     settings = request.app.state.settings
     if settings.profile == "hosted":
-        uid = getattr(request.state, "user_id", None)
-        if uid is None:
-            raise Unauthorized("missing or invalid token")
-        return int(uid)
+        raise Unauthorized("missing or invalid token")
     return int(request.app.state.user_id)
 
 

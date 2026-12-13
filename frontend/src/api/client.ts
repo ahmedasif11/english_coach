@@ -1,8 +1,10 @@
 import {
   PATH_API_V1_AUDIO_TURN_ID,
   PATH_API_V1_AUTH_GOOGLE,
+  PATH_API_V1_AUTH_LOGIN,
   PATH_API_V1_AUTH_LOGOUT,
   PATH_API_V1_AUTH_REFRESH,
+  PATH_API_V1_AUTH_REGISTER,
   PATH_API_V1_AUTH_WS_TICKET,
   PATH_API_V1_DATA,
   PATH_API_V1_EXPORT,
@@ -125,10 +127,19 @@ export function resolveWsUrl(wsUrl: string): string {
 }
 
 function pathOpenWithoutAuth(method: string, path: string): boolean {
-  if (method !== "GET") {
-    return false;
+  if (method === "GET") {
+    return path === PATH_API_V1_HEALTH || path === PATH_API_V1_META;
   }
-  return path === PATH_API_V1_HEALTH || path === PATH_API_V1_META;
+  if (method === "POST") {
+    return (
+      path === PATH_API_V1_AUTH_REGISTER ||
+      path === PATH_API_V1_AUTH_LOGIN ||
+      path === PATH_API_V1_AUTH_REFRESH ||
+      path === PATH_API_V1_AUTH_LOGOUT ||
+      path === PATH_API_V1_AUTH_GOOGLE
+    );
+  }
+  return false;
 }
 
 function parseApiError(status: number, body: unknown): ApiError {
@@ -164,12 +175,10 @@ async function readJson(response: Response): Promise<unknown> {
 
 function authHeaders(): Headers {
   const headers = new Headers();
-  if (isHostedBuild()) {
-    const access = getAccessToken();
-    if (access) {
-      headers.set("Authorization", `Bearer ${access}`);
-    }
-  } else {
+  const access = getAccessToken();
+  if (access) {
+    headers.set("Authorization", `Bearer ${access}`);
+  } else if (!isHostedBuild()) {
     headers.set("X-Coach-Token", readToken());
   }
   return headers;
@@ -256,7 +265,7 @@ async function request<T>(path: string, init: RequestInit = {}, options: Request
   if (!response.ok) {
     if (
       response.status === 401 &&
-      isHostedBuild() &&
+      readRefreshToken() &&
       !options.skipAuth &&
       !pathOpenWithoutAuth(method, path) &&
       !options.retried
@@ -501,10 +510,33 @@ export async function loginWithGoogleIdToken(idToken: string): Promise<void> {
   storeRefreshToken(tokens.refresh_token);
 }
 
+export async function loginWithEmailPassword(email: string, password: string): Promise<void> {
+  const tokens = await request<TokenResponse>(
+    PATH_API_V1_AUTH_LOGIN,
+    {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    },
+    { skipAuth: true },
+  );
+  setAccessToken(tokens.access_token);
+  storeRefreshToken(tokens.refresh_token);
+}
+
+export async function registerWithEmailPassword(email: string, password: string): Promise<void> {
+  const tokens = await request<TokenResponse>(
+    PATH_API_V1_AUTH_REGISTER,
+    {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    },
+    { skipAuth: true },
+  );
+  setAccessToken(tokens.access_token);
+  storeRefreshToken(tokens.refresh_token);
+}
+
 export async function tryRestoreSessionFromRefresh(): Promise<boolean> {
-  if (!isHostedBuild()) {
-    return true;
-  }
   if (getAccessToken()) {
     return true;
   }

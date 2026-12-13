@@ -24,6 +24,7 @@ class User(Base):
     created_at: Mapped[str] = mapped_column(Text, nullable=False)
     display_email: Mapped[str | None] = mapped_column(Text)
     auth_subject: Mapped[str | None] = mapped_column(Text, unique=True)
+    password_hash: Mapped[str | None] = mapped_column(Text)
     deleted_at: Mapped[str | None] = mapped_column(Text)
 
 

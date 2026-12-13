@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-13 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
+> **Updated:** 2026-12-13 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-102** doing (D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3273,6 +3273,30 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-097 | Web: Words, Scenarios, Timed talk, Review lexicon/goals/markers, Weekly | FR-021, 058, 060, 071 | agent (`composer-2.5`) | T-092, T-094…T-096 | **done** 2026-12-13 — `9abdee5`, scenario handoff `96b60a6`; frontend **101** Vitest `[M]`. No better-way section. |
 | T-098 | Flutter: same screens | NFR-014 | agent (`composer-2.5`) | T-097 | **done** 2026-12-13 — `8feb6e0`; `flutter test` **31** passed `[M]`. No device run. |
 | T-099 | P4 exit verify (ROADMAP P4 exit criteria) | P4 exit | agent+owner | T-098 | **open** — code for T-091…T-098 is in. Exit criteria (owner audits, three weeks of use, scenario ratings) are not run. |
+| T-102 | Email + password log in and sign up; Google button is a no-op; store the account in Postgres | FR-083, D-19, ADR-029 | agent (`composer-2.5`) | D-19 | **done** 2026-12-13 — migration 011, PBKDF2 passwords, register/login on both profiles; web + Flutter account screens; **5** password pytest + **20** `test_auth.py` `[M]`; frontend **102** Vitest; `flutter test` **33** passed `[M]`; ruff clean |
+
+### Brief — T-102 Email and password accounts
+```
+T-102 Email and password accounts
+What:        The first screen is log in with email and password, plus a Sign up with Google button that does nothing. Sign up is email and password only. The account is stored in Postgres and the existing access and refresh tokens are issued.
+Requirements: FR-083          Decisions/ADRs: D-19, ADR-029, D-17 (Google ID-token route unchanged)
+Docs to read: DECISIONS D-19 and ADR-029; docs/11 §6 sign-in paragraph; backend/auth/routes.py; backend/auth/users.py; backend/auth/tokens.py; backend/api/security.py; backend/auth/context.py; backend/storage/models.py; contracts/openapi.v1.json; frontend/src/components/SignInScreen.tsx; frontend/src/app/page.tsx; mobile/lib/screens/sign_in_screen.dart; mobile/lib/main.dart
+Workflow:    coach-implement. Tests first for hashing and the register/login rules. Then coach-docs-handoff for the short status lines only if the code matches this brief.
+Files/components touched: backend/storage/models.py; backend/storage/migrations/versions/011_password_hash.py; backend/auth/*; backend/api/security.py; backend/auth/context.py; backend/main.py only if the local secret file must be loaded before TokenService; contracts/openapi.v1.json; clients/ts/api_v1.ts; clients/dart/api_v1.dart; clients/dart/lib/api_v1.dart; frontend sign-in and its tests; mobile sign-in and a sign-up screen and their tests; docs/09 one migration line; docs/11 one sign-in sentence; TASKS status when done
+Out of scope: real Google OAuth, password reset, email verification, lockout beyond the existing sign-in rate limit, changing Host checks, changing POST /api/auth/google, changing /api/me on local-offline (stays 404), new Python or npm dependencies
+Must do:
+  Migration 011 revises 010. Nullable user.password_hash. Model field matches.
+  Hash and verify in backend/auth/passwords.py with hashlib.pbkdf2_hmac only. Format in ADR-029. compare_digest on the hash. 600000 iterations.
+  Register and login on /api/auth and /api/v1/auth. Body email + password. Register 201 with TokenResponse and a profile row (ensure_local_user_profile). Login 200 with TokenResponse. Duplicate email 409. Bad email shape or password length outside 8–128 is 422. Unknown email and wrong password are both 401 "invalid credentials". Deleted user cannot log in. Do not log email, password, or tokens.
+  auth_subject is "password:" + the normalized email. display_email is that email. Do not attach a password to an existing Google user; 409 if the email is already stored.
+  Both profiles. Register, login, refresh, and logout do not require the launch token. Google and /api/me stay 404 on local-offline. Sign-in rate limit covers register and login on both profiles.
+  local-offline: valid Bearer access token sets request.state.user_id and request_user_id returns it. Launch token alone still uses app.state.user_id. If auth_secret is empty, read or create {data_dir}/auth_secret (0600) and do not log the value. Hosted still requires ENGLISH_COACH_AUTH_SECRET.
+  local-offline Origins http://127.0.0.1:8080 and http://localhost:8080 are allowed, and those responses include the existing CORS headers. API-port origins stay allowed. Host stays loopback. No wildcard.
+  OpenAPI snapshot and generated path constants gain the two routes. Do not hand-edit generated clients if a generator exists; run it.
+  Web (both builds, including local-offline): the first screen is the account form until register or login succeeds. Log in fields: email, password, submit. A button labelled "Sign up with Google" has no click effect. A way to open sign up. Sign up fields: email, password, submit. No Google button. A way back to log in. Success stores the refresh token as the hosted client already does and sends Authorization Bearer on later calls. No Google script. No accounts.google.com.
+  Flutter: replace the ID-token field with the same two screens and the same dead Google button on log in only. After success, the existing home is shown. Tokens stay in memory.
+Verify:      uv run pytest backend/tests/unit/test_auth.py -q and any new password tests; uv run ruff check . ; update OpenAPI client test if it snapshots paths. In frontend/: pnpm typecheck && pnpm test && pnpm build. cd mobile && flutter test. Tests must show: password is not stored in plaintext; duplicate email 409; wrong password 401; local-offline register does not 404; launch-token calls still work; Google route still 404 on local-offline; the Google button's handler does not call fetch or the API.
+```
 
 ### Brief — T-084 P4 learning design
 ```

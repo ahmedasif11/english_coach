@@ -24,6 +24,7 @@ from backend.api.security import ApiSecurityMiddleware
 from backend.api.static_ui import router as static_ui_router
 from backend.api.ws import router as ws_router
 from backend.auth.google import GoogleIdTokenVerifier
+from backend.auth.local_secret import load_or_create_local_auth_secret
 from backend.auth.rate_limit import RateLimiter
 from backend.auth.routes import router as auth_router
 from backend.auth.tokens import TokenService
@@ -260,6 +261,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.rate_limiter = RateLimiter()
     else:
         app.state.api_token = secrets.token_urlsafe(32)
+        local_secret = resolved.auth_secret or load_or_create_local_auth_secret(resolved.data_dir)
+        clock_for_auth = SystemClock()
+        app.state.token_service = TokenService(local_secret, clock_for_auth)
+        app.state.rate_limiter = RateLimiter()
     app.add_middleware(ApiSecurityMiddleware)
     app.include_router(api_router, prefix="/api")
     app.include_router(api_router, prefix="/api/v1")

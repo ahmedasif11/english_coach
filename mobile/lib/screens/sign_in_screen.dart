@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
-import '../config/api_config.dart';
+import 'sign_up_screen.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key, required this.appState});
@@ -13,36 +13,30 @@ class SignInScreen extends StatefulWidget {
 }
 
 class _SignInScreenState extends State<SignInScreen> {
-  final _tokenController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   String? _error;
   bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
-    if (!ApiConfig.hasBase) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Sign in')),
-        body: const Padding(
-          padding: EdgeInsets.all(16),
-          child: Text(
-            'API_BASE is not set. Build with --dart-define=API_BASE=https://your-host',
-          ),
-        ),
-      );
-    }
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign in')),
+      appBar: AppBar(title: const Text('Log in')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Paste the Google-shaped ID token for hosted sign-in.'),
             TextField(
-              controller: _tokenController,
-              decoration: const InputDecoration(labelText: 'ID token'),
-              maxLines: 3,
+              controller: _emailController,
+              decoration: const InputDecoration(labelText: 'Email'),
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+            ),
+            TextField(
+              controller: _passwordController,
+              decoration: const InputDecoration(labelText: 'Password'),
+              obscureText: true,
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
@@ -50,8 +44,25 @@ class _SignInScreenState extends State<SignInScreen> {
             ],
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: _busy ? null : () => _signIn(),
-              child: Text(_busy ? 'Signing in…' : 'Sign in'),
+              onPressed: _busy ? null : () => _logIn(),
+              child: Text(_busy ? 'Signing in…' : 'Log in'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: null,
+              child: const Text('Sign up with Google'),
+            ),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (context) => SignUpScreen(appState: widget.appState),
+                        ),
+                      );
+                    },
+              child: const Text('Create an account'),
             ),
           ],
         ),
@@ -59,13 +70,16 @@ class _SignInScreenState extends State<SignInScreen> {
     );
   }
 
-  Future<void> _signIn() async {
+  Future<void> _logIn() async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await widget.appState.api.loginWithIdToken(_tokenController.text.trim());
+      await widget.appState.api.loginWithEmailPassword(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
       widget.appState.signedIn();
     } catch (e) {
       setState(() => _error = e.toString());

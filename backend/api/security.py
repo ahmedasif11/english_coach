@@ -19,8 +19,27 @@ _LOCAL_HOST_NAMES = frozenset({"127.0.0.1", "localhost", "[::1]"})
 _AUTH_PUBLIC_PATHS = frozenset(
     {
         "/api/auth/google",
+        "/api/auth/register",
+        "/api/auth/login",
         "/api/auth/refresh",
         "/api/auth/logout",
+    }
+)
+
+_AUTH_LOCAL_PASSWORD_PATHS = frozenset(
+    {
+        "/api/auth/register",
+        "/api/auth/login",
+        "/api/auth/refresh",
+        "/api/auth/logout",
+    }
+)
+
+_SIGN_IN_RATE_LIMIT_PATHS = frozenset(
+    {
+        "/api/auth/google",
+        "/api/auth/register",
+        "/api/auth/login",
     }
 )
 
@@ -135,9 +154,13 @@ def _hosted_host_allowed(
     return port is None or port == settings_port
 
 
+_LOCAL_FLUTTER_WEB_PORT = 8080
+
+
 def _local_origin_allowed(origin: str, settings_port: int) -> bool:
     labels = ("127.0.0.1", "localhost")
-    return any(origin == f"http://{label}:{settings_port}" for label in labels)
+    ports = (settings_port, _LOCAL_FLUTTER_WEB_PORT)
+    return any(origin == f"http://{label}:{port}" for label in labels for port in ports)
 
 
 def check_host_header(
@@ -297,10 +320,13 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
                 return Response(status_code=204, headers=_cors_headers(origin))
             return Response(status_code=204)
 
-        if profile == "local-offline" and (
-            logical_path.startswith("/api/auth/") or logical_path == "/api/me"
-        ):
-            return _coach_error_response(NotFound("not found"))
+        if profile == "local-offline":
+            if logical_path == "/api/me" or logical_path.startswith("/api/me/"):
+                return _coach_error_response(NotFound("not found"))
+            if logical_path.startswith("/api/auth/") and logical_path not in (
+                _AUTH_LOCAL_PASSWORD_PATHS
+            ):
+                return _coach_error_response(NotFound("not found"))
 
         if request.method == "GET" and logical_path in (
             "/api/health",
@@ -310,17 +336,59 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
         elif profile == "hosted":
             response = await self._dispatch_hosted(request, call_next, logical_path, origin)
+        elif logical_path in _AUTH_LOCAL_PASSWORD_PATHS:
+            response = await self._dispatch_local_password_auth(
+                request, call_next, logical_path
+            )
         else:
-            expected = getattr(request.app.state, "api_token", "")
-            token_err = check_api_token_header(request.headers.get("x-coach-token", ""), expected)
-            if token_err is not None:
-                return _coach_error_response(token_err)
-            response = await call_next(request)
+            response = await self._dispatch_local_offline(request, call_next)
 
-        if profile == "hosted" and origin is not None and origin in settings.cors_origins:
-            for key, value in _cors_headers(origin).items():
+        cors_origin: str | None = None
+        if origin is not None:
+            hosted_cors = profile == "hosted" and origin in settings.cors_origins
+            local_cors = profile == "local-offline" and _local_origin_allowed(
+                origin, settings.port
+            )
+            if hosted_cors or local_cors:
+                cors_origin = origin
+        if cors_origin is not None:
+            for key, value in _cors_headers(cors_origin).items():
                 response.headers.setdefault(key, value)
         return response
+
+    async def _dispatch_local_password_auth(
+        self,
+        request: Request,
+        call_next: RequestResponseEndpoint,
+        path: str,
+    ) -> Response:
+        if path in _SIGN_IN_RATE_LIMIT_PATHS:
+            limiter = request.app.state.rate_limiter
+            if not limiter.allow_sign_in(_client_ip(request)):
+                return _coach_error_response(TooManyRequests("rate limit exceeded"))
+        return await call_next(request)
+
+    async def _dispatch_local_offline(
+        self,
+        request: Request,
+        call_next: RequestResponseEndpoint,
+    ) -> Response:
+        bearer = _bearer_token(request.headers.get("authorization"))
+        if bearer:
+            token_service = request.app.state.token_service
+            user_id = token_service.verify_access(bearer)
+            if user_id is not None:
+                limiter = request.app.state.rate_limiter
+                if not limiter.allow_user(user_id):
+                    return _coach_error_response(TooManyRequests("rate limit exceeded"))
+                request.state.user_id = user_id
+                return await call_next(request)
+
+        expected = getattr(request.app.state, "api_token", "")
+        token_err = check_api_token_header(request.headers.get("x-coach-token", ""), expected)
+        if token_err is not None:
+            return _coach_error_response(token_err)
+        return await call_next(request)
 
     async def _dispatch_hosted(
         self,
@@ -330,7 +398,7 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
         origin: str | None,
     ) -> Response:
         if path in _AUTH_PUBLIC_PATHS:
-            if path == "/api/auth/google":
+            if path in _SIGN_IN_RATE_LIMIT_PATHS:
                 limiter = request.app.state.rate_limiter
                 if not limiter.allow_sign_in(_client_ip(request)):
                     return _coach_error_response(TooManyRequests("rate limit exceeded"))

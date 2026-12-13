@@ -2,28 +2,30 @@
 
 import { FormEvent, useState } from "react";
 
-import { ApiError, loginWithGoogleIdToken } from "@/api/client";
+import { ApiError, loginWithEmailPassword } from "@/api/client";
 
 type SignInScreenProps = {
   onSignedIn: () => void;
+  onOpenSignUp: () => void;
 };
 
-export function SignInScreen({ onSignedIn }: SignInScreenProps) {
-  const [idToken, setIdToken] = useState("");
+export function SignInScreen({ onSignedIn, onOpenSignUp }: SignInScreenProps) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    const trimmed = idToken.trim();
-    if (!trimmed) {
-      setError("ID token is required.");
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError("Email and password are required.");
       return;
     }
     setBusy(true);
     try {
-      await loginWithGoogleIdToken(trimmed);
+      await loginWithEmailPassword(trimmedEmail, password);
       onSignedIn();
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Sign-in failed.";
@@ -35,19 +37,23 @@ export function SignInScreen({ onSignedIn }: SignInScreenProps) {
 
   return (
     <main className="sign-in-screen">
-      <h1>Sign in</h1>
-      <p>
-        Paste the Google-shaped ID token issued for this app. The UI does not load Google scripts or open
-        external sign-in pages.
-      </p>
+      <h1>Log in</h1>
       <form onSubmit={(e) => void handleSubmit(e)}>
-        <label htmlFor="google-id-token">ID token</label>
-        <textarea
-          id="google-id-token"
-          value={idToken}
-          onChange={(e) => setIdToken(e.target.value)}
-          autoComplete="off"
-          rows={6}
+        <label htmlFor="login-email">Email</label>
+        <input
+          id="login-email"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <label htmlFor="login-password">Password</label>
+        <input
+          id="login-password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
         />
         {error && (
           <p className="status-error">
@@ -56,10 +62,18 @@ export function SignInScreen({ onSignedIn }: SignInScreenProps) {
         )}
         <p>
           <button type="submit" disabled={busy}>
-            Sign in
+            Log in
           </button>
         </p>
       </form>
+      <p>
+        <button type="button">Sign up with Google</button>
+      </p>
+      <p>
+        <button type="button" onClick={onOpenSignUp}>
+          Create an account
+        </button>
+      </p>
     </main>
   );
 }
