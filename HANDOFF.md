@@ -6,7 +6,7 @@
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 
 ## Where we are
-**T-103 done** (commit pending). Multi-user fix: `app.state.learner` is no longer pinned to the auto local user, so **Today** (`GET /api/v1/plan/today`) returns 200 for any signed-in account. Profile facts still use per-request `learner_for_request`. **T-102** and **T-091…T-098** stay done. **T-099** is not run.
+**T-103 done** (`502bce2`). Multi-user fix: `app.state.learner` is no longer pinned to the auto local user, so **Today** (`GET /api/v1/plan/today`) returns 200 for any signed-in account. Profile facts still use per-request `learner_for_request`. **T-102** and **T-091…T-098** stay done. **T-099** is not run.
 
 ## Read order
 1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` (T-103, T-099) → 4. DECISIONS section C 2026-12-13 multi-user log line
