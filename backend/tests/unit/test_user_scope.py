@@ -88,8 +88,8 @@ def test_migration_002_profile_survives_003(_isolated_postgres_schema: str) -> N
         assert profile is not None
         assert profile.display_name == legacy_name
         assert profile.user_id is not None
-        owner = db.get(User, profile.user_id)
-        assert owner is not None
+        owner_id = db.scalar(select(User.id).where(User.id == profile.user_id))
+        assert owner_id is not None
     engine.dispose()
 
 

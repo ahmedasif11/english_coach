@@ -104,12 +104,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db = session_factory
         app.state.db_engine = engine
         clock = app.state.clock
-        with session_factory() as db:
-            user_id, _profile = ensure_local_user_and_profile(db, clock)
-            concept_entries = load_concepts(default_concepts_path())
-            if schema_at_head(resolved):
+        concept_entries = load_concepts(default_concepts_path())
+        if schema_at_head(resolved):
+            with session_factory() as db:
+                user_id, _profile = ensure_local_user_and_profile(db, clock)
                 sync_concepts(db, concept_entries)
-            db.commit()
+                db.commit()
+        else:
+            user_id = 0
         app.state.user_id = user_id
         learner = LearnerService(session_factory, clock)
         app.state.learner = learner
