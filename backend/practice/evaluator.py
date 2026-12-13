@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -22,6 +23,30 @@ SCORABLE_TYPES: frozenset[str] = frozenset({"choose", "error_spot", "fill", "tra
 
 def item_is_scorable(item_type: str) -> bool:
     return item_type in SCORABLE_TYPES
+
+
+def _answer_tokens(text: str) -> list[str]:
+    return re.findall(r"\b[\w'-]+\b", text.casefold())
+
+
+def sentence_contains_lemma(lemma: str, answer: str) -> bool:
+    """Whole-token casefold match for a stored lexicon lemma (doc 10 §12.2)."""
+    lemma_cf = lemma.casefold().strip()
+    if not lemma_cf or not answer.strip():
+        return False
+    tokens = _answer_tokens(answer)
+    if " " in lemma_cf:
+        words = lemma_cf.split()
+        n = len(words)
+        return any(tokens[i : i + n] == words for i in range(len(tokens) - n + 1))
+    return lemma_cf in tokens
+
+
+def score_lexicon_answer(item: dict[str, Any], answer: str) -> bool:
+    lemma = item.get("lemma")
+    if not isinstance(lemma, str):
+        return False
+    return sentence_contains_lemma(lemma, answer)
 
 
 def _keyed_choose_answer(item: dict[str, Any]) -> str | None:

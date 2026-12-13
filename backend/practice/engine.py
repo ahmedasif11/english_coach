@@ -18,10 +18,12 @@ from backend.core.errors import Conflict, ModelUnavailable, NotFound, ProviderUn
 from backend.learner.mastery import load_mastery_yaml
 from backend.learner.schemas import PracticeItemRef
 from backend.learner.service import LearnerService
+from backend.learner.vocab_schedule import VocabRating, outcome_to_rating
 from backend.practice.evaluator import (
     SpokenEvalResult,
     correct_answer_text,
     item_is_scorable,
+    score_lexicon_answer,
     score_spoken_transcripts,
     score_text_answer,
 )
@@ -29,12 +31,13 @@ from backend.practice.items import (
     PracticeQueueItem,
     build_controlled_queue,
     build_guided_queue,
+    build_lexicon_queue_item,
     build_transfer_queue,
     load_concept_card,
     normalize_item_text,
     pick_extra_s3_items,
 )
-from backend.storage.models import Observation, PracticeRun
+from backend.storage.models import LexiconItem, Observation, PracticeRun
 from backend.storage.models import Session as SessionRow
 from backend.storage.temp_audio import (
     delete_practice_attempt_clip,
@@ -146,6 +149,7 @@ class _RunRuntime(BaseModel):
     show_when_excerpt: bool = False
     skipped_noticing: bool = False
     source_observation_id: int | None = None
+    lexicon_hint_shown: bool = False
 
 
 def _iso_now(clock: Clock) -> str:
@@ -318,6 +322,50 @@ class PracticeEngine:
             db.commit()
             return int(run.id)
 
+    def create_lexicon_run(
+        self,
+        user_id: int,
+        *,
+        session_id: int,
+        lexicon_item_id: int,
+    ) -> int:
+        with self._session_factory() as db:
+            sess = db.get(SessionRow, session_id)
+            if sess is None or int(sess.user_id) != user_id:
+                raise NotFound(f"session not found: {session_id}")
+            row = db.get(LexiconItem, lexicon_item_id)
+            if row is None or int(row.user_id) != user_id:
+                raise NotFound(f"lexicon item not found: {lexicon_item_id}")
+            if row.status in ("proposed", "skipped"):
+                raise Conflict("lexicon item is not scheduled")
+            if row.status not in ("learning", "used_unprompted", "established"):
+                raise Conflict("lexicon item is not scheduled")
+            lemma = str(row.lemma)
+            item = build_lexicon_queue_item(lemma)
+            runtime = _RunRuntime(
+                controlled_queue=[_queue_item_to_dict(item)],
+                controlled_index=0,
+            )
+            now = _iso_now(self._clock)
+            run = PracticeRun(
+                user_id=user_id,
+                session_id=session_id,
+                lexicon_item_id=lexicon_item_id,
+                concept_id=None,
+                card_version=None,
+                card_reviewed=0,
+                stage="controlled",
+                scaffold_level="S0",
+                item_queue_json=runtime.model_dump_json(),
+                started_at=now,
+            )
+            db.add(run)
+            db.flush()
+            runtime.active = _ActiveItem(item_id=item.item_id, try_no=1)
+            self._save(run, runtime)
+            db.commit()
+            return int(run.id)
+
     def _load(
         self,
         db: Session,
@@ -327,11 +375,13 @@ class PracticeEngine:
         run = db.get(PracticeRun, run_id)
         if run is None or int(run.user_id) != user_id:
             raise NotFound(f"practice run not found: {run_id}")
+        raw = json.loads(run.item_queue_json or "{}")
+        runtime = _RunRuntime.model_validate(raw)
+        if run.lexicon_item_id is not None:
+            return run, runtime, {}
         card = load_concept_card(str(run.concept_id or ""))
         if card is None:
             raise PracticeEngineError(f"missing card for run {run_id}")
-        raw = json.loads(run.item_queue_json or "{}")
-        runtime = _RunRuntime.model_validate(raw)
         return run, runtime, card
 
     def _save(self, run: PracticeRun, runtime: _RunRuntime) -> None:
@@ -465,6 +515,18 @@ class PracticeEngine:
             if item is None:
                 raise NotFound(f"item {item_id} not active in run {run_id}")
 
+            if run.lexicon_item_id is not None:
+                result = self._submit_lexicon_attempt(
+                    db,
+                    run,
+                    runtime,
+                    user_id,
+                    item,
+                    answer,
+                )
+                db.commit()
+                return result
+
             if not item_is_scorable(item.item_type):
                 if self.asr_b_available():
                     raise Conflict("spoken items require an audio upload")
@@ -560,12 +622,52 @@ class PracticeEngine:
             item, _ = self._resolve_item(runtime, item_id, stage)
             if item is None:
                 raise NotFound(f"item {item_id} not active in run {run_id}")
-            if item_is_scorable(item.item_type):
-                raise Conflict("text items require submit_attempt")
 
             active = runtime.active or _ActiveItem(item_id=item_id, try_no=1)
             if active.item_id != item_id:
                 raise Conflict("item_id does not match active item")
+
+            if item.item_type == "lexicon":
+                if not self.asr_b_available():
+                    self._save(run, runtime)
+                    db.commit()
+                    feedback = AttemptFeedback(
+                        kind="prompt",
+                        text="spoken check unavailable — type your answer instead.",
+                    )
+                    return AttemptResult(
+                        outcome="retry",
+                        rung=active.try_no,
+                        feedback=feedback,
+                        spoken_unavailable=True,
+                    )
+                rel = practice_attempt_audio_relpath(run_id, item_id, active.try_no)
+                path = self._data_dir / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(wav_pcm16)
+                try:
+                    display, verbatim = self._run_async(
+                        self._default_spoken_transcribe(wav_pcm16),
+                    )
+                    transcript = display or verbatim
+                    result = self._submit_lexicon_attempt(
+                        db,
+                        run,
+                        runtime,
+                        user_id,
+                        item,
+                        transcript,
+                        you_said=transcript,
+                    )
+                    db.commit()
+                    if result.next_step is None and run.stage == "verdict":
+                        result.next_step = self.get_step(user_id, run_id)
+                    return result
+                finally:
+                    delete_practice_attempt_clip(self._data_dir, rel)
+
+            if item_is_scorable(item.item_type):
+                raise Conflict("text items require submit_attempt")
 
             if not self.asr_b_available():
                 self._save(run, runtime)
@@ -990,14 +1092,18 @@ class PracticeEngine:
                 for o in (payload.get("options") or [])
                 if isinstance(o, dict)
             ]
-        spoken = item.item_type in ("speak_guided", "speak_free")
+        spoken = item.item_type in ("speak_guided", "speak_free", "lexicon")
         runtime.active = _ActiveItem(item_id=item.item_id, try_no=1)
+        prompt = str(payload.get("prompt") or "")
+        if item.item_type == "lexicon":
+            lemma = str(payload.get("lemma") or "")
+            prompt = f'Say or type one sentence that contains "{lemma}".'
         return ItemStep(
             item_id=item.item_id,
             item_type=item.item_type,
             scaffold=item.scaffold,
             spoken=spoken,
-            prompt=str(payload.get("prompt") or ""),
+            prompt=prompt,
             instructions=payload.get("instructions"),
             choices=choices,
             stage=stage,
@@ -1032,6 +1138,10 @@ class PracticeEngine:
         runtime.stage_requeue.clear()
         runtime.requeued_item_ids.clear()
         runtime.active = None
+        if run.lexicon_item_id is not None:
+            step = self._finish_lexicon_verdict(run, runtime)
+            self._release_asr_b_sync()
+            return step
         if from_stage == "controlled":
             run.stage = "guided"
             self._preacquire_asr_b_sync(runtime)
@@ -1045,6 +1155,90 @@ class PracticeEngine:
             self._release_asr_b_sync()
             return step
         raise PracticeEngineError(f"cannot leave stage {from_stage}")
+
+    def _submit_lexicon_attempt(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        user_id: int,
+        item: PracticeQueueItem,
+        answer: str,
+        *,
+        you_said: str | None = None,
+    ) -> AttemptResult:
+        lemma = str(item.payload.get("lemma") or "")
+        correct = score_lexicon_answer(item.payload, answer)
+        if correct:
+            rating = outcome_to_rating(correct=True, hinted=runtime.lexicon_hint_shown)
+            self._complete_lexicon_review(db, run, runtime, user_id, rating)
+            verdict = self._verdict_step(run, runtime)
+            return AttemptResult(outcome="correct", next_step=verdict, you_said=you_said)
+        if not runtime.lexicon_hint_shown:
+            runtime.lexicon_hint_shown = True
+            runtime.active = _ActiveItem(item_id=item.item_id, try_no=2)
+            self._save(run, runtime)
+            return AttemptResult(
+                outcome="retry",
+                rung=1,
+                feedback=AttemptFeedback(
+                    kind="hint",
+                    text=f'Use the word "{lemma}" in your sentence.',
+                ),
+                you_said=you_said,
+            )
+        rating = outcome_to_rating(correct=False, hinted=True)
+        self._complete_lexicon_review(db, run, runtime, user_id, rating)
+        verdict = self._verdict_step(run, runtime)
+        return AttemptResult(
+            outcome="ended",
+            rung=2,
+            feedback=AttemptFeedback(
+                kind="explicit",
+                text=f'Your sentence should include "{lemma}".',
+            ),
+            you_said=you_said,
+            next_step=verdict,
+        )
+
+    def _complete_lexicon_review(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        user_id: int,
+        rating: VocabRating,
+    ) -> None:
+        lex_id = int(run.lexicon_item_id or 0)
+        if lex_id:
+            self._learner.record_lexicon_review(user_id, lex_id, rating)
+        runtime.active = None
+        self._finish_lexicon_verdict(run, runtime, rating=rating)
+        _ = db
+
+    def _finish_lexicon_verdict(
+        self,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        *,
+        rating: VocabRating | None = None,
+    ) -> VerdictStep:
+        if rating is None:
+            rating = VocabRating.AGAIN
+        improving = rating in (VocabRating.GOOD, VocabRating.HARD)
+        verdict: Literal["improving", "needs_more"] = (
+            "improving" if improving else "needs_more"
+        )
+        run.stage = "verdict"
+        run.verdict = verdict
+        run.ended_at = _iso_now(self._clock)
+        run.verdict_json = json.dumps({"lexicon": True, "rating": rating.value})
+        self._save(run, runtime)
+        return VerdictStep(
+            verdict=verdict,
+            mean_credit=1.0 if improving else 0.0,
+            evidence=[f"lexicon review: {rating.value}"],
+        )
 
     def _wrong_feedback(
         self,

@@ -63,6 +63,7 @@ export type PlanItemView = {
   concept_id?: unknown;
   est_min: number;
   id: number;
+  lexicon_item_id?: unknown;
   reason: PlanReasonView;
   status: string;
   title: string;

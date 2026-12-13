@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 _MAX_STR = 200
 _MAX_LIST = 20
@@ -233,9 +233,19 @@ class PracticeCardView(BaseModel):
 class PracticeRunCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    concept_id: str = Field(max_length=_MAX_STR)
+    concept_id: str | None = Field(default=None, max_length=_MAX_STR)
+    lexicon_item_id: int | None = None
     source_observation_id: int | None = None
     recommendation_id: int | None = None
+
+    @model_validator(mode="after")
+    def exactly_one_practice_target(self) -> PracticeRunCreateRequest:
+        has_concept = self.concept_id is not None and self.concept_id != ""
+        has_lexicon = self.lexicon_item_id is not None
+        if has_concept == has_lexicon:
+            msg = "exactly one of concept_id or lexicon_item_id is required"
+            raise ValueError(msg)
+        return self
 
 
 class PracticeRunCreatedResponse(BaseModel):
@@ -275,7 +285,7 @@ class PracticeRunEndResponse(BaseModel):
 
 
 PlanItemStatus = Literal["open", "accepted", "skipped", "done", "expired"]
-PlanActivity = Literal["practice", "conversation"]
+PlanActivity = Literal["practice", "conversation", "lexicon"]
 
 
 class PlanReasonView(BaseModel):
@@ -289,6 +299,7 @@ class PlanItemView(BaseModel):
     id: int
     activity: PlanActivity
     concept_id: str | None = None
+    lexicon_item_id: int | None = None
     title: str
     reason: PlanReasonView
     est_min: int = Field(ge=1)

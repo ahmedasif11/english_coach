@@ -457,3 +457,14 @@ def pick_extra_s3_items(card: dict[str, Any], count: int = 2) -> list[PracticeQu
     servable = filter_servable_items(card, list(seeds))
     s3 = [i for i in servable if str(i.get("type")) in ("choose", "error_spot")]
     return [_queue_item_from_seed(i, source="curated") for i in s3[:count]]
+
+
+def build_lexicon_queue_item(lemma: str, *, item_id: int = 1) -> PracticeQueueItem:
+    return PracticeQueueItem(
+        item_id=item_id,
+        seed_id=f"lexicon:{lemma}",
+        item_type="lexicon",
+        scaffold="S0",
+        source="curated",
+        payload={"type": "lexicon", "lemma": lemma, "spoken": True},
+    )

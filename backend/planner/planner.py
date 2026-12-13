@@ -21,6 +21,8 @@ from backend.learner.service import LearnerService
 from backend.storage.models import (
     AppSetting,
     Concept,
+    LexiconEvent,
+    LexiconItem,
     MasteryHistory,
     MasteryState,
     Observation,
@@ -32,7 +34,7 @@ from backend.storage.models import Session as SessionRow
 
 _LOG = logging.getLogger(__name__)
 
-PlanActivity = Literal["practice", "conversation"]
+PlanActivity = Literal["practice", "conversation", "lexicon"]
 PlanItemStatus = Literal["open", "accepted", "skipped", "done", "expired"]
 
 _PLAN_STALE_KEY = "plan_stale"
@@ -69,6 +71,7 @@ class ScoredCandidate:
     est_min: int
     reason: PlanReason
     probe_driven: bool = False
+    lexicon_item_id: int | None = None
 
 
 def need_factor(
@@ -110,6 +113,19 @@ def practice_score(
 ) -> float:
     variety = variety_factor(practised_recently=practised_recently, cfg=cfg)
     return need * evidence_conf * variety
+
+
+def lexicon_due_score(
+    *,
+    practised_recently: bool,
+    overdue: bool,
+    cfg: PlannerSettings,
+) -> float:
+    need = cfg.need.lexicon_due
+    evidence = 1.0
+    due = cfg.due_multiplier if overdue else 1.0
+    variety = variety_factor(practised_recently=practised_recently, cfg=cfg)
+    return need * evidence * due * variety
 
 
 def conversation_score(
@@ -476,6 +492,10 @@ class PlannerService:
                 concept = db.get(Concept, row.concept_id)
                 if concept and concept.title:
                     item["title"] = concept.title
+            if row.activity == "lexicon" and row.lexicon_item_id is not None:
+                lex_row = db.get(LexiconItem, int(row.lexicon_item_id))
+                if lex_row is not None:
+                    item["title"] = str(lex_row.lemma)
             out.append(item)
         return out
 
@@ -499,6 +519,16 @@ class PlannerService:
             str(r.concept_id) for r in kept if r.status == "skipped" and r.concept_id
         }
         kept_concepts = {str(r.concept_id) for r in kept if r.concept_id}
+        skipped_lexicon = {
+            int(r.lexicon_item_id)
+            for r in kept
+            if r.status == "skipped" and r.lexicon_item_id is not None
+        }
+        kept_lexicon = {
+            int(r.lexicon_item_id)
+            for r in kept
+            if r.lexicon_item_id is not None
+        }
         for r in existing:
             if r not in kept:
                 db.delete(r)
@@ -516,6 +546,8 @@ class PlannerService:
                 now=now,
                 skipped_concepts=skipped_concepts,
                 kept_concepts=kept_concepts,
+                skipped_lexicon=skipped_lexicon,
+                kept_lexicon=kept_lexicon,
             )
             picks = select_within_budget(
                 ranked,
@@ -531,6 +563,7 @@ class PlannerService:
                     plan_date=plan_date,
                     created_at=created_iso,
                     concept_id=cand.concept_id,
+                    lexicon_item_id=cand.lexicon_item_id,
                     activity=cand.activity,
                     reason_json=json.dumps(cand.reason.to_json(), separators=(",", ":")),
                     score=cand.score,
@@ -556,11 +589,15 @@ class PlannerService:
         now: datetime,
         skipped_concepts: set[str],
         kept_concepts: set[str],
+        skipped_lexicon: set[int],
+        kept_lexicon: set[int],
     ) -> list[ScoredCandidate]:
         cfg = self._planner
         instant = now if now.tzinfo else now.replace(tzinfo=UTC)
+        plan_day = datetime.fromisoformat(plan_date).replace(tzinfo=UTC).date()
         window_start = instant - timedelta(days=cfg.evidence_window_days)
         practised = self._recent_practice_concepts(db, user_id=user_id, plan_date=plan_date)
+        reviewed_lexicon = self._recent_lexicon_reviews(db, user_id=user_id, plan_date=plan_date)
         analyzed_convos = self._analyzed_conversation_count(db, user_id)
         conversation_first = analyzed_convos < cfg.cold_start_conversation_sessions
         due_ids = {p.concept_id for p in self._learner.due_probes(user_id, now=instant)}
@@ -612,6 +649,34 @@ class PlannerService:
                     score=score,
                     est_min=cfg.practice_est_min,
                     reason=reason,
+                ),
+            )
+
+        for row in self._learner.due_lexicon(user_id, now=instant):
+            item_id = int(row.id)
+            if item_id in skipped_lexicon or item_id in kept_lexicon:
+                continue
+            lemma = str(row.lemma)
+            overdue = self._lexicon_overdue(row.fsrs_due, plan_day)
+            score = lexicon_due_score(
+                practised_recently=item_id in reviewed_lexicon,
+                overdue=overdue,
+                cfg=cfg,
+            )
+            due_date = (row.fsrs_due or "")[:10] or plan_date
+            reason = PlanReason(
+                text=f'"{lemma}" — FSRS review due ({due_date}).',
+                date=due_date,
+            )
+            candidates.append(
+                ScoredCandidate(
+                    activity="lexicon",
+                    concept_id=None,
+                    title=lemma,
+                    score=score,
+                    est_min=cfg.lexicon_est_min,
+                    reason=reason,
+                    lexicon_item_id=item_id,
                 ),
             )
 
@@ -691,6 +756,60 @@ class PlannerService:
             if parse_observation_ts(row.ts) >= since:
                 count += 1
         return count
+
+    @staticmethod
+    def _lexicon_overdue(fsrs_due: str | None, plan_day: datetime.date) -> bool:
+        if not fsrs_due:
+            return False
+        try:
+            due_day = parse_observation_ts(fsrs_due).astimezone(UTC).date()
+        except ValueError:
+            return False
+        return due_day < plan_day
+
+    def _recent_lexicon_reviews(
+        self,
+        db: Session,
+        *,
+        user_id: int,
+        plan_date: str,
+    ) -> set[int]:
+        cfg = self._planner
+        day = datetime.fromisoformat(plan_date).replace(tzinfo=UTC)
+        dates = {day.date()}
+        for d in range(1, cfg.variety_lookback_days + 1):
+            dates.add((day - timedelta(days=d)).date())
+        reviewed: set[int] = set()
+        runs = db.scalars(
+            select(PracticeRun).where(
+                PracticeRun.user_id == user_id,
+                PracticeRun.lexicon_item_id.is_not(None),
+                PracticeRun.ended_at.is_not(None),
+            ),
+        ).all()
+        for run in runs:
+            if run.lexicon_item_id is None:
+                continue
+            try:
+                rd = parse_observation_ts(run.ended_at or "").astimezone(UTC).date()
+            except ValueError:
+                continue
+            if rd in dates:
+                reviewed.add(int(run.lexicon_item_id))
+        events = db.scalars(
+            select(LexiconEvent).where(
+                LexiconEvent.user_id == user_id,
+                LexiconEvent.kind == "review",
+            ),
+        ).all()
+        for event in events:
+            try:
+                rd = parse_observation_ts(event.ts or "").astimezone(UTC).date()
+            except ValueError:
+                continue
+            if rd in dates:
+                reviewed.add(int(event.lexicon_item_id))
+        return reviewed
 
     def _recent_practice_concepts(
         self,
@@ -861,6 +980,7 @@ def _row_to_item(row: Recommendation, cfg: PlannerSettings | None = None) -> dic
         "id": int(row.id),
         "activity": row.activity,
         "concept_id": row.concept_id,
+        "lexicon_item_id": int(row.lexicon_item_id) if row.lexicon_item_id is not None else None,
         "title": _item_title(row),
         "reason": reason,
         "est_min": _est_min_for_row(row, cfg),
@@ -871,14 +991,31 @@ def _row_to_item(row: Recommendation, cfg: PlannerSettings | None = None) -> dic
 def _item_title(row: Recommendation) -> str:
     if row.activity == "conversation":
         return "Conversation practice"
+    if row.activity == "lexicon":
+        if row.reason_json:
+            try:
+                loaded = json.loads(row.reason_json)
+                if isinstance(loaded, dict) and loaded.get("text"):
+                    text = str(loaded["text"])
+                    if text.startswith('"') and '" —' in text:
+                        return text[1 : text.index('" —')]
+            except json.JSONDecodeError:
+                pass
+        return "Vocabulary"
     return str(row.concept_id or "Practice")
 
 
 def _est_min_for_row(row: Recommendation, cfg: PlannerSettings | None) -> int:
     if cfg is None:
-        return 10 if row.activity == "conversation" else 12
+        if row.activity == "conversation":
+            return 10
+        if row.activity == "lexicon":
+            return 5
+        return 12
     if row.activity == "conversation":
         return cfg.conversation_est_min
+    if row.activity == "lexicon":
+        return cfg.lexicon_est_min
     return cfg.practice_est_min
 
 

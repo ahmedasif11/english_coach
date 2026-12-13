@@ -241,6 +241,7 @@ class PlannerNeedWeights(BaseModel):
     improving: float = Field(default=0.5, gt=0)
     unassessed: float = Field(default=0.4, gt=0)
     mastered: float = Field(default=0.1, gt=0)
+    lexicon_due: float = Field(default=0.6, gt=0)
 
 
 class PlannerSettings(BaseModel):
@@ -252,6 +253,7 @@ class PlannerSettings(BaseModel):
     variety_lookback_days: int = Field(default=1, ge=0)
     conversation_base_score: float = Field(default=0.5, gt=0)
     practice_est_min: int = Field(default=12, ge=1)
+    lexicon_est_min: int = Field(default=5, ge=1)
     conversation_est_min: int = Field(default=10, ge=1)
     default_available_min_per_day: int = Field(default=20, ge=1)
     max_items: int = Field(default=3, ge=1)

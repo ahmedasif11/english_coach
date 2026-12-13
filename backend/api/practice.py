@@ -226,15 +226,15 @@ def _create_practice_run_sync(
     user_id: int,
     body: schemas.PracticeRunCreateRequest,
 ) -> schemas.PracticeRunCreatedResponse:
-    if load_concept_card(body.concept_id) is None:
-        raise NoCard(f"no card for concept {body.concept_id}")
     _assert_no_active_session(session_factory, user_id)
     now = clock.now().isoformat().replace("+00:00", "Z")
+    lexicon_item_id = body.lexicon_item_id
+    concept_id = body.concept_id
     with session_factory() as db:
         row = SessionRow(
             user_id=user_id,
             mode="practice",
-            concept_id=body.concept_id,
+            concept_id=concept_id,
             status="active",
             started_at=now,
         )
@@ -243,12 +243,22 @@ def _create_practice_run_sync(
         db.refresh(row)
         session_id = int(row.id)
 
-    run_id = practice.create_run(
-        user_id,
-        session_id=session_id,
-        concept_id=body.concept_id,
-        source_observation_id=body.source_observation_id,
-    )
+    if lexicon_item_id is not None:
+        run_id = practice.create_lexicon_run(
+            user_id,
+            session_id=session_id,
+            lexicon_item_id=lexicon_item_id,
+        )
+    else:
+        assert concept_id is not None
+        if load_concept_card(concept_id) is None:
+            raise NoCard(f"no card for concept {concept_id}")
+        run_id = practice.create_run(
+            user_id,
+            session_id=session_id,
+            concept_id=concept_id,
+            source_observation_id=body.source_observation_id,
+        )
     if body.recommendation_id is not None:
         with session_factory() as db:
             run = db.get(PracticeRun, run_id)

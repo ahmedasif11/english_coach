@@ -541,7 +541,8 @@
           "activity": {
             "enum": [
               "practice",
-              "conversation"
+              "conversation",
+              "lexicon"
             ],
             "title": "Activity",
             "type": "string"
@@ -565,6 +566,17 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "lexicon_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lexicon Item Id"
           },
           "reason": {
             "$ref": "#/components/schemas/PlanReasonView"
@@ -848,9 +860,27 @@
         "additionalProperties": false,
         "properties": {
           "concept_id": {
-            "maxLength": 200,
-            "title": "Concept Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id"
+          },
+          "lexicon_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lexicon Item Id"
           },
           "recommendation_id": {
             "anyOf": [
@@ -875,9 +905,6 @@
             "title": "Source Observation Id"
           }
         },
-        "required": [
-          "concept_id"
-        ],
         "title": "PracticeRunCreateRequest",
         "type": "object"
       },

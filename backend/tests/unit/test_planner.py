@@ -13,7 +13,7 @@ from backend.analysis.correct_use import P2_CARD_IDS, load_p2_card
 from backend.core.clock import Clock
 from backend.core.config import PlannerSettings, load_settings
 from backend.learner.concepts import load_concepts, sync_concepts
-from backend.learner.schemas import NewObservation, ObservationDetail
+from backend.learner.schemas import LexiconCandidate, NewObservation, ObservationDetail
 from backend.learner.service import LearnerService
 from backend.main import create_app
 from backend.planner.planner import (
@@ -22,13 +22,14 @@ from backend.planner.planner import (
     ScoredCandidate,
     conversation_score,
     evidence_confidence,
+    lexicon_due_score,
     need_factor,
     practice_score,
     select_within_budget,
     utc_plan_date,
 )
 from backend.storage.db import create_engine_for_settings, run_migrations
-from backend.storage.models import Concept, Profile, Recommendation, User
+from backend.storage.models import Concept, LexiconItem, Profile, Recommendation, User
 from backend.storage.models import Session as SessionRow
 from backend.tests.unit.test_api_rest import _API_BASE, _auth_headers
 
@@ -424,6 +425,54 @@ def _seed_confirmed_error(
                 detail=ObservationDetail(confirmed_by=["test"]),
             ),
         ],
+    )
+
+
+def test_needs_practice_outranks_lexicon_due(planner_stack) -> None:
+    planner, learner, factory, _settings, clock, user_id = planner_stack
+    cand = LexiconCandidate(lemma="mitigate", source="gap")
+    item_id = learner.propose_lexicon(user_id, [cand])[0]
+    learner.keep_lexicon(user_id, item_id)
+    with factory() as db:
+        row = db.get(LexiconItem, item_id)
+        assert row is not None
+        row.fsrs_due = (clock.now() - timedelta(days=3)).isoformat().replace("+00:00", "Z")
+        db.commit()
+    for sid in range(600, 603):
+        _seed_confirmed_error(learner, user_id, _WEAK, session_id=sid)
+    learner.recompute(user_id, [_WEAK])
+    for _ in range(3):
+        with factory() as db:
+            db.add(
+                SessionRow(
+                    user_id=user_id,
+                    mode="conversation",
+                    status="analyzed",
+                    started_at=clock.now().isoformat().replace("+00:00", "Z"),
+                    ended_at=clock.now().isoformat().replace("+00:00", "Z"),
+                ),
+            )
+            db.commit()
+    planner.mark_stale(user_id)
+    plan = planner.get_today_plan(user_id)
+    open_items = [i for i in plan["items"] if i["status"] in ("open", "accepted")]
+    scores: list[tuple[str, float]] = []
+    with factory() as db:
+        from backend.storage.models import Recommendation
+
+        for item in open_items:
+            rec = db.get(Recommendation, item["id"])
+            if rec is not None and rec.score is not None:
+                scores.append((item["activity"], float(rec.score)))
+    practice_scores = [s for a, s in scores if a == "practice"]
+    lex_scores = [s for a, s in scores if a == "lexicon"]
+    assert practice_scores and lex_scores
+    assert max(practice_scores) > max(lex_scores)
+    cfg = PlannerSettings()
+    assert max(lex_scores) <= lexicon_due_score(
+        practised_recently=False,
+        overdue=True,
+        cfg=cfg,
     )
 
 

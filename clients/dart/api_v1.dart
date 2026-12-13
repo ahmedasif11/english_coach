@@ -66,10 +66,11 @@ class PlanItemView {
   final dynamic concept_id;
   final int est_min;
   final int id;
+  final dynamic lexicon_item_id;
   final PlanReasonView reason;
   final String status;
   final String title;
-  const PlanItemView({required this.activity, this.concept_id, required this.est_min, required this.id, required this.reason, required this.status, required this.title});
+  const PlanItemView({required this.activity, this.concept_id, required this.est_min, required this.id, this.lexicon_item_id, required this.reason, required this.status, required this.title});
 }
 
 class PlanReasonView {

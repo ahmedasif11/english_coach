@@ -61,6 +61,7 @@ planner:
     improving: 0.5
     unassessed: 0.4
     mastered: 0.1
+    lexicon_due: 0.6
   evidence_confidence_divisor: 3
   evidence_window_days: 30
   due_multiplier: 1.5
@@ -68,6 +69,7 @@ planner:
   variety_lookback_days: 1
   conversation_base_score: 0.5
   practice_est_min: 12
+  lexicon_est_min: 5
   conversation_est_min: 10
   default_available_min_per_day: 20
   max_items: 3
