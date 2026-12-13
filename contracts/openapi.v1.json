@@ -404,6 +404,84 @@
         "title": "LearnerMetricsResponse",
         "type": "object"
       },
+      "LexiconItemResponse": {
+        "properties": {
+          "cefr_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cefr Band"
+          },
+          "fsrs_due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fsrs Due"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lemma": {
+            "title": "Lemma",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gap",
+                  "above_level"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "learning",
+              "used_unprompted",
+              "established",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "zipf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zipf"
+          }
+        },
+        "required": [
+          "id",
+          "lemma",
+          "status"
+        ],
+        "title": "LexiconItemResponse",
+        "type": "object"
+      },
       "LogoutRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1405,6 +1483,87 @@
           "refresh_token"
         ],
         "title": "RefreshRequest",
+        "type": "object"
+      },
+      "ScenarioCatalogEntry": {
+        "properties": {
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioGoalResponse"
+            },
+            "title": "Goals",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "level_steers": {
+            "$ref": "#/components/schemas/ScenarioLevelSteersResponse"
+          },
+          "reviewed_by_owner": {
+            "title": "Reviewed By Owner",
+            "type": "boolean"
+          },
+          "steer": {
+            "title": "Steer",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "reviewed_by_owner",
+          "goals",
+          "steer",
+          "level_steers"
+        ],
+        "title": "ScenarioCatalogEntry",
+        "type": "object"
+      },
+      "ScenarioGoalResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "ScenarioGoalResponse",
+        "type": "object"
+      },
+      "ScenarioLevelSteersResponse": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "string"
+          },
+          "easier": {
+            "title": "Easier",
+            "type": "string"
+          },
+          "harder": {
+            "title": "Harder",
+            "type": "string"
+          }
+        },
+        "required": [
+          "easier",
+          "default",
+          "harder"
+        ],
+        "title": "ScenarioLevelSteersResponse",
         "type": "object"
       },
       "SessionCreateRequest": {
@@ -2562,6 +2721,146 @@
         ]
       }
     },
+    "/api/lexicon": {
+      "get": {
+        "operationId": "list_lexicon_api_lexicon_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LexiconItemResponse"
+                  },
+                  "title": "Response List Lexicon Api Lexicon Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Lexicon",
+        "tags": [
+          "api",
+          "lexicon"
+        ]
+      }
+    },
+    "/api/lexicon/{item_id}/keep": {
+      "post": {
+        "operationId": "keep_lexicon_api_lexicon__item_id__keep_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexiconItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Lexicon",
+        "tags": [
+          "api",
+          "lexicon"
+        ]
+      }
+    },
+    "/api/lexicon/{item_id}/skip": {
+      "post": {
+        "operationId": "skip_lexicon_api_lexicon__item_id__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexiconItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Lexicon",
+        "tags": [
+          "api",
+          "lexicon"
+        ]
+      }
+    },
     "/api/me": {
       "delete": {
         "operationId": "delete_me_api_me_delete",
@@ -3322,6 +3621,32 @@
         "summary": "Patch Profile Fact",
         "tags": [
           "api"
+        ]
+      }
+    },
+    "/api/scenarios": {
+      "get": {
+        "operationId": "list_scenarios_api_scenarios_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioCatalogEntry"
+                  },
+                  "title": "Response List Scenarios Api Scenarios Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Scenarios",
+        "tags": [
+          "api",
+          "scenarios"
         ]
       }
     },
@@ -4155,6 +4480,146 @@
         ]
       }
     },
+    "/api/v1/lexicon": {
+      "get": {
+        "operationId": "list_lexicon_api_v1_lexicon_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LexiconItemResponse"
+                  },
+                  "title": "Response List Lexicon Api V1 Lexicon Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Lexicon",
+        "tags": [
+          "api",
+          "lexicon"
+        ]
+      }
+    },
+    "/api/v1/lexicon/{item_id}/keep": {
+      "post": {
+        "operationId": "keep_lexicon_api_v1_lexicon__item_id__keep_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexiconItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Lexicon",
+        "tags": [
+          "api",
+          "lexicon"
+        ]
+      }
+    },
+    "/api/v1/lexicon/{item_id}/skip": {
+      "post": {
+        "operationId": "skip_lexicon_api_v1_lexicon__item_id__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexiconItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Lexicon",
+        "tags": [
+          "api",
+          "lexicon"
+        ]
+      }
+    },
     "/api/v1/me": {
       "delete": {
         "operationId": "delete_me_api_v1_me_delete",
@@ -4915,6 +5380,32 @@
         "summary": "Patch Profile Fact",
         "tags": [
           "api"
+        ]
+      }
+    },
+    "/api/v1/scenarios": {
+      "get": {
+        "operationId": "list_scenarios_api_v1_scenarios_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioCatalogEntry"
+                  },
+                  "title": "Response List Scenarios Api V1 Scenarios Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Scenarios",
+        "tags": [
+          "api",
+          "scenarios"
         ]
       }
     },

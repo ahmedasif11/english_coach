@@ -10,6 +10,22 @@ import { float32ToPcm16Frames, isUplinkGateOpen, resetPcmCarry } from "@/audio/p
 const TEXT_MAX = 4000;
 const WORKLET_URL = "/pcm-capture-worklet.js";
 
+const TIMED_TALK_PROMPTS = [
+  { id: "tt.opinion", text: "Should people keep cameras off in online meetings?" },
+  { id: "tt.process", text: "How do you get ready for work in the morning?" },
+  { id: "tt.event", text: "Tell me about a time you were late." },
+] as const;
+
+type TimedDuration = 60 | 90 | 120;
+
+function parseTalkQuery(): { timedTalk: boolean } {
+  if (typeof window === "undefined") {
+    return { timedTalk: false };
+  }
+  const params = new URLSearchParams(window.location.search);
+  return { timedTalk: params.get("mode") === "timed_talk" };
+}
+
 type AudioContextCtor = typeof AudioContext;
 
 function audioContextCtor(): AudioContextCtor | null {
@@ -69,6 +85,10 @@ function formatMs(value: number | null): string {
 type CaptionLine = { turn: number; role: "learner" | "coach"; text: string };
 
 export function TalkScreen() {
+  const [talkQuery] = useState(() => parseTalkQuery());
+  const isTimedTalk = talkQuery.timedTalk;
+  const [timedPromptId, setTimedPromptId] = useState<string>(TIMED_TALK_PROMPTS[0].id);
+  const [timedDuration, setTimedDuration] = useState<TimedDuration>(90);
   const [phase, setPhase] = useState<"idle" | "live" | "ended">("idle");
   const [serverState, setServerState] = useState<VoiceState>("idle");
   const [captions, setCaptions] = useState<CaptionLine[]>([]);
@@ -102,6 +122,8 @@ export function TalkScreen() {
   const endingRef = useRef(false);
   const socketErrorShownRef = useRef(false);
   const helloOkRef = useRef(false);
+  const isTimedTalkRef = useRef(isTimedTalk);
+  isTimedTalkRef.current = isTimedTalk;
 
   const stopMicTracks = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => {
@@ -404,7 +426,15 @@ export function TalkScreen() {
     helloOkRef.current = false;
     let session;
     try {
-      session = await createSession();
+      session = await createSession(
+        isTimedTalkRef.current
+          ? {
+              mode: "timed_talk",
+              prompt_id: timedPromptId,
+              duration_s: timedDuration,
+            }
+          : { mode: "conversation" },
+      );
     } catch {
       setSocketError("Could not start session.");
       return;
@@ -493,9 +523,22 @@ export function TalkScreen() {
     setPhase("ended");
   }
 
+  function handleEndTurn() {
+    sendJson({ t: "end_turn" });
+  }
+
   return (
     <main className="talk-screen">
-      <h1>Conversation</h1>
+      <h1>{isTimedTalk ? "Timed talk" : "Conversation"}</h1>
+      <p>
+        <a href="/today/">Today</a>
+        {" · "}
+        <a href="/words/">Words</a>
+        {" · "}
+        <a href="/scenarios/">Scenarios</a>
+        {" · "}
+        <a href="/week/">Week</a>
+      </p>
       <p className="headphones-notice">
         Use headphones so the coach&apos;s voice is not picked up by the microphone.
       </p>
@@ -511,6 +554,41 @@ export function TalkScreen() {
 
       {phase === "idle" && (
         <>
+          {isTimedTalk && (
+            <>
+              <p>Choose a prompt. The server ends your turn at 60, 90, or 120 seconds (default 90).</p>
+              <p>
+                <label htmlFor="timed-prompt">
+                  <span className="status-label">Prompt:</span>
+                </label>{" "}
+                <select
+                  id="timed-prompt"
+                  value={timedPromptId}
+                  onChange={(e) => setTimedPromptId(e.target.value)}
+                >
+                  {TIMED_TALK_PROMPTS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.text}
+                    </option>
+                  ))}
+                </select>
+              </p>
+              <p>
+                <label htmlFor="timed-duration">
+                  <span className="status-label">Length (seconds):</span>
+                </label>{" "}
+                <select
+                  id="timed-duration"
+                  value={timedDuration}
+                  onChange={(e) => setTimedDuration(Number(e.target.value) as TimedDuration)}
+                >
+                  <option value={60}>60</option>
+                  <option value={90}>90</option>
+                  <option value={120}>120</option>
+                </select>
+              </p>
+            </>
+          )}
           {socketError && (
             <p className="status-error">
               <span className="status-label">Error:</span> {socketError}
@@ -664,9 +742,15 @@ export function TalkScreen() {
           )}
 
           <p>
-            <button type="button" onClick={handleEnd}>
-              End
-            </button>
+            {isTimedTalk ? (
+              <button type="button" onClick={handleEndTurn}>
+                End turn
+              </button>
+            ) : (
+              <button type="button" onClick={handleEnd}>
+                End
+              </button>
+            )}
           </p>
         </>
       )}

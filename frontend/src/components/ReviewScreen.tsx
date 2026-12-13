@@ -272,6 +272,11 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
   const newWords = content.vocab?.new_words ?? [];
   const also = content.also_noticed ?? [];
   const notices = content.notices ?? [];
+  const lexiconCandidates = content.lexicon_candidates ?? [];
+  const lexiconNudges = content.lexicon_nudges ?? [];
+  const scenarioGoals = content.scenario_goals ?? [];
+  const markers = content.markers ?? [];
+  const retellDelta = content.retell_delta;
   const baselineSessions = content.fluency?.baseline_sessions ?? 0;
 
   return (
@@ -299,6 +304,73 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
               </>
             )}
           </p>
+        </section>
+      )}
+
+      {lexiconCandidates.length > 0 && (
+        <section aria-labelledby="lexicon-candidates-heading">
+          <h2 id="lexicon-candidates-heading">Word candidates</h2>
+          <ul>
+            {lexiconCandidates.map((c) => (
+              <li key={c.id}>
+                {c.lemma}
+                {c.source ? ` (${c.source})` : ""}
+              </li>
+            ))}
+          </ul>
+          <p>
+            <a href="/words/">Review on Words</a>
+          </p>
+        </section>
+      )}
+
+      {lexiconNudges.length > 0 && (
+        <section aria-labelledby="lexicon-nudges-heading">
+          <h2 id="lexicon-nudges-heading">Stretch words</h2>
+          <ul>
+            {lexiconNudges.map((n) => (
+              <li key={n.lemma}>{n.lemma}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {scenarioGoals.length > 0 && (
+        <section aria-labelledby="scenario-goals-heading">
+          <h2 id="scenario-goals-heading">Scenario goals</h2>
+          <ul>
+            {scenarioGoals.map((g) => (
+              <li key={g.id}>
+                {g.met ? "Met" : "Not met"}: {g.id}
+                {g.quote ? ` — “${g.quote}”` : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {markers.length > 0 && (
+        <section aria-labelledby="markers-heading">
+          <h2 id="markers-heading">Talk markers</h2>
+          <ul>
+            {markers.map((m) => (
+              <li key={m.id}>
+                {m.id}: {m.present ? "present" : "absent"}
+                {m.quote ? ` — “${m.quote}”` : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {retellDelta && (
+        <section aria-labelledby="retell-delta-heading">
+          <h2 id="retell-delta-heading">Retell change</h2>
+          <ul>
+            <li>Word count change: {retellDelta.word_count}</li>
+            <li>Fillers per 100 change: {retellDelta.fillers_per_100}</li>
+            <li>Markers gained: {retellDelta.markers_gained.join(", ") || "none"}</li>
+          </ul>
         </section>
       )}
 

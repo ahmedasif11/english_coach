@@ -1006,6 +1006,23 @@ class LearnerService:
             db.refresh(row)
         return row
 
+    def list_lexicon(
+        self,
+        user_id: int,
+        *,
+        status: str | None = None,
+        source_session_id: int | None = None,
+    ) -> list[LexiconItem]:
+        self._ensure_user_scope(user_id)
+        with self._session_factory() as db:
+            stmt = select(LexiconItem).where(LexiconItem.user_id == user_id)
+            if status is not None:
+                stmt = stmt.where(LexiconItem.status == status)
+            if source_session_id is not None:
+                stmt = stmt.where(LexiconItem.source_session_id == source_session_id)
+            stmt = stmt.order_by(LexiconItem.id)
+            return list(db.scalars(stmt).all())
+
     def due_lexicon(self, user_id: int, now: datetime | None = None) -> list[LexiconItem]:
         self._ensure_user_scope(user_id)
         instant = now or self._clock.now()

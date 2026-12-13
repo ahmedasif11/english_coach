@@ -106,6 +106,12 @@ export function SetupScreen() {
         {" · "}
         <a href="/history/">History</a>
         {" · "}
+        <a href="/words/">Words</a>
+        {" · "}
+        <a href="/scenarios/">Scenarios</a>
+        {" · "}
+        <a href="/week/">Week</a>
+        {" · "}
         <a href="/settings/">Settings</a>
       </p>
 

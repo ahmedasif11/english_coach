@@ -392,3 +392,42 @@ class WeeklySummaryResponse(BaseModel):
     facts: WeeklySummaryFacts
     prose: str
     prose_source: WeeklyProseSource
+
+
+LexiconItemStatus = Literal[
+    "proposed",
+    "learning",
+    "used_unprompted",
+    "established",
+    "skipped",
+]
+
+
+class LexiconItemResponse(BaseModel):
+    id: int
+    lemma: str
+    status: LexiconItemStatus
+    source: Literal["gap", "above_level"] | None = None
+    cefr_band: str | None = None
+    zipf: float | None = None
+    fsrs_due: str | None = None
+
+
+class ScenarioGoalResponse(BaseModel):
+    id: str
+    text: str
+
+
+class ScenarioLevelSteersResponse(BaseModel):
+    easier: str
+    default: str
+    harder: str
+
+
+class ScenarioCatalogEntry(BaseModel):
+    id: str
+    title: str
+    reviewed_by_owner: bool
+    goals: list[ScenarioGoalResponse]
+    steer: str
+    level_steers: ScenarioLevelSteersResponse

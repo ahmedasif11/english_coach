@@ -8,6 +8,9 @@ import {
   PATH_API_V1_EXPORT,
   PATH_API_V1_HEALTH,
   PATH_API_V1_JOBS_JOB_ID,
+  PATH_API_V1_LEXICON,
+  PATH_API_V1_LEXICON_ITEM_ID_KEEP,
+  PATH_API_V1_LEXICON_ITEM_ID_SKIP,
   PATH_API_V1_LEARNER_MASTERY,
   PATH_API_V1_LEARNER_METRICS,
   PATH_API_V1_ME,
@@ -27,8 +30,10 @@ import {
   PATH_API_V1_PROFILE_FACTS_FACT_ID,
   PATH_API_V1_SESSIONS,
   PATH_API_V1_SESSIONS_SESSION_ID,
+  PATH_API_V1_SCENARIOS,
   PATH_API_V1_SESSIONS_SESSION_ID_END,
   PATH_API_V1_SESSIONS_SESSION_ID_REVIEW,
+  PATH_API_V1_SUMMARY_WEEK,
 } from "../../../clients/ts/api_v1";
 import {
   apiBaseUrl,
@@ -47,6 +52,7 @@ import type {
   ExportDownload,
   HealthResponse,
   JobView,
+  LexiconItem,
   LearnerMasteryRow,
   LearnerMetricsResponse,
   ObservationDisputeBody,
@@ -58,6 +64,7 @@ import type {
   PracticeRunStatus,
   PracticeStep,
   TodayPlanResponse,
+  WeeklySummaryResponse,
   ProfileFact,
   ProfileFactCreateBody,
   ProfileFactListResponse,
@@ -65,6 +72,8 @@ import type {
   ProfileResponse,
   ProfileUpdate,
   ReviewResponse,
+  ScenarioCatalogEntry,
+  SessionCreateBody,
   SessionCreateResponse,
   SessionEndResponse,
   SessionListResponse,
@@ -338,12 +347,40 @@ export function putProfile(body: ProfileUpdate): Promise<ProfileResponse> {
   return apiPut<ProfileResponse>(PATH_API_V1_PROFILE, body);
 }
 
-export function createSession(): Promise<SessionCreateResponse> {
-  return apiPost<SessionCreateResponse>(
-    PATH_API_V1_SESSIONS,
-    { mode: "conversation" },
-    { idempotencyKey: newIdempotencyKey() },
+export function createSession(
+  body: SessionCreateBody = { mode: "conversation" },
+): Promise<SessionCreateResponse> {
+  return apiPost<SessionCreateResponse>(PATH_API_V1_SESSIONS, body, {
+    idempotencyKey: newIdempotencyKey(),
+  });
+}
+
+export function listLexicon(status?: string): Promise<LexiconItem[]> {
+  const q = status ? `?status=${encodeURIComponent(status)}` : "";
+  return apiGet<LexiconItem[]>(`${PATH_API_V1_LEXICON}${q}`);
+}
+
+export function keepLexiconItem(itemId: number): Promise<LexiconItem> {
+  return apiPost<LexiconItem>(
+    fillApiPath(PATH_API_V1_LEXICON_ITEM_ID_KEEP, { item_id: itemId }),
+    {},
   );
+}
+
+export function skipLexiconItem(itemId: number): Promise<LexiconItem> {
+  return apiPost<LexiconItem>(
+    fillApiPath(PATH_API_V1_LEXICON_ITEM_ID_SKIP, { item_id: itemId }),
+    {},
+  );
+}
+
+export function listScenarios(): Promise<ScenarioCatalogEntry[]> {
+  return apiGet<ScenarioCatalogEntry[]>(PATH_API_V1_SCENARIOS);
+}
+
+export function getWeeklySummary(start?: string): Promise<WeeklySummaryResponse> {
+  const q = start ? `?start=${encodeURIComponent(start)}` : "";
+  return apiGet<WeeklySummaryResponse>(`${PATH_API_V1_SUMMARY_WEEK}${q}`);
 }
 
 export function endSession(sessionId: number): Promise<SessionEndResponse> {

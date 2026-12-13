@@ -53,22 +53,31 @@ type ScreenPhase =
 
 function parseQuery(): {
   conceptId: string | null;
+  lexiconItemId: number | null;
   observationId: number | null;
   recommendationId: number | null;
   runId: number | null;
 } {
   if (typeof window === "undefined") {
-    return { conceptId: null, observationId: null, recommendationId: null, runId: null };
+    return {
+      conceptId: null,
+      lexiconItemId: null,
+      observationId: null,
+      recommendationId: null,
+      runId: null,
+    };
   }
   const params = new URLSearchParams(window.location.search);
   const conceptId = params.get("concept");
+  const lexRaw = params.get("lexicon");
   const obsRaw = params.get("observation");
   const recRaw = params.get("recommendation");
   const runRaw = params.get("run");
+  const lexiconItemId = lexRaw && /^\d+$/.test(lexRaw) ? Number(lexRaw) : null;
   const observationId = obsRaw && /^\d+$/.test(obsRaw) ? Number(obsRaw) : null;
   const recommendationId = recRaw && /^\d+$/.test(recRaw) ? Number(recRaw) : null;
   const runId = runRaw && /^\d+$/.test(runRaw) ? Number(runRaw) : null;
-  return { conceptId, observationId, recommendationId, runId };
+  return { conceptId, lexiconItemId, observationId, recommendationId, runId };
 }
 
 function renderTeachSections(sections: Record<string, unknown>) {
@@ -145,7 +154,7 @@ function TeachBlock({ sections, cardReviewed }: { sections: Record<string, unkno
 export function PracticeScreen() {
   const [query] = useState(() => parseQuery());
   const [phase, setPhase] = useState<ScreenPhase>(() =>
-    query.conceptId === null && query.runId === null
+    query.conceptId === null && query.lexiconItemId === null && query.runId === null
       ? { kind: "need_concept" }
       : { kind: "starting" },
   );
@@ -270,15 +279,19 @@ export function PracticeScreen() {
           await loadRun(query.runId);
           return;
         }
-        if (!query.conceptId) {
+        if (!query.conceptId && query.lexiconItemId === null) {
           setPhase({ kind: "need_concept" });
           return;
         }
-        const created = await createPracticeRun({
-          concept_id: query.conceptId,
-          source_observation_id: query.observationId,
-          recommendation_id: query.recommendationId,
-        });
+        const created = await createPracticeRun(
+          query.lexiconItemId !== null
+            ? { lexicon_item_id: query.lexiconItemId }
+            : {
+                concept_id: query.conceptId!,
+                source_observation_id: query.observationId,
+                recommendation_id: query.recommendationId,
+              },
+        );
         if (cancelled) {
           return;
         }
@@ -286,6 +299,7 @@ export function PracticeScreen() {
           const params = new URLSearchParams(window.location.search);
           params.set("run", String(created.run_id));
           params.delete("concept");
+          params.delete("lexicon");
           params.delete("observation");
           params.delete("recommendation");
           const nextUrl = `${window.location.pathname}?${params.toString()}`;

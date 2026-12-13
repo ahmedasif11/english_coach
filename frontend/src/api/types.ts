@@ -46,6 +46,14 @@ export type ProfileUpdate = {
   available_min_per_day?: number | null;
 };
 
+export type SessionCreateBody = {
+  mode: "conversation" | "baseline" | "practice" | "timed_talk";
+  scenario_id?: string;
+  level?: "easier" | "default" | "harder";
+  prompt_id?: string;
+  duration_s?: number;
+};
+
 export type SessionCreateResponse = {
   id: number;
   ws_url: string;
@@ -96,6 +104,32 @@ export type ReviewV1FocusItem = {
   examples?: ReviewV1FocusExample[];
 };
 
+export type ReviewV1LexiconCandidate = {
+  id: number;
+  lemma: string;
+  source?: string | null;
+  cefr_band?: string | null;
+  zipf?: number | null;
+};
+
+export type ReviewV1ScenarioGoal = {
+  id: string;
+  met: boolean;
+  quote?: string | null;
+};
+
+export type ReviewV1Marker = {
+  id: string;
+  present: boolean;
+  quote?: string | null;
+};
+
+export type ReviewV1RetellDelta = {
+  word_count: number;
+  fillers_per_100: number;
+  markers_gained: string[];
+};
+
 export type ReviewV1Content = {
   version: string;
   session?: {
@@ -113,6 +147,11 @@ export type ReviewV1Content = {
     baseline_sessions?: number;
   };
   vocab?: { new_words?: Array<{ word?: string }> };
+  lexicon_candidates?: ReviewV1LexiconCandidate[];
+  lexicon_nudges?: Array<{ lemma: string }>;
+  scenario_goals?: ReviewV1ScenarioGoal[];
+  markers?: ReviewV1Marker[];
+  retell_delta?: ReviewV1RetellDelta;
 };
 
 export type ReviewResponse = {
@@ -220,6 +259,7 @@ export type PlanItem = {
   id: number;
   activity: string;
   concept_id?: string | null;
+  lexicon_item_id?: number | null;
   title: string;
   reason: PlanReason;
   est_min: number;
@@ -260,9 +300,52 @@ export type PracticeRunCreatedResponse = {
 };
 
 export type PracticeRunCreateBody = {
-  concept_id: string;
+  concept_id?: string;
+  lexicon_item_id?: number;
   source_observation_id?: number | null;
   recommendation_id?: number | null;
+};
+
+export type LexiconItem = {
+  id: number;
+  lemma: string;
+  status: string;
+  source?: string | null;
+  cefr_band?: string | null;
+  zipf?: number | null;
+  fsrs_due?: string | null;
+};
+
+export type ScenarioCatalogEntry = {
+  id: string;
+  title: string;
+  reviewed_by_owner: boolean;
+  goals: Array<{ id: string; text: string }>;
+  steer: string;
+  level_steers: { easier: string; default: string; harder: string };
+};
+
+export type WeeklySummaryFacts = {
+  minutes: number;
+  sessions: number;
+  words: number;
+  grammar_state_changes: Array<{
+    concept_id: string;
+    rule: string;
+    from_state?: string | null;
+    to_state?: string | null;
+  }>;
+  lexicon_kept: { count: number; lemmas: string[] };
+  lexicon_established: { count: number; lemmas: string[] };
+  top_grammar_category?: { category_id: string; count: number } | null;
+  next_focus?: { activity: string; title: string; reason: string } | null;
+};
+
+export type WeeklySummaryResponse = {
+  week_start: string;
+  facts: WeeklySummaryFacts;
+  prose: string;
+  prose_source: "llm" | "template";
 };
 
 export type PracticeRunProgress = {

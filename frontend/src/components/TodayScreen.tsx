@@ -18,6 +18,13 @@ function practiceHref(item: PlanItem): string | null {
   return `/practice/?${q.toString()}`;
 }
 
+function lexiconPracticeHref(item: PlanItem): string | null {
+  if (item.activity !== "lexicon" || item.lexicon_item_id == null) {
+    return null;
+  }
+  return `/practice/?lexicon=${item.lexicon_item_id}`;
+}
+
 export function TodayScreen() {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -73,7 +80,15 @@ export function TodayScreen() {
         {" · "}
         <a href="/progress/">Progress</a>
         {" · "}
+        <a href="/words/">Words</a>
+        {" · "}
+        <a href="/scenarios/">Scenarios</a>
+        {" · "}
+        <a href="/week/">Week</a>
+        {" · "}
         <a href="/talk/">Talk</a>
+        {" · "}
+        <a href="/talk/?mode=timed_talk">Timed talk</a>
       </p>
 
       {state.kind === "loading" && (
@@ -104,7 +119,7 @@ export function TodayScreen() {
           ) : (
             <ul>
               {state.plan.items.map((item) => {
-                const practiceLink = practiceHref(item);
+                const practiceLink = practiceHref(item) ?? lexiconPracticeHref(item);
                 return (
                   <li key={item.id}>
                     <p>

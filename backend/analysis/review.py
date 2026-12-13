@@ -923,6 +923,26 @@ async def run_review_stage(
     }
     if lexicon_nudges:
         content["lexicon_nudges"] = lexicon_nudges
+    if learner is not None:
+        proposed_rows = learner.list_lexicon(
+            int(session_row.user_id),
+            status="proposed",
+            source_session_id=session_id,
+        )
+        proposed_rows.sort(
+            key=lambda row: (0 if row.source == "gap" else 1, int(row.id)),
+        )
+        if proposed_rows:
+            content["lexicon_candidates"] = [
+                {
+                    "id": int(row.id),
+                    "lemma": str(row.lemma),
+                    "source": row.source,
+                    "cefr_band": row.cefr_band,
+                    "zipf": row.zipf,
+                }
+                for row in proposed_rows[:5]
+            ]
     if session_row.mode == "timed_talk":
         raw_markers = stage8.get("markers") if isinstance(stage8, dict) else None
         if isinstance(raw_markers, list) and raw_markers:
