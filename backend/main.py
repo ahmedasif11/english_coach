@@ -111,7 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 sync_concepts(db, concept_entries)
             db.commit()
         app.state.user_id = user_id
-        learner = LearnerService(session_factory, clock, user_id=user_id)
+        learner = LearnerService(session_factory, clock)
         app.state.learner = learner
         model_manager = ModelManager()
         app.state.model_manager = model_manager

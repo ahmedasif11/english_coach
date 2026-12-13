@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.analysis.correct_use import P2_CARD_IDS, load_p2_card
-from backend.core.clock import Clock
+from backend.core.clock import Clock, FixedClock
 from backend.core.config import PlannerSettings, load_settings
 from backend.learner.concepts import load_concepts, sync_concepts
 from backend.learner.schemas import LexiconCandidate, NewObservation, ObservationDetail
@@ -32,6 +32,7 @@ from backend.storage.db import create_engine_for_settings, run_migrations
 from backend.storage.models import Concept, LexiconItem, Profile, Recommendation, User
 from backend.storage.models import Session as SessionRow
 from backend.tests.unit.test_api_rest import _API_BASE, _auth_headers
+from backend.tests.unit.test_auth import _bearer, _hosted_client, _password_body
 
 _WEAK = "gram.verb.past_simple"
 _OTHER = "gram.verb.present_perfect"
@@ -239,6 +240,52 @@ def test_stale_rebuild_keeps_done_and_skipped(planner_stack) -> None:
     statuses = {i["status"] for i in rebuilt["items"]}
     assert "skipped" in statuses
     assert "done" in statuses
+
+
+def test_shared_learner_serves_non_auto_user_plan(tmp_path, monkeypatch) -> None:
+    cfg_path = tmp_path / "app.yaml"
+    repo = Path(__file__).resolve().parents[3]
+    cfg_path.write_text(
+        (repo / "config" / "app.yaml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ENGLISH_COACH_CONFIG", str(cfg_path))
+    monkeypatch.setenv("ENGLISH_COACH_DATA_DIR", str(tmp_path / "data"))
+    settings = load_settings(cfg_path)
+    run_migrations(settings)
+    clock = _AdvancingClock(datetime(2026, 1, 1, 12, 0, tzinfo=UTC))
+    app = create_app(settings)
+    app.state.clock = clock
+    with TestClient(app, base_url=_API_BASE) as _client:
+        assert app.state.learner._user_id is None
+        factory = app.state.db
+        other_user = _second_user(factory)
+        planner: PlannerService = app.state.planner
+        body = planner.get_today_plan(other_user)
+        assert "plan_date" in body
+        assert isinstance(body["items"], list)
+
+
+def test_api_plan_today_for_registered_second_user() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    client, app = _hosted_client(clock)
+    origin = "http://127.0.0.1:8765"
+    with client:
+        assert app.state.learner._user_id is None
+        reg = client.post(
+            "/api/v1/auth/register",
+            json=_password_body(email="plan-second@example.com"),
+            headers={"Origin": origin},
+        )
+        assert reg.status_code == 201
+        today = client.get(
+            "/api/v1/plan/today",
+            headers=_bearer(reg.json()["access_token"]),
+        )
+        assert today.status_code == 200
+        body = today.json()
+        assert "plan_date" in body
+        assert isinstance(body["items"], list)
 
 
 def test_api_plan_routes_and_user_isolation(tmp_path, monkeypatch) -> None:

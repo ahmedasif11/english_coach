@@ -3274,6 +3274,25 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-098 | Flutter: same screens | NFR-014 | agent (`composer-2.5`) | T-097 | **done** 2026-12-13 — `8feb6e0`; `flutter test` **31** passed `[M]`. No device run. |
 | T-099 | P4 exit verify (ROADMAP P4 exit criteria) | P4 exit | agent+owner | T-098 | **open** — code for T-091…T-098 is in. Exit criteria (owner audits, three weeks of use, scenario ratings) are not run. |
 | T-102 | Email + password log in and sign up; Google button is a no-op; store the account in Postgres | FR-083, D-19, ADR-029 | agent (`composer-2.5`) | D-19 | **done** 2026-12-13 — migration 011, PBKDF2 passwords, register/login on both profiles; web + Flutter account screens; **5** password pytest + **21** `test_auth.py` `[M]`; frontend **102** Vitest; `flutter test` **33** passed `[M]`; ruff clean |
+| T-103 | Multi-user Today/plan/practice: unscoped shared `LearnerService` | FR-083, ADR-018, D-14 | agent (`composer-2.5`) | T-102 | **done** 2026-12-13 — `app.state.learner` no longer pinned to auto user; planner/practice/analyze honor `request_user_id`; **2** new planner pytest + full **890** passed, **2** failed (partial-migration `password_hash`), **1** skipped `[M]`; ruff + docs_check clean |
+
+### Brief — T-103 Multi-user shared learner scope
+```
+T-103 Multi-user shared learner scope
+What:        Fix GET /api/v1/plan/today (and latent practice/analysis paths) returning 404 "user not found" for signed-in users other than the auto local user, by making the app-wide shared LearnerService unscoped.
+Requirements: FR-083          Decisions/ADRs: D-14, ADR-018
+Docs to read: backend/main.py lifespan; backend/learner/service.py `_ensure_user_scope`; backend/planner/planner.py; backend/auth/context.py (`learner_for_request`); DECISIONS 2026-12-13 owner direction (section C log)
+Workflow:    coach-implement → coach-verify → coach-docs-handoff
+Files/components touched: backend/main.py; backend/tests/unit/test_planner.py; TASKS.md; DECISIONS.md (log); PROJECT_STATUS.md; HANDOFF.md
+Out of scope: removing `local-offline`; changing `request_user_id` / `learner_for_request`; redesigning planner or practice; flipping `reviewed_by_owner`
+Must do:
+  Lifespan builds `LearnerService(session_factory, clock)` without `user_id`; keep `app.state.user_id` for launch token and local delete-all.
+  Confirm profile-facts methods (`list_facts`, `add_fact`, `update_fact`, `delete_fact`) are only called on per-request learners from `learner_for_request`, never on `app.state.learner`.
+  Add regression: second registered user gets 200 on GET /api/v1/plan/today; unit assert shared learner is unscoped and `get_today_plan(other_user_id)` succeeds.
+Verify:      uv run ruff check . ; uv run pytest -q backend/tests/unit/test_planner.py backend/tests/unit/test_user_scope.py backend/tests/unit/test_data_ownership.py ; full pytest if reasonable; python3 scripts/docs_check.py
+Depends on:  T-102        Risks: facts routes accidentally calling unscoped learner (mitigate: grep before merge)
+Result:      done 2026-12-13. Unscoped shared learner; facts remain per-request only. Planner tests cover second user.
+```
 
 ### Brief — T-102 Email and password accounts
 ```
