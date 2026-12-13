@@ -18,12 +18,25 @@ const TIMED_TALK_PROMPTS = [
 
 type TimedDuration = 60 | 90 | 120;
 
-function parseTalkQuery(): { timedTalk: boolean } {
+function parsePositiveSessionId(raw: string | null): number | null {
+  if (raw === null || !/^\d+$/.test(raw)) {
+    return null;
+  }
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return null;
+  }
+  return id;
+}
+
+function parseTalkQuery(): { timedTalk: boolean; resumeSessionId: number | null } {
   if (typeof window === "undefined") {
-    return { timedTalk: false };
+    return { timedTalk: false, resumeSessionId: null };
   }
   const params = new URLSearchParams(window.location.search);
-  return { timedTalk: params.get("mode") === "timed_talk" };
+  const timedTalk = params.get("mode") === "timed_talk";
+  const resumeSessionId = timedTalk ? null : parsePositiveSessionId(params.get("session"));
+  return { timedTalk, resumeSessionId };
 }
 
 type AudioContextCtor = typeof AudioContext;
@@ -87,6 +100,7 @@ type CaptionLine = { turn: number; role: "learner" | "coach"; text: string };
 export function TalkScreen() {
   const [talkQuery] = useState(() => parseTalkQuery());
   const isTimedTalk = talkQuery.timedTalk;
+  const resumeSessionId = talkQuery.resumeSessionId;
   const [timedPromptId, setTimedPromptId] = useState<string>(TIMED_TALK_PROMPTS[0].id);
   const [timedDuration, setTimedDuration] = useState<TimedDuration>(90);
   const [phase, setPhase] = useState<"idle" | "live" | "ended">("idle");
@@ -426,15 +440,17 @@ export function TalkScreen() {
     helloOkRef.current = false;
     let session;
     try {
-      session = await createSession(
-        isTimedTalkRef.current
-          ? {
-              mode: "timed_talk",
-              prompt_id: timedPromptId,
-              duration_s: timedDuration,
-            }
-          : { mode: "conversation" },
-      );
+      if (isTimedTalkRef.current) {
+        session = await createSession({
+          mode: "timed_talk",
+          prompt_id: timedPromptId,
+          duration_s: timedDuration,
+        });
+      } else if (resumeSessionId !== null) {
+        session = { id: resumeSessionId, ws_url: `/ws/v1/session/${resumeSessionId}` };
+      } else {
+        session = await createSession({ mode: "conversation" });
+      }
     } catch {
       setSocketError("Could not start session.");
       return;

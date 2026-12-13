@@ -49,12 +49,12 @@ export function ScenariosScreen() {
     setStartError(null);
     const level = levels[scenarioId] ?? "default";
     try {
-      await createSession({
+      const session = await createSession({
         mode: "conversation",
         scenario_id: scenarioId,
         level,
       });
-      window.location.href = "/talk/";
+      window.location.href = `/talk/?session=${session.id}`;
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Could not start scenario.";
       setStartError(message);

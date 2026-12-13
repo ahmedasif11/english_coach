@@ -70,6 +70,14 @@ function setCoachTokenMeta(content: string) {
   document.head.innerHTML = `<meta name="coach-token" content="${content}" />`;
 }
 
+function setSearch(query: string) {
+  Object.defineProperty(window, "location", {
+    writable: true,
+    configurable: true,
+    value: { ...window.location, search: query },
+  });
+}
+
 async function startLiveSession(): Promise<FakeWebSocket> {
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
@@ -89,6 +97,7 @@ async function startLiveSession(): Promise<FakeWebSocket> {
 describe("TalkScreen", () => {
   beforeEach(() => {
     FakeWebSocket.instances = [];
+    setSearch("");
     setCoachTokenMeta("test-token");
     vi.mocked(createSession).mockResolvedValue({
       id: 1,
@@ -126,6 +135,27 @@ describe("TalkScreen", () => {
     expect(await screen.findByText(/Could not start session/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
     expect(FakeWebSocket.instances).toHaveLength(0);
+  });
+
+  it("skips createSession when session query param is set", async () => {
+    setSearch("?session=7");
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+    expect(createSession).not.toHaveBeenCalled();
+    expect(ws.url).toContain("/ws/v1/session/7");
+  });
+
+  it("timed_talk still creates a session when session param is present", async () => {
+    setSearch("?mode=timed_talk&session=7");
+    render(<TalkScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => {
+      expect(createSession).toHaveBeenCalledWith(
+        expect.objectContaining({ mode: "timed_talk" }),
+      );
+    });
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(FakeWebSocket.instances[0]!.url).toContain("/ws/v1/session/1");
   });
 
   it("Start posts session and connects with coach protocols", async () => {
