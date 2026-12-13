@@ -169,6 +169,52 @@ def utc_plan_date(now: datetime) -> str:
     return instant.astimezone(UTC).date().isoformat()
 
 
+def select_lexicon_stretch_entries(
+    db: Session,
+    *,
+    user_id: int,
+    now: datetime,
+    limit: int = 2,
+) -> list[dict[str, Any]]:
+    """Up to two kept lemmas in learning or used_unprompted for conversation stretch (T-092)."""
+    instant = now if now.tzinfo else now.replace(tzinfo=UTC)
+    now_iso = instant.isoformat().replace("+00:00", "Z")
+    rows = db.scalars(
+        select(LexiconItem).where(
+            LexiconItem.user_id == user_id,
+            LexiconItem.status.in_(("learning", "used_unprompted")),
+        ),
+    ).all()
+
+    def sort_key(row: LexiconItem) -> tuple[int, str]:
+        due = row.fsrs_due is not None and str(row.fsrs_due) <= now_iso
+        return (0 if due else 1, str(row.fsrs_due or ""), str(row.lemma))
+
+    picked = sorted(rows, key=sort_key)[:limit]
+    return [
+        {"lexicon_item_id": int(row.id), "lemma": str(row.lemma)}
+        for row in picked
+    ]
+
+
+def attach_lexicon_stretch_to_plan(
+    plan: dict[str, Any],
+    *,
+    session_factory: sessionmaker[Session],
+    user_id: int,
+    now: datetime,
+) -> dict[str, Any]:
+    if plan.get("lexicon_stretch") is not None:
+        return plan
+    with session_factory() as db:
+        stretch = select_lexicon_stretch_entries(db, user_id=user_id, now=now)
+    if not stretch:
+        return plan
+    merged = dict(plan)
+    merged["lexicon_stretch"] = stretch
+    return merged
+
+
 def mark_plan_stale(session_factory: sessionmaker[Session], user_id: int, plan_date: str) -> None:
     with session_factory() as db:
         row = db.get(AppSetting, {"user_id": user_id, "key": _PLAN_STALE_KEY})

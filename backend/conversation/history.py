@@ -148,6 +148,13 @@ def format_nudge_line(topic: str) -> str:
     )
 
 
+def format_lexicon_nudge_line(lemma: str) -> str:
+    return (
+        f'(Hidden: if it fits, give the learner a natural chance to use "{lemma}". '
+        "If the learner is on another subject, stay with them.)"
+    )
+
+
 def _probe_topic_map(plan_json: dict[str, Any] | None) -> dict[str, str]:
     if not plan_json:
         return {}
@@ -183,6 +190,9 @@ def nudge_suffix_for_coach_idx(
         cid = entry.get("concept_id")
         if isinstance(cid, str) and cid in topics:
             return _NUDGE_LEAD + format_nudge_line(topics[cid])
+        lemma = entry.get("lemma")
+        if isinstance(lemma, str) and lemma and entry.get("lexicon_item_id") is not None:
+            return _NUDGE_LEAD + format_lexicon_nudge_line(lemma)
     return ""
 
 
@@ -322,24 +332,66 @@ def probe_targets(plan_json: dict[str, Any] | None) -> list[dict[str, Any]]:
     return out
 
 
+def lexicon_stretch_targets(plan_json: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not plan_json:
+        return []
+    raw = plan_json.get("lexicon_stretch")
+    if not isinstance(raw, list):
+        return []
+    out: list[dict[str, Any]] = []
+    for item in raw[:2]:
+        if not isinstance(item, dict):
+            continue
+        lemma = item.get("lemma")
+        item_id = item.get("lexicon_item_id")
+        if isinstance(lemma, str) and lemma and item_id is not None:
+            out.append({"lexicon_item_id": int(item_id), "lemma": lemma})
+    return out
+
+
+def _nudge_counts(plan_json: dict[str, Any]) -> tuple[dict[str, int], dict[int, int]]:
+    concept_counts: dict[str, int] = {}
+    lexicon_counts: dict[int, int] = {}
+    nudges = plan_json.get("nudges")
+    if not isinstance(nudges, list):
+        return concept_counts, lexicon_counts
+    for entry in nudges:
+        if not isinstance(entry, dict):
+            continue
+        cid = entry.get("concept_id")
+        if isinstance(cid, str):
+            concept_counts[cid] = concept_counts.get(cid, 0) + 1
+        raw_id = entry.get("lexicon_item_id")
+        if raw_id is not None:
+            lexicon_counts[int(raw_id)] = lexicon_counts.get(int(raw_id), 0) + 1
+    return concept_counts, lexicon_counts
+
+
 def pick_nudge_target(
     plan_json: dict[str, Any],
     *,
     cfg: NudgeSettings,
 ) -> dict[str, Any] | None:
-    targets = probe_targets(plan_json)
-    if not targets:
-        return None
-    nudges = plan_json.get("nudges")
-    counts: dict[str, int] = {}
-    if isinstance(nudges, list):
-        for entry in nudges:
-            if isinstance(entry, dict):
-                cid = entry.get("concept_id")
-                if isinstance(cid, str):
-                    counts[cid] = counts.get(cid, 0) + 1
-    eligible = [t for t in targets if counts.get(str(t["concept_id"]), 0) < cfg.max_per_target]
-    return eligible[0] if eligible else None
+    concept_counts, lexicon_counts = _nudge_counts(plan_json)
+    probes = probe_targets(plan_json)
+    if probes:
+        eligible = [
+            t
+            for t in probes
+            if concept_counts.get(str(t["concept_id"]), 0) < cfg.max_per_target
+        ]
+        if eligible:
+            return eligible[0]
+    stretches = lexicon_stretch_targets(plan_json)
+    if stretches:
+        eligible_lex = [
+            t
+            for t in stretches
+            if lexicon_counts.get(int(t["lexicon_item_id"]), 0) < cfg.max_per_target
+        ]
+        if eligible_lex:
+            return eligible_lex[0]
+    return None
 
 
 def count_learner_turns(turns: list[TurnRowView]) -> int:
@@ -375,7 +427,9 @@ def maybe_nudge_for_turn(
     turns_since_nudge: int,
     cfg: NudgeSettings,
 ) -> dict[str, Any] | None:
-    if not plan_json or not probe_targets(plan_json):
+    if not plan_json:
+        return None
+    if not probe_targets(plan_json) and not lexicon_stretch_targets(plan_json):
         return None
     if learner_turn_number < cfg.min_learner_turn:
         return None

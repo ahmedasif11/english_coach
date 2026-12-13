@@ -17,10 +17,15 @@ from backend.analysis.correct_use import (
     nudge_scaffold_for_turn,
     tokens_for_turn_verbatim,
 )
+from backend.analysis.vocab import (
+    both_asr_contain_lemma,
+    first_lemma_token_span,
+    token_span_overlaps_confirmed_finding,
+)
 from backend.core.config import GrammarSettings
 from backend.learner.schemas import LexiconCandidate, TimedTalkInput
 from backend.learner.service import LearnerService
-from backend.storage.models import Observation, Turn
+from backend.storage.models import LexiconEvent, LexiconItem, Observation, Turn
 from backend.storage.models import Session as SessionRow
 
 _LOG = logging.getLogger(__name__)
@@ -200,6 +205,129 @@ def _collect_detector_uses(
     return uses
 
 
+def _learner_turn_conversation_s0(
+    *,
+    turn_idx: int,
+    nudges: list[dict[str, Any]],
+    session_mode: str | None,
+) -> bool:
+    if session_mode != "conversation":
+        return False
+    for entry in nudges:
+        if not isinstance(entry, dict):
+            continue
+        coach_idx = entry.get("coach_idx")
+        if not isinstance(coach_idx, int) or turn_idx != coach_idx + 1:
+            continue
+        if entry.get("concept_id"):
+            return bool(entry.get("due", False))
+    return True
+
+
+def _turn_blocked_for_lexicon_nudge(
+    *,
+    turn_idx: int,
+    lexicon_item_id: int,
+    nudges: list[dict[str, Any]],
+) -> bool:
+    for entry in nudges:
+        if not isinstance(entry, dict):
+            continue
+        if int(entry.get("lexicon_item_id") or -1) != lexicon_item_id:
+            continue
+        coach_idx = entry.get("coach_idx")
+        if isinstance(coach_idx, int) and turn_idx == coach_idx + 1:
+            return True
+    return False
+
+
+def _record_qualifying_lexicon_uses(
+    *,
+    session_factory: sessionmaker[Session],
+    learner: LearnerService,
+    session_id: int,
+    user_id: int,
+    stage6: dict[str, Any],
+    nudges: list[dict[str, Any]],
+    session_mode: str | None,
+) -> int:
+    if session_mode != "conversation":
+        return 0
+    findings = [
+        f
+        for f in (stage6.get("findings") or [])
+        if isinstance(f, dict) and f.get("tier") == "confirmed"
+    ]
+    recorded = 0
+    with session_factory() as db:
+        existing = {
+            (int(e.turn_id), int(e.lexicon_item_id))
+            for e in db.scalars(
+                select(LexiconEvent).where(
+                    LexiconEvent.session_id == session_id,
+                    LexiconEvent.kind == "qualifying_use",
+                ),
+            ).all()
+            if e.turn_id is not None and e.lexicon_item_id is not None
+        }
+        items = db.scalars(
+            select(LexiconItem).where(
+                LexiconItem.user_id == user_id,
+                LexiconItem.status.in_(("learning", "used_unprompted", "established")),
+            ),
+        ).all()
+        turns = db.scalars(
+            select(Turn)
+            .where(Turn.session_id == session_id, Turn.speaker == "learner")
+            .order_by(Turn.idx.asc()),
+        ).all()
+        for turn in turns:
+            display = turn.text_display or ""
+            verbatim = turn.text_verbatim or ""
+            if not display or not verbatim:
+                continue
+            turn_idx = int(turn.idx)
+            if not _learner_turn_conversation_s0(
+                turn_idx=turn_idx,
+                nudges=nudges,
+                session_mode=session_mode,
+            ):
+                continue
+            turn_id = int(turn.id)
+            for item in items:
+                item_id = int(item.id)
+                if (turn_id, item_id) in existing:
+                    continue
+                lemma = str(item.lemma)
+                if _turn_blocked_for_lexicon_nudge(
+                    turn_idx=turn_idx,
+                    lexicon_item_id=item_id,
+                    nudges=nudges,
+                ):
+                    continue
+                if not both_asr_contain_lemma(display, verbatim, lemma):
+                    continue
+                span = first_lemma_token_span(display, lemma)
+                if span is None:
+                    continue
+                if token_span_overlaps_confirmed_finding(
+                    turn_id=turn_id,
+                    span_start=span[0],
+                    span_end=span[1],
+                    findings=findings,
+                ):
+                    continue
+                learner.record_qualifying_use(
+                    user_id,
+                    item_id,
+                    session_id=session_id,
+                    turn_id=turn_id,
+                )
+                existing.add((turn_id, item_id))
+                recorded += 1
+    return recorded
+
+
 def _lexicon_candidates_from_stage8(
     stage8: dict[str, Any],
     *,
@@ -321,6 +449,17 @@ def run_persist_stage(
             session_id=session_id,
             stage8=stage8,
         )
+        lexicon_qualifying = 0
+        if user_id is not None:
+            lexicon_qualifying = _record_qualifying_lexicon_uses(
+                session_factory=session_factory,
+                learner=learner,
+                session_id=session_id,
+                user_id=user_id,
+                stage6=stage6,
+                nudges=nudges,
+                session_mode=session_mode,
+            )
         return {
             "observation_ids": all_ids,
             "inserted": False,
@@ -328,6 +467,7 @@ def run_persist_stage(
             "suspected": suspected,
             "promoted_ids": list(promo.promoted_ids),
             "lexicon_proposed": lexicon_proposed,
+            "lexicon_qualifying": lexicon_qualifying,
         }
     default_context = _context_for_mode(session_mode)
 
@@ -385,6 +525,17 @@ def run_persist_stage(
         session_id=session_id,
         stage8=stage8,
     )
+    lexicon_qualifying = 0
+    if user_id is not None:
+        lexicon_qualifying = _record_qualifying_lexicon_uses(
+            session_factory=session_factory,
+            learner=learner,
+            session_id=session_id,
+            user_id=user_id,
+            stage6=stage6,
+            nudges=nudges,
+            session_mode=session_mode,
+        )
     gec_ids = inserted_ids or list(existing_gec) or learner.session_observation_ids(
         session_id, _DETECTOR
     )
@@ -407,4 +558,5 @@ def run_persist_stage(
         "suspected": suspected,
         "promoted_ids": list(promo.promoted_ids),
         "lexicon_proposed": lexicon_proposed,
+        "lexicon_qualifying": lexicon_qualifying,
     }

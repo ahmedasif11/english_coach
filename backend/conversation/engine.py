@@ -33,10 +33,12 @@ from backend.core.clock import Clock, SystemClock
 from backend.core.config import Settings
 from backend.core.errors import ProviderTimeout, ProviderUnavailable
 from backend.models_mgr.manager import ModelHandle, ModelManager
+from backend.planner.planner import attach_lexicon_stretch_to_plan
 from backend.providers.base import LLMOptions, Msg, ProviderCapabilities, Usage
 from backend.providers.llm_select import effective_llm_provider_name
 from backend.providers.models_config import load_models_roles, load_models_yaml
 from backend.providers.provider_registry import default_provider_registry
+from backend.storage.models import Session as SessionRow
 from backend.usage.meter import maybe_record_conversation_llm_usage
 from backend.voice.chunker import SentenceChunker, sanitise_for_tts
 from backend.voice.events import (
@@ -128,6 +130,19 @@ class ConversationEngine:
             plan = dict(stored_plan) if stored_plan else plan_stub(
                 ctx.scenario, ctx.profile.interests
             )
+        with self._session_factory() as db:
+            sess_row = db.get(SessionRow, self._session_id)
+            if (
+                sess_row is not None
+                and sess_row.mode == "conversation"
+                and sess_row.user_id is not None
+            ):
+                plan = attach_lexicon_stretch_to_plan(
+                    plan,
+                    session_factory=self._session_factory,
+                    user_id=int(sess_row.user_id),
+                    now=self._clock.now(),
+                )
         if ctx.brief_json and ctx.brief_json.get("text"):
             stored_text = str(ctx.brief_json["text"])
             default_est = len(stored_text) // 4
@@ -337,16 +352,17 @@ class ConversationEngine:
         if nudge_target is not None:
             self._turns_since_nudge = 0
             assert self._plan_json is not None
-            due = bool(nudge_target.get("due", False))
             nudges = self._plan_json.setdefault("nudges", [])
             if isinstance(nudges, list):
-                nudges.append(
-                    {
-                        "concept_id": str(nudge_target["concept_id"]),
-                        "coach_idx": coach_idx,
-                        "due": due,
-                    }
-                )
+                entry: dict[str, Any] = {"coach_idx": coach_idx}
+                if nudge_target.get("lexicon_item_id") is not None:
+                    entry["lexicon_item_id"] = int(nudge_target["lexicon_item_id"])
+                    entry["lemma"] = str(nudge_target["lemma"])
+                else:
+                    due = bool(nudge_target.get("due", False))
+                    entry["concept_id"] = str(nudge_target["concept_id"])
+                    entry["due"] = due
+                nudges.append(entry)
                 await save_session_meta(
                     self._session_factory,
                     self._session_id,

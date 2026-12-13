@@ -865,11 +865,21 @@ async def run_review_stage(
             pass
 
     plan_disclosure = None
+    lexicon_nudges: list[dict[str, str]] = []
     if session_row.plan_json:
         try:
             plan = json.loads(session_row.plan_json)
             if isinstance(plan, dict):
                 plan_disclosure = plan.get("steer")
+                raw_nudges = plan.get("nudges")
+                if isinstance(raw_nudges, list):
+                    for entry in raw_nudges:
+                        if not isinstance(entry, dict):
+                            continue
+                        lemma = entry.get("lemma")
+                        has_lex = entry.get("lexicon_item_id") is not None
+                        if isinstance(lemma, str) and lemma and has_lex:
+                            lexicon_nudges.append({"lemma": lemma})
         except json.JSONDecodeError:
             plan_disclosure = None
 
@@ -911,6 +921,8 @@ async def run_review_stage(
         "categories_version": categories.version,
         "model_name": model_name,
     }
+    if lexicon_nudges:
+        content["lexicon_nudges"] = lexicon_nudges
     if session_row.mode == "timed_talk":
         raw_markers = stage8.get("markers") if isinstance(stage8, dict) else None
         if isinstance(raw_markers, list) and raw_markers:

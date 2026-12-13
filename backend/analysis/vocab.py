@@ -491,3 +491,56 @@ def vocab_new_word_count(vocab_checkpoint: dict[str, Any]) -> int:
     if isinstance(nw, list):
         return len(nw)
     return 0
+
+
+_WORD_TOKEN_RE = re.compile(r"[A-Za-z']+")
+
+
+def text_contains_lemma_token(text: str, lemma: str) -> bool:
+    """Whole-token casefold match of a stored lexicon lemma (T-092)."""
+    if not text or not lemma:
+        return False
+    target = lemma.strip().casefold()
+    if not target:
+        return False
+    if " " in target:
+        return target in text.casefold()
+    return any(match.group().casefold() == target for match in _WORD_TOKEN_RE.finditer(text))
+
+
+def both_asr_contain_lemma(display: str, verbatim: str, lemma: str) -> bool:
+    return text_contains_lemma_token(display, lemma) and text_contains_lemma_token(
+        verbatim,
+        lemma,
+    )
+
+
+def first_lemma_token_span(text: str, lemma: str) -> tuple[int, int] | None:
+    if not text or not lemma:
+        return None
+    target = lemma.strip().casefold()
+    if not target or " " in target:
+        return None
+    for match in _WORD_TOKEN_RE.finditer(text):
+        if match.group().casefold() == target:
+            return match.start(), match.end()
+    return None
+
+
+def token_span_overlaps_confirmed_finding(
+    *,
+    turn_id: int,
+    span_start: int,
+    span_end: int,
+    findings: list[dict[str, Any]],
+) -> bool:
+    for finding in findings:
+        if finding.get("tier") != "confirmed":
+            continue
+        if int(finding.get("turn_id") or -1) != turn_id:
+            continue
+        f_start = int(finding.get("start") or 0)
+        f_end = int(finding.get("end") or 0)
+        if span_start < f_end and span_end > f_start:
+            return True
+    return False
