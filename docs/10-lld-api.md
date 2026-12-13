@@ -3,7 +3,7 @@
 > **Status:** Draft v0.1. **Detail level:** P1 interfaces specified fully; P2+ marked *outline* and are detailed (via `coach-architecture` skill) at the start of their phase to avoid speculative design.
 > **PL (2026-12-07):** §10 is the v1 contract (ADR-016/017). The web client uses it (T-052). §5–6 stay the unversioned P1 contract.
 > **P2 (2026-12-10, approved for implementation):** §3.1 fold, §4 planner, §11 practice/plan/progress routes. Tasks T-066…T-081. Stage 10b `practise` / `personal_item` as built (T-073). ADR-024 temp audio is accepted (T-076). Web and Flutter spoken practice record a mic WAV (T-100, T-101). The Gemini sketch in §10 is postponed (ADR-023); do not build it.
-> **P4 (2026-12-11, T-085; gate 2 approved 2026-12-11):** §12 is the implementation source. T-088 implements §12.1. T-094 implements §12.3. T-095 implements §12.4. No better-way route (ADR-028).
+> **P4 (2026-12-11, T-085; gate 2 approved 2026-12-11):** §12 is the implementation source. T-088 implements §12.1. T-091 and T-092 implement §12.2 (2026-12-13). T-094 implements §12.3. T-095 implements §12.4. T-096 implements §12.5 (template prose; LLM hook is not called in production). T-097 and T-098 implement §12.6. No better-way route (ADR-028).
 > **Summary:** Repo layout, provider Protocols, Learner Model API (single writer), mastery fold algorithm, REST/WebSocket contract, config files, error model.
 
 ## 1. Repository layout (created in P0/P1)

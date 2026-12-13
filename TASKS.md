@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-12 · **Current phase:** P4 (gate 2 approved; **T-090** done; **T-094** done; **T-095** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
+> **Updated:** 2026-12-13 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3252,7 +3252,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 > **Gate 1 approved 2026-12-11** (owner: "approve the P4 plan"). **Gate 2 approved 2026-12-11** (owner: "approve P4 for code"). Implementation rows may be briefed and started in the order below. This plan closes neither P2 (T-081) nor PL (T-055). Implementer for every spike or code task: **`composer-2.5`** (D-10).
 > **Why P4 before P3:** the ROADMAP rule says P3 goes first only if S5 passes. S5 failed: flag precision 0.49, careful-speech false alarm 0.63 `[M]`. Research on 2026-12-11 found no open, CPU-sized phoneme model with published learner-speech precision clearly above 0.70 `[S]`. L2-ARCTIC fine-tunes are non-commercial `[S]`. P4 fits the owner's D-02 goals (confidence, presenting, choosing the right sentence) and runs on the models already shipped. It reuses P2's practice engine, planner, probes, and nudges.
 > **Scope in:** FR-021 scenarios, FR-029 do it again (one retell, doc 05 §9.3), FR-032 full vocabulary capture, FR-058 lexicon + FSRS + productive recall, FR-060 timed talks, FR-071 weekly summary. **Out:** FR-027 (S8 fail, ADR-028; T-093 dropped), FR-036 discourse analysis (only the point-reason-example markers inside FR-060), FR-061 Ask the coach (→ P5), FR-059 listening (→ P3), any pronunciation feature (→ P3, shaped by S5b), paid providers (ADR-023 postponed).
-> **T-081 trial guard:** T-091 and T-092 change Practice, Today, and nudges. They do not merge until the owner's two-week P2 trial ends, so AC-5 evidence is not mixed with new behaviour. Other rows may land earlier.
+> **T-081 trial:** the owner asked on 2026-12-13 to build T-091…T-098 before the two-week Practice trial ended. AC-5 evidence from that trial is mixed with lexicon practice. T-081 stays open.
 > **Same files run in order:** docs T-084 → T-085 (done); `analysis/` T-090 → T-092 → T-095 (T-093 dropped); `learner/` + migration 010 T-088 only (all P4 tables in one migration, like 009); `practice/` + `planner/` T-091 → T-092; `api/` + OpenAPI + clients in row order; `frontend/` T-097; `mobile/` T-098.
 
 | ID | Task | Req/Decision | Owner | Depends | Status |
@@ -3264,15 +3264,15 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-088 | Migration 010 (all P4 tables, `user_id` on each) + Learner service writes for lexicon items | FR-058, ADR-002, ADR-018 | agent (`composer-2.5`) | T-085, gate 2 | **done** 2026-12-11 — migration 010, Learner lexicon/FSRS helpers, export + delete-all; **12** pytest in `test_learner_lexicon.py` + single-writer ruff `[M]` |
 | T-089 | Word resources: CEFR-J + Octanove level table fetched by `scripts/bootstrap`, `wordfreq` dependency, lemmatizer; no runtime network | FR-032, NFR-001, NFR-002 | agent (`composer-2.5`) | T-088 | **done** 2026-12-11 — `build_lemma_band.py` + bootstrap; **12** pytest + ruff `[M]`; live fetch **8690** lemma rows |
 | T-090 | Analysis stage 8 full: new and above-level words, gap phrases → lexicon candidates (precision-first) | FR-032 | agent (`composer-2.5`) | T-088, T-089 | **done** 2026-12-11 — candidates + `propose_lexicon`; **35** pytest `[M]`; ruff clean |
-| T-091 | FSRS schedule + vocabulary practice items in the practice engine + planner `due` for lexicon items | FR-058, FR-044 | agent (`composer-2.5`) | T-090, T-081 trial ended | **blocked** |
-| T-092 | Productive recall: lexicon targets in nudges; unprompted use detected → "used unprompted" status | FR-058, FR-024, ADR-025 | agent (`composer-2.5`) | T-091 | **blocked** |
+| T-091 | FSRS schedule + vocabulary practice items in the practice engine + planner `due` for lexicon items | FR-058, FR-044 | agent (`composer-2.5`) | T-090; owner 2026-12-13 started despite T-081 still open | **done** 2026-12-13 — `736018d`; lexicon Today items + one-sentence practice; 20 pytest `[M]` |
+| T-092 | Productive recall: lexicon targets in nudges; unprompted use detected → "used unprompted" status | FR-058, FR-024, ADR-025 | agent (`composer-2.5`) | T-091 | **done** 2026-12-13 — `f34e86a`; stretch nudges + qualifying use; 36 pytest `[M]` |
 | T-093 | Better-way stage + Review section, inside the analysis time budget | FR-027, NFR-006 | agent (`composer-2.5`) | T-086 pass, T-090 | **dropped** 2026-12-11 — S8 fail (ADR-028). No stage, no Review section. |
 | T-094 | Scenario catalog (5 curated, `reviewed_by_owner: false`), `scenario_id` on session start, brief line, Review scenario goals | FR-021, ADR-022, ADR-013 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **done** 2026-12-12 — five files, brief line, stage-11 goals; **29** pytest `[M]`; ruff clean; all `reviewed_by_owner: false` |
 | T-095 | Timed talk mode: turn policy that does not end on a 2 s pause, point-reason-example markers, retell with delta | FR-060, FR-029, FR-031 | agent (`composer-2.5`) | gate 2 approved; after T-088 in the P4 order | **done** 2026-12-12 — one buffer, markers, retell delta; **69** pytest `[M]`; ruff clean; prompts stay `reviewed_by_owner: false` |
-| T-096 | Weekly summary: deterministic facts; optional LLM prose checked in code with template fallback | FR-071, NFR-012 | agent (`composer-2.5`) | T-091 | **blocked** |
-| T-097 | Web: Words, Scenarios, Timed talk, Review lexicon/goals/markers, Weekly | FR-021, 058, 060, 071 | agent (`composer-2.5`) | T-092, T-094…T-096 | **blocked** — no better-way section (ADR-028) |
-| T-098 | Flutter: same screens | NFR-014 | agent (`composer-2.5`) | T-097 | **blocked** |
-| T-099 | P4 exit verify (ROADMAP P4 exit criteria) | P4 exit | agent+owner | T-098 | **blocked** |
+| T-096 | Weekly summary: deterministic facts; optional LLM prose checked in code with template fallback | FR-071, NFR-012 | agent (`composer-2.5`) | T-091 | **done** 2026-12-13 — `f276c36`; `GET /summary/week`; template prose (LLM hook injectable); 9 pytest `[M]` |
+| T-097 | Web: Words, Scenarios, Timed talk, Review lexicon/goals/markers, Weekly | FR-021, 058, 060, 071 | agent (`composer-2.5`) | T-092, T-094…T-096 | **done** 2026-12-13 — `9abdee5`, scenario handoff `96b60a6`; frontend **101** Vitest `[M]`. No better-way section. |
+| T-098 | Flutter: same screens | NFR-014 | agent (`composer-2.5`) | T-097 | **done** 2026-12-13 — `8feb6e0`; `flutter test` **31** passed `[M]`. No device run. |
+| T-099 | P4 exit verify (ROADMAP P4 exit criteria) | P4 exit | agent+owner | T-098 | **open** — code for T-091…T-098 is in. Exit criteria (owner audits, three weeks of use, scenario ratings) are not run. |
 
 ### Brief — T-084 P4 learning design
 ```
