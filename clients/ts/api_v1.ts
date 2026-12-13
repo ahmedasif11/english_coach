@@ -37,6 +37,7 @@ export const PATH_API_V1_SESSIONS_SESSION_ID = "/api/v1/sessions/{session_id}";
 export const PATH_API_V1_SESSIONS_SESSION_ID_END = "/api/v1/sessions/{session_id}/end";
 export const PATH_API_V1_SESSIONS_SESSION_ID_REVIEW = "/api/v1/sessions/{session_id}/review";
 export const PATH_API_V1_SESSIONS_SESSION_ID_TURNS = "/api/v1/sessions/{session_id}/turns";
+export const PATH_API_V1_SUMMARY_WEEK = "/api/v1/summary/week";
 
 export type LearnerConceptQuote = {
   date?: unknown;
@@ -109,4 +110,27 @@ export type ValidationError = {
   loc: unknown[];
   msg: string;
   type: string;
+};
+
+export type WeeklyGrammarStateChange = {
+  concept_id: string;
+  from_state?: unknown;
+  rule: string;
+  to_state?: unknown;
+};
+
+export type WeeklyLexiconCount = {
+  count: number;
+  lemmas?: string[];
+};
+
+export type WeeklySummaryFacts = {
+  grammar_state_changes?: WeeklyGrammarStateChange[];
+  lexicon_established: WeeklyLexiconCount;
+  lexicon_kept: WeeklyLexiconCount;
+  minutes: number;
+  next_focus?: unknown;
+  sessions: number;
+  top_grammar_category?: unknown;
+  words: number;
 };

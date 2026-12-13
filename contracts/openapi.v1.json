@@ -1836,6 +1836,201 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WeeklyGrammarStateChange": {
+        "properties": {
+          "concept_id": {
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "from_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From State"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "to_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To State"
+          }
+        },
+        "required": [
+          "concept_id",
+          "rule"
+        ],
+        "title": "WeeklyGrammarStateChange",
+        "type": "object"
+      },
+      "WeeklyLexiconCount": {
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "lemmas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lemmas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "WeeklyLexiconCount",
+        "type": "object"
+      },
+      "WeeklyNextFocus": {
+        "properties": {
+          "activity": {
+            "title": "Activity",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activity",
+          "title"
+        ],
+        "title": "WeeklyNextFocus",
+        "type": "object"
+      },
+      "WeeklySummaryFacts": {
+        "properties": {
+          "grammar_state_changes": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyGrammarStateChange"
+            },
+            "title": "Grammar State Changes",
+            "type": "array"
+          },
+          "lexicon_established": {
+            "$ref": "#/components/schemas/WeeklyLexiconCount"
+          },
+          "lexicon_kept": {
+            "$ref": "#/components/schemas/WeeklyLexiconCount"
+          },
+          "minutes": {
+            "minimum": 0.0,
+            "title": "Minutes",
+            "type": "number"
+          },
+          "next_focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyNextFocus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sessions": {
+            "minimum": 0.0,
+            "title": "Sessions",
+            "type": "integer"
+          },
+          "top_grammar_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyTopGrammarCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "words": {
+            "minimum": 0.0,
+            "title": "Words",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "minutes",
+          "sessions",
+          "words",
+          "lexicon_kept",
+          "lexicon_established"
+        ],
+        "title": "WeeklySummaryFacts",
+        "type": "object"
+      },
+      "WeeklySummaryResponse": {
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/WeeklySummaryFacts"
+          },
+          "prose": {
+            "title": "Prose",
+            "type": "string"
+          },
+          "prose_source": {
+            "enum": [
+              "llm",
+              "template"
+            ],
+            "title": "Prose Source",
+            "type": "string"
+          },
+          "week_start": {
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "facts",
+          "prose",
+          "prose_source"
+        ],
+        "title": "WeeklySummaryResponse",
+        "type": "object"
+      },
+      "WeeklyTopGrammarCategory": {
+        "properties": {
+          "category_id": {
+            "title": "Category Id",
+            "type": "string"
+          },
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category_id",
+          "count"
+        ],
+        "title": "WeeklyTopGrammarCategory",
+        "type": "object"
+      },
       "WsTicketResponse": {
         "properties": {
           "expires_in": {
@@ -3424,6 +3619,56 @@
         ]
       }
     },
+    "/api/summary/week": {
+      "get": {
+        "operationId": "get_week_summary_api_summary_week_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklySummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Week Summary",
+        "tags": [
+          "api",
+          "summary"
+        ]
+      }
+    },
     "/api/v1/audio/{turn_id}": {
       "get": {
         "operationId": "get_turn_audio_api_v1_audio__turn_id__get",
@@ -4964,6 +5209,56 @@
         "summary": "Upload Session Turn",
         "tags": [
           "api"
+        ]
+      }
+    },
+    "/api/v1/summary/week": {
+      "get": {
+        "operationId": "get_week_summary_api_v1_summary_week_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklySummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Week Summary",
+        "tags": [
+          "api",
+          "summary"
         ]
       }
     },

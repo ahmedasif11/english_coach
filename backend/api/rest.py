@@ -22,6 +22,7 @@ from backend.api.live_slot import session_is_live_sync, user_is_live_sync
 from backend.api.plan import router as plan_router
 from backend.api.practice import router as practice_router
 from backend.api.security import Conflict, Unauthorized
+from backend.api.summary import router as summary_router
 from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_duration_ms
 from backend.auth.context import learner_for_request, request_user_id
 from backend.auth.refresh_store import revoke_all_for_user
@@ -77,6 +78,7 @@ _LOG = logging.getLogger(__name__)
 router = APIRouter(tags=["api"])
 router.include_router(practice_router)
 router.include_router(plan_router)
+router.include_router(summary_router)
 
 _REVIEW_NOT_READY = "REVIEW_NOT_READY"
 _AUDIO_SIGNED_URL_TTL_S = 120

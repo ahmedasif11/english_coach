@@ -37,6 +37,7 @@ const String pathSessionsSession_id = '/api/v1/sessions/{session_id}';
 const String pathSessionsSession_idEnd = '/api/v1/sessions/{session_id}/end';
 const String pathSessionsSession_idReview = '/api/v1/sessions/{session_id}/review';
 const String pathSessionsSession_idTurns = '/api/v1/sessions/{session_id}/turns';
+const String pathSummaryWeek = '/api/v1/summary/week';
 
 class LearnerConceptQuote {
   final dynamic date;
@@ -118,4 +119,30 @@ class ValidationError {
   final String msg;
   final String type;
   const ValidationError({this.ctx, this.input, required this.loc, required this.msg, required this.type});
+}
+
+class WeeklyGrammarStateChange {
+  final String concept_id;
+  final dynamic from_state;
+  final String rule;
+  final dynamic to_state;
+  const WeeklyGrammarStateChange({required this.concept_id, this.from_state, required this.rule, this.to_state});
+}
+
+class WeeklyLexiconCount {
+  final int count;
+  final List<String>? lemmas;
+  const WeeklyLexiconCount({required this.count, this.lemmas});
+}
+
+class WeeklySummaryFacts {
+  final List<WeeklyGrammarStateChange>? grammar_state_changes;
+  final WeeklyLexiconCount lexicon_established;
+  final WeeklyLexiconCount lexicon_kept;
+  final double minutes;
+  final dynamic next_focus;
+  final int sessions;
+  final dynamic top_grammar_category;
+  final int words;
+  const WeeklySummaryFacts({this.grammar_state_changes, required this.lexicon_established, required this.lexicon_kept, required this.minutes, this.next_focus, required this.sessions, this.top_grammar_category, required this.words});
 }

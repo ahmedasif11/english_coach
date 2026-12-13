@@ -348,3 +348,47 @@ class LearnerMetricsDay(BaseModel):
 class LearnerMetricsResponse(BaseModel):
     sessions: list[LearnerMetricsDay]
     practice_minutes: float = Field(ge=0)
+
+
+WeeklyProseSource = Literal["llm", "template"]
+
+
+class WeeklyGrammarStateChange(BaseModel):
+    concept_id: str
+    rule: str
+    from_state: str | None = None
+    to_state: str | None = None
+
+
+class WeeklyLexiconCount(BaseModel):
+    count: int = Field(ge=0)
+    lemmas: list[str] = Field(default_factory=list)
+
+
+class WeeklyTopGrammarCategory(BaseModel):
+    category_id: str
+    count: int = Field(ge=1)
+
+
+class WeeklyNextFocus(BaseModel):
+    activity: str
+    title: str
+    reason: str = ""
+
+
+class WeeklySummaryFacts(BaseModel):
+    minutes: float = Field(ge=0)
+    sessions: int = Field(ge=0)
+    words: int = Field(ge=0)
+    grammar_state_changes: list[WeeklyGrammarStateChange] = Field(default_factory=list)
+    lexicon_kept: WeeklyLexiconCount
+    lexicon_established: WeeklyLexiconCount
+    top_grammar_category: WeeklyTopGrammarCategory | None = None
+    next_focus: WeeklyNextFocus | None = None
+
+
+class WeeklySummaryResponse(BaseModel):
+    week_start: str
+    facts: WeeklySummaryFacts
+    prose: str
+    prose_source: WeeklyProseSource
