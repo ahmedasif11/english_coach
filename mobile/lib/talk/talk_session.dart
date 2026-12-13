@@ -82,7 +82,15 @@ class TalkSession {
     _channel?.sink.add(text);
   }
 
-  Future<void> startAndConnect({int? resumeAfter}) async {
+  Future<void> startAndConnect({
+    int? resumeAfter,
+    Map<String, dynamic>? existingSession,
+    String mode = 'conversation',
+    String? scenarioId,
+    String? level,
+    String? promptId,
+    int? durationS,
+  }) async {
     userEnded = false;
     resumeAttempted = false;
     helloOk = false;
@@ -99,7 +107,18 @@ class TalkSession {
     binaryFramesSent.clear();
     await playback.clear();
 
-    final session = await api.createSession();
+    final Map<String, dynamic> session;
+    if (existingSession != null) {
+      session = existingSession;
+    } else {
+      session = await api.createSession(
+        mode: mode,
+        scenarioId: scenarioId,
+        level: level,
+        promptId: promptId,
+        durationS: durationS,
+      );
+    }
     sessionId = session['id'] as int;
     final wsUrl = session['ws_url'] as String;
     sessionWsUrl = wsUrl;
@@ -242,6 +261,10 @@ class TalkSession {
     sendJson({'t': 'end'});
     unawaited(capture?.stop());
     unawaited(playback.clear());
+  }
+
+  void endTurn() {
+    sendJson({'t': 'end_turn'});
   }
 
   void noteCloseCode(int code) {

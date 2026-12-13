@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../api/api_errors.dart';
 import '../app_state.dart';
 import 'practice_screen.dart';
+import 'scenarios_screen.dart';
 import 'talk_screen.dart';
+import 'week_screen.dart';
+import 'words_screen.dart';
 
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key, required this.appState});
@@ -96,6 +99,18 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  void _openLexiconPractice(int lexiconItemId, int recommendationId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PracticeScreen(
+          appState: widget.appState,
+          lexiconItemId: lexiconItemId,
+          recommendationId: recommendationId,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _plan?['items'] as List<dynamic>? ?? [];
@@ -104,6 +119,48 @@ class _TodayScreenState extends State<TodayScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => WordsScreen(appState: widget.appState),
+                  ),
+                ),
+                child: const Text('Words'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ScenariosScreen(appState: widget.appState),
+                  ),
+                ),
+                child: const Text('Scenarios'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => WeekScreen(appState: widget.appState),
+                  ),
+                ),
+                child: const Text('Week'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TalkScreen(
+                      appState: widget.appState,
+                      timedTalk: true,
+                    ),
+                  ),
+                ),
+                child: const Text('Timed talk'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           if (_loading) const Text('Status: loading…'),
           if (_error != null) Text('Error: $_error', style: const TextStyle(color: Colors.red)),
           if (_actionError != null)
@@ -128,12 +185,14 @@ class _TodayScreenState extends State<TodayScreen> {
     final estMin = item['est_min'];
     final status = item['status']?.toString() ?? '';
     final conceptId = item['concept_id']?.toString();
+    final lexiconItemId = item['lexicon_item_id'] as int?;
     final reason = item['reason'];
     String? reasonText;
     if (reason is Map && reason['text'] is String) {
       reasonText = reason['text'] as String;
     }
     final practiceOk = activity == 'practice' && conceptId != null && conceptId.isNotEmpty;
+    final lexiconPracticeOk = activity == 'lexicon' && lexiconItemId != null && id != null;
     final busy = id != null && _busyId == id;
 
     return Padding(
@@ -155,6 +214,11 @@ class _TodayScreenState extends State<TodayScreen> {
           if (practiceOk && id != null)
             TextButton(
               onPressed: () => _openPractice(conceptId, id),
+              child: const Text('Start practice'),
+            ),
+          if (lexiconPracticeOk)
+            TextButton(
+              onPressed: () => _openLexiconPractice(lexiconItemId, id!),
               child: const Text('Start practice'),
             ),
           if (status == 'open' || status == 'accepted')

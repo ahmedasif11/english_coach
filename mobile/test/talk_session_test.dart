@@ -15,7 +15,7 @@ import 'fakes.dart';
 void main() {
   const base = 'https://coach.test';
 
-  ApiClient makeApi() {
+  ApiClient makeApi({void Function(Map<String, dynamic> body)? onCreate}) {
     var ticketCalls = 0;
     final tokens = TokenStore()..setTokens(access: 'access', refresh: 'refresh');
     return ApiClient(
@@ -23,6 +23,9 @@ void main() {
       baseUrl: base,
       httpClient: MockClient((request) async {
         if (request.url.path == pathSessions && request.method == 'POST') {
+          if (request.body != null) {
+            onCreate?.call(jsonDecode(request.body!) as Map<String, dynamic>);
+          }
           return http.Response(
             jsonEncode({
               'id': 1,
@@ -41,6 +44,33 @@ void main() {
   }
 
   setUp(FakeWsHarness.reset);
+
+  test('endTurn sends end_turn frame', () {
+    final talk = TalkSession(
+      api: makeApi(),
+      playback: FakePlayback(),
+      connect: FakeWsHarness.connect,
+    );
+    talk.endTurn();
+    expect(talk.textFramesSent.single, contains('"t":"end_turn"'));
+  });
+
+  test('timed_talk create body includes prompt and duration', () async {
+    Map<String, dynamic>? created;
+    final talk = TalkSession(
+      api: makeApi(onCreate: (b) => created = b),
+      playback: FakePlayback(),
+      connect: FakeWsHarness.connect,
+    );
+    await talk.startAndConnect(
+      mode: 'timed_talk',
+      promptId: 'tt.opinion',
+      durationS: 90,
+    );
+    expect(created?['mode'], 'timed_talk');
+    expect(created?['prompt_id'], 'tt.opinion');
+    expect(created?['duration_s'], 90);
+  });
 
   test('hello is the first text frame and mode follows hello_ok', () async {
     final playback = FakePlayback();

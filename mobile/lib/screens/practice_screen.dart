@@ -18,6 +18,7 @@ class PracticeScreen extends StatefulWidget {
     super.key,
     required this.appState,
     this.conceptId,
+    this.lexiconItemId,
     this.observationId,
     this.recommendationId,
     this.existingRunId,
@@ -25,6 +26,7 @@ class PracticeScreen extends StatefulWidget {
 
   final AppState appState;
   final String? conceptId;
+  final int? lexiconItemId;
   final int? observationId;
   final int? recommendationId;
   final int? existingRunId;
@@ -52,7 +54,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.conceptId == null && widget.existingRunId == null) {
+    if (widget.conceptId == null &&
+        widget.lexiconItemId == null &&
+        widget.existingRunId == null) {
       _needConcept = true;
       _starting = false;
     } else {
@@ -169,7 +173,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
         return;
       }
       final conceptId = widget.conceptId;
-      if (conceptId == null || conceptId.isEmpty) {
+      final lexiconItemId = widget.lexiconItemId;
+      if ((conceptId == null || conceptId.isEmpty) && lexiconItemId == null) {
         setState(() {
           _needConcept = true;
           _starting = false;
@@ -178,6 +183,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       }
       final created = await widget.appState.api.createPracticeRun(
         conceptId: conceptId,
+        lexiconItemId: lexiconItemId,
         sourceObservationId: widget.observationId,
         recommendationId: widget.recommendationId,
       );

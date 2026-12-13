@@ -4,8 +4,11 @@ import '../app_state.dart';
 import 'account_screen.dart';
 import 'progress_screen.dart';
 import 'review_screen.dart';
+import 'scenarios_screen.dart';
 import 'talk_screen.dart';
 import 'today_screen.dart';
+import 'week_screen.dart';
+import 'words_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.appState});
@@ -35,6 +38,32 @@ class HomeScreen extends StatelessWidget {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => TodayScreen(appState: appState),
+              ),
+            ),
+          ),
+          ListTile(
+            title: const Text('Words'),
+            subtitle: const Text('Vocabulary list'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => WordsScreen(appState: appState),
+              ),
+            ),
+          ),
+          ListTile(
+            title: const Text('Scenarios'),
+            subtitle: const Text('Role-play conversations'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ScenariosScreen(appState: appState),
+              ),
+            ),
+          ),
+          ListTile(
+            title: const Text('Weekly summary'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => WeekScreen(appState: appState),
               ),
             ),
           ),

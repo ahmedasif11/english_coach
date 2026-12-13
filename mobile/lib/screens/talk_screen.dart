@@ -3,10 +3,23 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../talk/talk_session.dart';
 
+const _timedTalkPrompts = [
+  (id: 'tt.opinion', text: 'Should people keep cameras off in online meetings?'),
+  (id: 'tt.process', text: 'How do you get ready for work in the morning?'),
+  (id: 'tt.event', text: 'Tell me about a time you were late.'),
+];
+
 class TalkScreen extends StatefulWidget {
-  const TalkScreen({super.key, required this.appState});
+  const TalkScreen({
+    super.key,
+    required this.appState,
+    this.timedTalk = false,
+    this.pendingSession,
+  });
 
   final AppState appState;
+  final bool timedTalk;
+  final Map<String, dynamic>? pendingSession;
 
   @override
   State<TalkScreen> createState() => _TalkScreenState();
@@ -17,6 +30,8 @@ class _TalkScreenState extends State<TalkScreen> {
   final _typedController = TextEditingController();
   bool _starting = false;
   bool _micRequested = false;
+  String _timedPromptId = _timedTalkPrompts.first.id;
+  int _timedDuration = 90;
 
   @override
   void dispose() {
@@ -32,8 +47,18 @@ class _TalkScreenState extends State<TalkScreen> {
       playback: widget.appState.playback,
       capture: requestMic ? widget.appState.capture : null,
     );
-  try {
-      await talk.startAndConnect();
+    try {
+      if (widget.pendingSession != null) {
+        await talk.startAndConnect(existingSession: widget.pendingSession);
+      } else if (widget.timedTalk) {
+        await talk.startAndConnect(
+          mode: 'timed_talk',
+          promptId: _timedPromptId,
+          durationS: _timedDuration,
+        );
+      } else {
+        await talk.startAndConnect();
+      }
       setState(() {
         _session = talk;
         _micRequested = requestMic;
@@ -50,8 +75,9 @@ class _TalkScreenState extends State<TalkScreen> {
   @override
   Widget build(BuildContext context) {
     final talk = _session;
+    final title = widget.timedTalk ? 'Timed talk' : 'Conversation';
     return Scaffold(
-      appBar: AppBar(title: const Text('Conversation')),
+      appBar: AppBar(title: Text(title)),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -62,6 +88,41 @@ class _TalkScreenState extends State<TalkScreen> {
             ),
             const SizedBox(height: 12),
             if (talk == null) ...[
+              if (widget.timedTalk) ...[
+                const Text(
+                  'Choose a prompt. The server ends your turn at 60, 90, or 120 seconds (default 90).',
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: _timedPromptId,
+                  decoration: const InputDecoration(labelText: 'Prompt'),
+                  items: _timedTalkPrompts
+                      .map(
+                        (p) => DropdownMenuItem(value: p.id, child: Text(p.text)),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() => _timedPromptId = v);
+                    }
+                  },
+                ),
+                DropdownButtonFormField<int>(
+                  value: _timedDuration,
+                  decoration: const InputDecoration(labelText: 'Length (seconds)'),
+                  items: const [
+                    DropdownMenuItem(value: 60, child: Text('60')),
+                    DropdownMenuItem(value: 90, child: Text('90')),
+                    DropdownMenuItem(value: 120, child: Text('120')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() => _timedDuration = v);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton(
                 onPressed: _starting ? null : () => _start(),
                 child: Text(_starting ? 'Starting…' : 'Start (text)'),
@@ -126,9 +187,13 @@ class _TalkScreenState extends State<TalkScreen> {
                   if (talk.helloOk)
                     FilledButton(
                       onPressed: () {
-                        setState(() => talk.endSession());
+                        if (widget.timedTalk) {
+                          setState(() => talk.endTurn());
+                        } else {
+                          setState(() => talk.endSession());
+                        }
                       },
-                      child: const Text('End'),
+                      child: Text(widget.timedTalk ? 'End turn' : 'End'),
                     ),
                   if (talk.reviewReady && talk.sessionId != null)
                     TextButton(

@@ -217,13 +217,65 @@ class ApiClient {
     }
   }
 
-  Future<Map<String, dynamic>> createSession() async {
+  Future<Map<String, dynamic>> createSession({
+    String mode = 'conversation',
+    String? scenarioId,
+    String? level,
+    String? promptId,
+    int? durationS,
+  }) async {
+    final jsonBody = <String, dynamic>{'mode': mode};
+    if (scenarioId != null && scenarioId.isNotEmpty) {
+      jsonBody['scenario_id'] = scenarioId;
+    }
+    if (level != null && level.isNotEmpty) {
+      jsonBody['level'] = level;
+    }
+    if (promptId != null && promptId.isNotEmpty) {
+      jsonBody['prompt_id'] = promptId;
+    }
+    if (durationS != null) {
+      jsonBody['duration_s'] = durationS;
+    }
     final body = await request(
       pathSessions,
       method: 'POST',
-      jsonBody: {'mode': 'conversation'},
+      jsonBody: jsonBody,
       idempotencyKey: newIdempotencyKey(),
     );
+    return body as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> listLexicon({String? status}) async {
+    final path = status != null && status.isNotEmpty
+        ? '$pathLexicon?status=${Uri.encodeQueryComponent(status)}'
+        : pathLexicon;
+    final body = await request(path);
+    return body as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> keepLexiconItem(int itemId) async {
+    final path = fillApiPath(pathLexiconItem_idKeep, {'item_id': itemId.toString()});
+    final body = await request(path, method: 'POST', jsonBody: {});
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> skipLexiconItem(int itemId) async {
+    final path = fillApiPath(pathLexiconItem_idSkip, {'item_id': itemId.toString()});
+    final body = await request(path, method: 'POST', jsonBody: {});
+    return body as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> listScenarios() async {
+    final body = await request(pathScenarios);
+    return body as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> getWeeklySummary({String? weekStart}) async {
+    final path = weekStart != null && weekStart.isNotEmpty
+        ? '$pathSummaryWeek?start=${Uri.encodeQueryComponent(weekStart)}'
+        : pathSummaryWeek;
+    final body = await request(path);
     return body as Map<String, dynamic>;
   }
 
@@ -360,18 +412,21 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> createPracticeRun({
-    required String conceptId,
+    String? conceptId,
+    int? lexiconItemId,
     int? sourceObservationId,
     int? recommendationId,
   }) async {
+    final jsonBody = <String, dynamic>{
+      if (conceptId != null && conceptId.isNotEmpty) 'concept_id': conceptId,
+      if (lexiconItemId != null) 'lexicon_item_id': lexiconItemId,
+      if (sourceObservationId != null) 'source_observation_id': sourceObservationId,
+      if (recommendationId != null) 'recommendation_id': recommendationId,
+    };
     final body = await request(
       pathPracticeRuns,
       method: 'POST',
-      jsonBody: {
-        'concept_id': conceptId,
-        if (sourceObservationId != null) 'source_observation_id': sourceObservationId,
-        if (recommendationId != null) 'recommendation_id': recommendationId,
-      },
+      jsonBody: jsonBody,
       idempotencyKey: newIdempotencyKey(),
     );
     return body as Map<String, dynamic>;

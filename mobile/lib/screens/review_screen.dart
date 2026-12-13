@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_errors.dart';
 import '../app_state.dart';
 import 'practice_screen.dart';
+import 'words_screen.dart';
 
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key, required this.appState, this.initialSessionId});
@@ -87,6 +88,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         (reviewV1!['summary'] as Map)['text'] is String)
                       Text((reviewV1['summary'] as Map)['text'] as String),
                     const SizedBox(height: 16),
+                    ..._p4Sections(reviewV1),
+                    const SizedBox(height: 16),
                     ..._focusWidgets(reviewV1),
                     const SizedBox(height: 16),
                     const Text('Positives', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -94,6 +97,92 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ],
                 ),
     );
+  }
+
+  List<Widget> _p4Sections(Map<String, dynamic>? reviewV1) {
+    if (reviewV1 == null) {
+      return [];
+    }
+    final out = <Widget>[];
+
+    final candidates = reviewV1['lexicon_candidates'];
+    if (candidates is List && candidates.isNotEmpty) {
+      out.add(const Text('Word candidates', style: TextStyle(fontWeight: FontWeight.bold)));
+      for (final c in candidates.whereType<Map>()) {
+        final lemma = c['lemma']?.toString() ?? '';
+        final source = c['source']?.toString();
+        out.add(Text(
+          '$lemma${source != null && source.isNotEmpty ? ' ($source)' : ''}',
+        ));
+      }
+      out.add(TextButton(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => WordsScreen(appState: widget.appState),
+          ),
+        ),
+        child: const Text('Review on Words'),
+      ));
+      out.add(const SizedBox(height: 8));
+    }
+
+    final nudges = reviewV1['lexicon_nudges'];
+    if (nudges is List && nudges.isNotEmpty) {
+      out.add(const Text('Stretch words', style: TextStyle(fontWeight: FontWeight.bold)));
+      for (final n in nudges.whereType<Map>()) {
+        if (n['lemma'] is String) {
+          out.add(Text(n['lemma'] as String));
+        }
+      }
+      out.add(const SizedBox(height: 8));
+    }
+
+    final goals = reviewV1['scenario_goals'];
+    if (goals is List && goals.isNotEmpty) {
+      out.add(const Text('Scenario goals', style: TextStyle(fontWeight: FontWeight.bold)));
+      for (final g in goals.whereType<Map>()) {
+        final id = g['id']?.toString() ?? '';
+        final met = g['met'] == true;
+        final quote = g['quote']?.toString();
+        out.add(Text(
+          '${met ? 'Met' : 'Not met'}: $id${quote != null && quote.isNotEmpty ? ' — "$quote"' : ''}',
+        ));
+      }
+      out.add(const SizedBox(height: 8));
+    }
+
+    final markers = reviewV1['markers'];
+    if (markers is List && markers.isNotEmpty) {
+      out.add(const Text('Talk markers', style: TextStyle(fontWeight: FontWeight.bold)));
+      for (final m in markers.whereType<Map>()) {
+        final id = m['id']?.toString() ?? '';
+        final present = m['present'] == true;
+        final quote = m['quote']?.toString();
+        out.add(Text(
+          '$id: ${present ? 'present' : 'absent'}${quote != null && quote.isNotEmpty ? ' — "$quote"' : ''}',
+        ));
+      }
+      out.add(const SizedBox(height: 8));
+    }
+
+    final retell = reviewV1['retell_delta'];
+    if (retell is Map) {
+      out.add(const Text('Retell change', style: TextStyle(fontWeight: FontWeight.bold)));
+      if (retell['word_count'] != null) {
+        out.add(Text('Word count change: ${retell['word_count']}'));
+      }
+      if (retell['fillers_per_100'] != null) {
+        out.add(Text('Fillers per 100 change: ${retell['fillers_per_100']}'));
+      }
+      final gained = retell['markers_gained'];
+      if (gained is List) {
+        final labels = gained.map((e) => e.toString()).toList();
+        out.add(Text('Markers gained: ${labels.isEmpty ? 'none' : labels.join(', ')}'));
+      }
+      out.add(const SizedBox(height: 8));
+    }
+
+    return out;
   }
 
   List<Widget> _focusWidgets(Map<String, dynamic>? reviewV1) {

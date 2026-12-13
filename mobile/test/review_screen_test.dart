@@ -109,6 +109,69 @@ void main() {
 
     expect(find.text('Practise this'), findsOneWidget);
   });
+
+  testWidgets('shows P4 review sections when present', (tester) async {
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final reviewPath = fillApiPath(pathSessionsSession_idReview, {
+      'session_id': sessionId.toString(),
+    });
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == Uri.parse(base + reviewPath).path) {
+          return http.Response(
+            jsonEncode({
+              'content': {
+                'version': 'review.v1',
+                'summary': {'text': 'Summary.'},
+                'lexicon_candidates': [
+                  {'id': 1, 'lemma': 'mitigate', 'source': 'above_level'},
+                ],
+                'lexicon_nudges': [{'lemma': 'leverage'}],
+                'scenario_goals': [
+                  {'id': 'g1', 'met': true, 'quote': 'I explained'},
+                ],
+                'markers': [
+                  {'id': 'point', 'present': true, 'quote': 'First'},
+                ],
+                'retell_delta': {
+                  'word_count': 5,
+                  'fillers_per_100': -1,
+                  'markers_gained': ['reason'],
+                },
+                'focus': [],
+                'positives': [],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    final appState = AppState(
+      tokenStore: tokens,
+      apiClient: api,
+      capture: _FakeCapture(),
+      playback: _FakePlayback(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReviewScreen(appState: appState, initialSessionId: sessionId),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Word candidates'), findsOneWidget);
+    expect(find.textContaining('mitigate'), findsOneWidget);
+    expect(find.text('Stretch words'), findsOneWidget);
+    expect(find.text('leverage'), findsOneWidget);
+    expect(find.text('Scenario goals'), findsOneWidget);
+    expect(find.text('Talk markers'), findsOneWidget);
+    expect(find.text('Retell change'), findsOneWidget);
+  });
 }
 
 class _FakeCapture implements PcmCapture {
