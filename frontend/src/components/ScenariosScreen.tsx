@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { ApiError, createSession, listScenarios } from "@/api/client";
 import type { ScenarioCatalogEntry } from "@/api/types";
+import { StateView } from "@/components/StateView";
+import { StatusChip } from "@/components/StatusChip";
 
 type LoadState =
   | { kind: "loading" }
@@ -63,38 +65,42 @@ export function ScenariosScreen() {
   }
 
   return (
-    <main className="scenarios-screen">
+    <main id="main-content" className="scenarios-screen">
       <h1>Scenarios</h1>
-      <p>
-        <a href="/today/">Today</a>
-        {" · "}
-        <a href="/">Setup</a>
-        {" · "}
-        <a href="/words/">Words</a>
-        {" · "}
-        <a href="/week/">Week</a>
-      </p>
+      <ul className="secondary-nav" aria-label="Secondary">
+        <li>
+          <a href="/today/">Today</a>
+        </li>
+        <li>
+          <a href="/">Setup</a>
+        </li>
+        <li>
+          <a href="/words/">Words</a>
+        </li>
+        <li>
+          <a href="/week/">Week</a>
+        </li>
+      </ul>
 
-      {state.kind === "loading" && (
-        <p>
-          <span className="status-label">Status:</span> loading…
-        </p>
-      )}
-      {state.kind === "error" && (
-        <p className="status-error">
-          <span className="status-label">Error:</span> {state.message}
-        </p>
-      )}
-      {startError && (
-        <p className="status-error">
-          <span className="status-label">Error:</span> {startError}
-        </p>
+      {state.kind === "loading" && <StateView variant="loading" label="Scenarios" />}
+      {state.kind === "error" && <StateView variant="error" message={state.message} />}
+      {startError && <StateView variant="error" message={startError} />}
+
+      {state.kind === "ok" && state.scenarios.length === 0 && (
+        <StateView
+          variant="empty"
+          message="No scenarios available."
+          actionLabel="Back to Today"
+          onAction={() => {
+            window.location.href = "/today/";
+          }}
+        />
       )}
 
       {state.kind === "ok" && (
         <ul>
           {state.scenarios.map((scenario) => (
-            <li key={scenario.id}>
+            <li key={scenario.id} className="panel">
               <h2>{scenario.title}</h2>
               <p>{scenario.steer}</p>
               <p className="status-label">Goals</p>
@@ -104,27 +110,33 @@ export function ScenariosScreen() {
                 ))}
               </ul>
               <p>
-                <label htmlFor={`level-${scenario.id}`}>
-                  <span className="status-label">Level:</span>
-                </label>{" "}
-                <select
-                  id={`level-${scenario.id}`}
-                  value={levels[scenario.id] ?? "default"}
-                  onChange={(e) =>
-                    setLevels((prev) => ({
-                      ...prev,
-                      [scenario.id]: e.target.value as Level,
-                    }))
-                  }
-                >
-                  <option value="easier">Easier</option>
-                  <option value="default">Default</option>
-                  <option value="harder">Harder</option>
-                </select>
+                <span className="status-label">Level:</span>
+              </p>
+              <ul className="filter-chips" role="list">
+                {(["easier", "default", "harder"] as const).map((lvl) => (
+                  <li key={lvl}>
+                    <button
+                      type="button"
+                      aria-pressed={(levels[scenario.id] ?? "default") === lvl}
+                      onClick={() =>
+                        setLevels((prev) => ({
+                          ...prev,
+                          [scenario.id]: lvl,
+                        }))
+                      }
+                    >
+                      {lvl === "easier" ? "Easier" : lvl === "harder" ? "Harder" : "Default"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                <StatusChip label={levels[scenario.id] ?? "default"} mark="ring" />
               </p>
               <p>
                 <button
                   type="button"
+                  className="btn-primary"
                   disabled={busyId === scenario.id}
                   onClick={() => void handleStart(scenario.id)}
                 >

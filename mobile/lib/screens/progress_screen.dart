@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../api/api_errors.dart';
 import '../app_state.dart';
 import '../mastery_labels.dart';
+import '../theme/tokens.dart';
+import '../widgets/state_view.dart';
+import '../widgets/status_chip.dart';
 
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key, required this.appState});
@@ -57,48 +60,87 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final sessions = _metrics?['sessions'] as List<dynamic>? ?? [];
     return Scaffold(
       appBar: AppBar(title: const Text('Progress')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text('States', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          ...masteryStateLabels.values.map((label) => Text(label)),
-          const SizedBox(height: 16),
-          if (_loading) const Text('Status: loading…'),
-          if (_error != null) Text('Error: $_error', style: const TextStyle(color: Colors.red)),
-          if (!_loading && _error == null) ...[
-            const Text('Last 30 days', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            Text('Practice minutes: ${_metrics?['practice_minutes'] ?? 0}'),
-            if (sessions.isEmpty)
-              const Text('No conversation days recorded yet.')
-            else
-              DataTable(
-                columns: const [
-                  DataColumn(label: Text('Date')),
-                  DataColumn(label: Text('Words')),
-                  DataColumn(label: Text('Minutes')),
-                  DataColumn(label: Text('Errors / 100w')),
-                ],
-                rows: sessions.whereType<Map>().map((row) {
-                  return DataRow(cells: [
-                    DataCell(Text(row['date']?.toString() ?? '')),
-                    DataCell(Text('${row['words'] ?? ''}')),
-                    DataCell(Text('${row['minutes'] ?? ''}')),
-                    DataCell(Text('${row['errors_per_100w'] ?? ''}')),
-                  ]);
-                }).toList(),
+      body: StudioContent(
+        child: ListView(
+          children: [
+            const SectionLabel('Mastery states'),
+            Wrap(
+              spacing: StudioTokens.spaceUnit,
+              children: masteryStateLabels.values
+                  .map((label) => StatusChip(label: label, confirmed: true))
+                  .toList(),
+            ),
+            const SizedBox(height: StudioTokens.spaceUnit * 2),
+            if (_loading) const StateView.loading(),
+            if (_error != null)
+              StateView.error(errorMessage: _error, onRetry: _load),
+            if (!_loading && _error == null) ...[
+              const SectionLabel('Last 30 days'),
+              Text(
+                'PRACTICE MIN ${_metrics?['practice_minutes'] ?? 0}',
+                style: StudioTokens.mono(context),
               ),
-            const SizedBox(height: 16),
-            const Text('Concepts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            ..._mastery.whereType<Map>().map((raw) {
-              final row = Map<String, dynamic>.from(raw);
-              final title = row['title']?.toString() ?? row['concept_id']?.toString() ?? '';
-              final state = masteryStateLabel(row['state']?.toString() ?? '');
-              final regressed = row['regressed'] == true ? ' (regressed)' : '';
-              final draft = row['card_reviewed'] == false ? ' Draft card' : '';
-              return Text('$title: $state$regressed$draft');
-            }),
+              const SizedBox(height: StudioTokens.spaceUnit),
+              if (sessions.isEmpty)
+                StateView.empty(
+                  emptyMessage: 'No conversation days recorded yet.',
+                  emptyActionLabel: 'Reload',
+                  onEmptyAction: _load,
+                )
+              else
+                ConsolePanel(
+                  child: Column(
+                    children: sessions.whereType<Map>().map((row) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: StudioTokens.spaceUnit),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                row['date']?.toString() ?? '',
+                                style: StudioTokens.mono(context),
+                              ),
+                            ),
+                            Text(
+                              'W${row['words'] ?? ''} M${row['minutes'] ?? ''} E${row['errors_per_100w'] ?? ''}',
+                              style: StudioTokens.mono(context, color: StudioTokens.muted),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              const SizedBox(height: StudioTokens.spaceUnit * 2),
+              const SectionLabel('Concepts'),
+              ..._mastery.whereType<Map>().map((raw) {
+                final row = Map<String, dynamic>.from(raw);
+                final title = row['title']?.toString() ?? row['concept_id']?.toString() ?? '';
+                final state = masteryStateLabel(row['state']?.toString() ?? '');
+                final regressed = row['regressed'] == true;
+                final draft = row['card_reviewed'] == false;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: StudioTokens.spaceUnit),
+                  child: ConsolePanel(
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(title, style: StudioTokens.prose(context, fontSize: 14))),
+                        StatusChip(
+                          label: state,
+                          confirmed: row['state']?.toString() == 'mastered',
+                        ),
+                        if (regressed)
+                          StatusChip(label: 'regressed', confirmed: false),
+                        if (draft)
+                          StatusChip(label: 'draft', confirmed: false),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

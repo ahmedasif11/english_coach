@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../theme/tokens.dart';
 import 'sign_up_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -22,8 +23,7 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Log in')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
+      body: StudioContent(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -33,24 +33,30 @@ class _SignInScreenState extends State<SignInScreen> {
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
             ),
+            const SizedBox(height: StudioTokens.spaceUnit),
             TextField(
               controller: _passwordController,
               decoration: const InputDecoration(labelText: 'Password'),
               obscureText: true,
             ),
             if (_error != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: StudioTokens.spaceUnit),
               Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: StudioTokens.spaceUnit * 2),
             FilledButton(
               onPressed: _busy ? null : () => _logIn(),
               child: Text(_busy ? 'Signing in…' : 'Log in'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: StudioTokens.spaceUnit),
             OutlinedButton(
               onPressed: null,
               child: const Text('Sign up with Google'),
+            ),
+            Text(
+              'Not available',
+              textAlign: TextAlign.center,
+              style: StudioTokens.mono(context, color: StudioTokens.muted, fontSize: 11),
             ),
             TextButton(
               onPressed: _busy

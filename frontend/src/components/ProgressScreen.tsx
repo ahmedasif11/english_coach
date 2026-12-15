@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { ApiError, getLearnerMastery, getLearnerMetrics } from "@/api/client";
 import type { LearnerMasteryRow, LearnerMetricsResponse } from "@/api/types";
+import { StateView } from "@/components/StateView";
+import { StatusChip } from "@/components/StatusChip";
 import { MASTERY_STATE_LABELS, masteryStateLabel } from "@/lib/mastery-labels";
 
 type LoadState =
@@ -40,44 +42,52 @@ export function ProgressScreen() {
   }, []);
 
   return (
-    <main className="progress-screen">
+    <main id="main-content" className="progress-screen">
       <h1>Progress</h1>
-      <p>
-        <a href="/today/">Today</a>
-        {" · "}
-        <a href="/">Setup</a>
-      </p>
+      <ul className="secondary-nav" aria-label="Secondary">
+        <li>
+          <a href="/today/">Today</a>
+        </li>
+        <li>
+          <a href="/">Setup</a>
+        </li>
+      </ul>
 
-      <section aria-labelledby="states-heading">
-        <h2 id="states-heading">States</h2>
+      <section className="panel" aria-labelledby="states-heading">
+        <h2 id="states-heading" className="section-label">
+          States
+        </h2>
         <ul>
           {Object.values(MASTERY_STATE_LABELS).map((label) => (
-            <li key={label}>{label}</li>
+            <li key={label}>
+              <StatusChip label={label} mark="diamond" />
+            </li>
           ))}
         </ul>
       </section>
 
-      {state.kind === "loading" && (
-        <p>
-          <span className="status-label">Status:</span> loading…
-        </p>
-      )}
+      {state.kind === "loading" && <StateView variant="loading" label="Progress" />}
 
-      {state.kind === "error" && (
-        <p className="status-error">
-          <span className="status-label">Error:</span> {state.message}
-        </p>
-      )}
+      {state.kind === "error" && <StateView variant="error" message={state.message} />}
 
       {state.kind === "ok" && (
         <>
-          <section aria-labelledby="metrics-heading">
-            <h2 id="metrics-heading">Last 30 days</h2>
+          <section className="panel" aria-labelledby="metrics-heading">
+            <h2 id="metrics-heading" className="section-label">
+              Last 30 days
+            </h2>
             <p>
               <span className="status-label">Practice minutes:</span> {state.metrics.practice_minutes}
             </p>
             {state.metrics.sessions.length === 0 ? (
-              <p>No conversation days recorded yet.</p>
+              <StateView
+                variant="empty"
+                message="No conversation days recorded yet."
+                actionLabel="Start a conversation"
+                onAction={() => {
+                  window.location.href = "/talk/";
+                }}
+              />
             ) : (
               <table className="fluency-table">
                 <thead>
@@ -102,17 +112,24 @@ export function ProgressScreen() {
             )}
           </section>
 
-          <section aria-labelledby="mastery-heading">
-            <h2 id="mastery-heading">Concepts</h2>
+          <section className="panel" aria-labelledby="mastery-heading">
+            <h2 id="mastery-heading" className="section-label">
+              Concepts
+            </h2>
             <ul>
               {state.mastery.map((row) => (
                 <li key={row.concept_id}>
-                  {row.title}: {masteryStateLabel(row.state)}
+                  {row.title}:{" "}
+                  <StatusChip
+                    label={masteryStateLabel(row.state)}
+                    confirmed={row.state === "mastered"}
+                    mark="square"
+                  />
                   {row.regressed ? " (regressed)" : ""}
                   {!row.card_reviewed ? (
                     <>
                       {" "}
-                      <span className="status-label">Draft card</span>
+                      <StatusChip label="Draft card" confirmed={false} />
                     </>
                   ) : null}
                 </li>

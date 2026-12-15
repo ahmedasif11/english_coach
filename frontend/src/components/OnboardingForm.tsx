@@ -96,7 +96,7 @@ export function OnboardingForm() {
   }
 
   return (
-    <main>
+    <main id="main-content" className="panel">
       <h1>Your profile</h1>
       <p>
         <a href="/">Back to setup</a>

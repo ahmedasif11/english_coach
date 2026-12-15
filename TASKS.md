@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-13 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.**
+> **Updated:** 2026-12-13 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104** (Studio UI/UX, web + Flutter) **todo** — owner-approved 2026-12-15; implementer composer-2.5.
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3751,5 +3751,104 @@ Verify:
 Depends on:  T-088 done, T-094 done, gate 2 approved 2026-12-11
 Risks: max_utterance_ms is 30000, so a talk that still uses TurnPolicy would split before the timer; speak_close must not call engine.start (that acquires conversation_llm and writes a brief); the stage-10 early return must also upsert or a retry leaves the metrics null
 Result:    done 2026-12-12. One PCM buffer until end_turn or the deadline. Stage 8 markers. Stage 10 upserts the timed_talk row. Review retell_delta is the subtraction of the two rows. 69 pytest passed [M] (timed talk, WS, turn policy, vocab, persist, OpenAPI, single-writer). Ruff clean. All three prompts stay reviewed_by_owner false. A digits-only token counts as example; a capitalised name does not. Web screen is still T-097.
+```
+
+### Brief — T-104 Studio design language + functional states (web + Flutter)
+```
+T-104 Studio design language + functional states (web + Flutter)
+What:        Give both clients one distinctive, high-craft look and real screen states — presentation and chrome
+             only. Invent the "Studio" visual system (warm dark console; humanist system-sans prose + system-mono
+             data; one amber live accent) and "The Reed" voice-state instrument, then re-skin every existing
+             screen and fill empty/loading/error/success/nothing-due/mic-denied/job-running states, each with a
+             clear next action. No API, route, backend, WS-event, or teaching-copy change.
+Requirements: NFR-014 (one IA/labels/states across web + Flutter); frontend-nextjs a11y (degrade to text-only;
+             keyboard; visible focus; labelled controls; no colour-only status; mic only on user action);
+             Flutter tap targets >= 44 px.
+Decisions/ADRs: D-11; ADR-014 (static export on loopback; no next/font/google, no CDN, no analytics, local/system
+             fonts only); ADR-009 (Talk has no live corrections — corrections only in Review); ADR-002/D-10 (UI
+             renders API state; never writes mastery). Implementer = Cursor model composer-2.5 (D-10).
+Identity — "Studio" (identical token values on both clients):
+  type      Humanist system sans for prose; system monospace for every datum/label/state word/timer/count/
+            confidence/mastery band. Web sans `system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`; web mono
+            `ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace`. Flutter: default
+            platform sans; mono via fontFamilyFallback ['monospace']. No bundled or remote fonts.
+  colour    "Studio dark": ground #16130F, panel #1F1B16, elevated #272118, hairline #332C22; text #EDE6DA,
+            muted #A89C88; amber accent #E8A33D (+ dim #8A6526); error clay #C96A4A; success sage #7E9B6B.
+            No blue/indigo/purple, no Material teal, no gradients, no glass. One primary look (dark).
+  geometry  "Console": panels ~8 px radius each with a 2 px left accent rule marking section/band; controls 6 px;
+            the mic is the ONLY circle.
+  rhythm    8 px grid; <= 40 rem reading column; mono uppercase letter-spaced section labels as dividers.
+  motion    140 ms ease on state change/submit/record; 180 ms Reed transitions. Data-driven, never looping on
+            the voice path. Flutter haptic ONLY on record start and stop.
+  voice sig "The Reed": one horizontal baseline instrument, four non-chat states each with a mono label + shape
+            (never colour-only): Ready = flat hairline; Listening = live amplitude bars + dimmed silence cue;
+            Thinking = one bounded left-to-right sweep (not a spinner); Speaking = steady amber segments. Driven
+            by the existing WS VoiceState (listening/transcribing/thinking/speaking/idle). No new events.
+  nav       "Console bar": persistent 3-slot bottom bar — Today / Talk (centre, emphasised) / Review — one clear
+            primary path into Talk/Practice. Secondary screens (Words, Scenarios, Timed talk, Week, History,
+            Settings) quieter, reached from Today. Flutter drops the flat push-only hub for primary slots.
+  honesty   API status/confidence/mastery as mono StatusChips (shape + text); confirmed vs suspected distinct;
+            dispute only where Review already offers it; summary source (llm|template) labelled.
+Functional (existing screens only):
+  Shared     One reused StateView (loading / error+Retry / empty+next-action / job-running determinate-%-or-
+             labelled); one StatusChip; one ConsoleBar.
+  Setup `/`  Profile badge Offline-ready/Hosted; MicTest as Reed test mode (Record 3 s + level); checking/ready/
+             mic-denied -> "Grant mic" or "Continue text-only".
+  Log in/up  Email+password; dead "Sign up with Google" stays a no-op, rendered disabled + "Not available"; no
+             API call (keep existing test green); keyboard + visible focus.
+  Onboarding Re-skin "Your profile"; progressive disclosure of optional fields.
+  Today      Primary hub: <= 3 plan items, each with its one cited API reason as a mono chip; Accept/Skip exactly
+             per plan status (open -> Accept+Skip, accepted -> Skip); nothing-due -> "Start a conversation";
+             loading/error; quiet secondary menu to other screens.
+  Talk       Reed loop: large labelled mic (the circle), PTT/hands-free toggle, hold-to-talk; live state from
+             VoiceState; captions with coach (prose) vs learner (indented mono) distinction; NO live grammar
+             (ADR-009); level + silence cue; headphones notice; typed + Send-text degraded path when mic/ASR/TTS
+             fails; mic released on Stop/Leave/unmount; topic/scenario chip only when the session exposes one;
+             End -> analysis % -> Open review. Timed talk = same loop + length chip (60/90/120) + End turn.
+             Flutter MUST render TalkSession.serverState via The Reed (today it is not shown).
+  Practice   Four visibly distinct modes so the learner never guesses: Teach = read-only example panel (no
+             input); Check = typed answer; Spoken = Reed record with the 30 s cap VISIBLE + released on stop +
+             typed fallback when ASR-B is down; verdict/ladder from the API. Teaching text copied verbatim.
+  Review     Focus budget: <= 3 focus points with evidence; confidence/status chips (confirmed/suspected) shown
+             honestly; category "why" text verbatim; example from what the API returns (do NOT invent audio
+             playback — local-offline review audio is false); dispute where Review already offers it; positives;
+             summary with source labelled; "Practise this" only when practise.concept_id is set; never invent
+             mastery.
+  Words      Filter chips All/Proposed/Learning/Used unprompted/Established/Skipped; mastery band from API only
+             (mono + shape, not colour-only); empty "No words in this list" + next action.
+  Scenarios  Easier/Default/Harder; Start scenario -> Talk; scenario text verbatim.
+  Week       "Weekly summary" prose with source labelled; empty + job-running states.
+  History    "Session history" list; empty "No sessions yet"; per-session Open review; job-running.
+  Progress   30-day metrics/mastery from API; empty "No conversation days recorded yet."
+  Settings   "Settings and data": facts CRUD, export (job-running), session delete, typed delete-all confirm;
+             voice/retention/correction read-only; advanced/debug latency hidden unless already present
+             (progressive disclosure). Do NOT flip reviewed_by_owner.
+  Labels     Unify nav/screen labels across both clients (Today, Talk, Review, Words, Scenarios, Timed talk,
+             Week, History, Settings) — chrome labels only, not teaching copy.
+Files:
+  Web (new)  frontend/src/components/{Reed,StateView,ConsoleBar,StatusChip}.tsx
+  Web (edit) frontend/src/app/globals.css (token system + base styling); frontend/src/app/layout.tsx (Console
+             chrome, skip-link, font vars); frontend/src/components/{TodayScreen,TalkScreen,PracticeScreen,
+             ReviewScreen,WordsScreen,ScenariosScreen,WeekScreen,HistoryScreen,ProgressScreen,SettingsScreen,
+             SignInScreen,SignUpScreen,SetupScreen,OnboardingForm,MicTest}.tsx (presentation only; no API client
+             change).
+  Flutter(new) mobile/lib/theme/{app_theme,tokens}.dart; mobile/lib/widgets/{reed,state_view,console_scaffold,
+             status_chip}.dart
+  Flutter(edit) mobile/lib/main.dart (apply theme + console bottom nav for Today/Talk/Review; push stays for
+             secondary); mobile/lib/screens/*.dart (12 screens, presentation); mobile/lib/talk/talk_session.dart
+             only to expose serverState to the widget (no WS/protocol change).
+Workflow:    coach-implement, Agent mode; implementer = composer-2.5 (D-10). Design session wrote no code.
+             coach-verify + coach-docs-handoff after.
+Out of scope: new routes/APIs/product features; new backend/OpenAPI/WS events; Google OAuth wiring (button stays
+             a no-op); P3; P5 (barge-in, voice clone, time-capsule); pedagogy YAML and any teaching/scenario/
+             card/timed-talk copy; reviewed_by_owner; Host/Origin/auth; paid providers; new npm/pub packages;
+             remote or bundled web fonts; Playwright; running the app unless the owner says "run".
+Verify:      cd frontend && pnpm typecheck && pnpm test && pnpm build (keep existing 102 Vitest incl. the
+             Google-button no-API-call test green); /home/ahmed-asif/develop/flutter/bin/flutter test in mobile/
+             (keep 33 green); manual browser + Android pass only if the owner says "run".
+Depends on:  T-052, T-079/T-080, T-100/T-101.
+Done:        Both clients share the Studio look and The Reed voice signature; every listed screen has styled
+             empty/loading/error/success/nothing-due/mic-denied/job-running states each with a next action;
+             parity holds (NFR-014); a11y rules met; no API/teaching/scope change; verify commands green.
 ```
 

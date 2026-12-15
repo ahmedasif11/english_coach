@@ -53,10 +53,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: ProgressScreen(appState: appState)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Unassessed'), findsOneWidget);
-    expect(find.text('Needs practice'), findsOneWidget);
-    expect(find.text('Improving'), findsOneWidget);
-    expect(find.text('Mastered'), findsOneWidget);
+    expect(find.textContaining('UNASSESSED'), findsWidgets);
+    expect(find.textContaining('NEEDS PRACTICE'), findsWidgets);
+    expect(find.textContaining('IMPROVING'), findsWidgets);
+    expect(find.textContaining('MASTERED'), findsWidgets);
   });
 }
 

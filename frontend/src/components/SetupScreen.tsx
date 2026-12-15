@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { ApiError, getHealth, getProfile } from "@/api/client";
 import type { HealthResponse, ProfileResponse } from "@/api/types";
 import { MicTest } from "@/components/MicTest";
+import { StateView } from "@/components/StateView";
+import { StatusChip } from "@/components/StatusChip";
 
 const ROLE_LABELS: Record<string, string> = {
   conversation_llm: "Conversation model",
@@ -65,35 +67,42 @@ export function SetupScreen() {
     profile.kind === "ok" && Boolean(profile.data.l1) && profile.data.goals.length > 0;
 
   return (
-    <main>
+    <main id="main-content">
       <h1>English Coach</h1>
       <p>Setup check before the first conversation.</p>
 
-      <section aria-labelledby="offline-heading">
-        <h2 id="offline-heading">Offline</h2>
-        {health.kind === "loading" && (
-          <p>
-            <span className="status-label">Status:</span> loading…
-          </p>
-        )}
+      <section className="panel" aria-labelledby="offline-heading">
+        <h2 id="offline-heading" className="section-label">
+          Offline
+        </h2>
+        {health.kind === "loading" && <StateView variant="loading" />}
         {health.kind === "error" && (
-          <p className="status-error">
-            <span className="status-label">Status:</span> coach unreachable — {health.code}: {health.message}
-          </p>
+          <StateView
+            variant="error"
+            message={`coach unreachable — ${health.code}: ${health.message}`}
+          />
         )}
         {health.kind === "ok" && (
           <p>
-            <span className="status-label">Badge:</span>{" "}
-            {health.data.profile === "local-offline" ? "Offline ready" : "Hosted"} (version{" "}
-            {health.data.version})
+            <StatusChip
+              label={
+                health.data.profile === "local-offline" ? "Offline ready" : "Hosted"
+              }
+              confirmed
+            />{" "}
+            <span className="status-label">Version</span> {health.data.version}
           </p>
         )}
       </section>
 
-      <section aria-labelledby="models-heading">
-        <h2 id="models-heading">Models</h2>
-        {health.kind === "loading" && <p>Loading model status…</p>}
-        {health.kind === "error" && <p>Model status unavailable until the coach answers.</p>}
+      <section className="panel" aria-labelledby="models-heading">
+        <h2 id="models-heading" className="section-label">
+          Models
+        </h2>
+        {health.kind === "loading" && <StateView variant="loading" label="Models" />}
+        {health.kind === "error" && (
+          <p>Model status unavailable until the coach answers.</p>
+        )}
         {health.kind === "ok" && <ModelList health={health.data} />}
       </section>
 
@@ -115,13 +124,13 @@ export function SetupScreen() {
         <a href="/settings/">Settings</a>
       </p>
 
-      <section aria-labelledby="next-heading">
-        <h2 id="next-heading">Profile</h2>
-        {profile.kind === "loading" && <p>Loading profile…</p>}
+      <section className="panel" aria-labelledby="next-heading">
+        <h2 id="next-heading" className="section-label">
+          Profile
+        </h2>
+        {profile.kind === "loading" && <StateView variant="loading" label="Profile" />}
         {profile.kind === "error" && (
-          <p className="status-error">
-            <span className="status-label">Error:</span> {profile.code} — {profile.message}
-          </p>
+          <StateView variant="error" message={`${profile.code} — ${profile.message}`} />
         )}
         {profile.kind === "ok" && profileReady && (
           <>

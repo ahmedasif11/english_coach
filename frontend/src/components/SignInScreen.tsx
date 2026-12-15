@@ -36,7 +36,7 @@ export function SignInScreen({ onSignedIn, onOpenSignUp }: SignInScreenProps) {
   }
 
   return (
-    <main className="sign-in-screen">
+    <main id="main-content" className="sign-in-screen panel">
       <h1>Log in</h1>
       <form onSubmit={(e) => void handleSubmit(e)}>
         <label htmlFor="login-email">Email</label>
@@ -61,14 +61,17 @@ export function SignInScreen({ onSignedIn, onOpenSignUp }: SignInScreenProps) {
           </p>
         )}
         <p>
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="btn-primary" disabled={busy}>
             Log in
           </button>
         </p>
       </form>
       <p>
-        <button type="button">Sign up with Google</button>
+        <button type="button" disabled aria-disabled="true" title="Not available">
+          Sign up with Google
+        </button>
       </p>
+      <p className="google-unavailable">Not available</p>
       <p>
         <button type="button" onClick={onOpenSignUp}>
           Create an account

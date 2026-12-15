@@ -6,6 +6,10 @@ import { createSession, fetchWsTicket, resolveWsUrl, wsProtocols } from "@/api/c
 import { isHostedBuild, readToken } from "@/api/token";
 import type { MetricsFrame, VoiceState } from "@/api/types";
 import { float32ToPcm16Frames, isUplinkGateOpen, resetPcmCarry } from "@/audio/pcm";
+import { levelFromRms, rmsFromTimeDomain } from "@/components/mic-level";
+import { Reed } from "@/components/Reed";
+import { StateView } from "@/components/StateView";
+import { StatusChip } from "@/components/StatusChip";
 
 const TEXT_MAX = 4000;
 const WORKLET_URL = "/pcm-capture-worklet.js";
@@ -117,8 +121,10 @@ export function TalkScreen() {
   const [reviewNext, setReviewNext] = useState(false);
   const [showLatency, setShowLatency] = useState(false);
   const [metrics, setMetrics] = useState<MetricsFrame | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const meterRafRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const playbackCtxRef = useRef<AudioContext | null>(null);
@@ -154,6 +160,11 @@ export function TalkScreen() {
   const latestCaption = captions.length > 0 ? captions[captions.length - 1]!.text : "";
 
   const stopMicCapture = useCallback(() => {
+    if (meterRafRef.current !== null) {
+      cancelAnimationFrame(meterRafRef.current);
+      meterRafRef.current = null;
+    }
+    setMicLevel(0);
     workletRef.current?.disconnect();
     workletRef.current = null;
     micGainRef.current?.disconnect();
@@ -397,6 +408,22 @@ export function TalkScreen() {
         return;
       }
       const source = ctx.createMediaStreamSource(stream);
+      if (typeof ctx.createAnalyser === "function") {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+        const meterBuf = new Uint8Array(analyser.fftSize);
+        const tickMeter = () => {
+          if (micCtxRef.current !== ctx) {
+            return;
+          }
+          analyser.getByteTimeDomainData(meterBuf);
+          const { percent } = levelFromRms(rmsFromTimeDomain(meterBuf));
+          setMicLevel(percent / 100);
+          meterRafRef.current = requestAnimationFrame(tickMeter);
+        };
+        meterRafRef.current = requestAnimationFrame(tickMeter);
+      }
       const worklet = new AudioWorkletNode(ctx, "pcm-capture-processor");
       const silent = ctx.createGain();
       silent.gain.value = 0;
@@ -543,26 +570,49 @@ export function TalkScreen() {
     sendJson({ t: "end_turn" });
   }
 
+  const micActive =
+    phase === "live" &&
+    (handsFree || pttPressed) &&
+    !micError &&
+    (serverState === "listening" || serverState === "idle");
+
   return (
-    <main className="talk-screen">
+    <main id="main-content" className="talk-screen">
       <h1>{isTimedTalk ? "Timed talk" : "Conversation"}</h1>
-      <p>
+      <ul className="secondary-nav" aria-label="Secondary">
+        <li>
         <a href="/today/">Today</a>
-        {" · "}
+        </li>
+        <li>
         <a href="/words/">Words</a>
-        {" · "}
+        </li>
+        <li>
         <a href="/scenarios/">Scenarios</a>
-        {" · "}
+        </li>
+        <li>
         <a href="/week/">Week</a>
-      </p>
+        </li>
+        {isTimedTalk && (
+          <li>
+            <StatusChip label={`${timedDuration}s`} />
+          </li>
+        )}
+      </ul>
       <p className="headphones-notice">
         Use headphones so the coach&apos;s voice is not picked up by the microphone.
       </p>
 
+      {phase !== "idle" && (
+        <Reed
+          voiceState={serverState}
+          level={serverState === "listening" ? micLevel : 0}
+        />
+      )}
+
       <p className="talk-state" aria-live="polite">
         <span className="status-label">Coach state:</span> {serverState}
       </p>
-      {latestCaption && (
+      {latestCaption && phase !== "idle" && (
         <p className="talk-live-caption" aria-live="polite">
           {latestCaption}
         </p>
@@ -620,11 +670,36 @@ export function TalkScreen() {
 
       {phase !== "idle" && (
         <>
-          <section aria-labelledby="captions-heading">
-            <h2 id="captions-heading">Captions</h2>
+          <section className="panel" aria-labelledby="voice-heading">
+            <h2 id="voice-heading" className="section-label">
+              Voice
+            </h2>
+            <div className="mic-control">
+              <button
+                type="button"
+                className={`mic-button${micActive ? " mic-button--active" : ""}`}
+                aria-pressed={micActive}
+                aria-label={micActive ? "Microphone active" : "Microphone idle"}
+                disabled
+              >
+                Mic
+              </button>
+              <span className="mic-button__label">
+                <span className="status-label">Microphone</span>
+              </span>
+            </div>
+          </section>
+
+          <section className="panel" aria-labelledby="captions-heading">
+            <h2 id="captions-heading" className="section-label">
+              Captions
+            </h2>
             <ul className="caption-list">
               {captions.map((line) => (
-                <li key={`${line.role}-${line.turn}`}>
+                <li
+                  key={`${line.role}-${line.turn}`}
+                  className={line.role === "learner" ? "caption-learner" : "caption-coach"}
+                >
                   <span className="status-label">{line.role === "learner" ? "You" : "Coach"}:</span>{" "}
                   {line.text}
                 </li>
@@ -632,8 +707,10 @@ export function TalkScreen() {
             </ul>
           </section>
 
-          <section aria-labelledby="mode-heading">
-            <h2 id="mode-heading">Input</h2>
+          <section className="panel" aria-labelledby="mode-heading">
+            <h2 id="mode-heading" className="section-label">
+              Input
+            </h2>
             {micError && (
               <p className="status-error">
                 <span className="status-label">Microphone:</span> {micError}
@@ -738,9 +815,7 @@ export function TalkScreen() {
           )}
 
           {analysisProgress !== null && (
-            <p>
-              <span className="status-label">Analysis:</span> {analysisProgress}%
-            </p>
+            <StateView variant="jobRunning" label="Analysis" percent={analysisProgress} />
           )}
           {reviewNext && sessionId && (
             <p>

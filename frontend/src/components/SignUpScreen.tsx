@@ -36,7 +36,7 @@ export function SignUpScreen({ onSignedIn, onBackToLogin }: SignUpScreenProps) {
   }
 
   return (
-    <main className="sign-in-screen">
+    <main id="main-content" className="sign-in-screen panel">
       <h1>Sign up</h1>
       <form onSubmit={(e) => void handleSubmit(e)}>
         <label htmlFor="signup-email">Email</label>
@@ -61,7 +61,7 @@ export function SignUpScreen({ onSignedIn, onBackToLogin }: SignUpScreenProps) {
           </p>
         )}
         <p>
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="btn-primary" disabled={busy}>
             Sign up
           </button>
         </p>

@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
 import '../audio/wav.dart';
 import '../practice/practice_teach.dart';
+import '../theme/tokens.dart';
+import '../widgets/reed.dart';
+import '../widgets/state_view.dart';
 import 'progress_screen.dart';
 import 'today_screen.dart';
 
@@ -126,8 +130,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
       _captureError = null;
       _recordedWav = null;
       _pcmBuffer.clear();
+      _isRecording = true;
     });
     _captureActive = true;
+    unawaited(HapticFeedback.mediumImpact());
     final ok = await widget.appState.capture.start(onFrame: _onPcmFrame);
     if (!mounted) {
       return;
@@ -135,19 +141,24 @@ class _PracticeScreenState extends State<PracticeScreen> {
     if (!ok) {
       _captureActive = false;
       setState(() {
+        _isRecording = false;
         _captureError = 'Microphone blocked or unavailable.';
       });
       return;
     }
     if (!_captureActive) {
+      setState(() => _isRecording = false);
       return;
     }
-    setState(() => _isRecording = true);
   }
 
   Future<void> _stopRecord() async {
+    unawaited(HapticFeedback.lightImpact());
     await _finishRecording();
   }
+
+  int get _recordPercent =>
+      (_pcmBuffer.length / _maxPracticePcmBytes * 100).clamp(0, 100).round();
 
   Future<void> _loadRun(int runId) async {
     await _releaseMicInProgress();
@@ -306,33 +317,59 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final showLeave = !_starting &&
+        !_needConcept &&
+        _error == null &&
+        _step != null &&
+        _step!['kind'] != 'verdict' &&
+        _step!['kind'] != 'abandoned';
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Practice')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_needConcept)
-            const Text(
-              'Open practice from Review or Today.',
-              style: TextStyle(color: Colors.red),
+      appBar: AppBar(
+        title: const Text('Practice'),
+        actions: [
+          if (showLeave)
+            TextButton(
+              onPressed: _busy ? null : _leave,
+              child: const Text('Leave practice'),
             ),
-          if (_starting) const Text('Status: starting…'),
-          if (_error != null) Text('Error: $_error', style: const TextStyle(color: Colors.red)),
-          if (!_starting && !_needConcept && _error == null && _step != null) ...[
-            if (_status != null) ...[
-              Text(_stageHeader()),
-              if (_progressLabel != null) Text('Progress: $_progressLabel'),
-              if (_status!['card_reviewed'] == false)
-                const Text('Draft card', style: TextStyle(fontWeight: FontWeight.bold)),
-            ],
-            ..._stepBody(),
-            if (_step!['kind'] != 'verdict' && _step!['kind'] != 'abandoned')
-              TextButton(
-                onPressed: _busy ? null : _leave,
-                child: const Text('Leave practice'),
-              ),
-          ],
         ],
+      ),
+      body: StudioContent(
+        child: ListView(
+          children: [
+            if (_needConcept)
+              StateView.empty(
+                emptyMessage: 'Open practice from Review or Today.',
+                emptyActionLabel: 'Back to Today',
+                onEmptyAction: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TodayScreen(appState: widget.appState),
+                  ),
+                ),
+              ),
+            if (_starting) const StateView.loading(),
+            if (_error != null) StateView.error(errorMessage: _error, onRetry: _boot),
+            if (!_starting && !_needConcept && _error == null && _step != null) ...[
+              if (_status != null) ...[
+                ConsolePanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_stageHeader(), style: StudioTokens.mono(context, color: StudioTokens.text)),
+                      if (_progressLabel != null)
+                        Text('Progress: $_progressLabel', style: StudioTokens.mono(context)),
+                      if (_status!['card_reviewed'] == false)
+                        Text('Draft card', style: StudioTokens.mono(context, color: StudioTokens.amber)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: StudioTokens.spaceUnit * 2),
+              ],
+              ..._stepBody(),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -386,10 +423,15 @@ class _PracticeScreenState extends State<PracticeScreen> {
     final sections = sectionsRaw is Map ? Map<String, dynamic>.from(sectionsRaw) : <String, dynamic>{};
     final cardReviewed = _status?['card_reviewed'] != false;
     return [
-      const Text('Teach', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      PracticeTeachBlock(sections: sections, cardReviewed: cardReviewed),
-      const SizedBox(height: 8),
-      ElevatedButton(
+      const SectionLabel('Teach'),
+      ConsolePanel(
+        accentColor: StudioTokens.muted,
+        child: IgnorePointer(
+          child: PracticeTeachBlock(sections: sections, cardReviewed: cardReviewed),
+        ),
+      ),
+      const SizedBox(height: StudioTokens.spaceUnit * 2),
+      FilledButton(
         onPressed: _busy ? null : () => _advance('continue'),
         child: const Text('Continue'),
       ),
@@ -430,8 +472,16 @@ class _PracticeScreenState extends State<PracticeScreen> {
         ? !_isRecording && (_recordedWav != null || answer.isNotEmpty)
         : answer.isNotEmpty;
     return [
-      const Text('Exercise', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      Text(prompt),
+      SectionLabel(spoken ? 'Spoken' : 'Check'),
+      ConsolePanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(prompt, style: StudioTokens.prose(context)),
+          ],
+        ),
+      ),
+      const SizedBox(height: StudioTokens.spaceUnit * 2),
       if (choiceList.isNotEmpty)
         ...choiceList.whereType<Map>().map((c) {
           final text = c['text']?.toString() ?? '';
@@ -442,28 +492,47 @@ class _PracticeScreenState extends State<PracticeScreen> {
             onTap: _busy ? null : () => setState(() => _answer = text),
           );
         })
-      else
+      else if (!spoken)
         TextField(
           decoration: const InputDecoration(labelText: 'Your answer'),
           maxLines: 3,
           onChanged: (v) => setState(() => _answer = v),
         ),
       if (spoken) ...[
-        Text(_headphonesNotice),
-        const SizedBox(height: 8),
+        Text(_headphonesNotice, style: StudioTokens.prose(context, fontSize: 14)),
+        const SizedBox(height: StudioTokens.spaceUnit),
+        Reed(serverState: _isRecording ? 'listening' : 'idle'),
+        Text(
+          '30 s max · $_recordPercent%',
+          style: StudioTokens.mono(context, color: StudioTokens.text),
+        ),
+        const SizedBox(height: StudioTokens.spaceUnit),
         if (!_isRecording)
-          ElevatedButton(
-            onPressed: _busy ? null : () => unawaited(_startRecord()),
+          FilledButton(
+            onPressed: _busy ? null : () async => _startRecord(),
             child: const Text('Record'),
           )
         else
-          ElevatedButton(
-            onPressed: _busy ? null : () => unawaited(_stopRecord()),
+          FilledButton(
+            onPressed: _busy ? null : () async => _stopRecord(),
             child: const Text('Stop'),
           ),
-        if (_recordedWav != null) const Text('Recording ready'),
+        if (_recordedWav != null)
+          Text('Recording ready', style: StudioTokens.mono(context, color: StudioTokens.successSage)),
         if (_captureError != null)
-          Text('Error: $_captureError', style: const TextStyle(color: Colors.red)),
+          Padding(
+            padding: const EdgeInsets.only(top: StudioTokens.spaceUnit),
+            child: Text(
+              _captureError!,
+              style: StudioTokens.mono(context, color: StudioTokens.errorClay),
+            ),
+          ),
+        const SizedBox(height: StudioTokens.spaceUnit),
+        TextField(
+          decoration: const InputDecoration(labelText: 'Or type your answer'),
+          maxLines: 2,
+          onChanged: (v) => setState(() => _answer = v),
+        ),
       ],
       if (feedback != null) Text('Feedback: $feedback'),
       const SizedBox(height: 8),

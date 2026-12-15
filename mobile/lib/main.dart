@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'app_state.dart';
 import 'config/api_config.dart';
-import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'theme/app_theme.dart';
+import 'theme/tokens.dart';
+import 'widgets/console_scaffold.dart';
 
 void main() {
   runApp(EnglishCoachApp(appState: AppState()));
@@ -39,11 +41,11 @@ class _EnglishCoachAppState extends State<EnglishCoachApp> {
     final signedIn = widget.appState.tokens.isSignedIn;
     return MaterialApp(
       title: 'English Coach',
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal)),
+      theme: studioAppTheme(),
       home: !ApiConfig.hasBase
           ? const _MissingApiBaseScreen()
           : signedIn && !widget.appState.authRequired
-              ? HomeScreen(appState: widget.appState)
+              ? ConsoleScaffold(appState: widget.appState)
               : SignInScreen(appState: widget.appState),
     );
   }
@@ -54,14 +56,16 @@ class _MissingApiBaseScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'API_BASE is required. Example:\n'
-            'flutter run --dart-define=API_BASE=https://coach.example.com',
-            textAlign: TextAlign.center,
+    return Scaffold(
+      body: StudioContent(
+        child: Center(
+          child: ConsolePanel(
+            child: Text(
+              'API_BASE is required. Example:\n'
+              'flutter run --dart-define=API_BASE=https://coach.example.com',
+              textAlign: TextAlign.center,
+              style: StudioTokens.prose(context),
+            ),
           ),
         ),
       ),

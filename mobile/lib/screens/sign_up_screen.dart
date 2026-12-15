@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../theme/tokens.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key, required this.appState});
@@ -21,8 +22,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Sign up')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
+      body: StudioContent(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -32,16 +32,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
             ),
+            const SizedBox(height: StudioTokens.spaceUnit),
             TextField(
               controller: _passwordController,
               decoration: const InputDecoration(labelText: 'Password'),
               obscureText: true,
             ),
             if (_error != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: StudioTokens.spaceUnit),
               Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: StudioTokens.spaceUnit * 2),
             FilledButton(
               onPressed: _busy ? null : () => _signUp(),
               child: Text(_busy ? 'Signing up…' : 'Sign up'),

@@ -20,6 +20,9 @@ import type {
   PracticeRunStatus,
   PracticeStep,
 } from "@/api/types";
+import { levelFromRms, rmsFromTimeDomain } from "@/components/mic-level";
+import { Reed } from "@/components/Reed";
+import { StateView } from "@/components/StateView";
 
 const WORKLET_URL = "/pcm-capture-worklet.js";
 const MAX_PRACTICE_SAMPLES = 480_000;
@@ -164,8 +167,10 @@ export function PracticeScreen() {
   const [isRecording, setIsRecording] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [captureError, setCaptureError] = useState<string | null>(null);
+  const [recordLevel, setRecordLevel] = useState(0);
 
   const streamRef = useRef<MediaStream | null>(null);
+  const meterRafRef = useRef<number | null>(null);
   const micCtxRef = useRef<AudioContext | null>(null);
   const workletRef = useRef<AudioWorkletNode | null>(null);
   const micGainRef = useRef<GainNode | null>(null);
@@ -187,6 +192,11 @@ export function PracticeScreen() {
   }, []);
 
   const stopMicCapture = useCallback(() => {
+    if (meterRafRef.current !== null) {
+      cancelAnimationFrame(meterRafRef.current);
+      meterRafRef.current = null;
+    }
+    setRecordLevel(0);
     workletRef.current?.disconnect();
     workletRef.current = null;
     micGainRef.current?.disconnect();
@@ -388,6 +398,23 @@ export function PracticeScreen() {
     }
 
     const source = ctx.createMediaStreamSource(stream);
+    if (typeof ctx.createAnalyser === "function") {
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      source.connect(analyser);
+      const meterBuf = new Uint8Array(analyser.fftSize);
+      const tickMeter = () => {
+        if (micCtxRef.current !== ctx) {
+          return;
+        }
+        analyser.getByteTimeDomainData(meterBuf);
+        const { percent } = levelFromRms(rmsFromTimeDomain(meterBuf));
+        setRecordLevel(percent / 100);
+        meterRafRef.current = requestAnimationFrame(tickMeter);
+      };
+      meterRafRef.current = requestAnimationFrame(tickMeter);
+    }
+
     const worklet = new AudioWorkletNode(ctx, "pcm-capture-processor");
     const silent = ctx.createGain();
     silent.gain.value = 0;
@@ -463,7 +490,7 @@ export function PracticeScreen() {
   }
 
   return (
-    <main className="practice-screen">
+    <main id="main-content" className="practice-screen">
       <h1>Practice</h1>
       <p>
         <a href="/today/">Today</a>
@@ -479,16 +506,10 @@ export function PracticeScreen() {
         </p>
       )}
 
-      {phase.kind === "starting" && (
-        <p>
-          <span className="status-label">Status:</span> starting…
-        </p>
-      )}
+      {phase.kind === "starting" && <StateView variant="loading" label="Starting" />}
 
       {phase.kind === "error" && (
-        <p className="status-error">
-          <span className="status-label">Error:</span> {phase.message}
-        </p>
+        <StateView variant="error" message={phase.message} />
       )}
 
       {phase.kind === "ready" && (
@@ -532,8 +553,13 @@ export function PracticeScreen() {
           )}
 
           {phase.step.kind === "teach" && (
-            <section aria-labelledby="teach-heading">
-              <h2 id="teach-heading">Teach</h2>
+            <section
+              className="panel panel--readonly practice-mode-teach"
+              aria-labelledby="teach-heading"
+            >
+              <h2 id="teach-heading" className="section-label">
+                Teach
+              </h2>
               <TeachBlock
                 sections={phase.step.sections}
                 cardReviewed={phase.status?.card_reviewed ?? true}
@@ -570,8 +596,13 @@ export function PracticeScreen() {
           )}
 
           {phase.step.kind === "item" && (
-            <section aria-labelledby="item-heading">
-              <h2 id="item-heading">Exercise</h2>
+            <section
+              className={`panel${phase.step.spoken ? " practice-mode-spoken" : " practice-mode-check"}`}
+              aria-labelledby="item-heading"
+            >
+              <h2 id="item-heading" className="section-label">
+                {phase.step.spoken ? "Spoken" : phase.step.choices?.length ? "Check" : "Typed"}
+              </h2>
               <p>{phase.step.prompt}</p>
               {phase.step.choices && phase.step.choices.length > 0 ? (
                 <fieldset>
@@ -603,12 +634,24 @@ export function PracticeScreen() {
               )}
               {phase.step.spoken && (
                 <>
+                  <p>
+                    <span className="status-label">Record cap:</span> 30 s
+                  </p>
                   <p className="headphones-notice">
                     Use headphones so the coach&apos;s voice is not picked up by the microphone.
                   </p>
+                  <Reed
+                    voiceState={isRecording ? "listening" : "idle"}
+                    level={isRecording ? recordLevel : 0}
+                  />
                   <p>
                     {!isRecording ? (
-                      <button type="button" disabled={busy} onClick={() => void handleStartRecord()}>
+                      <button
+                        type="button"
+                        className="mic-button"
+                        disabled={busy}
+                        onClick={() => void handleStartRecord()}
+                      >
                         Record
                       </button>
                     ) : (

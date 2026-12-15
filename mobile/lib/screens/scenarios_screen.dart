@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
+import '../theme/tokens.dart';
+import '../widgets/state_view.dart';
 import 'talk_screen.dart';
 
 typedef ScenarioLevel = String;
@@ -98,15 +100,23 @@ class _ScenariosScreenState extends State<ScenariosScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Scenarios')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_loading) const Text('Status: loading…'),
-          if (_error != null) Text('Error: $_error', style: const TextStyle(color: Colors.red)),
-          if (_startError != null)
-            Text('Error: $_startError', style: const TextStyle(color: Colors.red)),
-          if (!_loading && _error == null) ..._scenarios.map(_scenarioBlock),
-        ],
+      body: StudioContent(
+        child: ListView(
+          children: [
+            if (_loading) const StateView.loading(),
+            if (_error != null)
+              StateView.error(errorMessage: _error, onRetry: _load),
+            if (_startError != null)
+              StateView.error(errorMessage: _startError),
+            if (!_loading && _error == null && _scenarios.isEmpty)
+              StateView.empty(
+                emptyMessage: 'No scenarios available.',
+                emptyActionLabel: 'Reload',
+                onEmptyAction: _load,
+              ),
+            if (!_loading && _error == null) ..._scenarios.map(_scenarioBlock),
+          ],
+        ),
       ),
     );
   }
@@ -119,37 +129,46 @@ class _ScenariosScreenState extends State<ScenariosScreen> {
     final busy = _busyId == id;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          if (steer != null && steer.isNotEmpty) Text(steer),
-          const Text('Goals', style: TextStyle(fontWeight: FontWeight.bold)),
-          ...goals.whereType<Map>().map((g) {
-            final text = g['text']?.toString() ?? g['id']?.toString() ?? '';
-            return Text('• $text');
-          }),
-          DropdownButtonFormField<String>(
-            value: _levels[id] ?? 'default',
-            decoration: const InputDecoration(labelText: 'Level'),
-            items: const [
-              DropdownMenuItem(value: 'easier', child: Text('Easier')),
-              DropdownMenuItem(value: 'default', child: Text('Default')),
-              DropdownMenuItem(value: 'harder', child: Text('Harder')),
-            ],
-            onChanged: (v) {
-              if (v == null) {
-                return;
-              }
-              setState(() => _levels[id] = v);
-            },
-          ),
-          FilledButton(
-            onPressed: busy || id.isEmpty ? null : () => _start(id),
-            child: Text(busy ? 'Starting…' : 'Start scenario'),
-          ),
-        ],
+      padding: const EdgeInsets.only(bottom: StudioTokens.spaceUnit * 2),
+      child: ConsolePanel(
+        accentColor: StudioTokens.amber,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            if (steer != null && steer.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: StudioTokens.spaceUnit),
+                child: Text(steer, style: StudioTokens.prose(context, fontSize: 14)),
+              ),
+            const SizedBox(height: StudioTokens.spaceUnit),
+            const SectionLabel('Goals'),
+            ...goals.whereType<Map>().map((g) {
+              final text = g['text']?.toString() ?? g['id']?.toString() ?? '';
+              return Text('• $text', style: StudioTokens.prose(context, fontSize: 14));
+            }),
+            const SizedBox(height: StudioTokens.spaceUnit),
+            DropdownButtonFormField<String>(
+              value: _levels[id] ?? 'default',
+              decoration: const InputDecoration(labelText: 'Level'),
+              items: const [
+                DropdownMenuItem(value: 'easier', child: Text('Easier')),
+                DropdownMenuItem(value: 'default', child: Text('Default')),
+                DropdownMenuItem(value: 'harder', child: Text('Harder')),
+              ],
+              onChanged: (v) {
+                if (v == null) {
+                  return;
+                }
+                setState(() => _levels[id] = v);
+              },
+            ),
+            FilledButton(
+              onPressed: busy || id.isEmpty ? null : () => _start(id),
+              child: Text(busy ? 'Starting…' : 'Start scenario'),
+            ),
+          ],
+        ),
       ),
     );
   }

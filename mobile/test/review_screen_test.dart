@@ -164,13 +164,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Word candidates'), findsOneWidget);
+    expect(find.textContaining('WORD CANDIDATES'), findsOneWidget);
     expect(find.textContaining('mitigate'), findsOneWidget);
-    expect(find.text('Stretch words'), findsOneWidget);
+    expect(find.textContaining('STRETCH WORDS'), findsOneWidget);
     expect(find.text('leverage'), findsOneWidget);
-    expect(find.text('Scenario goals'), findsOneWidget);
-    expect(find.text('Talk markers'), findsOneWidget);
-    expect(find.text('Retell change'), findsOneWidget);
+    expect(find.textContaining('SCENARIO GOALS'), findsOneWidget);
+    expect(find.textContaining('TALK MARKERS'), findsOneWidget);
+    expect(find.textContaining('RETELL CHANGE'), findsOneWidget);
   });
 }
 

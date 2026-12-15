@@ -22,7 +22,7 @@ class CaptionLine {
   final String text;
 }
 
-class TalkSession {
+class TalkSession extends ChangeNotifier {
   TalkSession({
     required this.api,
     required this.playback,
@@ -149,12 +149,14 @@ class TalkSession {
     final t = parsed['t'];
     if (t == 'state' && parsed['v'] is String) {
       serverState = parsed['v'] as String;
+      notifyListeners();
       return;
     }
     if (t == 'asr' && parsed['text'] is String && parsed['turn'] is int) {
       final turn = parsed['turn'] as int;
       captions.removeWhere((c) => c.role == 'learner' && c.turn == turn);
       captions.add(CaptionLine(turn: turn, role: 'learner', text: parsed['text'] as String));
+      notifyListeners();
       return;
     }
     if (t == 'coach' && parsed['delta'] is String && parsed['turn'] is int) {
@@ -166,6 +168,7 @@ class TalkSession {
       _coachPartial[turn] = next;
       captions.removeWhere((c) => c.role == 'coach' && c.turn == turn);
       captions.add(CaptionLine(turn: turn, role: 'coach', text: next));
+      notifyListeners();
       return;
     }
     if (t == 'coach_done' && parsed['turn'] is int) {
@@ -177,11 +180,13 @@ class TalkSession {
       replaying = false;
       sendJson({'t': 'mode', 'handsfree': handsFree});
       unawaited(_startCaptureIfNeeded());
+      notifyListeners();
       return;
     }
     if (t == 'error') {
       socketError =
           '${parsed['code'] ?? 'ERROR'}: ${parsed['message'] ?? 'Error'}';
+      notifyListeners();
       return;
     }
     if (t == 'analysis') {
@@ -195,6 +200,7 @@ class TalkSession {
           reviewReady = true;
         }
       }
+      notifyListeners();
     }
   }
 
@@ -242,6 +248,7 @@ class TalkSession {
       pttPressed = false;
     }
     sendJson({'t': 'mode', 'handsfree': value});
+    notifyListeners();
   }
 
   void setPtt(bool on) {
@@ -250,6 +257,7 @@ class TalkSession {
     }
     pttPressed = on;
     sendJson({'t': 'ptt', 'on': on});
+    notifyListeners();
   }
 
   void sendText(String text) {
@@ -261,6 +269,7 @@ class TalkSession {
     sendJson({'t': 'end'});
     unawaited(capture?.stop());
     unawaited(playback.clear());
+    notifyListeners();
   }
 
   void endTurn() {
@@ -315,11 +324,17 @@ class TalkSession {
     }
   }
 
-  Future<void> dispose() async {
+  Future<void> shutdown() async {
     await _subscription?.cancel();
     await _channel?.sink.close();
     await capture?.stop();
     await playback.dispose();
+  }
+
+  @override
+  void dispose() {
+    unawaited(shutdown());
+    super.dispose();
   }
 
   bool get shouldBlockCaptureDuringPlayback =>

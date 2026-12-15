@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import { acceptPlanItem, ApiError, getPlanToday, skipPlanItem } from "@/api/client";
 import type { PlanItem, TodayPlanResponse } from "@/api/types";
+import { StateView } from "@/components/StateView";
+import { StatusChip } from "@/components/StatusChip";
 
 type LoadState =
   | { kind: "loading" }
@@ -72,41 +74,47 @@ export function TodayScreen() {
     }
   }
 
-  return (
-    <main className="today-screen">
-      <h1>Today</h1>
-      <p>
-        <a href="/">Setup</a>
-        {" · "}
-        <a href="/progress/">Progress</a>
-        {" · "}
-        <a href="/words/">Words</a>
-        {" · "}
-        <a href="/scenarios/">Scenarios</a>
-        {" · "}
-        <a href="/week/">Week</a>
-        {" · "}
-        <a href="/talk/">Talk</a>
-        {" · "}
-        <a href="/talk/?mode=timed_talk">Timed talk</a>
-      </p>
+  const items =
+    state.kind === "ok" ? state.plan.items.slice(0, 3) : [];
 
-      {state.kind === "loading" && (
-        <p>
-          <span className="status-label">Status:</span> loading…
-        </p>
-      )}
+  return (
+    <main id="main-content" className="today-screen">
+      <h1>Today</h1>
+      <ul className="secondary-nav" aria-label="More screens">
+        <li>
+          <a href="/">Setup</a>
+        </li>
+        <li>
+          <a href="/progress/">Progress</a>
+        </li>
+        <li>
+          <a href="/words/">Words</a>
+        </li>
+        <li>
+          <a href="/scenarios/">Scenarios</a>
+        </li>
+        <li>
+          <a href="/week/">Week</a>
+        </li>
+        <li>
+          <a href="/talk/?mode=timed_talk">Timed talk</a>
+        </li>
+        <li>
+          <a href="/history/">History</a>
+        </li>
+        <li>
+          <a href="/settings/">Settings</a>
+        </li>
+      </ul>
+
+      {state.kind === "loading" && <StateView variant="loading" label="Plan" />}
 
       {state.kind === "error" && (
-        <p className="status-error">
-          <span className="status-label">Error:</span> {state.message}
-        </p>
+        <StateView variant="error" message={state.message} onRetry={() => void reload()} />
       )}
 
       {actionError && (
-        <p className="status-error">
-          <span className="status-label">Error:</span> {actionError}
-        </p>
+        <StateView variant="error" message={actionError} onRetry={() => setActionError(null)} />
       )}
 
       {state.kind === "ok" && (
@@ -114,24 +122,40 @@ export function TodayScreen() {
           <p>
             <span className="status-label">Plan date:</span> {state.plan.plan_date}
           </p>
-          {state.plan.items.length === 0 ? (
-            <p>No items in today's plan yet.</p>
+          {items.length === 0 ? (
+            <StateView
+              variant="empty"
+              message="No items in today's plan yet."
+              actionLabel="Start a conversation"
+              onAction={() => {
+                window.location.href = "/talk/";
+              }}
+            />
           ) : (
-            <ul>
-              {state.plan.items.map((item) => {
+            <ul className="plan-list">
+              {items.map((item) => {
                 const practiceLink = practiceHref(item) ?? lexiconPracticeHref(item);
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className="panel plan-item">
+                    <p className="plan-item__title">{item.title}</p>
                     <p>
-                      <span className="status-label">{item.title}</span> ({item.activity},{" "}
-                      {item.est_min} min, {item.status})
+                      <StatusChip label={item.activity} />
+                      <StatusChip label={`${item.est_min} min`} mark="ring" />
+                      <StatusChip
+                        label={item.status}
+                        confirmed={item.status === "accepted"}
+                        mark="diamond"
+                      />
                     </p>
                     <p>
-                      <span className="status-label">Reason:</span> {item.reason.text}
+                      <span className="status-label">Reason:</span>{" "}
+                      <StatusChip label={item.reason.text} confirmed={false} />
                     </p>
                     {item.activity === "conversation" && (
                       <p>
-                        <a href="/talk/">Start conversation</a>
+                        <a className="btn-primary" href="/talk/">
+                          Start conversation
+                        </a>
                       </p>
                     )}
                     {practiceLink && (
@@ -150,7 +174,6 @@ export function TodayScreen() {
                             Accept
                           </button>
                         )}
-                        {item.status === "open" && " "}
                         <button
                           type="button"
                           disabled={busyId === item.id}

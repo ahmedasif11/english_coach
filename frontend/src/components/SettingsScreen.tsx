@@ -17,6 +17,7 @@ import {
 } from "@/api/client";
 import { isHostedBuild } from "@/api/token";
 import type { HealthResponse, ProfileFact, SessionSummary } from "@/api/types";
+import { StateView } from "@/components/StateView";
 
 const KEY_MAX = 60;
 const VALUE_MAX = 300;
@@ -243,7 +244,7 @@ export function SettingsScreen() {
   const deleteAccountEnabled = deleteAccountInput === "DELETE" && !deleteAccountBusy;
 
   return (
-    <main className="settings-screen">
+    <main id="main-content" className="settings-screen">
       <h1>Settings and data</h1>
       <p>
         <a href="/">Setup</a>
@@ -253,11 +254,9 @@ export function SettingsScreen() {
 
       <section aria-labelledby="models-settings-heading">
         <h2 id="models-settings-heading">Models</h2>
-        {health.kind === "loading" && <p>Loading model status…</p>}
+        {health.kind === "loading" && <StateView variant="loading" label="Models" />}
         {health.kind === "error" && (
-          <p className="status-error">
-            <span className="status-label">Error:</span> {health.message}
-          </p>
+          <StateView variant="error" message={health.message} />
         )}
         {health.kind === "ok" && <ModelRoleList health={health.data} />}
       </section>
@@ -284,11 +283,9 @@ export function SettingsScreen() {
 
       <section aria-labelledby="facts-heading">
         <h2 id="facts-heading">Personal facts</h2>
-        {factsState.kind === "loading" && <p>Loading facts…</p>}
+        {factsState.kind === "loading" && <StateView variant="loading" label="Facts" />}
         {factsState.kind === "error" && (
-          <p className="status-error">
-            <span className="status-label">Error:</span> {factsState.message}
-          </p>
+          <StateView variant="error" message={factsState.message} />
         )}
         {factsState.kind === "ok" && factsState.facts.length === 0 && <p>No facts yet.</p>}
         {factsState.kind === "ok" && factsState.facts.length > 0 && (
@@ -387,6 +384,7 @@ export function SettingsScreen() {
 
       <section aria-labelledby="export-heading">
         <h2 id="export-heading">Export</h2>
+        {exportBusy && <StateView variant="jobRunning" label="Export" />}
         <button type="button" disabled={exportBusy} onClick={() => void handleExport()}>
           Download my data
         </button>
@@ -394,11 +392,9 @@ export function SettingsScreen() {
 
       <section aria-labelledby="sessions-heading">
         <h2 id="sessions-heading">Sessions</h2>
-        {sessionsState.kind === "loading" && <p>Loading sessions…</p>}
+        {sessionsState.kind === "loading" && <StateView variant="loading" label="Sessions" />}
         {sessionsState.kind === "error" && (
-          <p className="status-error">
-            <span className="status-label">Error:</span> {sessionsState.message}
-          </p>
+          <StateView variant="error" message={sessionsState.message} />
         )}
         {sessionsState.kind === "ok" && sessionsState.sessions.length === 0 && <p>No sessions yet.</p>}
         {sessionsState.kind === "ok" && sessionsState.sessions.length > 0 && (

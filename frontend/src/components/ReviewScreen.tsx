@@ -16,6 +16,8 @@ import type {
   ReviewV1PractiseLink,
   ReviewResponse,
 } from "@/api/types";
+import { StateView } from "@/components/StateView";
+import { StatusChip } from "@/components/StatusChip";
 
 function practiseHref(link: ReviewV1PractiseLink): string {
   const q = new URLSearchParams({ concept: link.concept_id, observation: String(link.observation_id) });
@@ -267,7 +269,7 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
   );
 
   const summary = content.summary;
-  const focus = content.focus ?? [];
+  const focus = (content.focus ?? []).slice(0, 3);
   const positives = content.positives ?? [];
   const newWords = content.vocab?.new_words ?? [];
   const also = content.also_noticed ?? [];
@@ -377,12 +379,12 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
       {focus.length > 0 && (
         <section aria-labelledby="focus-heading">
           <h2 id="focus-heading">Focus</h2>
-          {focus.map((item, idx) => (
-            <article key={idx} className="focus-card">
+          {focus.slice(0, 3).map((item, idx) => (
+            <article key={idx} className="focus-card panel">
               <h3>{item.label ?? "Pattern"}</h3>
               {item.count != null && (
                 <p>
-                  <span className="status-label">Count:</span> {item.count}
+                  <StatusChip label={`Count ${item.count}`} mark="ring" />
                 </p>
               )}
               {item.why && (
@@ -589,7 +591,7 @@ export function ReviewScreen() {
   }, [pollOnce, sessionId]);
 
   return (
-    <main className="review-screen">
+    <main id="main-content" className="review-screen">
       <h1>Review</h1>
       <p>
         <a href="/history/">Session history</a>
@@ -608,14 +610,11 @@ export function ReviewScreen() {
         </p>
       )}
 
-      {phase.kind === "loading" && (
-        <p>
-          <span className="status-label">Status:</span> loading…
-        </p>
-      )}
+      {phase.kind === "loading" && <StateView variant="loading" />}
 
       {phase.kind === "analyzing" && (
         <>
+          <StateView variant="jobRunning" label="Analysis" />
           <p aria-live="polite">
             <span className="status-label">Status:</span> {phase.status ?? "analyzing"} — review not ready yet.
           </p>
@@ -635,15 +634,11 @@ export function ReviewScreen() {
       )}
 
       {phase.kind === "job_failed" && (
-        <p className="status-error" aria-live="polite">
-          <span className="status-label">Analysis:</span> {phase.message}
-        </p>
+        <StateView variant="error" message={phase.message} />
       )}
 
       {phase.kind === "error" && (
-        <p className="status-error">
-          <span className="status-label">Error:</span> {phase.message}
-        </p>
+        <StateView variant="error" message={phase.message} />
       )}
 
       {phase.kind === "ready" && <ReviewBody review={phase.review} />}

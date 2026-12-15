@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
+import '../theme/tokens.dart';
+import '../widgets/state_view.dart';
+import '../widgets/status_chip.dart';
 import 'practice_screen.dart';
 
 class WordsScreen extends StatefulWidget {
@@ -110,35 +113,49 @@ class _WordsScreenState extends State<WordsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Words')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          DropdownButtonFormField<String>(
-            value: _statusFilter,
-            decoration: const InputDecoration(labelText: 'Status'),
-            items: _statusOptions
-                .map((e) => DropdownMenuItem(value: e.$1, child: Text(e.$2)))
-                .toList(),
-            onChanged: (v) {
-              if (v == null) {
-                return;
-              }
-              setState(() => _statusFilter = v);
-              _reload();
-            },
-          ),
-          const SizedBox(height: 16),
-          if (_loading) const Text('Status: loading…'),
-          if (_error != null) Text('Error: $_error', style: const TextStyle(color: Colors.red)),
-          if (_actionError != null)
-            Text('Error: $_actionError', style: const TextStyle(color: Colors.red)),
-          if (!_loading && _error == null) ...[
-            if (_items.isEmpty)
-              const Text('No words in this list.')
-            else
-              ..._items.map(_itemBlock),
+      body: StudioContent(
+        child: ListView(
+          children: [
+            const SectionLabel('Filter'),
+            Wrap(
+              spacing: StudioTokens.spaceUnit,
+              runSpacing: StudioTokens.spaceUnit,
+              children: _statusOptions.map((opt) {
+                final selected = _statusFilter == opt.$1;
+                return ChoiceChip(
+                  label: Text(
+                    opt.$2.toUpperCase(),
+                    style: StudioTokens.mono(context, fontSize: 10),
+                  ),
+                  selected: selected,
+                  onSelected: (_) {
+                    setState(() => _statusFilter = opt.$1);
+                    _reload();
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: StudioTokens.spaceUnit * 2),
+            if (_loading) const StateView.loading(),
+            if (_error != null)
+              StateView.error(errorMessage: _error, onRetry: _reload),
+            if (_actionError != null)
+              StateView.error(errorMessage: _actionError),
+            if (!_loading && _error == null) ...[
+              if (_items.isEmpty)
+                StateView.empty(
+                  emptyMessage: 'No words in this list.',
+                  emptyActionLabel: 'Show all',
+                  onEmptyAction: () {
+                    setState(() => _statusFilter = '');
+                    _reload();
+                  },
+                )
+              else
+                ..._items.map(_itemBlock),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -148,41 +165,58 @@ class _WordsScreenState extends State<WordsScreen> {
     final lemma = item['lemma']?.toString() ?? '';
     final status = item['status']?.toString() ?? '';
     final source = item['source']?.toString();
+    final band = item['cefr_band']?.toString();
     final fsrsDue = item['fsrs_due']?.toString();
     final busy = id != null && _busyId == id;
     final practiceOk =
         status == 'learning' || status == 'used_unprompted' || status == 'established';
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$lemma ($status${source != null && source.isNotEmpty ? ', $source' : ''})',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          if (fsrsDue != null && fsrsDue.isNotEmpty) Text('Due: $fsrsDue'),
-          if (status == 'proposed' && id != null)
+      padding: const EdgeInsets.only(bottom: StudioTokens.spaceUnit * 2),
+      child: ConsolePanel(
+        accentColor: StudioTokens.amberDim,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(lemma, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: StudioTokens.spaceUnit),
             Wrap(
-              spacing: 8,
+              spacing: StudioTokens.spaceUnit,
+              runSpacing: 4,
               children: [
-                ElevatedButton(
-                  onPressed: busy ? null : () => _keep(id),
-                  child: const Text('Keep'),
-                ),
-                OutlinedButton(
-                  onPressed: busy ? null : () => _skip(id),
-                  child: const Text('Skip'),
-                ),
+                StatusChip(label: status, confirmed: status == 'established'),
+                if (band != null && band.isNotEmpty)
+                  StatusChip(label: band, confirmed: true, accentColor: StudioTokens.amber),
               ],
             ),
-          if (practiceOk && id != null)
-            TextButton(
-              onPressed: () => _practice(id),
-              child: const Text('Practice this word'),
-            ),
-        ],
+            if (source != null && source.isNotEmpty)
+              Text('Source: $source', style: StudioTokens.mono(context, color: StudioTokens.muted)),
+            if (fsrsDue != null && fsrsDue.isNotEmpty)
+              Text('Due: $fsrsDue', style: StudioTokens.mono(context, color: StudioTokens.muted)),
+            if (status == 'proposed' && id != null)
+              Padding(
+                padding: const EdgeInsets.only(top: StudioTokens.spaceUnit),
+                child: Wrap(
+                  spacing: StudioTokens.spaceUnit,
+                  children: [
+                    ElevatedButton(
+                      onPressed: busy ? null : () => _keep(id),
+                      child: const Text('Keep'),
+                    ),
+                    OutlinedButton(
+                      onPressed: busy ? null : () => _skip(id),
+                      child: const Text('Skip'),
+                    ),
+                  ],
+                ),
+              ),
+            if (practiceOk && id != null)
+              TextButton(
+                onPressed: () => _practice(id),
+                child: const Text('Practice this word'),
+              ),
+          ],
+        ),
       ),
     );
   }

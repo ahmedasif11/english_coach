@@ -2,14 +2,23 @@ import 'package:flutter/material.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
+import '../theme/tokens.dart';
+import '../widgets/state_view.dart';
+import '../widgets/status_chip.dart';
 import 'practice_screen.dart';
 import 'words_screen.dart';
 
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key, required this.appState, this.initialSessionId});
+  const ReviewScreen({
+    super.key,
+    required this.appState,
+    this.initialSessionId,
+    this.embedded = false,
+  });
 
   final AppState appState;
   final int? initialSessionId;
+  final bool embedded;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -19,6 +28,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   bool _loading = true;
   String? _error;
   Map<String, dynamic>? _review;
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +71,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           });
           return;
         }
+        setState(() => _loading = true);
         await Future<void>.delayed(const Duration(seconds: 2));
       }
     } catch (e) {
@@ -75,27 +86,64 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Widget build(BuildContext context) {
     final content = _review?['content'];
     final reviewV1 = content is Map<String, dynamic> ? content : null;
+    final summary = reviewV1?['summary'];
+    String summaryText = '';
+    String? summarySource;
+    if (summary is Map && summary['text'] is String) {
+      summaryText = summary['text'] as String;
+      summarySource = summary['source']?.toString();
+    }
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Review')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Text(_error!))
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (reviewV1?['summary'] is Map &&
-                        (reviewV1!['summary'] as Map)['text'] is String)
-                      Text((reviewV1['summary'] as Map)['text'] as String),
-                    const SizedBox(height: 16),
-                    ..._p4Sections(reviewV1),
-                    const SizedBox(height: 16),
-                    ..._focusWidgets(reviewV1),
-                    const SizedBox(height: 16),
-                    const Text('Positives', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ..._positives(reviewV1),
-                  ],
-                ),
+      appBar: AppBar(
+        title: const Text('Review'),
+        automaticallyImplyLeading: !widget.embedded || Navigator.of(context).canPop(),
+      ),
+      body: StudioContent(
+        child: _loading
+            ? const StateView.jobRunning()
+            : _error != null
+                ? StateView.error(errorMessage: _error, onRetry: _load)
+                : ListView(
+                    children: [
+                      if (summaryText.isNotEmpty) ...[
+                        const SectionLabel('Summary'),
+                        ConsolePanel(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(summaryText, style: StudioTokens.prose(context)),
+                              if (summarySource != null && summarySource.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: StudioTokens.spaceUnit),
+                                  child: StatusChip(
+                                    label: 'source $summarySource',
+                                    confirmed: true,
+                                    accentColor: StudioTokens.muted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: StudioTokens.spaceUnit * 2),
+                      ],
+                      if (reviewV1?['suspected_count'] is int)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: StudioTokens.spaceUnit * 2),
+                          child: StatusChip(
+                            label: 'suspected ${reviewV1!['suspected_count']}',
+                            confirmed: false,
+                          ),
+                        ),
+                      ..._p4Sections(reviewV1),
+                      const SizedBox(height: StudioTokens.spaceUnit * 2),
+                      ..._focusWidgets(reviewV1),
+                      const SizedBox(height: StudioTokens.spaceUnit * 2),
+                      const SectionLabel('Positives'),
+                      ..._positives(reviewV1),
+                    ],
+                  ),
+      ),
     );
   }
 
@@ -107,12 +155,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
     final candidates = reviewV1['lexicon_candidates'];
     if (candidates is List && candidates.isNotEmpty) {
-      out.add(const Text('Word candidates', style: TextStyle(fontWeight: FontWeight.bold)));
+      out.add(const SectionLabel('Word candidates'));
       for (final c in candidates.whereType<Map>()) {
         final lemma = c['lemma']?.toString() ?? '';
         final source = c['source']?.toString();
         out.add(Text(
           '$lemma${source != null && source.isNotEmpty ? ' ($source)' : ''}',
+          style: StudioTokens.mono(context),
         ));
       }
       out.add(TextButton(
@@ -123,63 +172,72 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ),
         child: const Text('Review on Words'),
       ));
-      out.add(const SizedBox(height: 8));
+      out.add(const SizedBox(height: StudioTokens.spaceUnit));
     }
 
     final nudges = reviewV1['lexicon_nudges'];
     if (nudges is List && nudges.isNotEmpty) {
-      out.add(const Text('Stretch words', style: TextStyle(fontWeight: FontWeight.bold)));
+      out.add(const SectionLabel('Stretch words'));
       for (final n in nudges.whereType<Map>()) {
         if (n['lemma'] is String) {
-          out.add(Text(n['lemma'] as String));
+          out.add(Text(n['lemma'] as String, style: StudioTokens.mono(context)));
         }
       }
-      out.add(const SizedBox(height: 8));
+      out.add(const SizedBox(height: StudioTokens.spaceUnit));
     }
 
     final goals = reviewV1['scenario_goals'];
     if (goals is List && goals.isNotEmpty) {
-      out.add(const Text('Scenario goals', style: TextStyle(fontWeight: FontWeight.bold)));
+      out.add(const SectionLabel('Scenario goals'));
       for (final g in goals.whereType<Map>()) {
         final id = g['id']?.toString() ?? '';
         final met = g['met'] == true;
         final quote = g['quote']?.toString();
+        out.add(StatusChip(label: met ? 'met' : 'not met', confirmed: met));
         out.add(Text(
-          '${met ? 'Met' : 'Not met'}: $id${quote != null && quote.isNotEmpty ? ' — "$quote"' : ''}',
+          '$id${quote != null && quote.isNotEmpty ? ' — "$quote"' : ''}',
+          style: StudioTokens.prose(context, fontSize: 14),
         ));
       }
-      out.add(const SizedBox(height: 8));
+      out.add(const SizedBox(height: StudioTokens.spaceUnit));
     }
 
     final markers = reviewV1['markers'];
     if (markers is List && markers.isNotEmpty) {
-      out.add(const Text('Talk markers', style: TextStyle(fontWeight: FontWeight.bold)));
+      out.add(const SectionLabel('Talk markers'));
       for (final m in markers.whereType<Map>()) {
         final id = m['id']?.toString() ?? '';
         final present = m['present'] == true;
         final quote = m['quote']?.toString();
         out.add(Text(
           '$id: ${present ? 'present' : 'absent'}${quote != null && quote.isNotEmpty ? ' — "$quote"' : ''}',
+          style: StudioTokens.mono(context),
         ));
       }
-      out.add(const SizedBox(height: 8));
+      out.add(const SizedBox(height: StudioTokens.spaceUnit));
     }
 
     final retell = reviewV1['retell_delta'];
     if (retell is Map) {
-      out.add(const Text('Retell change', style: TextStyle(fontWeight: FontWeight.bold)));
+      out.add(const SectionLabel('Retell change'));
       if (retell['word_count'] != null) {
-        out.add(Text('Word count change: ${retell['word_count']}'));
+        out.add(Text('Word count change: ${retell['word_count']}', style: StudioTokens.mono(context)));
       }
       if (retell['fillers_per_100'] != null) {
-        out.add(Text('Fillers per 100 change: ${retell['fillers_per_100']}'));
+        out.add(Text(
+          'Fillers per 100 change: ${retell['fillers_per_100']}',
+          style: StudioTokens.mono(context),
+        ));
       }
       final gained = retell['markers_gained'];
       if (gained is List) {
         final labels = gained.map((e) => e.toString()).toList();
-        out.add(Text('Markers gained: ${labels.isEmpty ? 'none' : labels.join(', ')}'));
+        out.add(Text(
+          'Markers gained: ${labels.isEmpty ? 'none' : labels.join(', ')}',
+          style: StudioTokens.mono(context),
+        ));
       }
-      out.add(const SizedBox(height: 8));
+      out.add(const SizedBox(height: StudioTokens.spaceUnit));
     }
 
     return out;
@@ -187,65 +245,118 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   List<Widget> _focusWidgets(Map<String, dynamic>? reviewV1) {
     final focus = reviewV1?['focus'];
-    if (focus is! List) {
+    if (focus is! List || focus.isEmpty) {
       return [];
     }
-    final out = <Widget>[];
+    final out = <Widget>[const SectionLabel('Focus')];
+    var shown = 0;
     for (final item in focus) {
+      if (shown >= 3) {
+        break;
+      }
       if (item is! Map) {
         continue;
       }
-      if (item['label'] is String) {
-        out.add(Text(item['label'] as String, style: const TextStyle(fontWeight: FontWeight.bold)));
-      }
-      final examples = item['examples'];
-      if (examples is List) {
-        for (final ex in examples) {
-          if (ex is! Map) {
-            continue;
-          }
-          if (ex['sentence'] is String) {
-            out.add(Text('Sentence: ${ex['sentence']}'));
-          }
-          final obs = ex['observation_id'];
-          if (obs is int) {
-            out.add(TextButton(
-              onPressed: () => _dispute(obs),
-              child: const Text('Not an error?'),
-            ));
-          }
-        }
-      }
-      final practise = item['practise'];
-      if (practise is Map && practise['concept_id'] is String) {
-        final conceptId = practise['concept_id'] as String;
-        final observationId = practise['observation_id'] as int?;
-        out.add(TextButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => PracticeScreen(
-                appState: widget.appState,
-                conceptId: conceptId,
-                observationId: observationId,
-              ),
+      shown++;
+      out.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: StudioTokens.spaceUnit * 2),
+          child: ConsolePanel(
+            accentColor: StudioTokens.amber,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (item['label'] is String)
+                  Text(item['label'] as String, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: StudioTokens.spaceUnit),
+                const StatusChip(label: 'confirmed', confirmed: true),
+                if (item['why'] is String) ...[
+                  const SizedBox(height: StudioTokens.spaceUnit),
+                  Text('Why:', style: StudioTokens.mono(context, color: StudioTokens.muted)),
+                  Text(item['why'] as String, style: StudioTokens.prose(context, fontSize: 14)),
+                ],
+                ..._exampleBlocks(item),
+                if (item['practise'] is Map && item['practise']['concept_id'] is String)
+                  _practiseLink(item['practise'] as Map),
+              ],
             ),
           ),
-          child: const Text('Practise this'),
+        ),
+      );
+    }
+    return out;
+  }
+
+  List<Widget> _exampleBlocks(Map item) {
+    final examples = item['examples'];
+    if (examples is! List) {
+      return [];
+    }
+    final out = <Widget>[];
+    for (final ex in examples) {
+      if (ex is! Map) {
+        continue;
+      }
+      final status = ex['status']?.toString() ?? ex['tier']?.toString();
+      final confidence = ex['confidence'];
+      if (status != null && status.isNotEmpty) {
+        out.add(StatusChip(
+          label: status,
+          confirmed: status == 'confirmed',
+        ));
+      }
+      if (confidence is num) {
+        out.add(StatusChip(
+          label: '${(confidence * 100).round()}% conf',
+          confirmed: confidence >= 0.7,
+          accentColor: StudioTokens.amberDim,
+        ));
+      }
+      if (ex['sentence'] is String) {
+        out.add(Text('Sentence: ${ex['sentence']}', style: StudioTokens.mono(context)));
+      }
+      final obs = ex['observation_id'];
+      if (obs is int) {
+        out.add(TextButton(
+          onPressed: () => _dispute(obs),
+          child: const Text('Not an error?'),
         ));
       }
     }
     return out;
   }
 
+  Widget _practiseLink(Map practise) {
+    final conceptId = practise['concept_id'] as String;
+    final observationId = practise['observation_id'] as int?;
+    return TextButton(
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PracticeScreen(
+            appState: widget.appState,
+            conceptId: conceptId,
+            observationId: observationId,
+          ),
+        ),
+      ),
+      child: const Text('Practise this'),
+    );
+  }
+
   List<Widget> _positives(Map<String, dynamic>? reviewV1) {
     final positives = reviewV1?['positives'];
     if (positives is! List) {
-      return [];
+      return [Text('None listed.', style: StudioTokens.prose(context, fontSize: 14))];
     }
     return positives
         .whereType<Map>()
         .where((p) => p['text'] is String)
-        .map((p) => Text(p['text'] as String))
+        .map(
+          (p) => Padding(
+            padding: const EdgeInsets.only(bottom: StudioTokens.spaceUnit),
+            child: Text(p['text'] as String, style: StudioTokens.prose(context)),
+          ),
+        )
         .toList();
   }
 

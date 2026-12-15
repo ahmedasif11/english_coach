@@ -7,6 +7,7 @@ import { onAuthRequired } from "@/api/token";
 import { SetupScreen } from "@/components/SetupScreen";
 import { SignInScreen } from "@/components/SignInScreen";
 import { SignUpScreen } from "@/components/SignUpScreen";
+import { StateView } from "@/components/StateView";
 
 type AuthView = "login" | "signup";
 
@@ -38,8 +39,8 @@ export default function HomePage() {
 
   if (checking) {
     return (
-      <main>
-        <p>Loading…</p>
+      <main id="main-content">
+        <StateView variant="loading" />
       </main>
     );
   }

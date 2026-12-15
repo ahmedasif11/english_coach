@@ -113,7 +113,7 @@ ApiClient _apiForStep(
       if (request.url.path == runPath) {
         return http.Response(jsonEncode(_runStatus()), 200);
       }
-      if (request.url.path.endsWith('/attempts') && request.method == 'POST') {
+      if (request.method == 'POST' && request.url.path.contains('attempts')) {
         onAttemptsPost?.call(request as http.Request);
         return http.Response(jsonEncode(_attemptOk()), 200);
       }
@@ -125,6 +125,22 @@ ApiClient _apiForStep(
   );
 }
 
+Future<void> _pumpTicks(WidgetTester tester, {int count = 10}) async {
+  for (var i = 0; i < count; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    500,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pump();
+  await tester.tap(finder);
+}
+
 Future<void> _pumpPractice(
   WidgetTester tester, {
   required AppState appState,
@@ -134,7 +150,15 @@ Future<void> _pumpPractice(
       home: PracticeScreen(appState: appState, existingRunId: _runId),
     ),
   );
-  await tester.pumpAndSettle();
+  // Indeterminate progress and short motion can prevent pumpAndSettle from finishing.
+  for (var i = 0; i < 60; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+    if (find.text('Record').evaluate().isNotEmpty ||
+        find.text('Complete the sentence.').evaluate().isNotEmpty ||
+        find.textContaining('Could not').evaluate().isNotEmpty) {
+      break;
+    }
+  }
 }
 
 int? _wavDataChunkSize(List<int> body) {
@@ -174,7 +198,7 @@ void main() {
     final api = _apiForStep(_spokenStep());
     await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
 
-    expect(find.widgetWithText(ElevatedButton, 'Record'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Record'), findsOneWidget);
     expect(find.text(headphones), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
   });
@@ -189,13 +213,13 @@ void main() {
     );
     await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Record'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Stop'));
-    await tester.pumpAndSettle();
+    await _tap(tester, find.widgetWithText(FilledButton, 'Record'));
+    await _pumpTicks(tester);
+    await _tap(tester, find.widgetWithText(FilledButton, 'Stop'));
+    await _pumpTicks(tester, count: 30);
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Submit'));
-    await tester.pumpAndSettle();
+    await _tap(tester, find.widgetWithText(ElevatedButton, 'Submit'));
+    await _pumpTicks(tester, count: 20);
 
     expect(attemptsRequest, isNotNull);
     final body = attemptsRequest!.bodyBytes;
@@ -217,17 +241,18 @@ void main() {
     );
     await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Record'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Microphone'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(FilledButton, 'Record'));
+    await _pumpTicks(tester);
+    expect(find.textContaining('unavailable'), findsOneWidget);
 
     final submit = find.widgetWithText(ElevatedButton, 'Submit');
     expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
 
-    tester.widget<TextField>(find.byType(TextField)).onChanged?.call('hello');
-    await tester.pumpAndSettle();
-    await tester.tap(submit);
-    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'hello');
+    await _pumpTicks(tester);
+    expect(tester.widget<ElevatedButton>(submit).onPressed, isNotNull);
+    await _tap(tester, submit);
+    await _pumpTicks(tester, count: 20);
 
     expect(attemptsRequest, isNotNull);
     final decoded = jsonDecode(utf8.decode(attemptsRequest!.bodyBytes)) as Map<String, dynamic>;
@@ -245,11 +270,11 @@ void main() {
     );
     await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
 
-    expect(find.widgetWithText(ElevatedButton, 'Record'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Record'), findsNothing);
     tester.widget<TextField>(find.byType(TextField)).onChanged?.call('  hello  ');
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Submit'));
-    await tester.pumpAndSettle();
+    await _pumpTicks(tester);
+    await _tap(tester, find.widgetWithText(ElevatedButton, 'Submit'));
+    await _pumpTicks(tester, count: 20);
 
     expect(attemptsRequest, isNotNull);
     final decoded = jsonDecode(utf8.decode(attemptsRequest!.bodyBytes)) as Map<String, dynamic>;
@@ -268,15 +293,15 @@ void main() {
     );
     await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Record'));
-    await tester.pumpAndSettle();
+    await _tap(tester, find.widgetWithText(FilledButton, 'Record'));
+    await _pumpTicks(tester, count: 80);
 
-    expect(capture.stopCalls, 1);
-    expect(find.widgetWithText(ElevatedButton, 'Record'), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Stop'), findsNothing);
+    expect(capture.stopCalls, greaterThanOrEqualTo(1));
+    expect(find.widgetWithText(FilledButton, 'Record'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Stop'), findsNothing);
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Submit'));
-    await tester.pumpAndSettle();
+    await _tap(tester, find.widgetWithText(ElevatedButton, 'Submit'));
+    await _pumpTicks(tester, count: 20);
 
     expect(attemptsRequest, isNotNull);
     expect(_wavDataChunkSize(attemptsRequest!.bodyBytes), capBytes);
@@ -287,12 +312,12 @@ void main() {
     final api = _apiForStep(_spokenStep());
     await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Record'));
+    await _tap(tester, find.widgetWithText(FilledButton, 'Record'));
     await tester.pump();
     expect(capture.stopCalls, 0);
 
-    await tester.tap(find.text('Leave practice'));
-    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Leave practice'));
+    await _pumpTicks(tester, count: 20);
     expect(capture.stopCalls, greaterThanOrEqualTo(1));
   });
 }

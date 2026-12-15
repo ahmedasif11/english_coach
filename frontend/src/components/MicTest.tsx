@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { levelFromRms, rmsFromTimeDomain, type LevelLabel } from "@/components/mic-level";
+import { Reed } from "@/components/Reed";
+import { StateView } from "@/components/StateView";
 
 const RECORD_MS = 3000;
 
@@ -23,6 +25,7 @@ export function MicTest() {
   const [levelPercent, setLevelPercent] = useState(0);
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  const [micDenied, setMicDenied] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const audioRef = useRef<AudioContext | null>(null);
@@ -63,6 +66,7 @@ export function MicTest() {
   }, []);
 
   async function startTest() {
+    setMicDenied(false);
     setMicState("Microphone: requesting");
     if (!navigator.mediaDevices?.getUserMedia) {
       setMicState("Microphone: unavailable");
@@ -75,6 +79,7 @@ export function MicTest() {
       });
     } catch {
       setMicState("Microphone: blocked");
+      setMicDenied(true);
       return;
     }
     streamRef.current = stream;
@@ -137,8 +142,10 @@ export function MicTest() {
   }
 
   return (
-    <section aria-labelledby="mic-heading">
-      <h2 id="mic-heading">Microphone</h2>
+    <section className="panel" aria-labelledby="mic-heading">
+      <h2 id="mic-heading" className="section-label">
+        Microphone
+      </h2>
       <p>Use headphones so the coach&apos;s voice is not picked up by the microphone.</p>
       <p>
         <span className="status-label">Status:</span> {micState}
@@ -146,13 +153,28 @@ export function MicTest() {
       <p>
         <span className="status-label">Meter:</span> {meterNote}
       </p>
+      <Reed
+        voiceState={recording ? "listening" : "idle"}
+        level={recording ? levelPercent / 100 : 0}
+      />
       <div className="meter" aria-hidden="true">
         <span style={{ width: `${levelPercent}%` }} data-level={levelLabel} />
       </div>
+      {micDenied && (
+        <StateView
+          variant="empty"
+          message="Microphone access was denied."
+          actionLabel="Grant mic"
+          onAction={() => void startTest()}
+        />
+      )}
       <p>
-        <button type="button" onClick={() => void startTest()} disabled={recording}>
+        <button type="button" className="btn-primary" onClick={() => void startTest()} disabled={recording}>
           {recording ? "Recording…" : "Record 3 seconds"}
         </button>
+      </p>
+      <p>
+        <a href="/talk/">Continue text-only</a>
       </p>
       {playbackUrl && (
         <p>
