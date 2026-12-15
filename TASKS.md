@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-13 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104** (Studio UI/UX, web + Flutter) **todo** — owner-approved 2026-12-15; implementer composer-2.5.
+> **Updated:** 2026-12-15 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3275,6 +3275,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-099 | P4 exit verify (ROADMAP P4 exit criteria) | P4 exit | agent+owner | T-098 | **open** — code for T-091…T-098 is in. Exit criteria (owner audits, three weeks of use, scenario ratings) are not run. |
 | T-102 | Email + password log in and sign up; Google button is a no-op; store the account in Postgres | FR-083, D-19, ADR-029 | agent (`composer-2.5`) | D-19 | **done** 2026-12-13 — migration 011, PBKDF2 passwords, register/login on both profiles; web + Flutter account screens; **5** password pytest + **21** `test_auth.py` `[M]`; frontend **102** Vitest; `flutter test` **33** passed `[M]`; ruff clean |
 | T-103 | Multi-user Today/plan/practice: unscoped shared `LearnerService` | FR-083, ADR-018, D-14 | agent (`composer-2.5`) | T-102 | **done** 2026-12-13 — `app.state.learner` no longer pinned to auto user; planner/practice/analyze honor `request_user_id`; **2** new planner pytest + full **890** passed, **2** failed (partial-migration `password_hash`), **1** skipped `[M]`; ruff + docs_check clean |
+| T-104 | Studio design language + functional states on existing screens (web + Flutter) | NFR-014, ADR-014, ADR-009 | agent (`composer-2.5`) | T-052, T-079, T-080, T-100, T-101 | **done** 2026-12-15 — `6cfb447`; presentation/chrome only. Frontend **102** Vitest + typecheck + build `[M]`; `flutter test` **33** passed `[M]`. No browser or device pass. Flutter History screen added for NFR-014. Review focus items have no confidence field, so no invented chips. |
 
 ### Brief — T-103 Multi-user shared learner scope
 ```
@@ -3850,5 +3851,8 @@ Depends on:  T-052, T-079/T-080, T-100/T-101.
 Done:        Both clients share the Studio look and The Reed voice signature; every listed screen has styled
              empty/loading/error/success/nothing-due/mic-denied/job-running states each with a next action;
              parity holds (NFR-014); a11y rules met; no API/teaching/scope change; verify commands green.
+Result:      done 2026-12-15 (`6cfb447`). Implementer composer-2.5. Frontend 102 Vitest + typecheck + build `[M]`.
+             flutter test 33 `[M]`. Flutter History added. No live browser/device pass. Review confidence chips
+             omitted where the API has no field.
 ```
 
