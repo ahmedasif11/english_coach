@@ -74,6 +74,7 @@ class _VoiceInstrumentState extends State<VoiceInstrument>
   void didUpdateWidget(VoiceInstrument oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.state != widget.state) {
+      _pulse.duration = const Duration(milliseconds: 2200);
       _syncMotion();
     }
   }

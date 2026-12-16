@@ -91,19 +91,9 @@ class _TalkScreenState extends State<TalkScreen> {
         !talk.userEnded) {
       _timedDeadline = DateTime.now().add(Duration(seconds: _timedDuration));
       _timedUiTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) {
-          return;
+        if (mounted) {
+          setState(() {});
         }
-        final deadline = _timedDeadline;
-        if (deadline != null &&
-            DateTime.now().isAfter(deadline) &&
-            _session != null &&
-            !_session!.userEnded) {
-          _session!.endTurn();
-          _timedUiTimer?.cancel();
-          _timedUiTimer = null;
-        }
-        setState(() {});
       });
     }
     if (mounted) {
@@ -117,6 +107,9 @@ class _TalkScreenState extends State<TalkScreen> {
   }
 
   Future<void> _start({bool requestMic = false}) async {
+    _timedUiTimer?.cancel();
+    _timedUiTimer = null;
+    _timedDeadline = null;
     setState(() {
       _starting = true;
     });
@@ -251,24 +244,26 @@ class _TalkScreenState extends State<TalkScreen> {
             ),
             const SizedBox(height: AppSpacing.space32),
             if (!_launchTimedSetup) ...[
-              _launchTile(
-                context,
-                icon: Icons.chat_bubble_outline,
-                label: 'Free talk',
-                subtitle: 'Open conversation with your coach',
-                onTap: () {
-                  setState(() {
-                    _startAsTimedTalk = false;
-                  });
-                  _showStartSheet(context, timed: false);
-                },
+              Semantics(
+                label: 'Start talking',
+                button: true,
+                child: FilledButton(
+                  onPressed: () {
+                    setState(() => _startAsTimedTalk = false);
+                    _showStartSheet(context, timed: false);
+                  },
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(_minTapTarget + 8),
+                    textStyle: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  child: const Text('Start talking'),
+                ),
               ),
-              const SizedBox(height: AppSpacing.space12),
-              _launchTile(
+              const SizedBox(height: AppSpacing.space24),
+              _quietLaunchOption(
                 context,
                 icon: Icons.timer_outlined,
                 label: 'Timed talk',
-                subtitle: '60, 90, or 120 seconds on a prompt',
                 onTap: () {
                   setState(() {
                     _launchTimedSetup = true;
@@ -358,22 +353,21 @@ class _TalkScreenState extends State<TalkScreen> {
                   child: const Text('Back'),
                 ),
             ],
-            const SizedBox(height: AppSpacing.space16),
-            Semantics(
-              label: 'Browse scenarios',
-              button: true,
-              child: TextButton.icon(
-                onPressed: () {
+            if (!_launchTimedSetup || pending) ...[
+              const SizedBox(height: AppSpacing.space8),
+              _quietLaunchOption(
+                context,
+                icon: Icons.map_outlined,
+                label: 'Scenarios',
+                onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => ScenariosScreen(appState: widget.appState),
                     ),
                   );
                 },
-                icon: const Icon(Icons.map_outlined),
-                label: const Text('Scenarios'),
               ),
-            ),
+            ],
           ],
         ],
       ),
@@ -424,45 +418,23 @@ class _TalkScreenState extends State<TalkScreen> {
     );
   }
 
-  Widget _launchTile(
+  Widget _quietLaunchOption(
     BuildContext context, {
     required IconData icon,
     required String label,
-    required String subtitle,
     required VoidCallback onTap,
   }) {
     return Semantics(
       button: true,
       label: label,
-      child: Material(
-        color: TalkNightColors.nightSurface,
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.space16),
-            child: Row(
-              children: [
-                Icon(icon, color: TalkNightColors.voiceGlow, size: 28),
-                const SizedBox(width: AppSpacing.space16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(label, style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: AppSpacing.space4),
-                      Text(
-                        subtitle,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: TalkNightColors.nightTextMuted),
-              ],
-            ),
-          ),
+      child: TextButton.icon(
+        onPressed: onTap,
+        icon: Icon(icon, size: 20, color: TalkNightColors.nightTextMuted),
+        label: Text(
+          label,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: TalkNightColors.nightTextMuted,
+              ),
         ),
       ),
     );
@@ -491,12 +463,24 @@ class _TalkScreenState extends State<TalkScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (textOnly && talk.helloOk)
+        if (_micPermissionDenied && talk.helloOk)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.space8),
             child: _infoBanner(
-              'Microphone not in use — type your messages below.',
+              'Microphone permission denied — you can still practice using typed messages.',
             ),
+          )
+        else if (textOnly && talk.helloOk)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+            child: _infoBanner(
+              'Text-only session — tap the keyboard control to type your messages.',
+            ),
+          ),
+        if (_activeTimedTalk && !talk.userEnded && talk.helloOk)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+            child: _timedTalkBar(context),
           ),
         Expanded(
           flex: 5,
@@ -519,45 +503,49 @@ class _TalkScreenState extends State<TalkScreen> {
             child: _darkError(talk.socketError!, onRetry: _retryAfterError),
           ),
         if (!talk.userEnded) ...[
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _typedController,
-                  decoration: const InputDecoration(
-                    labelText: 'Type a message',
-                    hintText: 'Fallback if voice is unavailable',
+          _controlsRow(context, talk),
+          if (talk.capture != null && talk.helloOk)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                'Hands-free',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              subtitle: Text(
+                talk.handsFree ? 'Coach listens continuously' : 'Push-to-talk mode',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              value: talk.handsFree,
+              onChanged: (v) => talk.setHandsFree(v),
+            ),
+          if (!talk.handsFree && talk.helloOk && talk.capture != null) _pttControl(talk),
+          if (_typedInputOpen) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _typedController,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Type a message',
+                      hintText: 'Send as text',
+                    ),
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _sendTyped(talk),
                   ),
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _sendTyped(talk),
                 ),
-              ),
-              Semantics(
-                label: 'Send message',
-                button: true,
-                child: IconButton(
-                  onPressed: () => _sendTyped(talk),
-                  icon: const Icon(Icons.send_rounded),
-                  iconSize: 28,
+                Semantics(
+                  label: 'Send message',
+                  button: true,
+                  child: IconButton(
+                    onPressed: () => _sendTyped(talk),
+                    icon: const Icon(Icons.send_rounded),
+                    iconSize: 28,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              'Hands-free',
-              style: Theme.of(context).textTheme.titleSmall,
+              ],
             ),
-            subtitle: Text(
-              talk.handsFree ? 'Coach listens continuously' : 'Push-to-talk mode',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            value: talk.handsFree,
-            onChanged: talk.helloOk ? (v) => talk.setHandsFree(v) : null,
-          ),
-          if (!talk.handsFree && talk.helloOk) _pttControl(talk),
-          if (talk.helloOk && talk.capture != null) _micButton(talk),
+          ],
           const SizedBox(height: AppSpacing.space8),
         ],
         if (talk.userEnded) _buildEnded(context, talk),
@@ -649,6 +637,7 @@ class _TalkScreenState extends State<TalkScreen> {
               ),
             )
           : ListView.builder(
+              controller: _captionScroll,
               itemCount: talk.captions.length,
               itemBuilder: (context, i) {
                 final line = talk.captions[i];
@@ -806,12 +795,12 @@ class _TalkScreenState extends State<TalkScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Preparing your review',
+            'Analysing…',
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: AppSpacing.space8),
           Text(
-            'This usually takes a few minutes. You can stay here — we will let you know when it is ready.',
+            'This takes a few minutes. Stay here — we will show Open review when it is ready.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: AppSpacing.space16),
@@ -857,7 +846,7 @@ class _TalkScreenState extends State<TalkScreen> {
         label: 'Hold to talk',
         button: true,
         child: SizedBox(
-          height: StudioTokens.minTapTarget,
+          height: _minTapTarget,
           width: double.infinity,
           child: OutlinedButton(
             onPressed: () {},
@@ -868,54 +857,106 @@ class _TalkScreenState extends State<TalkScreen> {
     );
   }
 
-  Widget _micButton(TalkSession talk) {
-    final recording = !talk.handsFree && talk.pttPressed;
+  Widget _controlsRow(BuildContext context, TalkSession talk) {
+    final canInteract = talk.helloOk && !talk.userEnded;
+    final showMic = canInteract && talk.capture != null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.space8),
-      child: Center(
-        child: Semantics(
-          label: recording ? 'Recording, release to stop' : 'Microphone, hold to talk',
-          button: true,
-          child: Listener(
-            onPointerDown: talk.handsFree
-                ? null
-                : (_) {
-                    HapticFeedback.mediumImpact();
-                    talk.setPtt(true);
-                  },
-            onPointerUp: talk.handsFree
-                ? null
-                : (_) {
-                    HapticFeedback.mediumImpact();
-                    talk.setPtt(false);
-                  },
-            onPointerCancel: talk.handsFree ? null : (_) => talk.setPtt(false),
-            child: Material(
-              color: recording
-                  ? TalkNightColors.voiceGlow.withValues(alpha: 0.35)
-                  : TalkNightColors.nightSurface,
-              shape: CircleBorder(
-                side: BorderSide(
-                  color: recording
-                      ? TalkNightColors.voiceGlow
-                      : TalkNightColors.nightTextMuted.withValues(alpha: 0.5),
-                  width: 2,
-                ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (showMic) ...[
+            _micButton(talk),
+            const SizedBox(width: AppSpacing.space24),
+          ],
+          Semantics(
+            label: 'Type a message',
+            button: true,
+            child: IconButton(
+              tooltip: 'Keyboard',
+              onPressed: canInteract
+                  ? () => setState(() => _typedInputOpen = !_typedInputOpen)
+                  : null,
+              icon: Icon(
+                _typedInputOpen ? Icons.keyboard_hide : Icons.keyboard_outlined,
+                size: 26,
               ),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: talk.handsFree
-                    ? null
-                    : () {
-                        HapticFeedback.mediumImpact();
-                        talk.setPtt(!talk.pttPressed);
-                      },
-                child: const SizedBox(
-                  width: 72,
-                  height: 72,
-                  child: Icon(Icons.mic_rounded, size: 32),
-                ),
-              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _timedTalkBar(BuildContext context) {
+    final remaining = _timedRemainingSeconds;
+    final label = remaining != null ? '${remaining}s left' : '${_timedDuration}s';
+    return Row(
+      children: [
+        const Icon(Icons.timer_outlined, color: TalkNightColors.voiceGlow, size: 20),
+        const SizedBox(width: AppSpacing.space8),
+        Expanded(
+          child: Text(
+            'Timed talk · $label',
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _micButton(TalkSession talk) {
+    final recording = !talk.handsFree && talk.pttPressed;
+    final handsFreeLive = talk.handsFree && talk.serverState == 'listening';
+    final label = talk.handsFree
+        ? (handsFreeLive ? 'Hands-free listening' : 'Hands-free mode, tap for push to talk')
+        : (recording ? 'Recording, release to stop' : 'Microphone, hold to talk');
+
+    return Semantics(
+      label: label,
+      button: true,
+      child: Listener(
+        onPointerDown: talk.handsFree || !talk.helloOk
+            ? null
+            : (_) {
+                HapticFeedback.mediumImpact();
+                talk.setPtt(true);
+              },
+        onPointerUp: talk.handsFree || !talk.helloOk
+            ? null
+            : (_) {
+                HapticFeedback.mediumImpact();
+                talk.setPtt(false);
+              },
+        onPointerCancel: talk.handsFree ? null : (_) => talk.setPtt(false),
+        child: Material(
+          color: recording || handsFreeLive
+              ? TalkNightColors.voiceGlow.withValues(alpha: 0.35)
+              : TalkNightColors.nightSurface,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: recording || handsFreeLive
+                  ? TalkNightColors.voiceGlow
+                  : TalkNightColors.nightTextMuted.withValues(alpha: 0.5),
+              width: 2,
+            ),
+          ),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: !talk.helloOk
+                ? null
+                : () {
+                    HapticFeedback.mediumImpact();
+                    if (talk.handsFree) {
+                      talk.setHandsFree(false);
+                    } else {
+                      talk.setPtt(!talk.pttPressed);
+                    }
+                  },
+            child: const SizedBox(
+              width: 72,
+              height: 72,
+              child: Icon(Icons.mic_rounded, size: 32),
             ),
           ),
         ),
