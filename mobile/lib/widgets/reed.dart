@@ -4,8 +4,27 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 
-/// The Reed — voice-state instrument driven by TalkSession serverState.
-class Reed extends StatefulWidget {
+/// Breathing orb / ripple voice instrument driven by Talk server state.
+class VoiceInstrument extends StatefulWidget {
+  const VoiceInstrument({
+    super.key,
+    required this.state,
+    this.level = 0.35,
+    this.handsFree = true,
+    this.showPttHint = false,
+  });
+
+  final String state;
+  final double level;
+  final bool handsFree;
+  final bool showPttHint;
+
+  @override
+  State<VoiceInstrument> createState() => _VoiceInstrumentState();
+}
+
+/// Legacy API for other screens that pass [serverState].
+class Reed extends StatelessWidget {
   const Reed({
     super.key,
     required this.serverState,
@@ -18,209 +37,272 @@ class Reed extends StatefulWidget {
   final bool showSilenceCue;
 
   @override
-  State<Reed> createState() => _ReedState();
+  Widget build(BuildContext context) {
+    return VoiceInstrument(
+      state: serverState,
+      level: amplitude,
+      showPttHint: showSilenceCue,
+    );
+  }
 }
 
-class _ReedState extends State<Reed> with SingleTickerProviderStateMixin {
-  late AnimationController _sweep;
+class _VoiceInstrumentState extends State<VoiceInstrument>
+    with TickerProviderStateMixin {
+  late AnimationController _pulse;
+  late AnimationController _ripple;
+  late AnimationController _speakWave;
 
   @override
   void initState() {
     super.initState();
-    _sweep = AnimationController(
+    _pulse = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 2200),
     );
-    _syncAnimation();
+    _ripple = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    );
+    _speakWave = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+    _syncMotion();
   }
 
   @override
-  void didUpdateWidget(Reed oldWidget) {
+  void didUpdateWidget(VoiceInstrument oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _syncAnimation();
+    if (oldWidget.state != widget.state) {
+      _syncMotion();
+    }
   }
 
-  void _syncAnimation() {
-    final phase = _phaseFor(widget.serverState);
-    if (phase == _ReedPhase.thinking) {
-      if (!_sweep.isAnimating) {
-        _sweep.repeat();
-      }
-    } else {
-      _sweep.stop();
-      _sweep.reset();
+  void _syncMotion() {
+    final phase = _phaseFor(widget.state);
+    _pulse.stop();
+    _ripple.stop();
+    _speakWave.stop();
+
+    switch (phase) {
+      case _InstrumentPhase.idle:
+        _pulse.value = 0.15;
+      case _InstrumentPhase.listening:
+        _ripple.repeat();
+        _pulse.repeat(reverse: true);
+      case _InstrumentPhase.transcribing:
+        _pulse.repeat(reverse: true);
+      case _InstrumentPhase.thinking:
+        _pulse.duration = const Duration(milliseconds: 3200);
+        _pulse.repeat(reverse: true);
+      case _InstrumentPhase.speaking:
+        _pulse.duration = const Duration(milliseconds: 2200);
+        _speakWave.repeat();
+        _pulse.repeat(reverse: true);
     }
   }
 
   @override
   void dispose() {
-    _sweep.dispose();
+    _pulse.dispose();
+    _ripple.dispose();
+    _speakWave.dispose();
     super.dispose();
   }
 
-  static _ReedPhase _phaseFor(String state) {
+  static _InstrumentPhase _phaseFor(String state) {
     switch (state) {
       case 'listening':
-        return _ReedPhase.listening;
+        return _InstrumentPhase.listening;
       case 'transcribing':
+        return _InstrumentPhase.transcribing;
       case 'thinking':
-        return _ReedPhase.thinking;
+        return _InstrumentPhase.thinking;
       case 'speaking':
-        return _ReedPhase.speaking;
+        return _InstrumentPhase.speaking;
       default:
-        return _ReedPhase.idle;
+        return _InstrumentPhase.idle;
     }
   }
 
-  static String _labelFor(String state) {
+  static String _semanticsLabel(String state) {
     switch (state) {
       case 'listening':
-        return 'LISTENING';
+        return 'Listening';
       case 'transcribing':
-        return 'TRANSCRIBING';
+        return 'Transcribing';
       case 'thinking':
-        return 'THINKING';
+        return 'Thinking';
       case 'speaking':
-        return 'SPEAKING';
+        return 'Coach speaking';
       default:
-        return 'READY';
+        return 'Ready';
     }
+  }
+
+  String? _hintText() {
+    if (widget.state != 'idle') {
+      return null;
+    }
+    if (widget.showPttHint || !widget.handsFree) {
+      return 'Hold to talk';
+    }
+    return widget.handsFree ? 'Tap to start' : 'Hold to talk';
   }
 
   @override
   Widget build(BuildContext context) {
-    final phase = _phaseFor(widget.serverState);
-    final label = _labelFor(widget.serverState);
-    final mono = StudioTokens.mono(context);
+    final phase = _phaseFor(widget.state);
+    final hint = _hintText();
+    final muted = TalkNightColors.nightTextMuted;
+    final textTheme = Theme.of(context).textTheme;
 
     return Semantics(
-      label: 'Voice state $label',
+      label: 'Voice state ${_semanticsLabel(widget.state)}',
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Icon(_iconFor(phase), size: 14, color: StudioTokens.muted),
-              const SizedBox(width: 6),
-              Text(label, style: mono),
-              if (widget.showSilenceCue && phase == _ReedPhase.listening) ...[
-                const Spacer(),
-                Text(
-                  'SILENCE',
-                  style: mono.copyWith(color: StudioTokens.muted.withValues(alpha: 0.6)),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: StudioTokens.spaceUnit),
           SizedBox(
-            height: 64,
+            height: 220,
             width: double.infinity,
-            child: AnimatedSwitcher(
-              duration: StudioTokens.reedMotion,
-              child: CustomPaint(
-                key: ValueKey(phase),
-                painter: _ReedPainter(
-                  phase: phase,
-                  amplitude: widget.amplitude,
-                  sweep: _sweep,
-                ),
-              ),
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_pulse, _ripple, _speakWave]),
+              builder: (context, _) {
+                return CustomPaint(
+                  painter: _OrbPainter(
+                    phase: phase,
+                    level: widget.level.clamp(0.0, 1.0),
+                    pulse: _pulse.value,
+                    ripple: _ripple.value,
+                    speak: _speakWave.value,
+                  ),
+                );
+              },
             ),
           ),
+          const SizedBox(height: AppSpacing.space8),
+          Text(
+            _semanticsLabel(widget.state).toUpperCase(),
+            style: textTheme.labelSmall?.copyWith(
+              letterSpacing: 1.2,
+              color: muted,
+              fontWeight: AppTypography.labelWeight,
+            ),
+          ),
+          if (hint != null) ...[
+            const SizedBox(height: AppSpacing.space4),
+            Text(
+              hint,
+              style: textTheme.bodySmall?.copyWith(color: muted),
+            ),
+          ],
         ],
       ),
     );
   }
-
-  IconData _iconFor(_ReedPhase phase) {
-    switch (phase) {
-      case _ReedPhase.idle:
-        return Icons.remove;
-      case _ReedPhase.listening:
-        return Icons.graphic_eq;
-      case _ReedPhase.thinking:
-        return Icons.arrow_forward;
-      case _ReedPhase.speaking:
-        return Icons.view_week_outlined;
-    }
-  }
 }
 
-enum _ReedPhase { idle, listening, thinking, speaking }
+enum _InstrumentPhase { idle, listening, transcribing, thinking, speaking }
 
-class _ReedPainter extends CustomPainter {
-  _ReedPainter({
+class _OrbPainter extends CustomPainter {
+  _OrbPainter({
     required this.phase,
-    required this.amplitude,
-    required this.sweep,
-  }) : super(repaint: sweep);
+    required this.level,
+    required this.pulse,
+    required this.ripple,
+    required this.speak,
+  });
 
-  final _ReedPhase phase;
-  final double amplitude;
-  final Animation<double> sweep;
+  final _InstrumentPhase phase;
+  final double level;
+  final double pulse;
+  final double ripple;
+  final double speak;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final baselineY = size.height * 0.72;
-    final hairline = Paint()
-      ..color = StudioTokens.hairline
-      ..strokeWidth = 1;
+    final center = Offset(size.width / 2, size.height * 0.46);
+    final baseR = math.min(size.width, size.height) * 0.14;
 
-    canvas.drawLine(Offset(0, baselineY), Offset(size.width, baselineY), hairline);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      Paint()..color = TalkNightColors.nightGround,
+    );
 
     switch (phase) {
-      case _ReedPhase.idle:
-        break;
-      case _ReedPhase.listening:
-        _paintBars(canvas, size, baselineY, amplitude);
-      case _ReedPhase.thinking:
-        _paintSweep(canvas, size, baselineY, sweep.value);
-      case _ReedPhase.speaking:
-        _paintSegments(canvas, size, baselineY);
+      case _InstrumentPhase.idle:
+        _drawCore(canvas, center, baseR, 0.35, 0.12);
+        _drawRing(canvas, center, baseR * 1.55, TalkNightColors.nightTextMuted.withValues(alpha: 0.22), 1.5);
+      case _InstrumentPhase.listening:
+        final amp = 0.45 + level * 0.55;
+        for (var i = 0; i < 3; i++) {
+          final t = (ripple + i * 0.28) % 1.0;
+          final expand = baseR * (1.2 + t * 1.8);
+          final alpha = (1.0 - t) * 0.35 * amp;
+          _drawRing(canvas, center, expand, TalkNightColors.voiceGlow.withValues(alpha: alpha), 2);
+        }
+        _drawCore(canvas, center, baseR * (1 + pulse * 0.08 * amp), 0.85, 0.35);
+      case _InstrumentPhase.transcribing:
+        final breathe = 0.92 + pulse * 0.1;
+        _drawRing(
+          canvas,
+          center,
+          baseR * 1.35 * breathe,
+          TalkNightColors.voiceGlow.withValues(alpha: 0.28),
+          2,
+        );
+        _drawCore(canvas, center, baseR * breathe, 0.65, 0.22);
+      case _InstrumentPhase.thinking:
+        _drawCore(canvas, center, baseR * (0.94 + pulse * 0.06), 0.4, 0.1);
+      case _InstrumentPhase.speaking:
+        final wobble = math.sin(speak * math.pi * 2) * 0.06 + 1.0;
+        _drawCore(canvas, center, baseR * wobble, 1.0, 0.42);
+        for (var i = 0; i < 2; i++) {
+          final t = (speak + i * 0.45) % 1.0;
+          final r = baseR * (1.25 + t * 0.5);
+          _drawRing(
+            canvas,
+            center,
+            r,
+            const Color(0xFFE8A86A).withValues(alpha: (1 - t) * 0.25),
+            1.5,
+          );
+        }
     }
   }
 
-  void _paintBars(Canvas canvas, Size size, double baselineY, double level) {
-    const count = 24;
-    final gap = size.width / count;
-    final paint = Paint()..color = StudioTokens.amber.withValues(alpha: 0.85);
-    for (var i = 0; i < count; i++) {
-      final x = i * gap + gap * 0.25;
-      final w = gap * 0.45;
-      final maxBar = math.max(4.0, size.height * 0.55);
-      final h = (8 + (math.sin(i * 0.7) + 1) * 12 * level).clamp(4.0, maxBar);
-      canvas.drawRect(Rect.fromLTWH(x, baselineY - h, w, h), paint);
-    }
+  void _drawCore(Canvas canvas, Offset center, double r, double glowAlpha, double coreAlpha) {
+    final glow = Paint()
+      ..color = TalkNightColors.voiceGlow.withValues(alpha: glowAlpha * 0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24);
+    canvas.drawCircle(center, r * 1.6, glow);
+
+    final fill = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          TalkNightColors.voiceGlow.withValues(alpha: coreAlpha),
+          TalkNightColors.voiceGlow.withValues(alpha: coreAlpha * 0.35),
+          TalkNightColors.nightSurface,
+        ],
+        stops: const [0.0, 0.55, 1.0],
+      ).createShader(Rect.fromCircle(center: center, radius: r));
+    canvas.drawCircle(center, r, fill);
   }
 
-  void _paintSweep(Canvas canvas, Size size, double baselineY, double t) {
-    final segW = size.width * 0.22;
-    final x = (size.width + segW) * t - segW;
-    final paint = Paint()..color = StudioTokens.muted;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(x, baselineY - 18, segW, 18),
-        const Radius.circular(StudioTokens.controlRadius),
-      ),
-      paint,
-    );
-  }
-
-  void _paintSegments(Canvas canvas, Size size, double baselineY) {
-    final paint = Paint()..color = StudioTokens.amber;
-    const count = 8;
-    final gap = size.width / count;
-    for (var i = 0; i < count; i++) {
-      final x = i * gap + gap * 0.2;
-      final w = gap * 0.55;
-      canvas.drawRect(Rect.fromLTWH(x, baselineY - 20, w, 20), paint);
-    }
+  void _drawRing(Canvas canvas, Offset center, double r, Color color, double width) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    canvas.drawCircle(center, r, paint);
   }
 
   @override
-  bool shouldRepaint(covariant _ReedPainter oldDelegate) {
+  bool shouldRepaint(covariant _OrbPainter oldDelegate) {
     return oldDelegate.phase != phase ||
-        oldDelegate.amplitude != amplitude;
+        oldDelegate.level != level ||
+        oldDelegate.pulse != pulse ||
+        oldDelegate.ripple != ripple ||
+        oldDelegate.speak != speak;
   }
 }
