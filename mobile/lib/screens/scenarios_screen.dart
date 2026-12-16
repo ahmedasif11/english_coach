@@ -103,7 +103,7 @@ class _ScenariosScreenState extends State<ScenariosScreen> {
       body: StudioContent(
         child: ListView(
           children: [
-            if (_loading) const StateView.loading(),
+            if (_loading) const StateView.loading(message: 'Loading'),
             if (_error != null)
               StateView.error(errorMessage: _error, onRetry: _load),
             if (_startError != null)
@@ -124,50 +124,97 @@ class _ScenariosScreenState extends State<ScenariosScreen> {
   Widget _scenarioBlock(Map<String, dynamic> scenario) {
     final id = scenario['id']?.toString() ?? '';
     final title = scenario['title']?.toString() ?? id;
-    final steer = scenario['steer']?.toString();
     final goals = scenario['goals'] as List<dynamic>? ?? [];
     final busy = _busyId == id;
+    final level = _levels[id] ?? 'default';
+
+    final goalTexts = goals.whereType<Map>().map((g) {
+      return g['text']?.toString() ?? g['id']?.toString() ?? '';
+    }).where((t) => t.isNotEmpty).take(3).toList();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: StudioTokens.spaceUnit * 2),
-      child: ConsolePanel(
-        accentColor: StudioTokens.amber,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            if (steer != null && steer.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: StudioTokens.spaceUnit),
-                child: Text(steer, style: StudioTokens.prose(context, fontSize: 14)),
+      padding: const EdgeInsets.only(bottom: AppSpacing.space16),
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+          side: const BorderSide(color: AppColors.hairline),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.space16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: AppTypography.bodySize + 2,
+                  fontWeight: AppTypography.titleWeight,
+                  color: AppColors.ink,
+                  height: AppTypography.lineHeight,
+                ),
               ),
-            const SizedBox(height: StudioTokens.spaceUnit),
-            const SectionLabel('Goals'),
-            ...goals.whereType<Map>().map((g) {
-              final text = g['text']?.toString() ?? g['id']?.toString() ?? '';
-              return Text('• $text', style: StudioTokens.prose(context, fontSize: 14));
-            }),
-            const SizedBox(height: StudioTokens.spaceUnit),
-            DropdownButtonFormField<String>(
-              value: _levels[id] ?? 'default',
-              decoration: const InputDecoration(labelText: 'Level'),
-              items: const [
-                DropdownMenuItem(value: 'easier', child: Text('Easier')),
-                DropdownMenuItem(value: 'default', child: Text('Default')),
-                DropdownMenuItem(value: 'harder', child: Text('Harder')),
+              if (goalTexts.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.space12),
+                ...goalTexts.map(
+                  (text) => Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.space4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.flag_outlined,
+                          size: 16,
+                          color: AppColors.accent.withValues(alpha: 0.85),
+                        ),
+                        const SizedBox(width: AppSpacing.space8),
+                        Expanded(
+                          child: Text(
+                            text,
+                            style: TextStyle(
+                              fontSize: AppTypography.labelSize,
+                              color: AppColors.inkMuted,
+                              height: AppTypography.lineHeight,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
-              onChanged: (v) {
-                if (v == null) {
-                  return;
-                }
-                setState(() => _levels[id] = v);
-              },
-            ),
-            FilledButton(
-              onPressed: busy || id.isEmpty ? null : () => _start(id),
-              child: Text(busy ? 'Starting…' : 'Start scenario'),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.space16),
+              Text(
+                'Difficulty',
+                style: TextStyle(
+                  fontSize: AppTypography.labelSize,
+                  fontWeight: AppTypography.labelWeight,
+                  color: AppColors.inkMuted,
+                  height: AppTypography.lineHeight,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.space8),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'easier', label: Text('Easier')),
+                  ButtonSegment(value: 'default', label: Text('Default')),
+                  ButtonSegment(value: 'harder', label: Text('Harder')),
+                ],
+                selected: {level},
+                onSelectionChanged: id.isEmpty
+                    ? null
+                    : (selection) {
+                        final v = selection.first;
+                        setState(() => _levels[id] = v);
+                      },
+              ),
+              const SizedBox(height: AppSpacing.space16),
+              FilledButton(
+                onPressed: busy || id.isEmpty ? null : () => _start(id),
+                child: Text(busy ? 'Starting…' : 'Start'),
+              ),
+            ],
+          ),
         ),
       ),
     );
