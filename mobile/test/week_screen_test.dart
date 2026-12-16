@@ -54,7 +54,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('You spoke on two days'), findsOneWidget);
-    expect(find.textContaining('Sessions: 2'), findsOneWidget);
+    expect(find.text('Sessions'), findsOneWidget);
+    expect(find.text('2'), findsWidgets);
   });
 }
 

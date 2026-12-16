@@ -138,17 +138,15 @@ class ConsolePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Clean "quiet studio" surface card: uniform hairline border + rounded
+    // corners. The legacy left-accent rule is intentionally dropped (a
+    // non-uniform border with borderRadius is not paintable in Flutter).
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-        border: Border(
-          left: BorderSide(color: accentColor, width: StudioTokens.accentRuleWidth),
-          top: const BorderSide(color: AppColors.hairline),
-          right: const BorderSide(color: AppColors.hairline),
-          bottom: const BorderSide(color: AppColors.hairline),
-        ),
+        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+        border: Border.all(color: AppColors.hairline),
       ),
       padding: padding,
       child: child,

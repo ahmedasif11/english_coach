@@ -54,9 +54,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('You missed small words before nouns'), findsOneWidget);
-    expect(find.textContaining('Reason:'), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Accept'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Skip'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Accept'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Skip'), findsOneWidget);
   });
 }
 

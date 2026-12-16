@@ -48,7 +48,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('mitigate'), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Keep'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Keep'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Skip'), findsOneWidget);
   });
 }

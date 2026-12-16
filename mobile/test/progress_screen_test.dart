@@ -30,6 +30,27 @@ void main() {
                 'regressed': false,
                 'card_reviewed': false,
               },
+              {
+                'concept_id': 'gram.verb.tense',
+                'title': 'Tense',
+                'state': 'needs_practice',
+                'regressed': false,
+                'card_reviewed': true,
+              },
+              {
+                'concept_id': 'gram.clause',
+                'title': 'Clauses',
+                'state': 'improving',
+                'regressed': false,
+                'card_reviewed': true,
+              },
+              {
+                'concept_id': 'gram.word.order',
+                'title': 'Word order',
+                'state': 'mastered',
+                'regressed': false,
+                'card_reviewed': true,
+              },
             ]),
             200,
           );
@@ -53,10 +74,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: ProgressScreen(appState: appState)));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('UNASSESSED'), findsWidgets);
-    expect(find.textContaining('NEEDS PRACTICE'), findsWidgets);
-    expect(find.textContaining('IMPROVING'), findsWidgets);
-    expect(find.textContaining('MASTERED'), findsWidgets);
+    expect(find.text('Unassessed'), findsOneWidget);
+    expect(find.text('Needs practice'), findsOneWidget);
+    expect(find.text('Improving'), findsOneWidget);
+    expect(find.text('Mastered'), findsOneWidget);
   });
 }
 
