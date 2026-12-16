@@ -2,8 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { createSession, fetchWsTicket, resolveWsUrl, wsProtocols } from "@/api/client";
-import { isHostedBuild, readToken } from "@/api/token";
+import {
+  createSession,
+  endSession,
+  fetchWsTicket,
+  resolveWsUrl,
+  wsProtocols,
+} from "@/api/client";
+import { getAccessToken, readToken } from "@/api/token";
 import type { MetricsFrame, VoiceState } from "@/api/types";
 import { float32ToPcm16Frames, isUplinkGateOpen, resetPcmCarry } from "@/audio/pcm";
 import { levelFromRms, rmsFromTimeDomain } from "@/components/mic-level";
@@ -466,6 +472,7 @@ export function TalkScreen() {
     endingRef.current = false;
     helloOkRef.current = false;
     let session;
+    let createdSession = false;
     try {
       if (isTimedTalkRef.current) {
         session = await createSession({
@@ -473,10 +480,12 @@ export function TalkScreen() {
           prompt_id: timedPromptId,
           duration_s: timedDuration,
         });
+        createdSession = true;
       } else if (resumeSessionId !== null) {
         session = { id: resumeSessionId, ws_url: `/ws/v1/session/${resumeSessionId}` };
       } else {
         session = await createSession({ mode: "conversation" });
+        createdSession = true;
       }
     } catch {
       setSocketError("Could not start session.");
@@ -484,13 +493,20 @@ export function TalkScreen() {
     }
     let socketToken: string;
     try {
-      if (isHostedBuild()) {
+      if (getAccessToken()) {
         const ticket = await fetchWsTicket();
         socketToken = ticket.ticket;
       } else {
         socketToken = readToken();
       }
     } catch {
+      if (createdSession) {
+        try {
+          await endSession(session.id);
+        } catch {
+          /* best-effort cleanup */
+        }
+      }
       setSocketError("Could not authorize WebSocket.");
       return;
     }

@@ -35,6 +35,12 @@ _AUTH_LOCAL_PASSWORD_PATHS = frozenset(
     }
 )
 
+_AUTH_LOCAL_BEARER_PATHS = frozenset(
+    {
+        "/api/auth/ws-ticket",
+    }
+)
+
 _SIGN_IN_RATE_LIMIT_PATHS = frozenset(
     {
         "/api/auth/google",
@@ -329,7 +335,7 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
             if logical_path == "/api/me" or logical_path.startswith("/api/me/"):
                 return _coach_error_response(NotFound("not found"))
             if logical_path.startswith("/api/auth/") and logical_path not in (
-                _AUTH_LOCAL_PASSWORD_PATHS
+                _AUTH_LOCAL_PASSWORD_PATHS | _AUTH_LOCAL_BEARER_PATHS
             ):
                 return _coach_error_response(NotFound("not found"))
 
@@ -345,6 +351,8 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
             response = await self._dispatch_local_password_auth(
                 request, call_next, logical_path
             )
+        elif logical_path in _AUTH_LOCAL_BEARER_PATHS:
+            response = await self._dispatch_local_bearer_required(request, call_next)
         else:
             response = await self._dispatch_local_offline(request, call_next)
 
@@ -371,6 +379,24 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
             limiter = request.app.state.rate_limiter
             if not limiter.allow_sign_in(_client_ip(request)):
                 return _coach_error_response(TooManyRequests("rate limit exceeded"))
+        return await call_next(request)
+
+    async def _dispatch_local_bearer_required(
+        self,
+        request: Request,
+        call_next: RequestResponseEndpoint,
+    ) -> Response:
+        bearer = _bearer_token(request.headers.get("authorization"))
+        if not bearer:
+            return _coach_error_response(Unauthorized("missing or invalid token"))
+        token_service = request.app.state.token_service
+        user_id = token_service.verify_access(bearer)
+        if user_id is None:
+            return _coach_error_response(Unauthorized("missing or invalid token"))
+        limiter = request.app.state.rate_limiter
+        if not limiter.allow_user(user_id):
+            return _coach_error_response(TooManyRequests("rate limit exceeded"))
+        request.state.user_id = user_id
         return await call_next(request)
 
     async def _dispatch_local_offline(

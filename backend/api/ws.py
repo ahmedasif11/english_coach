@@ -372,10 +372,18 @@ async def _authenticate_ws(
             return None
         ws_user_id = ticket_user
     else:
-        subproto = negotiate_ws_subprotocol(offered, getattr(app.state, "api_token", ""))
-        if subproto is None:
-            await _reject_upgrade(websocket)
-            return None
+        token_service = app.state.token_service
+        subproto, ticket_user = negotiate_ws_subprotocol_ticket(
+            offered,
+            token_service.verify_ws_ticket,
+        )
+        if subproto is not None and ticket_user is not None:
+            ws_user_id = ticket_user
+        else:
+            subproto = negotiate_ws_subprotocol(offered, getattr(app.state, "api_token", ""))
+            if subproto is None:
+                await _reject_upgrade(websocket)
+                return None
 
     session_factory = app.state.db
     with session_factory() as db:

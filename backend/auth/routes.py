@@ -156,8 +156,6 @@ async def logout(request: Request, body: LogoutRequest) -> Response:
 
 @router.post("/ws-ticket", response_model=WsTicketResponse)
 async def ws_ticket(request: Request) -> WsTicketResponse:
-    if request.app.state.settings.profile != "hosted":
-        raise NotFound("not found")
     user_id = request_user_id(request)
     tokens = request.app.state.token_service
     ticket, expires_in = tokens.issue_ws_ticket(user_id)

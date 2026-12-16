@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:english_coach_api/api_v1.dart';
 
 import 'package:english_coach_mobile/api/api_client.dart';
+import 'package:english_coach_mobile/api/api_errors.dart';
 import 'package:english_coach_mobile/api/token_store.dart';
 import 'package:english_coach_mobile/audio/pcm.dart';
 import 'package:english_coach_mobile/talk/talk_session.dart';
@@ -134,6 +135,42 @@ void main() {
     playback.setHold(queued: 0, playing: false);
     talk.maybeSendCaptureFrame(frame);
     expect(talk.binaryFramesSent.single, hasLength(640));
+  });
+
+  test('ticket failure after create ends the session', () async {
+    var endCalled = false;
+    final tokens = TokenStore()..setTokens(access: 'access', refresh: 'refresh');
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == pathSessions && request.method == 'POST') {
+          return http.Response(
+            jsonEncode({'id': 9, 'ws_url': '/ws/v1/session/9'}),
+            201,
+          );
+        }
+        if (request.url.path == pathAuthWsTicket) {
+          return http.Response('{"error":{"code":"X","message":"fail"}}', 500);
+        }
+        if (request.url.path == '/api/v1/sessions/9/end' && request.method == 'POST') {
+          endCalled = true;
+          return http.Response(
+            jsonEncode({'session_id': 9, 'status': 'analyzing', 'job_id': 1}),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    final talk = TalkSession(
+      api: api,
+      playback: FakePlayback(),
+      connect: FakeWsHarness.connect,
+    );
+    await expectLater(talk.startAndConnect(), throwsA(isA<ApiException>()));
+    expect(endCalled, isTrue);
+    expect(FakeWsHarness.connectUris, isEmpty);
   });
 
   test('after coach turn 3 and unexpected close, next hello has resume_after 3 once', () async {

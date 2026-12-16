@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSession, fetchWsTicket, wsProtocols } from "@/api/client";
-import { readToken, resetTokenCacheForTests } from "@/api/token";
+import { createSession, endSession, fetchWsTicket, wsProtocols } from "@/api/client";
+import { getAccessToken, readToken, resetTokenCacheForTests } from "@/api/token";
 import { TalkScreen } from "@/components/TalkScreen";
 
 vi.mock("@/api/client", async (importOriginal) => {
@@ -10,7 +10,16 @@ vi.mock("@/api/client", async (importOriginal) => {
   return {
     ...mod,
     createSession: vi.fn(),
+    endSession: vi.fn(),
     fetchWsTicket: vi.fn(),
+  };
+});
+
+vi.mock("@/api/token", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/api/token")>();
+  return {
+    ...mod,
+    getAccessToken: vi.fn(() => null),
   };
 });
 
@@ -99,6 +108,12 @@ describe("TalkScreen", () => {
     FakeWebSocket.instances = [];
     setSearch("");
     setCoachTokenMeta("test-token");
+    vi.mocked(getAccessToken).mockReturnValue(null);
+    vi.mocked(endSession).mockResolvedValue({
+      session_id: 1,
+      status: "analyzing",
+      job_id: 1,
+    });
     vi.mocked(createSession).mockResolvedValue({
       id: 1,
       ws_url: "ws://127.0.0.1:8765/ws/v1/session/1",
@@ -156,6 +171,24 @@ describe("TalkScreen", () => {
     });
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(FakeWebSocket.instances[0]!.url).toContain("/ws/v1/session/1");
+  });
+
+  it("uses ws ticket when an access token is set", async () => {
+    vi.mocked(getAccessToken).mockReturnValue("signed-in-access");
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+    expect(fetchWsTicket).toHaveBeenCalled();
+    expect(ws.protocols).toEqual(wsProtocols("ws-ticket"));
+  });
+
+  it("ends the session when ws ticket fails after create", async () => {
+    vi.mocked(getAccessToken).mockReturnValue("signed-in-access");
+    vi.mocked(fetchWsTicket).mockRejectedValue(new Error("no ticket"));
+    render(<TalkScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText(/Could not authorize WebSocket/)).toBeInTheDocument();
+    await waitFor(() => expect(endSession).toHaveBeenCalledWith(1));
+    expect(FakeWebSocket.instances).toHaveLength(0);
   });
 
   it("Start posts session and connects with coach protocols", async () => {

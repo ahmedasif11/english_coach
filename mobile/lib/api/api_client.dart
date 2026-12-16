@@ -280,6 +280,18 @@ class ApiClient {
     return body as Map<String, dynamic>;
   }
 
+  Future<void> endSession(int sessionId) async {
+    final path = fillApiPath(pathSessionsSession_idEnd, {
+      'session_id': sessionId.toString(),
+    });
+    await request(
+      path,
+      method: 'POST',
+      jsonBody: {},
+      idempotencyKey: newIdempotencyKey(),
+    );
+  }
+
   Future<List<dynamic>> listLexicon({String? status}) async {
     final path = status != null && status.isNotEmpty
         ? '$pathLexicon?status=${Uri.encodeQueryComponent(status)}'

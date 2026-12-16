@@ -443,12 +443,76 @@ def test_rate_limit_authenticated_one_slot_per_request() -> None:
         assert client.get("/api/profile", headers=bearer).status_code == 429
 
 
-def test_local_offline_ws_rejects_launch_token_as_hosted_ticket() -> None:
-    """Hosted ticket verifier is not used in local-offline profile."""
-    settings = load_settings().model_copy(update={"offline_guard": False})
+def test_local_offline_ws_ticket_and_launch_token_ws(tmp_path: Path) -> None:
+    from backend.tests.unit.test_api_ws import (
+        _install_fake_factory,
+        _recv_json,
+        _voice_settings,
+        _ws_headers,
+        _ws_subprotocols,
+    )
+
+    settings = _voice_settings(tmp_path)
     app = create_app(settings)
+    launch = app.state.api_token
     with TestClient(app, base_url=_API_BASE) as client:
-        assert client.post("/api/auth/ws-ticket").status_code == 404
+        _install_fake_factory(client.app, tmp_path=tmp_path)
+        assert client.post("/api/auth/google", json={"id_token": "x"}).status_code == 404
+        no_bearer = client.post("/api/auth/ws-ticket", headers={"Origin": _ORIGIN})
+        assert no_bearer.status_code == 401
+        assert no_bearer.json()["error"]["code"] == "UNAUTHORIZED"
+
+        reg = client.post(
+            "/api/v1/auth/register",
+            json=_password_body(email="ws-ticket@example.com"),
+            headers={"Origin": _ORIGIN},
+        )
+        assert reg.status_code == 201
+        access = reg.json()["access_token"]
+        bearer = _bearer(access)
+        ticket_resp = client.post("/api/v1/auth/ws-ticket", headers=bearer)
+        assert ticket_resp.status_code == 200
+        body = ticket_resp.json()
+        assert body["expires_in"] == WS_TICKET_LIFETIME_S
+        ticket = body["ticket"]
+
+        sid = int(
+            client.post(
+                "/api/v1/sessions",
+                headers={**bearer, "Idempotency-Key": "ws-ticket-session"},
+                json={"mode": "conversation"},
+            ).json()["id"]
+        )
+        with client.websocket_connect(
+            f"/ws/v1/session/{sid}",
+            headers=_ws_headers(),
+            subprotocols=["coach.v1", f"coach.token.{ticket}"],
+        ) as ws:
+            ws.send_json(
+                {
+                    "t": "hello",
+                    "v": 1,
+                    "audio_in": "pcm16_16k",
+                    "audio_out": ["pcm16_24k"],
+                    "resume_after": None,
+                }
+            )
+            msg = _recv_json(ws)
+            assert msg.get("t") == "hello_ok"
+
+        launch_sid = int(
+            client.post(
+                "/api/sessions",
+                headers={"X-Coach-Token": launch, "Origin": _ORIGIN},
+                json={"mode": "conversation"},
+            ).json()["id"]
+        )
+        with client.websocket_connect(
+            f"/ws/session/{launch_sid}",
+            headers=_ws_headers(origin=None),
+            subprotocols=_ws_subprotocols(launch),
+        ) as ws:
+            assert ws.accepted_subprotocol == "coach.v1"
 
 
 def _seed_two_user_sessions(

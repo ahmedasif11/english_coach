@@ -122,8 +122,16 @@ class TalkSession extends ChangeNotifier {
     sessionId = session['id'] as int;
     final wsUrl = session['ws_url'] as String;
     sessionWsUrl = wsUrl;
-    final ticket = (await api.fetchWsTicket())['ticket'] as String;
-    await _openSocket(wsUrl, ticket, resumeAfter: resumeAfter);
+    final assignedId = sessionId!;
+    try {
+      final ticket = (await api.fetchWsTicket())['ticket'] as String;
+      await _openSocket(wsUrl, ticket, resumeAfter: resumeAfter);
+    } catch (error, stackTrace) {
+      try {
+        await api.endSession(assignedId);
+      } catch (_) {}
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 
   Future<void> _openSocket(String wsUrl, String ticket, {int? resumeAfter}) async {

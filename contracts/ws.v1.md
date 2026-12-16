@@ -2,7 +2,7 @@
 
 Path: `/ws/v1/session/{session_id}`
 
-Authentication matches the unversioned socket: `local-offline` accepts `coach.v1` plus exactly one `coach.token.<launch_token>` subprotocol; `hosted` accepts only a short-lived ticket in `coach.token.<ticket>`.
+Authentication matches the unversioned socket: `hosted` accepts only a 60 s ticket in `coach.token.<ticket>`. `local-offline` accepts `coach.v1` plus exactly one `coach.token.<token>` that is either that ticket (signed-in user) or the per-launch API token (auto user).
 
 ## Hello (required first client text frame)
 

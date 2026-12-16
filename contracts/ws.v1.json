@@ -1,7 +1,7 @@
 {
   "auth": {
     "hosted": "subprotocol coach.v1 plus coach.token.<60s_ws_ticket>",
-    "local_offline": "subprotocol coach.v1 plus coach.token.<launch_token>"
+    "local_offline": "subprotocol coach.v1 plus coach.token.<60s_ws_ticket_or_launch_token>"
   },
   "binary_audio_header": {
     "codec_pcm16_24k": 1,
