@@ -1,61 +1,135 @@
 import 'package:flutter/material.dart';
 
-/// Studio design tokens (T-104) — single source for colours, rhythm, and mono data type.
-abstract final class StudioTokens {
-  static const Color ground = Color(0xFF16130F);
-  static const Color panel = Color(0xFF1F1B16);
-  static const Color elevated = Color(0xFF272118);
-  static const Color hairline = Color(0xFF332C22);
-  static const Color text = Color(0xFFEDE6DA);
-  static const Color muted = Color(0xFFA89C88);
-  static const Color amber = Color(0xFFE8A33D);
-  static const Color amberDim = Color(0xFF8A6526);
-  static const Color errorClay = Color(0xFFC96A4A);
-  static const Color successSage = Color(0xFF7E9B6B);
+// ——— "A quiet studio" design tokens ———
 
-  static const double spaceUnit = 8;
+/// Light palette (default app chrome).
+abstract final class AppColors {
+  static const Color canvas = Color(0xFFFAF7F2);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color surfaceRaised = Color(0xFFF3EEE6);
+  static const Color hairline = Color(0xFFE6DFD3);
+  static const Color ink = Color(0xFF1E1B17);
+  static const Color inkMuted = Color(0xFF6B6358);
+  static const Color accent = Color(0xFF107A6B);
+  static const Color accentPressed = Color(0xFF0C5F54);
+  static const Color onAccent = Color(0xFFFFFFFF);
+}
+
+/// Talk screen — listening room (dark immersive).
+abstract final class TalkNightColors {
+  static const Color nightGround = Color(0xFF0E1420);
+  static const Color nightSurface = Color(0xFF141C2B);
+  static const Color nightText = Color(0xFFEAF0F8);
+  static const Color nightTextMuted = Color(0xFF93A0B4);
+  static const Color voiceGlow = Color(0xFF5FD3C4);
+}
+
+/// Semantic status — always pair with icon + label (never color-only).
+abstract final class StatusColors {
+  static const Color positive = Color(0xFF2E7D5B);
+  static const Color attention = Color(0xFFC9742A);
+  static const Color info = Color(0xFF3B6FB0);
+  static const Color error = Color(0xFFB3402F);
+
+  static Color positiveTint([double alpha = 0.12]) =>
+      positive.withValues(alpha: alpha);
+  static Color attentionTint([double alpha = 0.12]) =>
+      attention.withValues(alpha: alpha);
+  static Color infoTint([double alpha = 0.12]) => info.withValues(alpha: alpha);
+  static Color errorTint([double alpha = 0.12]) => error.withValues(alpha: alpha);
+}
+
+abstract final class AppSpacing {
+  static const double space4 = 4;
+  static const double space8 = 8;
+  static const double space12 = 12;
+  static const double space16 = 16;
+  static const double space24 = 24;
+  static const double space32 = 32;
+}
+
+abstract final class AppRadius {
+  static const double radiusSm = 8;
+  static const double radiusMd = 12;
+  static const double radiusLg = 20;
+  static const double radiusPill = 999;
+}
+
+abstract final class AppTypography {
+  static const double displaySize = 30;
+  static const double titleSize = 22;
+  static const double bodySize = 16;
+  static const double labelSize = 13;
+  static const double captionSize = 12;
+  static const double lineHeight = 1.4;
+
+  static const FontWeight displayWeight = FontWeight.w600;
+  static const FontWeight titleWeight = FontWeight.w600;
+  static const FontWeight bodyWeight = FontWeight.w400;
+  static const FontWeight labelWeight = FontWeight.w500;
+  static const FontWeight captionWeight = FontWeight.w400;
+}
+
+/// Legacy alias surface — maps old Studio names to the new quiet-studio tokens.
+abstract final class StudioTokens {
+  static const Color ground = AppColors.canvas;
+  static const Color panel = AppColors.surface;
+  static const Color elevated = AppColors.surfaceRaised;
+  static const Color hairline = AppColors.hairline;
+  static const Color text = AppColors.ink;
+  static const Color muted = AppColors.inkMuted;
+  static const Color amber = AppColors.accent;
+  static const Color amberDim = AppColors.accentPressed;
+  static const Color errorClay = StatusColors.error;
+  static const Color successSage = StatusColors.positive;
+
+  static const double spaceUnit = AppSpacing.space8;
   static const double contentMaxWidth = 640;
-  static const double panelRadius = 8;
-  static const double controlRadius = 6;
+  static const double panelRadius = AppRadius.radiusSm;
+  static const double controlRadius = AppRadius.radiusMd;
   static const double accentRuleWidth = 2;
-  static const double minTapTarget = 44;
+  static const double minTapTarget = 48;
 
   static const Duration stateMotion = Duration(milliseconds: 140);
   static const Duration reedMotion = Duration(milliseconds: 180);
 
-  static const List<String> monoFallback = ['monospace'];
+  static const List<String> monoFallback = <String>[];
 
   static TextStyle mono(BuildContext context, {Color? color, double? fontSize}) {
-    final base = Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
+    final base = Theme.of(context).textTheme.labelMedium ?? const TextStyle();
     return base.copyWith(
-      fontFamilyFallback: monoFallback,
-      color: color ?? text,
-      fontSize: fontSize ?? 12,
-      letterSpacing: 1.2,
-      height: 1.35,
+      color: color ?? AppColors.ink,
+      fontSize: fontSize ?? AppTypography.captionSize,
+      fontWeight: AppTypography.labelWeight,
+      height: AppTypography.lineHeight,
+      letterSpacing: 0.2,
     );
   }
 
   static TextStyle monoUpper(BuildContext context, {Color? color}) {
-    return mono(context, color: color ?? muted).copyWith(
-      letterSpacing: 2,
-      fontWeight: FontWeight.w500,
+    return mono(context, color: color ?? AppColors.inkMuted).copyWith(
+      letterSpacing: 0.6,
+      fontWeight: FontWeight.w600,
     );
   }
 
   static TextStyle prose(BuildContext context, {Color? color, double? fontSize}) {
     final base = Theme.of(context).textTheme.bodyLarge ?? const TextStyle();
-    return base.copyWith(color: color ?? text, fontSize: fontSize, height: 1.5);
+    return base.copyWith(
+      color: color ?? AppColors.ink,
+      fontSize: fontSize ?? AppTypography.bodySize,
+      height: AppTypography.lineHeight,
+    );
   }
 }
 
-/// Console panel: rounded card with optional left accent rule.
+/// Studio panel: rounded card with optional left accent rule.
 class ConsolePanel extends StatelessWidget {
   const ConsolePanel({
     super.key,
     required this.child,
-    this.accentColor = StudioTokens.hairline,
-    this.padding = const EdgeInsets.all(StudioTokens.spaceUnit * 2),
+    this.accentColor = AppColors.hairline,
+    this.padding = const EdgeInsets.all(AppSpacing.space16),
   });
 
   final Widget child;
@@ -67,10 +141,13 @@ class ConsolePanel extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: StudioTokens.panel,
-        borderRadius: BorderRadius.circular(StudioTokens.panelRadius),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.radiusSm),
         border: Border(
           left: BorderSide(color: accentColor, width: StudioTokens.accentRuleWidth),
+          top: const BorderSide(color: AppColors.hairline),
+          right: const BorderSide(color: AppColors.hairline),
+          bottom: const BorderSide(color: AppColors.hairline),
         ),
       ),
       padding: padding,
@@ -87,9 +164,9 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: StudioTokens.spaceUnit),
+      padding: const EdgeInsets.only(bottom: AppSpacing.space8),
       child: Text(
-        text.toUpperCase(),
+        text,
         style: StudioTokens.monoUpper(context),
       ),
     );
@@ -110,7 +187,7 @@ class StudioContent extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: StudioTokens.contentMaxWidth),
         child: Padding(
-          padding: padding ?? const EdgeInsets.all(StudioTokens.spaceUnit * 2),
+          padding: padding ?? const EdgeInsets.all(AppSpacing.space16),
           child: child,
         ),
       ),
