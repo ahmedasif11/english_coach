@@ -7,13 +7,14 @@ import '../api/api_errors.dart';
 import '../app_state.dart';
 import '../audio/wav.dart';
 import '../practice/practice_teach.dart';
+import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
-import '../widgets/reed.dart';
 import '../widgets/state_view.dart';
 import 'progress_screen.dart';
 import 'today_screen.dart';
 
 const int _maxPracticePcmBytes = 960000;
+const int _practiceSampleBytesPerSecond = 32000;
 const String _headphonesNotice =
     'Use headphones so the coach\'s voice is not picked up by the microphone.';
 
@@ -46,6 +47,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   int? _runId;
   Map<String, dynamic>? _step;
   Map<String, dynamic>? _status;
+  String? _conceptTitle;
   String _answer = '';
   Map<String, dynamic>? _lastFeedback;
   bool _busy = false;
@@ -54,6 +56,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
   String? _captureError;
   List<int>? _recordedWav;
   final List<int> _pcmBuffer = [];
+  Timer? _recordTick;
+  DateTime? _recordStartedAt;
 
   @override
   void initState() {
@@ -70,6 +74,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   @override
   void dispose() {
+    _recordTick?.cancel();
     unawaited(_releaseMicInProgress());
     super.dispose();
   }
@@ -80,6 +85,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
     _isRecording = false;
     _recordedWav = null;
     _captureError = null;
+    _recordStartedAt = null;
+    _recordTick?.cancel();
+    _recordTick = null;
   }
 
   Future<void> _releaseMicInProgress() async {
@@ -88,6 +96,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
       await widget.appState.capture.stop();
     }
     _isRecording = false;
+    _recordTick?.cancel();
+    _recordTick = null;
   }
 
   void _onPcmFrame(List<int> frame) {
@@ -105,11 +115,23 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
   }
 
+  int get _recordElapsedSeconds {
+    if (_recordStartedAt != null && _isRecording) {
+      return DateTime.now().difference(_recordStartedAt!).inSeconds.clamp(0, 30);
+    }
+    if (_pcmBuffer.isNotEmpty) {
+      return (_pcmBuffer.length / _practiceSampleBytesPerSecond).floor().clamp(0, 30);
+    }
+    return 0;
+  }
+
   Future<void> _finishRecording() async {
     if (!_captureActive && !_isRecording) {
       return;
     }
     _captureActive = false;
+    _recordTick?.cancel();
+    _recordTick = null;
     await widget.appState.capture.stop();
     if (!mounted) {
       return;
@@ -131,6 +153,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       _recordedWav = null;
       _pcmBuffer.clear();
       _isRecording = true;
+      _recordStartedAt = DateTime.now();
     });
     _captureActive = true;
     unawaited(HapticFeedback.mediumImpact());
@@ -142,6 +165,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       _captureActive = false;
       setState(() {
         _isRecording = false;
+        _recordStartedAt = null;
         _captureError = 'Microphone blocked or unavailable.';
       });
       return;
@@ -150,6 +174,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
       setState(() => _isRecording = false);
       return;
     }
+    _recordTick?.cancel();
+    _recordTick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _isRecording) {
+        setState(() {});
+      }
+    });
   }
 
   Future<void> _stopRecord() async {
@@ -160,20 +190,39 @@ class _PracticeScreenState extends State<PracticeScreen> {
   int get _recordPercent =>
       (_pcmBuffer.length / _maxPracticePcmBytes * 100).clamp(0, 100).round();
 
+  void _rememberConceptTitle(Map<String, dynamic> step) {
+    final sections = step['sections'];
+    if (sections is Map) {
+      final explain = sections['explain'];
+      if (explain is Map && explain['what'] is String) {
+        _conceptTitle = explain['what'] as String;
+        return;
+      }
+    }
+    final conceptId = step['concept_id']?.toString();
+    if (conceptId != null && conceptId.isNotEmpty && _conceptTitle == null) {
+      _conceptTitle = conceptId;
+    }
+  }
+
   Future<void> _loadRun(int runId) async {
     await _releaseMicInProgress();
     final results = await Future.wait([
       widget.appState.api.getPracticeNext(runId),
       widget.appState.api.getPracticeRun(runId),
     ]);
+    final step = Map<String, dynamic>.from(results[0] as Map);
     setState(() {
       _runId = runId;
-      _step = Map<String, dynamic>.from(results[0] as Map);
+      _step = step;
       _status = Map<String, dynamic>.from(results[1] as Map);
       _starting = false;
       _lastFeedback = null;
       _answer = '';
       _resetCaptureState();
+      if (step['kind'] == 'teach') {
+        _rememberConceptTitle(step);
+      }
     });
   }
 
@@ -208,12 +257,21 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
   }
 
-  String? get _progressLabel {
-    final status = _status;
-    if (status == null) {
+  double? get _progressFraction {
+    final progress = _status?['progress'];
+    if (progress is! Map) {
       return null;
     }
-    final progress = status['progress'];
+    final done = progress['done'];
+    final total = progress['total'];
+    if (done is int && total is int && total > 0) {
+      return (done / total).clamp(0.0, 1.0);
+    }
+    return null;
+  }
+
+  String? get _progressLabel {
+    final progress = _status?['progress'];
     if (progress is! Map) {
       return null;
     }
@@ -238,6 +296,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
         _step = Map<String, dynamic>.from(step);
         _status = Map<String, dynamic>.from(status);
         _lastFeedback = null;
+        if (_step!['kind'] == 'teach') {
+          _rememberConceptTitle(_step!);
+        }
       });
     } catch (e) {
       setState(() {
@@ -299,6 +360,14 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
   }
 
+  void _clearItemForRetry() {
+    setState(() {
+      _lastFeedback = null;
+      _answer = '';
+      _resetCaptureState();
+    });
+  }
+
   Future<void> _leave() async {
     final runId = _runId;
     if (runId == null) {
@@ -315,8 +384,30 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
   }
 
+  String _stageDisplayName(String? stage) {
+    switch (stage) {
+      case 'diagnose':
+        return 'Warm-up';
+      case 'teach':
+        return 'Teach';
+      case 'noticing':
+        return 'Noticing';
+      case 'controlled':
+      case 'guided':
+      case 'transfer':
+        return 'Practice';
+      case 'verdict':
+        return 'Summary';
+      case 'abandoned':
+        return 'Ended';
+      default:
+        return stage?.isNotEmpty == true ? stage! : 'Practice';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final showLeave = !_starting &&
         !_needConcept &&
         _error == null &&
@@ -351,22 +442,15 @@ class _PracticeScreenState extends State<PracticeScreen> {
             if (_starting) const StateView.loading(),
             if (_error != null) StateView.error(errorMessage: _error, onRetry: _boot),
             if (!_starting && !_needConcept && _error == null && _step != null) ...[
-              if (_status != null) ...[
-                ConsolePanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_stageHeader(), style: StudioTokens.mono(context, color: StudioTokens.text)),
-                      if (_progressLabel != null)
-                        Text('Progress: $_progressLabel', style: StudioTokens.mono(context)),
-                      if (_status!['card_reviewed'] == false)
-                        Text('Draft card', style: StudioTokens.mono(context, color: StudioTokens.amber)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: StudioTokens.spaceUnit * 2),
-              ],
-              ..._stepBody(),
+              _PracticeRunHeader(
+                conceptTitle: _conceptTitle,
+                stageLabel: _stageDisplayName(_status?['stage']?.toString()),
+                progressLabel: _progressLabel,
+                progressValue: _progressFraction,
+                cardReviewed: _status?['card_reviewed'] != false,
+              ),
+              const SizedBox(height: AppSpacing.space24),
+              ..._stepBody(theme),
             ],
           ],
         ),
@@ -374,122 +458,247 @@ class _PracticeScreenState extends State<PracticeScreen> {
     );
   }
 
-  String _stageHeader() {
-    final stage = _status?['stage']?.toString() ?? '';
-    return 'Stage: $stage';
-  }
-
-  List<Widget> _stepBody() {
+  List<Widget> _stepBody(ThemeData theme) {
     final step = _step!;
     final kind = step['kind']?.toString() ?? '';
     switch (kind) {
       case 'diagnose':
-        return _diagnose(step);
+        return _diagnose(theme, step);
       case 'teach':
-        return _teach(step);
+        return _teach(theme, step);
       case 'noticing':
-        return _noticing(step);
+        return _noticing(theme, step);
       case 'item':
-        return _item(step);
+        return _item(theme, step);
       case 'verdict':
-        return _verdict(step);
+        return _verdict(theme, step);
+      case 'abandoned':
+        return _abandoned(theme);
       default:
         return [Text('Unknown step: $kind')];
     }
   }
 
-  List<Widget> _diagnose(Map<String, dynamic> step) {
+  List<Widget> _diagnose(ThemeData theme, Map<String, dynamic> step) {
     final evidence = step['evidence'];
     final rows = evidence is List ? evidence : <dynamic>[];
+    final message = step['message']?.toString();
     return [
-      const Text('Your recent examples', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      if (rows.isEmpty)
-        const Text('No confirmed examples yet — we will still teach the pattern.')
-      else
+      Text(
+        'What we will practise',
+        style: theme.textTheme.headlineSmall,
+      ),
+      const SizedBox(height: AppSpacing.space12),
+      Text(
+        message ??
+            'A short, focused round on one pattern — one step at a time.',
+        style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.inkMuted),
+      ),
+      if (rows.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.space24),
+        Text(
+          'YOUR RECENT EXAMPLES',
+          style: theme.textTheme.labelMedium?.copyWith(
+            letterSpacing: 0.6,
+            fontWeight: FontWeight.w600,
+            color: AppColors.inkMuted,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space12),
         ...rows.whereType<Map>().map((row) {
           final quote = row['quote'] ?? row['text'] ?? '';
-          return Text('• ${quote.toString()}');
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.space12),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.space16),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                border: Border.all(color: AppColors.hairline),
+              ),
+              child: Text(quote.toString(), style: AppTheme.quoteStyle()),
+            ),
+          );
         }),
-      const SizedBox(height: 8),
-      ElevatedButton(
-        onPressed: _busy ? null : () => _advance('start'),
-        child: const Text('Start'),
+      ] else ...[
+        const SizedBox(height: AppSpacing.space16),
+        Text(
+          'No confirmed examples yet — we will still teach the pattern.',
+          style: theme.textTheme.bodyMedium,
+        ),
+      ],
+      const SizedBox(height: AppSpacing.space32),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: _busy ? null : () => _advance('start'),
+          child: const Text('Continue'),
+        ),
       ),
     ];
   }
 
-  List<Widget> _teach(Map<String, dynamic> step) {
+  List<Widget> _teach(ThemeData theme, Map<String, dynamic> step) {
     final sectionsRaw = step['sections'];
     final sections = sectionsRaw is Map ? Map<String, dynamic>.from(sectionsRaw) : <String, dynamic>{};
     final cardReviewed = _status?['card_reviewed'] != false;
     return [
-      const SectionLabel('Teach'),
-      ConsolePanel(
-        accentColor: StudioTokens.muted,
-        child: IgnorePointer(
-          child: PracticeTeachBlock(sections: sections, cardReviewed: cardReviewed),
-        ),
+      Text('Teach', style: theme.textTheme.headlineSmall),
+      const SizedBox(height: AppSpacing.space8),
+      Text(
+        'Correct models only — read these before you practise.',
+        style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
       ),
-      const SizedBox(height: StudioTokens.spaceUnit * 2),
-      FilledButton(
-        onPressed: _busy ? null : () => _advance('continue'),
-        child: const Text('Continue'),
+      const SizedBox(height: AppSpacing.space16),
+      PracticeTeachBlock(sections: sections, cardReviewed: cardReviewed),
+      const SizedBox(height: AppSpacing.space32),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: _busy ? null : () => _advance('continue'),
+          child: const Text('Continue'),
+        ),
       ),
     ];
   }
 
-  List<Widget> _noticing(Map<String, dynamic> step) {
+  List<Widget> _noticing(ThemeData theme, Map<String, dynamic> step) {
     final pairs = step['pairs'];
     final list = pairs is List ? pairs : <dynamic>[];
     return [
-      const Text('Noticing', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      Text('Noticing', style: theme.textTheme.headlineSmall),
+      const SizedBox(height: AppSpacing.space12),
+      Text(
+        'Compare what you said with a stronger form.',
+        style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.inkMuted),
+      ),
+      const SizedBox(height: AppSpacing.space24),
       ...list.whereType<Map>().expand((pair) {
         return [
-          Text('You said: ${pair['original_text']}'),
-          Text('Stronger: ${pair['corrected_text']}'),
-          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: AppSpacing.space16),
+            padding: const EdgeInsets.all(AppSpacing.space16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+              border: Border.all(color: AppColors.hairline),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'YOU SAID',
+                  style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 0.5),
+                ),
+                const SizedBox(height: AppSpacing.space8),
+                Text(
+                  pair['original_text']?.toString() ?? '',
+                  style: AppTheme.quoteStyle(color: AppColors.inkMuted),
+                ),
+                const SizedBox(height: AppSpacing.space16),
+                Divider(color: AppColors.hairline),
+                const SizedBox(height: AppSpacing.space12),
+                Text(
+                  'STRONGER',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    letterSpacing: 0.5,
+                    color: StatusColors.positive,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.space8),
+                Text(
+                  pair['corrected_text']?.toString() ?? '',
+                  style: AppTheme.quoteStyle(color: AppColors.ink),
+                ),
+              ],
+            ),
+          ),
         ];
       }),
-      ElevatedButton(
-        onPressed: _busy ? null : () => _advance('continue'),
-        child: const Text('Continue'),
+      const SizedBox(height: AppSpacing.space16),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: _busy ? null : () => _advance('continue'),
+          child: const Text('Continue'),
+        ),
       ),
     ];
   }
 
-  List<Widget> _item(Map<String, dynamic> step) {
+  List<Widget> _item(ThemeData theme, Map<String, dynamic> step) {
     final prompt = step['prompt']?.toString() ?? '';
     final spoken = step['spoken'] == true;
     final choices = step['choices'];
     final choiceList = choices is List ? choices : <dynamic>[];
-    final feedbackText = _lastFeedback?['feedback'];
-    String? feedback;
-    if (feedbackText is Map && feedbackText['text'] is String) {
-      feedback = feedbackText['text'] as String;
+    final feedbackMap = _lastFeedback?['feedback'];
+    String? feedbackText;
+  String? feedbackKind;
+    if (feedbackMap is Map) {
+      if (feedbackMap['text'] is String) {
+        feedbackText = feedbackMap['text'] as String;
+      }
+      feedbackKind = feedbackMap['kind']?.toString();
     }
+    final youSaid = _lastFeedback?['you_said']?.toString();
+    final outcome = _lastFeedback?['outcome']?.toString();
+    final nextAction = _lastFeedback?['next']?.toString();
     final answer = _answer.trim();
     final canSubmit = spoken
         ? !_isRecording && (_recordedWav != null || answer.isNotEmpty)
         : answer.isNotEmpty;
+    final micBlocked = _captureError != null &&
+        _captureError!.toLowerCase().contains('unavailable');
+
     return [
-      SectionLabel(spoken ? 'Spoken' : 'Check'),
-      ConsolePanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(prompt, style: StudioTokens.prose(context)),
-          ],
+      Text(
+        prompt,
+        style: theme.textTheme.headlineSmall?.copyWith(
+          fontSize: AppTypography.titleSize,
+          height: AppTypography.lineHeight,
         ),
       ),
-      const SizedBox(height: StudioTokens.spaceUnit * 2),
+      const SizedBox(height: AppSpacing.space24),
       if (choiceList.isNotEmpty)
         ...choiceList.whereType<Map>().map((c) {
           final text = c['text']?.toString() ?? '';
           final selected = _answer == text;
-          return ListTile(
-            title: Text(text),
-            leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off),
-            onTap: _busy ? null : () => setState(() => _answer = text),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+            child: Material(
+              color: selected ? StatusColors.infoTint() : AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                onTap: _busy ? null : () => setState(() => _answer = text),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.space16,
+                    vertical: AppSpacing.space12,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                    border: Border.all(
+                      color: selected ? StatusColors.info : AppColors.hairline,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                        color: selected ? AppColors.accent : AppColors.inkMuted,
+                      ),
+                      const SizedBox(width: AppSpacing.space12),
+                      Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           );
         })
       else if (!spoken)
@@ -499,57 +708,229 @@ class _PracticeScreenState extends State<PracticeScreen> {
           onChanged: (v) => setState(() => _answer = v),
         ),
       if (spoken) ...[
-        Text(_headphonesNotice, style: StudioTokens.prose(context, fontSize: 14)),
-        const SizedBox(height: StudioTokens.spaceUnit),
-        Reed(serverState: _isRecording ? 'listening' : 'idle'),
-        Text(
-          '30 s max · $_recordPercent%',
-          style: StudioTokens.mono(context, color: StudioTokens.text),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.headphones_outlined, size: 20, color: AppColors.inkMuted),
+            const SizedBox(width: AppSpacing.space8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_headphonesNotice, style: theme.textTheme.bodySmall),
+                  if (!micBlocked)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.space4),
+                      child: Text(
+                        'Up to 30 seconds per recording.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.space4),
+                      child: Text(
+                        'Type your answer below.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: StatusColors.attention,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: StudioTokens.spaceUnit),
-        if (!_isRecording)
-          FilledButton(
-            onPressed: _busy ? null : () async => _startRecord(),
-            child: const Text('Record'),
-          )
-        else
-          FilledButton(
-            onPressed: _busy ? null : () async => _stopRecord(),
-            child: const Text('Stop'),
-          ),
-        if (_recordedWav != null)
-          Text('Recording ready', style: StudioTokens.mono(context, color: StudioTokens.successSage)),
-        if (_captureError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: StudioTokens.spaceUnit),
-            child: Text(
-              _captureError!,
-              style: StudioTokens.mono(context, color: StudioTokens.errorClay),
+        const SizedBox(height: AppSpacing.space16),
+        if (!micBlocked) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.space16),
+            decoration: BoxDecoration(
+              color: _isRecording ? StatusColors.errorTint(0.08) : AppColors.surfaceRaised,
+              borderRadius: BorderRadius.circular(AppRadius.radiusLg),
+              border: Border.all(
+                color: _isRecording ? StatusColors.error.withValues(alpha: 0.35) : AppColors.hairline,
+              ),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  _isRecording ? Icons.mic : Icons.mic_none_outlined,
+                  size: 36,
+                  color: _isRecording ? StatusColors.error : AppColors.accent,
+                  semanticLabel: _isRecording ? 'Recording' : 'Not recording',
+                ),
+                const SizedBox(height: AppSpacing.space8),
+                Text(
+                  _isRecording
+                      ? 'Recording · $_recordElapsedSeconds s / 30 s'
+                      : (_recordedWav != null
+                          ? 'Recording ready · $_recordElapsedSeconds s'
+                          : 'Tap record when you are ready'),
+                  style: theme.textTheme.labelLarge,
+                  textAlign: TextAlign.center,
+                ),
+                if (_isRecording || _recordedWav != null) ...[
+                  const SizedBox(height: AppSpacing.space12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.radiusPill),
+                    child: LinearProgressIndicator(
+                      value: _isRecording ? null : _recordPercent / 100,
+                      minHeight: 4,
+                      backgroundColor: AppColors.hairline,
+                      color: _isRecording ? StatusColors.error : StatusColors.positive,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-        const SizedBox(height: StudioTokens.spaceUnit),
+          const SizedBox(height: AppSpacing.space16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      if (_isRecording) {
+                        await _stopRecord();
+                      } else {
+                        await _startRecord();
+                      }
+                    },
+              icon: Icon(_isRecording ? Icons.stop_rounded : Icons.mic),
+              label: Text(_isRecording ? 'Stop' : 'Record'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space16),
+        ],
         TextField(
-          decoration: const InputDecoration(labelText: 'Or type your answer'),
+          decoration: InputDecoration(
+            labelText: micBlocked ? 'Your answer (typed)' : 'Or type your answer',
+          ),
           maxLines: 2,
           onChanged: (v) => setState(() => _answer = v),
         ),
+        if (_captureError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.space12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.mic_off_outlined, size: 18, color: StatusColors.attention),
+                const SizedBox(width: AppSpacing.space8),
+                Expanded(
+                  child: Text(
+                    _captureError!,
+                    style: theme.textTheme.bodySmall?.copyWith(color: StatusColors.attention),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
-      if (feedback != null) Text('Feedback: $feedback'),
-      const SizedBox(height: 8),
-      ElevatedButton(
-        onPressed: _busy || !canSubmit ? null : _submitItem,
-        child: const Text('Submit'),
-      ),
+      if (feedbackText != null) ...[
+        const SizedBox(height: AppSpacing.space24),
+        _AttemptFeedbackCard(
+          outcome: outcome,
+          feedbackKind: feedbackKind,
+          feedbackText: feedbackText,
+          youSaid: youSaid,
+        ),
+        if (nextAction == 'retry') ...[
+          const SizedBox(height: AppSpacing.space16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _busy ? null : _clearItemForRetry,
+              child: const Text('Try again'),
+            ),
+          ),
+        ],
+      ],
+      if (_lastFeedback == null || nextAction != 'retry') ...[
+        const SizedBox(height: AppSpacing.space24),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _busy || !canSubmit ? null : _submitItem,
+            child: const Text('Submit'),
+          ),
+        ),
+      ],
     ];
   }
 
-  List<Widget> _verdict(Map<String, dynamic> step) {
-    final verdict = step['verdict']?.toString() == 'improving'
-        ? 'Improving'
-        : 'Needs more practice';
+  List<Widget> _verdict(ThemeData theme, Map<String, dynamic> step) {
+    final improving = step['verdict']?.toString() == 'improving';
+    final label = improving ? 'Improving' : 'Needs more';
+    final evidence = step['evidence'];
+    final lines = evidence is List ? evidence.whereType<String>().toList() : <String>[];
+    final icon = improving ? Icons.trending_up_rounded : Icons.loop_rounded;
+    final color = improving ? StatusColors.positive : StatusColors.attention;
+    final tint = improving ? StatusColors.positiveTint() : StatusColors.attentionTint();
+
     return [
-      const Text('Run complete', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      Text('Verdict: $verdict'),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.space24),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.radiusLg),
+          border: Border.all(color: AppColors.hairline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.space12,
+                vertical: AppSpacing.space8,
+              ),
+              decoration: BoxDecoration(
+                color: tint,
+                borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                border: Border.all(color: color.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 20, color: color, semanticLabel: label),
+                  const SizedBox(width: AppSpacing.space8),
+                  Text(
+                    label,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.space16),
+            Text('Run complete', style: theme.textTheme.headlineSmall),
+            if (lines.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.space12),
+              ...lines.map(
+                (line) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+                  child: Text(line, style: theme.textTheme.bodyMedium),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpacing.space32),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Done'),
+        ),
+      ),
+      const SizedBox(height: AppSpacing.space8),
       TextButton(
         onPressed: () => Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
@@ -568,4 +949,220 @@ class _PracticeScreenState extends State<PracticeScreen> {
       ),
     ];
   }
+
+  List<Widget> _abandoned(ThemeData theme) {
+    return [
+      ConsolePanel(
+        accentColor: StatusColors.info,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.pause_circle_outline, color: StatusColors.info),
+                const SizedBox(width: AppSpacing.space8),
+                Text(
+                  'Practice ended',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.space12),
+            Text(
+              'You left this run. You can start again from Today when you are ready.',
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpacing.space24),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Done'),
+        ),
+      ),
+    ];
+  }
+}
+
+class _PracticeRunHeader extends StatelessWidget {
+  const _PracticeRunHeader({
+    required this.conceptTitle,
+    required this.stageLabel,
+    required this.progressLabel,
+    required this.progressValue,
+    required this.cardReviewed,
+  });
+
+  final String? conceptTitle;
+  final String stageLabel;
+  final String? progressLabel;
+  final double? progressValue;
+  final bool cardReviewed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (conceptTitle != null && conceptTitle!.isNotEmpty)
+          Text(
+            conceptTitle!,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: AppTypography.titleWeight,
+            ),
+          ),
+        const SizedBox(height: AppSpacing.space8),
+        Row(
+          children: [
+            Text(
+              stageLabel.toUpperCase(),
+              style: theme.textTheme.labelMedium?.copyWith(
+                letterSpacing: 0.5,
+                color: AppColors.accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (progressLabel != null) ...[
+              const Spacer(),
+              Text(
+                progressLabel!,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: AppColors.inkMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (progressValue != null) ...[
+          const SizedBox(height: AppSpacing.space12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.radiusPill),
+            child: LinearProgressIndicator(
+              value: progressValue,
+              minHeight: 6,
+              backgroundColor: AppColors.hairline,
+              color: AppColors.accent,
+            ),
+          ),
+        ],
+        if (!cardReviewed) ...[
+          const SizedBox(height: AppSpacing.space12),
+          Text(
+            'Draft teaching card',
+            style: theme.textTheme.bodySmall?.copyWith(color: StatusColors.attention),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _AttemptFeedbackCard extends StatelessWidget {
+  const _AttemptFeedbackCard({
+    required this.outcome,
+    required this.feedbackKind,
+    required this.feedbackText,
+    required this.youSaid,
+  });
+
+  final String? outcome;
+  final String? feedbackKind;
+  final String feedbackText;
+  final String? youSaid;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final status = _feedbackStatus(outcome, feedbackKind);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.space16),
+      decoration: BoxDecoration(
+        color: status.tint,
+        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+        border: Border.all(color: status.color.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(status.icon, size: 20, color: status.color, semanticLabel: status.label),
+              const SizedBox(width: AppSpacing.space8),
+              Text(
+                status.label,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: status.color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.space12),
+          Text(feedbackText, style: theme.textTheme.bodyLarge),
+          if (youSaid != null && youSaid!.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space16),
+            Text(
+              'YOU SAID',
+              style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 0.5),
+            ),
+            const SizedBox(height: AppSpacing.space8),
+            Text(youSaid!, style: AppTheme.quoteStyle()),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static _FeedbackStatus _feedbackStatus(String? outcome, String? kind) {
+    if (outcome == 'correct') {
+      return _FeedbackStatus(
+        label: 'Correct',
+        icon: Icons.check_circle_outline,
+        color: StatusColors.positive,
+        tint: StatusColors.positiveTint(),
+      );
+    }
+    if (kind == 'hint') {
+      return _FeedbackStatus(
+        label: 'Hint',
+        icon: Icons.lightbulb_outline,
+        color: StatusColors.info,
+        tint: StatusColors.infoTint(),
+      );
+    }
+    if (outcome == 'incorrect') {
+      return _FeedbackStatus(
+        label: 'Not quite',
+        icon: Icons.info_outline,
+        color: StatusColors.attention,
+        tint: StatusColors.attentionTint(),
+      );
+    }
+    return _FeedbackStatus(
+      label: 'Feedback',
+      icon: Icons.chat_bubble_outline,
+      color: StatusColors.info,
+      tint: StatusColors.infoTint(),
+    );
+  }
+}
+
+class _FeedbackStatus {
+  const _FeedbackStatus({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.tint,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Color tint;
 }
