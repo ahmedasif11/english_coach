@@ -41,7 +41,7 @@ class _EnglishCoachAppState extends State<EnglishCoachApp> {
     final signedIn = widget.appState.tokens.isSignedIn;
     return MaterialApp(
       title: 'English Coach',
-      theme: studioAppTheme(),
+      theme: AppTheme.light,
       home: !ApiConfig.hasBase
           ? const _MissingApiBaseScreen()
           : signedIn && !widget.appState.authRequired
@@ -56,15 +56,31 @@ class _MissingApiBaseScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      body: StudioContent(
+      backgroundColor: AppColors.canvas,
+      body: SafeArea(
         child: Center(
-          child: ConsolePanel(
-            child: Text(
-              'API_BASE is required. Example:\n'
-              'flutter run --dart-define=API_BASE=https://coach.example.com',
-              textAlign: TextAlign.center,
-              style: StudioTokens.prose(context),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.space24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+                  border: Border.all(color: AppColors.hairline),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.space24),
+                  child: Text(
+                    'API_BASE is required. Example:\n'
+                    'flutter run --dart-define=API_BASE=https://coach.example.com',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyLarge?.copyWith(color: AppColors.ink),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
