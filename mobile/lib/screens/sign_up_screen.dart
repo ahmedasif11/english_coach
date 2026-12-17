@@ -185,9 +185,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     try {
       await widget.appState.api.loginWithIdToken(token);
       widget.appState.signedIn();
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {
@@ -206,9 +203,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
         _passwordController.text,
       );
       widget.appState.signedIn();
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {

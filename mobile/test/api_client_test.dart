@@ -127,7 +127,8 @@ void main() {
     expect(tokens.accessToken, 'new');
   });
 
-  test('logout clears vault', () async {
+  test('logout posts refresh_token and clears vault', () async {
+    Map<String, dynamic>? logoutBody;
     final vault = MemoryTokenVault();
     final tokens = TokenStore(vault: vault)..setTokens(access: 'a', refresh: 'r');
     await tokens.persist();
@@ -135,7 +136,30 @@ void main() {
       tokens: tokens,
       baseUrl: base,
       httpClient: MockClient((request) async {
+        logoutBody = jsonDecode(request.body) as Map<String, dynamic>;
         return http.Response('', 204);
+      }),
+    );
+    await client.logout();
+    expect(logoutBody, {'refresh_token': 'r'});
+    expect(await vault.readRefresh(), isNull);
+    expect(tokens.isSignedIn, isFalse);
+  });
+
+  test('logout clears vault even when API returns 422', () async {
+    final vault = MemoryTokenVault();
+    final tokens = TokenStore(vault: vault)..setTokens(access: 'a', refresh: 'r');
+    await tokens.persist();
+    final client = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'error': {'code': 'VALIDATION_ERROR', 'message': 'Invalid refresh token'},
+          }),
+          422,
+        );
       }),
     );
     await client.logout();

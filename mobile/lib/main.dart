@@ -56,12 +56,14 @@ class _EnglishCoachAppState extends State<EnglishCoachApp> {
       );
     }
     final signedIn = appState.tokens.isSignedIn;
+    final showConsole = signedIn && !appState.authRequired;
     return MaterialApp(
+      key: ValueKey(showConsole),
       title: 'English Coach',
       theme: AppTheme.light,
       home: !ApiConfig.hasBase
           ? const _MissingApiBaseScreen()
-          : signedIn && !appState.authRequired
+          : showConsole
               ? ConsoleScaffold(appState: appState)
               : SignInScreen(appState: appState),
     );

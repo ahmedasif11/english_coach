@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
+import '../auth/google_sign_in_port.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
 
+const _unsetSentinel = '';
 const _levels = ['A2', 'B1', 'B2', 'C1'];
 const _accents = ['General American', 'British', 'either'];
 
@@ -71,54 +73,85 @@ class _AccountScreenState extends State<AccountScreen> {
       _loadBusy = true;
       _loadError = null;
     });
+
+    Map<String, dynamic>? me;
+    ApiException? meError;
     try {
-      final results = await Future.wait([
-        widget.appState.api.getMe(),
-        widget.appState.api.getProfile(),
-      ]);
-      final me = results[0];
-      final profile = results[1];
-      if (!mounted) {
-        return;
+      me = await widget.appState.api.getMe();
+    } on ApiException catch (e) {
+      if (e.status != 404) {
+        meError = e;
       }
+    } catch (_) {
+      meError = ApiException(
+        status: 0,
+        code: 'LOAD_FAILED',
+        message: 'Could not load account.',
+      );
+    }
+
+    Map<String, dynamic>? profile;
+    ApiException? profileError;
+    try {
+      profile = await widget.appState.api.getProfile();
+    } on ApiException catch (e) {
+      profileError = e;
+    } catch (_) {
+      profileError = ApiException(
+        status: 0,
+        code: 'LOAD_FAILED',
+        message: 'Could not load profile.',
+      );
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    if (me == null && profile == null) {
       setState(() {
+        _loadBusy = false;
+        _loadError = profileError?.message ??
+            meError?.message ??
+            'Could not load settings.';
+      });
+      return;
+    }
+
+    setState(() {
+      if (me != null) {
         _authKind = me['auth_kind'] as String? ?? 'password';
         _headerEmail = me['display_email'] as String?;
         _emailController.text = me['display_email'] as String? ?? '';
+      }
+      if (profile != null) {
         _displayNameController.text = profile['display_name'] as String? ?? '';
         _l1Controller.text = profile['l1'] as String? ?? '';
         final goals = profile['goals'];
         _goalController.text = goals is List && goals.isNotEmpty
             ? goals.first.toString()
             : '';
-        _accent = profile['target_accent'] as String? ?? '';
+        _accent = profile['target_accent'] as String? ?? _unsetSentinel;
         if (!_accents.contains(_accent)) {
-          _accent = '';
+          _accent = _unsetSentinel;
         }
-        _selfLevel = profile['self_level'] as String? ?? '';
+        _selfLevel = profile['self_level'] as String? ?? _unsetSentinel;
         if (!_levels.contains(_selfLevel)) {
-          _selfLevel = '';
+          _selfLevel = _unsetSentinel;
         }
         final minutes = profile['available_min_per_day'];
         _minutesController.text =
             minutes == null ? '' : minutes.toString();
         final interests = profile['interests'];
         if (interests is List) {
-          _interestsController.text = interests.map((e) => e.toString()).join(', ');
+          _interestsController.text =
+              interests.map((e) => e.toString()).join(', ');
         } else {
           _interestsController.text = '';
         }
-        _loadBusy = false;
-      });
-    } catch (e) {
-      if (!mounted) {
-        return;
       }
-      setState(() {
-        _loadBusy = false;
-        _loadError = e is ApiException ? e.message : 'Could not load settings.';
-      });
-    }
+      _loadBusy = false;
+    });
   }
 
   String _displayInitial() {
@@ -264,19 +297,13 @@ class _AccountScreenState extends State<AccountScreen> {
     setState(() => _logoutBusy = true);
     try {
       await widget.appState.api.logout();
-      widget.appState.signedOut();
-      if (mounted) {
-        Navigator.of(context).popUntil((r) => r.isFirst);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e is ApiException ? e.message : 'Could not sign out.';
-        });
-      }
     } finally {
+      await widget.appState.signedOut();
+      // ignore: unawaited_futures
+      coachGoogleSignOut();
       if (mounted) {
         setState(() => _logoutBusy = false);
+        Navigator.of(context).popUntil((r) => r.isFirst);
       }
     }
   }
@@ -519,31 +546,33 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
             const SizedBox(height: AppSpacing.space12),
             DropdownButtonFormField<String>(
-              value: _accent.isEmpty ? null : _accent,
+              key: const Key('settings-target-accent'),
+              value: _accent,
               decoration: const InputDecoration(labelText: 'Target accent'),
               items: [
                 const DropdownMenuItem<String>(
-                  value: null,
+                  value: _unsetSentinel,
                   child: Text('Either / not sure'),
                 ),
                 for (final a in _accents)
                   DropdownMenuItem(value: a, child: Text(a)),
               ],
-              onChanged: (v) => setState(() => _accent = v ?? ''),
+              onChanged: (v) => setState(() => _accent = v ?? _unsetSentinel),
             ),
             const SizedBox(height: AppSpacing.space12),
             DropdownButtonFormField<String>(
-              value: _selfLevel.isEmpty ? null : _selfLevel,
+              key: const Key('settings-self-level'),
+              value: _selfLevel,
               decoration: const InputDecoration(labelText: 'Self level'),
               items: [
                 const DropdownMenuItem<String>(
-                  value: null,
+                  value: _unsetSentinel,
                   child: Text('Not set'),
                 ),
                 for (final level in _levels)
                   DropdownMenuItem(value: level, child: Text(level)),
               ],
-              onChanged: (v) => setState(() => _selfLevel = v ?? ''),
+              onChanged: (v) => setState(() => _selfLevel = v ?? _unsetSentinel),
             ),
             const SizedBox(height: AppSpacing.space12),
             TextField(

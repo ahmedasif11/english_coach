@@ -57,3 +57,12 @@ GoogleSignIn createCoachGoogleSignIn({required bool isWeb}) {
     serverClientId: params.serverClientId,
   );
 }
+
+/// Best-effort Google session end; ignores platform errors.
+Future<void> coachGoogleSignOut({bool isWeb = kIsWeb}) async {
+  try {
+    final signIn = createCoachGoogleSignIn(isWeb: isWeb);
+    await signIn.signOut();
+    await signIn.disconnect();
+  } catch (_) {}
+}

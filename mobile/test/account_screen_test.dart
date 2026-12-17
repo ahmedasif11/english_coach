@@ -27,13 +27,15 @@ Map<String, dynamic> _profileJson({
   String displayName = 'Alex',
   String l1 = 'Urdu',
   String goal = 'Speak clearly',
+  String? targetAccent = 'General American',
 }) =>
     {
       'display_name': displayName,
       'l1': l1,
       'goals': [goal],
       'interests': ['tech'],
-      'target_accent': 'General American',
+      if (targetAccent != null && targetAccent.isNotEmpty)
+        'target_accent': targetAccent,
       'self_level': 'B1',
       'available_min_per_day': 30,
       'settings': <String, dynamic>{},
@@ -186,6 +188,120 @@ void main() {
     expect(find.text('Change password'), findsNothing);
     expect(find.text('Update email'), findsNothing);
     expect(find.widgetWithText(TextField, 'Email'), findsNothing);
+  });
+
+  testWidgets('sign out clears session when logout API returns 422', (tester) async {
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == pathMe) {
+        return http.Response(jsonEncode(_meJson()), 200);
+      }
+      if (request.method == 'GET' && request.url.path == pathProfile) {
+        return http.Response(jsonEncode(_profileJson()), 200);
+      }
+      if (request.method == 'POST' && request.url.path == pathAuthLogout) {
+        return http.Response(
+          jsonEncode({
+            'error': {'code': 'VALIDATION_ERROR', 'message': 'bad body'},
+          }),
+          422,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+    final appState = AppState(
+      tokenStore: tokens,
+      apiClient: ApiClient(
+        tokens: tokens,
+        baseUrl: 'https://coach.test',
+        httpClient: client,
+      ),
+      capture: _FakeCapture(),
+      playback: _FakePlayback(),
+    );
+
+    await tester.pumpWidget(MaterialApp(home: AccountScreen(appState: appState)));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(tokens.isSignedIn, isFalse);
+    expect(appState.authRequired, isTrue);
+  });
+
+  testWidgets('target accent British saves without assertion', (tester) async {
+    Map<String, dynamic>? putBody;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == pathMe) {
+        return http.Response(jsonEncode(_meJson()), 200);
+      }
+      if (request.method == 'GET' && request.url.path == pathProfile) {
+        return http.Response(
+          jsonEncode(_profileJson(targetAccent: '')),
+          200,
+        );
+      }
+      if (request.method == 'PUT' && request.url.path == pathProfile) {
+        putBody = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(jsonEncode(_profileJson(targetAccent: 'British')), 200);
+      }
+      return http.Response('{}', 404);
+    });
+    final appState = AppState(
+      tokenStore: TokenStore()..setTokens(access: 'a', refresh: 'r'),
+      apiClient: _accountApi(client),
+      capture: _FakeCapture(),
+      playback: _FakePlayback(),
+    );
+
+    await tester.pumpWidget(MaterialApp(home: AccountScreen(appState: appState)));
+    await tester.pumpAndSettle();
+
+    final accentField = find.byKey(const Key('settings-target-accent'));
+    await tester.ensureVisible(accentField);
+    await tester.tap(accentField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('British').last);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Save profile'));
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+
+    expect(putBody, isNotNull);
+    expect(putBody!['target_accent'], 'British');
+    expect(find.text('Profile saved'), findsOneWidget);
+  });
+
+  testWidgets('loads profile when GET me returns 404', (tester) async {
+    final client = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == pathMe) {
+        return http.Response(
+          jsonEncode({
+            'error': {'code': 'NOT_FOUND', 'message': 'Not found'},
+          }),
+          404,
+        );
+      }
+      if (request.method == 'GET' && request.url.path == pathProfile) {
+        return http.Response(jsonEncode(_profileJson()), 200);
+      }
+      return http.Response('{}', 404);
+    });
+    final appState = AppState(
+      tokenStore: TokenStore()..setTokens(access: 'a', refresh: 'r'),
+      apiClient: _accountApi(client),
+      capture: _FakeCapture(),
+      playback: _FakePlayback(),
+    );
+
+    await tester.pumpWidget(MaterialApp(home: AccountScreen(appState: appState)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alex'), findsWidgets);
+    expect(find.byKey(const Key('settings-l1')), findsOneWidget);
   });
 
   testWidgets('account delete is not called until the field is DELETE', (tester) async {

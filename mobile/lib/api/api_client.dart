@@ -249,7 +249,19 @@ class ApiClient {
 
   Future<void> logout() async {
     try {
-      await request(pathAuthLogout, method: 'POST', jsonBody: {});
+      final refresh = tokens.refreshToken;
+      if (refresh != null && refresh.isNotEmpty) {
+        try {
+          await request(
+            pathAuthLogout,
+            method: 'POST',
+            jsonBody: {'refresh_token': refresh},
+            skipAuth: true,
+          );
+        } catch (_) {
+          // Local session ends even when revoke fails.
+        }
+      }
     } finally {
       await tokens.clear();
     }

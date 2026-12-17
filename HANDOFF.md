@@ -6,7 +6,7 @@
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 
 ## Where we are
-**T-110 done:** Web `/settings/` adds **You** and **Learning** (same as Flutter T-109) above models/facts/export/delete. GET `/me` + `/profile` on load; PUT `/profile`; PATCH `/me` and POST `/auth/password` for password accounts; Google email read-only. Frontend **109** Vitest + typecheck + build `[M]`. No browser pass.
+**T-110 done.** Flutter follow-up: sign-out sends refresh token and always leaves the console; Settings accent dropdown no longer asserts; sign-up does not `pop` after `signedIn`. `flutter test` **62** `[M]`.
 
 ## Read order
 1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` (**T-099** brief) → 4. ADR-032 · docs/06 screen 8
@@ -17,6 +17,7 @@ Voice-first English coach; default `local-offline` profile is offline and free, 
 
 ## Gotchas
 - Display name is saved with **Save profile** (PUT `/profile`), not Update email.
+- Flutter logout must POST `{refresh_token}` then always `signedOut()` (empty body was 422 and the console stayed up).
 - Local backend Origin checks may block Flutter/web cross-origin unless origins match `run-dev.md`.
 
 ## Immediate next steps

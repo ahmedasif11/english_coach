@@ -184,7 +184,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 planDateLabel: planDateLabel,
                 onLogout: () async {
                   await widget.appState.api.logout();
-                  widget.appState.signedOut();
+                  await widget.appState.signedOut();
                 },
                 onSettings: () => _push(AccountScreen(appState: widget.appState)),
               ),
