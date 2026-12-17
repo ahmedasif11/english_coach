@@ -87,6 +87,26 @@ def test_resolve_local_offline_openai_raises() -> None:
         )
 
 
+def test_resolve_local_offline_google_client_id_adds_googleapis() -> None:
+    extras = resolve_egress_extra_hosts(
+        profile="local-offline",
+        endpoints=("http://127.0.0.1:11434",),
+        environ={},
+        google_client_id="my-client.apps.googleusercontent.com",
+    )
+    assert extras == ("www.googleapis.com",)
+
+
+def test_resolve_local_offline_without_google_client_id_empty() -> None:
+    extras = resolve_egress_extra_hosts(
+        profile="local-offline",
+        endpoints=("http://127.0.0.1:11434", None),
+        environ={},
+        google_client_id=None,
+    )
+    assert extras == ()
+
+
 def test_resolve_local_offline_remote_endpoint_raises() -> None:
     with pytest.raises(ConfigError, match="local-offline"):
         resolve_egress_extra_hosts(
@@ -103,6 +123,16 @@ def test_resolve_hosted_allows_configured_remote_host() -> None:
         environ={},
     )
     assert extras == ("api.example.com",)
+
+
+def test_resolve_hosted_google_client_id_adds_googleapis() -> None:
+    extras = resolve_egress_extra_hosts(
+        profile="hosted",
+        endpoints=("https://api.example.com/v1", "http://127.0.0.1:11434"),
+        environ={},
+        google_client_id="gid.apps.googleusercontent.com",
+    )
+    assert extras == ("api.example.com", "www.googleapis.com")
 
 
 def test_hosted_guard_blocks_test_net_with_allow_list() -> None:

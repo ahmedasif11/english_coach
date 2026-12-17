@@ -1,19 +1,111 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiError, registerWithEmailPassword } from "@/api/client";
+import { ApiError, loginWithGoogleIdToken, registerWithEmailPassword } from "@/api/client";
 
 type SignUpScreenProps = {
   onSignedIn: () => void;
   onBackToLogin: () => void;
+  googleClientId?: string;
+  onGoogleSignInTest?: () => Promise<void>;
 };
 
-export function SignUpScreen({ onSignedIn, onBackToLogin }: SignUpScreenProps) {
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: {
+            client_id: string;
+            callback: (response: { credential: string }) => void;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: { type?: string; theme?: string; size?: string; text?: string },
+          ) => void;
+        };
+      };
+    };
+  }
+}
+
+function resolvedGoogleClientId(override?: string): string {
+  return override ?? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
+}
+
+export function SignUpScreen({
+  onSignedIn,
+  onBackToLogin,
+  googleClientId: googleClientIdProp,
+  onGoogleSignInTest,
+}: SignUpScreenProps) {
+  const googleClientId = resolvedGoogleClientId(googleClientIdProp);
+  const googleEnabled = googleClientId.length > 0;
+  const googleButtonRef = useRef<HTMLDivElement>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [gisReady, setGisReady] = useState(false);
+
+  const handleGoogleCredential = useCallback(
+    async (credential: string) => {
+      setError(null);
+      setBusy(true);
+      try {
+        await loginWithGoogleIdToken(credential);
+        onSignedIn();
+      } catch (err) {
+        const message = err instanceof ApiError ? err.message : "Sign-up failed.";
+        setError(message);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [onSignedIn],
+  );
+
+  useEffect(() => {
+    if (!googleEnabled || onGoogleSignInTest) {
+      return;
+    }
+    const existing = document.querySelector('script[data-coach-gis="sign-up"]');
+    if (existing) {
+      setGisReady(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.dataset.coachGis = "sign-up";
+    script.onload = () => setGisReady(true);
+    document.head.appendChild(script);
+  }, [googleEnabled, onGoogleSignInTest]);
+
+  useEffect(() => {
+    if (!googleEnabled || onGoogleSignInTest || !gisReady || !googleButtonRef.current) {
+      return;
+    }
+    const g = window.google?.accounts?.id;
+    if (!g) {
+      return;
+    }
+    g.initialize({
+      client_id: googleClientId,
+      callback: (response) => {
+        void handleGoogleCredential(response.credential);
+      },
+    });
+    googleButtonRef.current.replaceChildren();
+    g.renderButton(googleButtonRef.current, {
+      type: "standard",
+      theme: "outline",
+      size: "large",
+      text: "signup_with",
+    });
+  }, [googleEnabled, googleClientId, gisReady, handleGoogleCredential, onGoogleSignInTest]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -66,6 +158,19 @@ export function SignUpScreen({ onSignedIn, onBackToLogin }: SignUpScreenProps) {
           </button>
         </p>
       </form>
+      <p>
+        {googleEnabled && onGoogleSignInTest ? (
+          <button type="button" disabled={busy} onClick={() => void onGoogleSignInTest()}>
+            Sign up with Google
+          </button>
+        ) : null}
+        {googleEnabled && !onGoogleSignInTest ? <div ref={googleButtonRef} /> : null}
+        {!googleEnabled ? (
+          <button type="button" disabled aria-disabled="true" title="Not configured">
+            Sign up with Google
+          </button>
+        ) : null}
+      </p>
       <p>
         <button type="button" onClick={onBackToLogin}>
           Back to log in

@@ -23,7 +23,7 @@ from backend.api.rest import router as api_router
 from backend.api.security import ApiSecurityMiddleware
 from backend.api.static_ui import router as static_ui_router
 from backend.api.ws import router as ws_router
-from backend.auth.google import GoogleIdTokenVerifier
+from backend.auth.google import GoogleIdTokenVerifier, fetch_google_jwks_certs
 from backend.auth.local_secret import load_or_create_local_auth_secret
 from backend.auth.rate_limit import RateLimiter
 from backend.auth.routes import router as auth_router
@@ -238,6 +238,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 endpoints=endpoints,
                 environ=os.environ,
                 blob_endpoint=resolved.blob_endpoint,
+                google_client_id=resolved.google_client_id,
             )
             install_offline_guard(extra_hosts=extra_hosts)
         try:
@@ -252,20 +253,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
     app.state.settings = resolved
+    clock_for_auth = SystemClock()
+    jwks_get = fetch_google_jwks_certs if resolved.google_client_id else None
     if resolved.profile == "hosted":
-        clock_for_auth = SystemClock()
         app.state.token_service = TokenService(resolved.auth_secret or "", clock_for_auth)
         app.state.google_id_token_verifier = GoogleIdTokenVerifier(
             client_id=resolved.google_client_id or "",
             hmac_key=(resolved.auth_secret or "").encode("utf-8"),
             clock=clock_for_auth,
+            jwks_get=jwks_get,
         )
         app.state.rate_limiter = RateLimiter()
     else:
         app.state.api_token = secrets.token_urlsafe(32)
         local_secret = resolved.auth_secret or load_or_create_local_auth_secret(resolved.data_dir)
-        clock_for_auth = SystemClock()
         app.state.token_service = TokenService(local_secret, clock_for_auth)
+        app.state.google_id_token_verifier = GoogleIdTokenVerifier(
+            client_id=resolved.google_client_id or "",
+            hmac_key=local_secret.encode("utf-8"),
+            clock=clock_for_auth,
+            jwks_get=jwks_get,
+        )
         app.state.rate_limiter = RateLimiter()
     app.add_middleware(ApiSecurityMiddleware)
     app.include_router(api_router, prefix="/api")

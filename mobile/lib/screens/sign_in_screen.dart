@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../auth/google_sign_in_port.dart';
+import '../config/api_config.dart';
 import '../theme/tokens.dart';
 import 'sign_up_screen.dart';
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.appState});
+  const SignInScreen({
+    super.key,
+    required this.appState,
+    this.googleSignInPort,
+  });
 
   final AppState appState;
+  final GoogleSignInPort? googleSignInPort;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -26,15 +33,11 @@ class _SignInScreenState extends State<SignInScreen> {
     super.dispose();
   }
 
-  void _googleNotAvailable() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Google sign-in is not available'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.ink,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+  bool get _googleEnabled =>
+      ApiConfig.hasGoogleServerClientId || widget.googleSignInPort != null;
+
+  GoogleSignInPort _googlePort() {
+    return widget.googleSignInPort ?? PluginGoogleSignInPort();
   }
 
   @override
@@ -151,7 +154,9 @@ class _SignInScreenState extends State<SignInScreen> {
                     label: 'Continue with Google',
                     button: true,
                     child: OutlinedButton.icon(
-                      onPressed: _busy ? null : _googleNotAvailable,
+                      onPressed: !_googleEnabled || _busy
+                          ? null
+                          : () => _continueWithGoogle(),
                       icon: const Icon(Icons.g_mobiledata, size: 28),
                       label: const Text('Continue with Google'),
                     ),
@@ -166,8 +171,10 @@ class _SignInScreenState extends State<SignInScreen> {
                           : () {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                  builder: (context) =>
-                                      SignUpScreen(appState: widget.appState),
+                                  builder: (context) => SignUpScreen(
+                                    appState: widget.appState,
+                                    googleSignInPort: widget.googleSignInPort,
+                                  ),
                                 ),
                               );
                             },
@@ -181,6 +188,27 @@ class _SignInScreenState extends State<SignInScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _continueWithGoogle() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final token = await _googlePort().idToken();
+      if (token == null) {
+        return;
+      }
+      await widget.appState.api.loginWithIdToken(token);
+      widget.appState.signedIn();
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
   }
 
   Future<void> _logIn() async {

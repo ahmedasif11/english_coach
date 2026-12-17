@@ -28,6 +28,7 @@ _AUTH_PUBLIC_PATHS = frozenset(
 
 _AUTH_LOCAL_PASSWORD_PATHS = frozenset(
     {
+        "/api/auth/google",
         "/api/auth/register",
         "/api/auth/login",
         "/api/auth/refresh",

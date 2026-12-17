@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-16 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-17 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2015,7 +2015,9 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-052 | Web client on v1 + auth; web UI served apart from the API in `hosted`; token injection kept for `local-offline` only | NFR-014, ADR-017 | agent (`composer-2.5`) | T-047, T-048 | done (599 pytest) |
 | T-053 | Hosted Compose: one image, API + worker + Postgres + MinIO + Caddy, env-only secrets, migrate-then-ready smoke | NFR-015, D-15 | agent (`composer-2.5`) | T-050, T-051, D-15 ✓ | **done** 2026-12-07 — `b9f712a`; `bash scripts/compose_smoke` exit 0 `[M]` |
 | T-058 | Encrypted Postgres backup, least-privilege DB role, CI image build, deploy runbook (TLS publish, key rotation) | NFR-015, doc 11 §6 | agent (`composer-2.5`) | T-053 | **done** 2026-12-08 — `33c87e9`; `compose_smoke` exit 0 `[M]`; `scripts/backup` decrypt contains `alembic_version` `[M]`; ruff clean |
-| T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | **done** 2026-12-08 — `2ba98ca`, `049989e`; `flutter test` 14 passed `[M]`; OpenAPI client pytest + ruff clean |
+| T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | **done** 2026-12-08 — `2ba98ca`, `049989e`; `flutter test` 14 passed `[M]`; OpenAPI client pytest + ruff clean. Token memory-only amended by D-20 / T-106 |
+| T-106 | Flutter: persist refresh in OS keystore; restore session on cold start | FR-083, NFR-014, D-20 | agent (`composer-2.5`) | T-054, T-102, D-20 | **done** 2026-12-17 — keystore `coach.refresh`; restore on cold start; 401 clears vault, 5xx keeps it; `flutter test` **44** `[M]`; no device run |
+| T-107 | Wire Google Sign-In (web + Flutter); JWKS verify; local-offline `/auth/google` | FR-083, NFR-014, D-21 | agent (`composer-2.5`) | T-047, T-102, D-21 | **done** 2026-12-17 — HMAC+RS256 JWKS v1 certs; local-offline google 401 not 404; Flutter `google_sign_in` 6.3 + baked local API/Web client defaults + `web/` GIS meta; pytest auth/offline/jwks **37** `[M]`; flutter **48**; frontend **105** Vitest; ruff clean; no live Google |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -3897,6 +3899,96 @@ Verify:      uv run pytest backend/tests/unit/test_auth.py backend/tests/unit/te
 Depends on:  T-102, T-047        Risks: treating launch token as a ticket; leaving sessions active on failure
 Done:        local-offline issues 60s WS tickets for a valid access bearer; unsigned local HTML still uses the launch token on WS; ticket/create failure ends the session so a retry is not 409.
 Result:      done 2026-12-16. Implementer composer-2.5. pytest auth+smoke 25 passed; ruff clean; frontend 104 Vitest; flutter test 34 `[M]`. Live device pass not run in this session.
+```
+
+### Brief — T-106 Flutter keystore session restore
+```
+T-106 Flutter keystore session restore
+What:        After Android Recents kill, a signed-in user reopens on ConsoleScaffold (not SignInScreen) by
+             persisting the refresh token in the OS keystore and refreshing access on cold start.
+Requirements: FR-083, NFR-014          Decisions/ADRs: D-20, ADR-030 (amends T-054 memory-only for Android)
+Docs to read: DECISIONS D-20, ADR-030; docs/11 Sign-in paragraph (web sessionStorage); mobile/lib/api/token_store.dart;
+             mobile/lib/main.dart; mobile/lib/app_state.dart; mobile/lib/api/api_client.dart (setTokens, refresh, logout)
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); tests first; then parent coach-verify +
+             coach-docs-handoff. Do not git commit unless the parent asks.
+Files/components touched: mobile/pubspec.yaml, mobile/pubspec.lock (after flutter pub get),
+             mobile/lib/api/token_store.dart, new mobile/lib/api/token_vault.dart (or equivalent),
+             mobile/lib/main.dart, mobile/lib/app_state.dart, mobile/lib/api/api_client.dart,
+             mobile/test/token_store_test.dart (new), mobile/test/api_client_test.dart,
+             mobile/test/widget_test.dart or a small restore widget test. Docs only if parent asks.
+Out of scope: web sessionStorage change; last console tab restore; Google sign-in; backend/auth routes;
+             SharedPreferences plaintext; cookies; logging tokens; git commit; live device run unless asked
+Behaviour:
+  1. TokenVault: readRefresh / writeRefresh(null deletes). MemoryTokenVault default for tests.
+     Android production: flutter_secure_storage, key coach.refresh. Do not construct the plugin in unit tests.
+  2. TokenStore keeps access+refresh in RAM. setTokens and clear also write the vault. After login, register,
+     Google login, refreshAccessToken, logout, and deleteAccount, await persist so a kill cannot race.
+  3. main() async: WidgetsFlutterBinding.ensureInitialized(); hydrate vault; if refresh present, POST refresh;
+     success → signedIn + ConsoleScaffold; fail/missing → SignInScreen. Show a short loading home while restoring
+     (no empty flash of SignIn then Console).
+  4. Failed refresh / 401 refresh path still tokens.clear() + authRequired (clears vault).
+  5. Never log email, password, or tokens. Never write tokens to plaintext SharedPreferences or the repo.
+Verify:      /home/ahmed-asif/develop/flutter/bin/flutter pub get
+             /home/ahmed-asif/develop/flutter/bin/flutter test
+             New tests: MemoryTokenVault round-trip; hydrate then isSignedIn false until refresh fills access;
+             login writes refresh into the injected vault; clear deletes vault; restore success shows console
+             (inject vault+http); restore 401 shows sign-in. Existing api_client_test and sign_in_screen_test stay green.
+             Do not require a device. Do not run pytest unless you touch backend (you should not).
+Depends on:  T-054, T-102, D-20        Risks: plugin in unit tests (use MemoryTokenVault); unawaited persist after login
+Done:        Android (non-web) stores refresh in flutter_secure_storage; cold start hydrates then POST refresh; 401 clears vault; other restore errors keep it.
+Result:      done 2026-12-17. Implementer composer-2.5. flutter test **44** passed `[M]`. No device pass.
+```
+
+### Brief — T-107 Google Sign-In wired
+```
+T-107 Google Sign-In wired
+What:        Continue/Sign up with Google on web + Flutter posts a real Google ID token to
+             POST /api/v1/auth/google; the API verifies it (JWKS) and issues existing tokens.
+             New Google users are created. local-offline no longer 404s this route.
+Requirements: FR-083, NFR-014          Decisions/ADRs: D-21, ADR-031 (amends D-19 dead button; T-047 HMAC seam stays for tests)
+Docs to read: DECISIONS D-21 ADR-031; backend/auth/google.py; backend/auth/routes.py google_sign_in;
+             backend/api/security.py _AUTH_LOCAL_*; backend/main.py verifier install; backend/core/offline.py
+             resolve_egress_extra_hosts; mobile sign_in/sign_up; frontend SignInScreen.tsx
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); tests first; parent docs-handoff.
+             Do not git commit unless the parent asks.
+Files/components touched:
+  pyproject.toml + uv.lock (cryptography), backend/auth/google.py, backend/auth/routes.py,
+  backend/api/security.py, backend/main.py, backend/core/offline.py (googleapis extra host when client id set),
+  backend/core/config.py if needed, backend/tests/unit/test_auth.py, new JWKS fixture test,
+  mobile/pubspec.yaml+lock, mobile/lib/config/api_config.dart, mobile google sign-in helper,
+  mobile/lib/screens/sign_in_screen.dart, mobile/lib/screens/sign_up_screen.dart, mobile tests,
+  frontend SignInScreen + SignUp if present + tests, frontend GIS loader only when env set
+Out of scope: Firebase; password reset; linking Google to an existing password user (keep 409 on password
+             register if email taken); changing /api/me 404 on local-offline; live Google in CI;
+             git commit; Play Console SHA setup beyond a README/dart-define note
+Behaviour:
+  1. Verifier: HMAC path unchanged for tests/smoke. If HMAC fails, verify RS256 with JWKS
+     https://www.googleapis.com/oauth2/v3/certs (kid). iss accounts.google.com or https://accounts.google.com;
+     aud == ENGLISH_COACH_GOOGLE_CLIENT_ID; exp future; sub required. Inject JWKS fetch in tests
+     (recorded JSON). No socket in pytest. Missing/invalid → 401. Never log token/email.
+  2. local-offline: install GoogleIdTokenVerifier like hosted (local auth secret as HMAC key).
+     Remove hosted-only 404 on POST /google. Add /api/auth/google to local open auth paths
+     (same dispatch as register/login). Tests that expect 404 on google for local-offline must
+     expect 401 without a valid token instead. HMAC-signed test tokens still 200 when verifier is set.
+  3. When google_client_id is set, local-offline socket guard may include www.googleapis.com
+     (D-14 exception). When unset, do not add the host; Google verify JWKS is skipped.
+  4. Flutter: google_sign_in; serverClientId from String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID').
+     Inject GoogleSignInPort so tests never construct the plugin. Empty client id → button disabled
+     or snackbar "Google sign-in is not configured". Success → existing loginWithIdToken + persist + signedIn.
+     Same control on SignUpScreen (find-or-create). Cancelled picker is not an error.
+  5. Web: if NEXT_PUBLIC_GOOGLE_CLIENT_ID set, enable the Google button and GIS (accounts.google.com
+     script on sign-in/up only). Callback posts id_token via loginWithGoogleIdToken. If unset, keep
+     disabled. Tests: with client id mocked, click calls login helper (fake GIS); without id, no API.
+  6. cryptography: add via uv add cryptography; ruff clean. uv run pytest on auth + offline tests.
+Verify:      uv add is done; uv run pytest backend/tests/unit/test_auth.py backend/tests/unit/test_offline.py -q
+             (and new google jwks test); uv run ruff check backend
+             /home/ahmed-asif/develop/flutter/bin/flutter test
+             cd frontend && pnpm test (SignIn/SignUp)
+             Do not run live Google or the device.
+Depends on:  T-047, T-102, D-21
+Risks:       live JWKS in unit tests (forbid); leaving local google 404; HMAC-only so real tokens 401
+Done:        Google buttons post id_token; JWKS v1 PEM; local-offline serves /auth/google; GIS only when client id set.
+Result:      done 2026-12-17. Implementer composer-2.5. pytest 37 auth/offline/jwks; flutter 48 (defaults + GIS meta); vitest 105 `[M]`. No live Google.
 ```
 
 

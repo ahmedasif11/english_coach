@@ -39,8 +39,10 @@ dependencies:
   record: ^7.2.0
   flutter_pcm_sound: ^3.3.3
   http: ^1.6.0
+  flutter_secure_storage: ^9.2.4
   web_socket_channel: ^3.0.3
   stream_channel: ^2.1.4
+  google_sign_in: ^6.2.2
 
 dev_dependencies:
   flutter_test:

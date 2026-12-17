@@ -405,7 +405,7 @@ def test_local_offline_launch_token_and_forbidden_host() -> None:
         )
         assert ok.status_code == 200
         google = client.post("/api/auth/google", json={"id_token": "x"})
-        assert google.status_code == 404
+        assert google.status_code == 401
     with TestClient(app, base_url="http://evil.test:8765") as client:
         resp = client.get("/api/health", headers={"Host": "evil.test"})
         assert resp.status_code == 403
@@ -457,7 +457,7 @@ def test_local_offline_ws_ticket_and_launch_token_ws(tmp_path: Path) -> None:
     launch = app.state.api_token
     with TestClient(app, base_url=_API_BASE) as client:
         _install_fake_factory(client.app, tmp_path=tmp_path)
-        assert client.post("/api/auth/google", json={"id_token": "x"}).status_code == 404
+        assert client.post("/api/auth/google", json={"id_token": "x"}).status_code == 401
         no_bearer = client.post("/api/auth/ws-ticket", headers={"Origin": _ORIGIN})
         assert no_bearer.status_code == 401
         assert no_bearer.json()["error"]["code"] == "UNAUTHORIZED"
@@ -736,6 +736,34 @@ def test_password_wrong_password_401() -> None:
         assert missing.json()["error"]["message"] == "invalid credentials"
 
 
+def test_local_offline_google_hmac_success() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with tempfile.TemporaryDirectory() as tmp:
+        settings = load_settings().model_copy(
+            update={
+                "offline_guard": False,
+                "data_dir": Path(tmp),
+                "google_client_id": _CLIENT_ID,
+            },
+        )
+        run_migrations(settings)
+        app = create_app(settings)
+        app.state.clock = clock
+        app.state.google_id_token_verifier = GoogleIdTokenVerifier(
+            client_id=_CLIENT_ID,
+            hmac_key=_TEST_HMAC,
+            clock=clock,
+        )
+        with TestClient(app, base_url=_API_BASE) as client:
+            resp = client.post(
+                "/api/auth/google",
+                json={"id_token": _google_id(clock)},
+                headers={"Origin": _ORIGIN},
+            )
+            assert resp.status_code == 200
+            assert "access_token" in resp.json()
+
+
 def test_local_offline_password_register_and_bearer() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         settings = load_settings().model_copy(
@@ -755,7 +783,7 @@ def test_local_offline_password_register_and_bearer() -> None:
             bearer = _bearer(tokens["access_token"])
             profile = client.get("/api/profile", headers=bearer)
             assert profile.status_code == 200
-            assert client.post("/api/auth/google", json={"id_token": "x"}).status_code == 404
+            assert client.post("/api/auth/google", json={"id_token": "x"}).status_code == 401
             still_launch = client.get(
                 "/api/profile",
                 headers={"X-Coach-Token": launch, "Origin": _ORIGIN},

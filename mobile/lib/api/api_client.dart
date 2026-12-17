@@ -105,6 +105,7 @@ class ApiClient {
         access: map['access_token'] as String,
         refresh: map['refresh_token'] as String,
       );
+      await tokens.persist();
     } finally {
       _refreshInFlight = false;
     }
@@ -189,7 +190,7 @@ class ApiClient {
           idempotencyKey: idempotencyKey,
         );
       } catch (_) {
-        tokens.clear();
+        await tokens.clear();
         onAuthRequired?.call();
       }
     }
@@ -215,6 +216,7 @@ class ApiClient {
       access: body['access_token'] as String,
       refresh: body['refresh_token'] as String,
     );
+    await tokens.persist();
   }
 
   Future<void> loginWithEmailPassword(String email, String password) async {
@@ -228,6 +230,7 @@ class ApiClient {
       access: body['access_token'] as String,
       refresh: body['refresh_token'] as String,
     );
+    await tokens.persist();
   }
 
   Future<void> registerWithEmailPassword(String email, String password) async {
@@ -241,13 +244,14 @@ class ApiClient {
       access: body['access_token'] as String,
       refresh: body['refresh_token'] as String,
     );
+    await tokens.persist();
   }
 
   Future<void> logout() async {
     try {
       await request(pathAuthLogout, method: 'POST', jsonBody: {});
     } finally {
-      tokens.clear();
+      await tokens.clear();
     }
   }
 
@@ -423,6 +427,7 @@ class ApiClient {
 
   Future<void> deleteAccount() async {
     await request(pathMe, method: 'DELETE');
+    await tokens.clear();
   }
 
   Future<Map<String, dynamic>> getPlanToday() async {
@@ -592,7 +597,7 @@ class ApiClient {
           retried: true,
         );
       } catch (_) {
-        tokens.clear();
+        await tokens.clear();
         onAuthRequired?.call();
       }
     }

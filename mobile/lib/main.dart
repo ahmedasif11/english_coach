@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'api/token_store.dart';
+import 'api/token_vault.dart';
 import 'app_state.dart';
 import 'config/api_config.dart';
 import 'screens/sign_in_screen.dart';
@@ -7,8 +10,12 @@ import 'theme/app_theme.dart';
 import 'theme/tokens.dart';
 import 'widgets/console_scaffold.dart';
 
-void main() {
-  runApp(EnglishCoachApp(appState: AppState()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final vault = kIsWeb ? MemoryTokenVault() : SecureTokenVault();
+  final appState = AppState(tokenStore: TokenStore(vault: vault));
+  await appState.restoreSession();
+  runApp(EnglishCoachApp(appState: appState));
 }
 
 class EnglishCoachApp extends StatefulWidget {
@@ -38,15 +45,25 @@ class _EnglishCoachAppState extends State<EnglishCoachApp> {
 
   @override
   Widget build(BuildContext context) {
-    final signedIn = widget.appState.tokens.isSignedIn;
+    final appState = widget.appState;
+    if (appState.restoring) {
+      return MaterialApp(
+        title: 'English Coach',
+        theme: AppTheme.light,
+        home: const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+    final signedIn = appState.tokens.isSignedIn;
     return MaterialApp(
       title: 'English Coach',
       theme: AppTheme.light,
       home: !ApiConfig.hasBase
           ? const _MissingApiBaseScreen()
-          : signedIn && !widget.appState.authRequired
-              ? ConsoleScaffold(appState: widget.appState)
-              : SignInScreen(appState: widget.appState),
+          : signedIn && !appState.authRequired
+              ? ConsoleScaffold(appState: appState)
+              : SignInScreen(appState: appState),
     );
   }
 }

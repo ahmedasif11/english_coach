@@ -7,6 +7,7 @@ import 'package:english_coach_api/api_v1.dart';
 
 import 'package:english_coach_mobile/api/api_client.dart';
 import 'package:english_coach_mobile/api/token_store.dart';
+import 'package:english_coach_mobile/api/token_vault.dart';
 
 void main() {
   const base = 'https://coach.test';
@@ -39,6 +40,27 @@ void main() {
     );
     await client.loginWithEmailPassword('u@example.com', 'password12');
     expect(authUrl, '$base$pathAuthLogin');
+  });
+
+  test('email login persists refresh into vault', () async {
+    final vault = MemoryTokenVault();
+    final client = ApiClient(
+      tokens: TokenStore(vault: vault),
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'access_token': 'a',
+            'refresh_token': 'r',
+            'token_type': 'bearer',
+            'expires_in': 900,
+          }),
+          200,
+        );
+      }),
+    );
+    await client.loginWithEmailPassword('u@example.com', 'password12');
+    expect(await vault.readRefresh(), 'r');
   });
 
   test('sign-in posts only to the API base', () async {
@@ -103,6 +125,22 @@ void main() {
     expect(refreshCalls, 1);
     expect(profileCalls, 2);
     expect(tokens.accessToken, 'new');
+  });
+
+  test('logout clears vault', () async {
+    final vault = MemoryTokenVault();
+    final tokens = TokenStore(vault: vault)..setTokens(access: 'a', refresh: 'r');
+    await tokens.persist();
+    final client = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        return http.Response('', 204);
+      }),
+    );
+    await client.logout();
+    expect(await vault.readRefresh(), isNull);
+    expect(tokens.isSignedIn, isFalse);
   });
 
   test('deleteAccount uses DELETE on pathMe', () async {

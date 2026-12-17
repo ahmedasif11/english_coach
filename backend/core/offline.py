@@ -86,6 +86,7 @@ def resolve_egress_extra_hosts(
     endpoints: Iterable[str | None],
     environ: dict[str, str] | None = None,
     blob_endpoint: str | None = None,
+    google_client_id: str | None = None,
 ) -> tuple[str, ...]:
     """Extra allow-list hostnames for the socket guard (non-loopback only)."""
     remote = set(_non_loopback_endpoint_hosts(endpoints))
@@ -103,11 +104,15 @@ def resolve_egress_extra_hosts(
                 "profile local-offline does not allow non-loopback network endpoints; "
                 f"found: {sorted(remote)!r}"
             )
+        if google_client_id:
+            return ("www.googleapis.com",)
         return ()
     extras = set(remote)
     for host in llm_egress_hosts(environ):
         if host and not _hostname_is_loopback(host):
             extras.add(host)
+    if google_client_id:
+        extras.add("www.googleapis.com")
     return tuple(sorted(extras))
 
 

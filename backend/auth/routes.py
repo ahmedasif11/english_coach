@@ -26,7 +26,7 @@ from backend.auth.users import (
     find_or_create_google_user,
     register_password_user,
 )
-from backend.core.errors import Conflict, NotFound
+from backend.core.errors import Conflict
 
 _LOG = logging.getLogger(__name__)
 
@@ -58,9 +58,6 @@ async def _issue_token_response(request: Request, user_id: int) -> TokenResponse
 
 @router.post("/google", response_model=TokenResponse)
 async def google_sign_in(request: Request, body: GoogleSignInRequest) -> TokenResponse:
-    if request.app.state.settings.profile != "hosted":
-        raise NotFound("not found")
-
     verifier = request.app.state.google_id_token_verifier
     claims = verifier.verify(body.id_token)
     if claims is None:

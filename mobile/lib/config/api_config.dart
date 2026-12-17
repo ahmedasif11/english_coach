@@ -1,7 +1,22 @@
 class ApiConfig {
-  static const String base = String.fromEnvironment('API_BASE', defaultValue: '');
+  static const String _defaultBase = 'http://127.0.0.1:8765';
+
+  static const String _defaultGoogleServerClientId =
+      '54727296985-4l6bv9gbmi32ml93i1auabhemmt53g6s.apps.googleusercontent.com';
+
+  static const String base = String.fromEnvironment(
+    'API_BASE',
+    defaultValue: _defaultBase,
+  );
+
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue: _defaultGoogleServerClientId,
+  );
 
   static bool get hasBase => base.isNotEmpty;
+
+  static bool get hasGoogleServerClientId => googleServerClientId.isNotEmpty;
 
   static String restUrl(String path) {
     if (!hasBase) {

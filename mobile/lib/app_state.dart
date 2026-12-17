@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'api/api_client.dart';
+import 'api/api_errors.dart';
 import 'api/token_store.dart';
 import 'audio/capture.dart';
 import 'audio/playback.dart';
@@ -25,10 +26,32 @@ class AppState extends ChangeNotifier {
   late final PcmPlayback playback;
 
   bool authRequired = false;
+  bool restoring = false;
 
   void _onAuthRequired() {
     authRequired = true;
     notifyListeners();
+  }
+
+  Future<void> restoreSession() async {
+    restoring = true;
+    notifyListeners();
+    try {
+      await tokens.hydrate();
+      if (tokens.refreshToken == null || tokens.refreshToken!.isEmpty) {
+        return;
+      }
+      await api.refreshAccessToken();
+      authRequired = false;
+    } catch (e) {
+      authRequired = true;
+      if (e is ApiException && e.status == 401) {
+        await tokens.clear();
+      }
+    } finally {
+      restoring = false;
+      notifyListeners();
+    }
   }
 
   void signedIn() {
@@ -36,8 +59,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void signedOut() {
-    tokens.clear();
+  Future<void> signedOut() async {
+    await tokens.clear();
     authRequired = true;
     notifyListeners();
   }

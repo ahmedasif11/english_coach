@@ -89,6 +89,7 @@ async def _run_worker(settings: Settings) -> int:
             endpoints=endpoints,
             environ=os.environ,
             blob_endpoint=settings.blob_endpoint,
+            google_client_id=settings.google_client_id,
         )
         install_offline_guard(extra_hosts=extra_hosts)
 
