@@ -30,7 +30,7 @@ class PluginGoogleSignInPort implements GoogleSignInPort {
   final GoogleSignIn _signIn;
 
   static GoogleSignIn _defaultGoogleSignIn(bool isWeb) {
-    return createCoachGoogleSignIn(isWeb: isWeb);
+    return sharedCoachGoogleSignIn(isWeb: isWeb);
   }
 
   @override
@@ -58,10 +58,29 @@ GoogleSignIn createCoachGoogleSignIn({required bool isWeb}) {
   );
 }
 
+GoogleSignIn? _sharedCoachGoogleSignInWeb;
+GoogleSignIn? _sharedCoachGoogleSignInMobile;
+
+/// One [GoogleSignIn] per platform for GIS button and sign-out/disconnect.
+GoogleSignIn sharedCoachGoogleSignIn({required bool isWeb}) {
+  if (isWeb) {
+    return _sharedCoachGoogleSignInWeb ??= createCoachGoogleSignIn(isWeb: true);
+  }
+  return _sharedCoachGoogleSignInMobile ??=
+      createCoachGoogleSignIn(isWeb: false);
+}
+
+/// Clears shared instances (unit tests only).
+@visibleForTesting
+void resetSharedCoachGoogleSignInForTest() {
+  _sharedCoachGoogleSignInWeb = null;
+  _sharedCoachGoogleSignInMobile = null;
+}
+
 /// Best-effort Google session end; ignores platform errors.
 Future<void> coachGoogleSignOut({bool isWeb = kIsWeb}) async {
   try {
-    final signIn = createCoachGoogleSignIn(isWeb: isWeb);
+    final signIn = sharedCoachGoogleSignIn(isWeb: isWeb);
     await signIn.signOut();
     await signIn.disconnect();
   } catch (_) {}

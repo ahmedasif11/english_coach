@@ -182,10 +182,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 embedded: widget.embedded,
                 greeting: _greeting(),
                 planDateLabel: planDateLabel,
-                onLogout: () async {
-                  await widget.appState.api.logout();
-                  await widget.appState.signedOut();
-                },
+                onLogout: () => widget.appState.logOut(),
                 onSettings: () => _push(AccountScreen(appState: widget.appState)),
               ),
               const SizedBox(height: AppSpacing.space24),

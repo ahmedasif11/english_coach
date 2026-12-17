@@ -7,9 +7,16 @@ import 'audio/capture.dart';
 import 'audio/playback.dart';
 import 'audio/record_capture.dart';
 import 'audio/flutter_pcm_playback.dart';
+import 'auth/google_sign_in_port.dart';
 
 class AppState extends ChangeNotifier {
-  AppState({TokenStore? tokenStore, ApiClient? apiClient, PcmCapture? capture, PcmPlayback? playback}) {
+  AppState({
+    TokenStore? tokenStore,
+    ApiClient? apiClient,
+    PcmCapture? capture,
+    PcmPlayback? playback,
+    Future<void> Function()? googleSignOut,
+  }) : _googleSignOut = googleSignOut ?? coachGoogleSignOut {
     final store = tokenStore ?? TokenStore();
     api = apiClient ?? ApiClient(tokens: store);
     tokens = api.tokens;
@@ -19,6 +26,8 @@ class AppState extends ChangeNotifier {
     this.capture = capture ?? RecordCapture();
     this.playback = playback ?? FlutterPcmPlayback();
   }
+
+  final Future<void> Function() _googleSignOut;
 
   late final TokenStore tokens;
   late final ApiClient api;
@@ -63,5 +72,16 @@ class AppState extends ChangeNotifier {
     await tokens.clear();
     authRequired = true;
     notifyListeners();
+  }
+
+  /// Ends coach session: GIS disconnect, server revoke, local tokens, auth gate.
+  Future<void> logOut() async {
+    await _googleSignOut();
+    try {
+      await api.logout();
+    } catch (_) {
+      // Local session ends even when revoke fails.
+    }
+    await signedOut();
   }
 }

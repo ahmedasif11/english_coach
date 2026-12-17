@@ -191,6 +191,7 @@ void main() {
   });
 
   testWidgets('sign out clears session when logout API returns 422', (tester) async {
+    var googleSignOutCalls = 0;
     final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
     final client = MockClient((request) async {
       if (request.method == 'GET' && request.url.path == pathMe) {
@@ -218,6 +219,9 @@ void main() {
       ),
       capture: _FakeCapture(),
       playback: _FakePlayback(),
+      googleSignOut: () async {
+        googleSignOutCalls++;
+      },
     );
 
     await tester.pumpWidget(MaterialApp(home: AccountScreen(appState: appState)));
@@ -227,6 +231,7 @@ void main() {
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
 
+    expect(googleSignOutCalls, 1);
     expect(tokens.isSignedIn, isFalse);
     expect(appState.authRequired, isTrue);
   });

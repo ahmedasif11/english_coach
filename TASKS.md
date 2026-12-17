@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-17 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-17 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2021,6 +2021,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-108 | GET/PATCH `/me` + `POST /auth/password`; local-offline GET/PATCH `/me`; OpenAPI clients | FR-084, D-22, ADR-032 | agent (`composer-2.5`) | T-102, T-107, D-22 | **done** |
 | T-109 | Flutter Settings: You + Learning + existing sign-out/delete | FR-001, FR-084, NFR-014 | agent (`composer-2.5`) | T-108 | **done** 2026-12-17 — You + Learning on Settings; `flutter test` **57** `[M]`; no device run |
 | T-110 | Web Settings: You + Learning on `/settings/` | FR-001, FR-084, NFR-014 | agent (`composer-2.5`) | T-108 | **done** 2026-12-17 — You + Learning above facts/models/export/delete; frontend **109** Vitest + typecheck + build `[M]` |
+| T-111 | Flutter logout stays on login (no Google silent re-auth) | FR-083, NFR-014 | agent (`composer-2.5`) | T-107, T-109 | **done** 2026-12-17 — shared GIS instance + `AppState.logOut`; `flutter test` **65** `[M]` |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -4049,6 +4050,39 @@ Out of scope: backend; Flutter; new npm deps; Google GIS on settings
 Verify:      cd frontend && pnpm typecheck && pnpm test && pnpm build
 Depends on:  T-108
 Risks:       hosted-only client helpers skipping GET /me on local-offline
+```
+
+### Brief — T-111 Flutter logout returns to sign-in
+```
+T-111 Flutter logout returns to sign-in
+What:        After Log out / Sign out, EnglishCoachApp shows SignInScreen and stays there until the user
+             signs in again. Google must not silently re-issue an ID token and bounce them back to the console.
+Requirements: FR-083, NFR-014          Decisions/ADRs: D-21
+Docs to read: mobile/lib/main.dart (showConsole); mobile/lib/app_state.dart signedOut;
+             mobile/lib/auth/google_sign_in_port.dart coachGoogleSignOut;
+             mobile/lib/auth/google_sign_in_button/web.dart onCurrentUserChanged;
+             mobile/lib/screens/account_screen.dart _logout; mobile/lib/screens/today_screen.dart onLogout
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); tests first
+Files/components touched: mobile/lib/auth/google_sign_in_port.dart; mobile/lib/auth/google_sign_in_button/web.dart;
+             mobile/lib/app_state.dart; mobile/lib/screens/account_screen.dart; mobile/lib/screens/today_screen.dart;
+             mobile/test/account_screen_test.dart (and a small EnglishCoachApp logout test)
+Out of scope: backend; Next.js; new plugins; changing CORS/Origin; Google One Tap product
+Behaviour:
+  1. One shared GoogleSignIn instance for GIS renderButton and signOut/disconnect (new instance is a no-op).
+  2. Await Google signOut+disconnect (injectable; ignore platform errors) then tokens.clear + authRequired
+     + notifyListeners. Today Log out and Settings Sign out use this path. Do not wait on a hung logout HTTP
+     after tokens are cleared.
+  3. EnglishCoachApp already swaps home when !showConsole; do not popUntil(isFirst) in a way that leaves
+     ConsoleScaffold as the visible route after signedOut.
+  4. onCurrentUserChanged must not call loginWithIdToken for a Google user that is still signed in only
+     because logout did not disconnect. After disconnect, only a new GIS button click should sign in.
+Verify:      /home/ahmed-asif/develop/flutter/bin/flutter test
+             Tests: EnglishCoachApp with signed-in tokens + AccountScreen Sign out (logout API 204 or 422)
+             paints SignInScreen ('Log in to continue'); Google sign-out is invoked; tokens.isSignedIn false;
+             existing 422 account test still green. No device required.
+Depends on:  T-107, T-109        Risks: GIS auto_select; hot-restart leaving an old GoogleSignIn
+Done:        Shared GoogleSignIn; AppState.logOut awaits GIS then revoke then signedOut; Today and Settings use it; no popUntil.
+Result:      done 2026-12-17. Implementer composer-2.5. flutter test **65** `[M]`. No live Chrome GIS pass in this session.
 ```
 
 

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
-import '../auth/google_sign_in_port.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
 
@@ -296,14 +295,10 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _logout() async {
     setState(() => _logoutBusy = true);
     try {
-      await widget.appState.api.logout();
+      await widget.appState.logOut();
     } finally {
-      await widget.appState.signedOut();
-      // ignore: unawaited_futures
-      coachGoogleSignOut();
       if (mounted) {
         setState(() => _logoutBusy = false);
-        Navigator.of(context).popUntil((r) => r.isFirst);
       }
     }
   }
@@ -319,10 +314,7 @@ class _AccountScreenState extends State<AccountScreen> {
     });
     try {
       await widget.appState.api.deleteAccount();
-      widget.appState.signedOut();
-      if (mounted) {
-        Navigator.of(context).popUntil((r) => r.isFirst);
-      }
+      await widget.appState.logOut();
     } on ApiException catch (e) {
       if (e.status == 409) {
         setState(() => _liveSessionMessage = 'A live session is in progress.');

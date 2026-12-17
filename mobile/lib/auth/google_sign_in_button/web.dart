@@ -44,8 +44,7 @@ class _CoachGoogleSignInButtonState extends State<CoachGoogleSignInButton> {
     if (widget.googleSignInPort != null) {
       return;
     }
-    final signIn = createCoachGoogleSignIn(isWeb: true);
-    _signIn = signIn;
+    _signIn = sharedCoachGoogleSignIn(isWeb: true);
   }
 
   @override
