@@ -1,6 +1,22 @@
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../config/api_config.dart';
+
+/// Platform-appropriate [GoogleSignIn] OAuth client parameters.
+({String? clientId, String? serverClientId}) googleSignInOAuthParams(
+    {required bool isWeb}) {
+  if (isWeb) {
+    return (
+      clientId: ApiConfig.googleServerClientId,
+      serverClientId: null,
+    );
+  }
+  return (
+    clientId: null,
+    serverClientId: ApiConfig.googleServerClientId,
+  );
+}
 
 /// Returns a Google ID token for the coach API, or null when the user cancels.
 abstract class GoogleSignInPort {
@@ -8,14 +24,18 @@ abstract class GoogleSignInPort {
 }
 
 class PluginGoogleSignInPort implements GoogleSignInPort {
-  PluginGoogleSignInPort({GoogleSignIn? signIn})
-      : _signIn = signIn ??
-            GoogleSignIn(
-              clientId: ApiConfig.googleServerClientId,
-              serverClientId: ApiConfig.googleServerClientId,
-            );
+  PluginGoogleSignInPort({GoogleSignIn? signIn, bool? isWeb})
+      : _signIn = signIn ?? _defaultGoogleSignIn(isWeb ?? kIsWeb);
 
   final GoogleSignIn _signIn;
+
+  static GoogleSignIn _defaultGoogleSignIn(bool isWeb) {
+    final params = googleSignInOAuthParams(isWeb: isWeb);
+    return GoogleSignIn(
+      clientId: params.clientId,
+      serverClientId: params.serverClientId,
+    );
+  }
 
   @override
   Future<String?> idToken() async {
