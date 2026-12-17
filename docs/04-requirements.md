@@ -1,6 +1,6 @@
 # 04 — Requirements & Scope
 
-> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL. 2026-12-10: FR-014, FR-026, FR-028, FR-082, and AC-2 audio clauses follow ADR-024 (accepted). The running app still stores audio until that task is built. 2026-12-11 (T-084, gate 1): FR-029 → P4; FR-059 → P3; FR-061 and FR-036 → P5 (P4 keeps only the FR-060 structure markers). 2026-12-11 (T-086): FR-027 is not shipped (S8 fail, ADR-028).
+> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL. 2026-12-10: FR-014, FR-026, FR-028, FR-082, and AC-2 audio clauses follow ADR-024 (accepted). The running app still stores audio until that task is built. 2026-12-11 (T-084, gate 1): FR-029 → P4; FR-059 → P3; FR-061 and FR-036 → P5 (P4 keeps only the FR-060 structure markers). 2026-12-11 (T-086): FR-027 is not shipped (S8 fail, ADR-028). 2026-12-17 (D-22): FR-084 account/profile edit.
 > **Summary:** ID'd functional (FR) and non-functional (NFR) requirements with MoSCoW priority and target phase. **MVP = Phases 0–2** (Talk & Review → Teach & Master for grammar). Pronunciation, vocabulary SRS, listening, scenarios, cloning come later. IDs are referenced by tasks, tests, and architecture docs.
 > **Legend:** Pri M/S/C/W = Must/Should/Could/Won't(yet). Phase P0–P5 (see ROADMAP.md).
 
@@ -14,7 +14,7 @@
 ### 2.1 Onboarding & profile
 | ID | Requirement | Pri | Ph |
 |---|---|---|---|
-| FR-001 | Capture profile: goals, native language (L1), target accent (US/UK/either), interests, availability, self-rated level. | M | P1 |
+| FR-001 | Capture and later edit the coaching profile: display name, goals, native language (L1), target accent (US/UK/either), interests, availability, self-rated level. | M | P1 |
 | FR-002 | Baseline: a 5-min guided intro conversation seeds the learner model (level estimate, first fluency metrics). Structured diagnostic battery later. | M→S | P1 / P2 |
 | FR-003 | Check microphone, audio output, models, and offline readiness before first session. | M | P1 |
 
@@ -90,6 +90,7 @@
 | FR-081 | Export all data; delete all data/audio; per-session delete. | M | P1 |
 | FR-082 | Settings: models, voices, devices, correction toggle. | S | P1 |
 | FR-083 | Accounts (`hosted`): sign in, own data only, delete my account and all its data from inside each client (D-17, ADR-018). | M | PL |
+| FR-084 | Each client lets a signed-in user view and edit their account and coaching profile (display name, L1, accent, goals, interests, level, minutes/day). Password accounts may change email and password with the current password. Google-linked email is read-only (D-22, ADR-032). | M | PL |
 
 ## 3. Non-functional requirements
 | ID | Requirement (target) | Verification |

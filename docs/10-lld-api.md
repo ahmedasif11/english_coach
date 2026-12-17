@@ -122,7 +122,8 @@ Unit tests: monotonic sanity, AC-6 property (any sequence of `exercise` observat
 |---|---|---|
 | `GET /health` | `profile`, `providers` per role, models, jobs (no `offline`) | P1 |
 | `GET /models` / `POST /models/{role}/warm` | registry/health; manual warm | P1 |
-| `GET/PUT /profile` ; `GET/POST/PATCH/DELETE /profile/facts` | profile & personal memory | P1 |
+| `GET/PUT /profile` ; `GET/POST/PATCH/DELETE /profile/facts` | coaching profile & personal memory | P1 |
+| `GET/PATCH /me` ; `POST /auth/password` | account identity (email, auth_kind; password change) | PL |
 | `POST /sessions` `{mode, scenario?, concept_id?}` → `{id, ws_url}` | start | P1 |
 | `POST /sessions/{id}/end` | end → enqueue analysis | P1 |
 | `GET /sessions` `GET /sessions/{id}` `DELETE /sessions/{id}` | history | P1 |
@@ -207,7 +208,8 @@ roles:
 **Provider registry:** `register(name, factory, capabilities)`; `factory(role_cfg, secrets) -> Provider`. `ProviderCapabilities` = streaming, structured_output, seed, prewarm, word_timestamps, word_confidence, verbatim, audio_in, audio_out, voices. `LLMOptions` = temperature, max_tokens, seed?, stop?, `extra: dict` (vendor-only keys such as `num_ctx`). `Usage` = input_tokens, output_tokens, cached_tokens, audio_seconds, characters.
 **As built (T-044, 2026-12-07):** the first remote LLM is OpenAI Chat Completions on the existing httpx client (`openai`). `ENGLISH_COACH_LLM_PROVIDER` still wins when set; otherwise the role's `provider` is used. A YAML `openai` role takes model and endpoint from the role and the key from `credentials_env` or `OPENAI_API_KEY`. No vendor SDK. The `cloud` dependency group is empty. Tests use recorded responses only.
 
-**API v1:** same resources as §5 under `/api/v1`, plus `GET /meta`, `POST /auth/*` (D-17), `DELETE /me`, `POST /sessions/{id}/turns` (multipart audio upload: wav/ogg-opus/m4a-aac, ≤ 30 s, decoded to 16 kHz WAV), `GET /audio/{turn_id}` → short-lived signed URL in `hosted`. Requests that create or end sessions accept `Idempotency-Key`. Responses carry absolute `ws_url`.
+**API v1:** same resources as §5 under `/api/v1`, plus `GET /meta`, `POST /auth/*` (D-17), `GET/PATCH/DELETE /me`, `POST /auth/password`, `POST /sessions/{id}/turns` (multipart audio upload: wav/ogg-opus/m4a-aac, ≤ 30 s, decoded to 16 kHz WAV), `GET /audio/{turn_id}` → short-lived signed URL in `hosted`. Requests that create or end sessions accept `Idempotency-Key`. Responses carry absolute `ws_url`.
+**Account (ADR-032, D-22):** `GET /me` → `{display_email, auth_kind, created_at}` (`auth_kind` is `password` when `password_hash` is set, else `google`). `PATCH /me` `{display_email, current_password}` only when `auth_kind=password`; normalises email like register; updates `auth_subject`; 409 duplicate; 409 `AUTH_KIND` for Google; 401 wrong current password (same message as login). `POST /auth/password` `{current_password, new_password}`. `local-offline`: GET/PATCH `/me` allowed; DELETE `/me` and `/me/*` remain 404. `PUT /profile` is coaching fields only (FR-001), including `display_name`.
 **As built (T-050, 2026-12-07):** idempotency records are rows in `idempotency_record`, so a second process replays the same create/end. No TTL. Export does not include that table.
 
 **WS v1 `/ws/v1/session/{id}`:** auth by short-lived ticket; first client frame `{"t":"hello","v":1,"audio_in":"pcm16_16k","audio_out":["pcm16_24k","opus"],"resume_after":<turn idx|null>}`; server answers `{"t":"hello_ok","audio_out":…,"session_state":…}`. Audio out = one binary message with a small header (turn, seq, codec) instead of the JSON + binary pair. Disconnect keeps the session `active`; reconnect with `resume_after` replays missed coach text. Analysis progress also available by polling `GET /jobs/{id}`.

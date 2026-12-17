@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-17 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-17 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-108 doing** (account API). **T-109/T-110** todo. **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2018,6 +2018,9 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-054 | Flutter Android client skeleton (`mobile/`): generated Dart client, sign-in, Talk (PCM capture/playback, resume), Review, account deletion | NFR-014, FR-083 | agent (`composer-2.5`) | T-048, T-049, T-047 | **done** 2026-12-08 — `2ba98ca`, `049989e`; `flutter test` 14 passed `[M]`; OpenAPI client pytest + ruff clean. Token memory-only amended by D-20 / T-106 |
 | T-106 | Flutter: persist refresh in OS keystore; restore session on cold start | FR-083, NFR-014, D-20 | agent (`composer-2.5`) | T-054, T-102, D-20 | **done** 2026-12-17 — keystore `coach.refresh`; restore on cold start; 401 clears vault, 5xx keeps it; `flutter test` **44** `[M]`; no device run |
 | T-107 | Wire Google Sign-In (web + Flutter); JWKS verify; local-offline `/auth/google` | FR-083, NFR-014, D-21 | agent (`composer-2.5`) | T-047, T-102, D-21 | **done** 2026-12-17 — HMAC+RS256 JWKS v1 certs; local-offline google 401 not 404; Flutter `google_sign_in` 6.3 + baked local API/Web client defaults + `web/` GIS meta; pytest auth/offline/jwks **37** `[M]`; flutter **50**; frontend **105** Vitest; ruff clean; no live Google |
+| T-108 | GET/PATCH `/me` + `POST /auth/password`; local-offline GET/PATCH `/me`; OpenAPI clients | FR-084, D-22, ADR-032 | agent (`composer-2.5`) | T-102, T-107, D-22 | **doing** |
+| T-109 | Flutter Settings: You + Learning + existing sign-out/delete | FR-001, FR-084, NFR-014 | agent (`composer-2.5`) | T-108 | **todo** |
+| T-110 | Web Settings: You + Learning on `/settings/` | FR-001, FR-084, NFR-014 | agent (`composer-2.5`) | T-108 | **todo** |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -3989,6 +3992,61 @@ Depends on:  T-047, T-102, D-21
 Risks:       live JWKS in unit tests (forbid); leaving local google 404; HMAC-only so real tokens 401
 Done:        Google buttons post id_token; JWKS v1 PEM; local-offline serves /auth/google; GIS only when client id set.
 Result:      done 2026-12-17. Implementer composer-2.5. pytest 37 auth/offline/jwks; flutter 50 (defaults + GIS renderButton ID token); vitest 105 `[M]`. No live Google.
+```
+
+### Brief — T-108 Account identity API
+```
+T-108 Account identity API
+What:        GET/PATCH /api/v1/me and POST /api/v1/auth/password so a signed-in user can read email/auth_kind and password accounts can change email and password. GET/PATCH /me work on local-offline; DELETE /me stays 404 there.
+Requirements: FR-084, FR-083          Decisions/ADRs: D-22, ADR-032, ADR-029
+Docs to read: ADR-032; docs/10 account paragraph; docs/11 sign-in paragraph; backend/api/rest.py delete_me; backend/api/security.py local /api/me 404; backend/auth/users.py; backend/auth/passwords.py; backend/api/schemas.py
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); then coach-verify + coach-docs-handoff + coach-commit
+Files/components touched: backend/api/{rest,schemas,security}.py; backend/auth/{users.py,routes.py if password route lives there}; backend/tests/unit/test_auth.py; contracts/openapi.v1.json; clients/ts/api_v1.ts; clients/dart/api_v1.dart; clients/dart/lib/api_v1.dart
+Out of scope: Flutter/web UI (T-109, T-110); email verification; password reset without current password; changing Google email; DELETE /me behaviour; PUT /profile fields; new tables/migrations; new deps
+Steps:
+  1. Tests first: GET /me 200 with display_email + auth_kind password|google + created_at (both profiles, bearer). Missing bearer 401. User A cannot see B. local-offline GET/PATCH /me not 404; DELETE /me and GET /me/usage still 404 locally. PATCH email with current password updates display_email and auth_subject; login with new email works, old email 401. Duplicate email 409. Wrong current password 401 same message as login. Google user PATCH email or POST password → 409 AUTH_KIND. POST /auth/password then login with new password. Auto local user without password_hash cannot change email.
+  2. Implement GET /me, PATCH /me, POST /auth/password. Reuse register email normalisation and hash_password. Never log email/password.
+  3. security.py: local-offline 404 only for DELETE /api/me and paths that start with /api/me/ (usage). GET/PATCH /me fall through to local-offline dispatch.
+  4. OpenAPI: json.dumps(app.openapi(), indent=2, sort_keys=True) + newline; python scripts/gen_api_clients.py; do not hand-edit clients.
+Verify:      uv run pytest backend/tests/unit/test_auth.py backend/tests/unit/test_api_v1.py::test_openapi_snapshot_matches_app backend/tests/unit/test_api_v1.py::test_generated_clients_match_openapi -q
+             uv run ruff check backend
+Depends on:  T-102, T-107, D-22
+Risks:       flattening GET /me/usage into the me 404; leaking email in logs
+```
+
+### Brief — T-109 Flutter Settings account + profile
+```
+T-109 Flutter Settings account + profile
+What:        Settings (AccountScreen) shows You and Learning and can save them. Keep sign-out and typed DELETE. Studio tokens only.
+Requirements: FR-001, FR-084, NFR-014          Decisions/ADRs: D-22, ADR-032
+Docs to read: docs/06 §3 screen 8; ADR-032; mobile/lib/screens/account_screen.dart; mobile/lib/api/api_client.dart; frontend OnboardingForm field list; mobile/lib/theme/tokens.dart
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10)
+Files/components touched: mobile/lib/screens/account_screen.dart; mobile/lib/api/api_client.dart; mobile/test/account_screen_test.dart; mobile/test/api_client_test.dart as needed
+Out of scope: backend; web Settings (T-110); facts CRUD; export; new plugins; changing console nav
+Steps:
+  1. ApiClient: GET/PUT profile (existing /profile), GET/PATCH me, POST auth/password. Use generated path constants.
+  2. Load GET me + GET profile on open. Header: circle with name initial, display name, email caption.
+  3. You: display name field; email editable only when auth_kind=password (needs current password on save); Google email read-only + "Managed by Google"; Change password sheet (current + new, 8–128) only for password.
+  4. Learning: L1 and main goal required; accent select GA/British/either; self_level A2–C1; minutes 0–1440; interests comma-separated. Save → PUT /profile. Success snackbar; 4xx via StateView.
+  5. Existing Sign out and Delete account stay below. Keyboard: 48 px min tap; labels not colour-only.
+Verify:      /home/ahmed-asif/develop/flutter/bin/flutter test
+             Tests: load paints name and email; save PUT profile; password user can PATCH me; google user has no password/email edit; DELETE still needs DELETE.
+Depends on:  T-108
+Risks:       calling DELETE /me on local-offline (leave as today); empty PUT wiping fields
+```
+
+### Brief — T-110 Web Settings account + profile
+```
+T-110 Web Settings account + profile
+What:        /settings/ adds You and Learning (same fields as Flutter T-109) above the existing facts/export/delete blocks.
+Requirements: FR-001, FR-084, NFR-014          Decisions/ADRs: D-22, ADR-032
+Docs to read: docs/06 §3 screen 8; ADR-032; frontend/src/components/SettingsScreen.tsx; frontend/src/api/client.ts; OnboardingForm
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10)
+Files/components touched: frontend/src/components/SettingsScreen.tsx; frontend/src/components/SettingsScreen.test.tsx; frontend/src/api/client.ts; frontend/src/api/types.ts as needed
+Out of scope: backend; Flutter; new npm deps; Google GIS on settings
+Verify:      cd frontend && pnpm typecheck && pnpm test && pnpm build
+Depends on:  T-108
+Risks:       hosted-only client helpers skipping GET /me on local-offline
 ```
 
 
