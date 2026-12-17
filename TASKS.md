@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-17 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-108 done.** **T-109/T-110** todo. **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-17 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-109 done.** **T-110 doing.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2019,8 +2019,8 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-106 | Flutter: persist refresh in OS keystore; restore session on cold start | FR-083, NFR-014, D-20 | agent (`composer-2.5`) | T-054, T-102, D-20 | **done** 2026-12-17 — keystore `coach.refresh`; restore on cold start; 401 clears vault, 5xx keeps it; `flutter test` **44** `[M]`; no device run |
 | T-107 | Wire Google Sign-In (web + Flutter); JWKS verify; local-offline `/auth/google` | FR-083, NFR-014, D-21 | agent (`composer-2.5`) | T-047, T-102, D-21 | **done** 2026-12-17 — HMAC+RS256 JWKS v1 certs; local-offline google 401 not 404; Flutter `google_sign_in` 6.3 + baked local API/Web client defaults + `web/` GIS meta; pytest auth/offline/jwks **37** `[M]`; flutter **50**; frontend **105** Vitest; ruff clean; no live Google |
 | T-108 | GET/PATCH `/me` + `POST /auth/password`; local-offline GET/PATCH `/me`; OpenAPI clients | FR-084, D-22, ADR-032 | agent (`composer-2.5`) | T-102, T-107, D-22 | **done** |
-| T-109 | Flutter Settings: You + Learning + existing sign-out/delete | FR-001, FR-084, NFR-014 | agent (`composer-2.5`) | T-108 | **todo** |
-| T-110 | Web Settings: You + Learning on `/settings/` | FR-001, FR-084, NFR-014 | agent (`composer-2.5`) | T-108 | **todo** |
+| T-109 | Flutter Settings: You + Learning + existing sign-out/delete | FR-001, FR-084, NFR-014 | agent (`composer-2.5`) | T-108 | **done** 2026-12-17 — You + Learning on Settings; `flutter test` **57** `[M]`; no device run |
+| T-110 | Web Settings: You + Learning on `/settings/` | FR-001, FR-084, NFR-014 | agent (`composer-2.5`) | T-108 | **doing** |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -4033,6 +4033,8 @@ Verify:      /home/ahmed-asif/develop/flutter/bin/flutter test
              Tests: load paints name and email; save PUT profile; password user can PATCH me; google user has no password/email edit; DELETE still needs DELETE.
 Depends on:  T-108
 Risks:       calling DELETE /me on local-offline (leave as today); empty PUT wiping fields
+Done:        Settings loads GET /me + /profile; You + Learning save; Google email read-only; DELETE still needs DELETE.
+Result:      done 2026-12-17. flutter test **57** `[M]`. No device run.
 ```
 
 ### Brief — T-110 Web Settings account + profile

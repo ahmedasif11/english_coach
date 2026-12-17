@@ -143,6 +143,86 @@ void main() {
     expect(tokens.isSignedIn, isFalse);
   });
 
+  test('getMe and patchMe use pathMe', () async {
+    String? getUrl;
+    String? patchBody;
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final client = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        if (request.method == 'GET') {
+          getUrl = request.url.toString();
+          return http.Response(
+            jsonEncode({
+              'display_email': 'u@example.com',
+              'auth_kind': 'password',
+              'created_at': '2026-01-01T00:00:00Z',
+            }),
+            200,
+          );
+        }
+        patchBody = request.body;
+        return http.Response(
+          jsonEncode({
+            'display_email': 'new@example.com',
+            'auth_kind': 'password',
+            'created_at': '2026-01-01T00:00:00Z',
+          }),
+          200,
+        );
+      }),
+    );
+    await client.getMe();
+    expect(getUrl, '$base$pathMe');
+    await client.patchMe(displayEmail: 'new@example.com', currentPassword: 'password12');
+    expect(patchBody, isNotNull);
+    final decoded = jsonDecode(patchBody!) as Map<String, dynamic>;
+    expect(decoded['display_email'], 'new@example.com');
+    expect(decoded['current_password'], 'password12');
+  });
+
+  test('changePassword posts to pathAuthPassword', () async {
+    String? url;
+    String? body;
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final client = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        url = request.url.toString();
+        body = request.body;
+        return http.Response('', 204);
+      }),
+    );
+    await client.changePassword(
+      currentPassword: 'oldpassword1',
+      newPassword: 'newpassword1',
+    );
+    expect(url, '$base$pathAuthPassword');
+    final decoded = jsonDecode(body!) as Map<String, dynamic>;
+    expect(decoded['current_password'], 'oldpassword1');
+    expect(decoded['new_password'], 'newpassword1');
+  });
+
+  test('putProfile PUTs JSON body to pathProfile', () async {
+    String? body;
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final client = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        body = request.body;
+        return http.Response(
+          jsonEncode({'display_name': 'Alex', 'l1': 'Urdu', 'goals': ['g']}),
+          200,
+        );
+      }),
+    );
+    await client.putProfile({'l1': 'Urdu', 'goals': ['Speak']});
+    expect(jsonDecode(body!), {'l1': 'Urdu', 'goals': ['Speak']});
+  });
+
   test('deleteAccount uses DELETE on pathMe', () async {
     String? method;
     String? url;

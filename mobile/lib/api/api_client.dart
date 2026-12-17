@@ -425,6 +425,54 @@ class ApiClient {
     return response.bodyBytes;
   }
 
+  Future<Map<String, dynamic>> getMe() async {
+    final body = await request(pathMe);
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> patchMe({
+    required String displayEmail,
+    required String currentPassword,
+  }) async {
+    final body = await request(
+      pathMe,
+      method: 'PATCH',
+      jsonBody: {
+        'display_email': displayEmail,
+        'current_password': currentPassword,
+      },
+    );
+    return body as Map<String, dynamic>;
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await request(
+      pathAuthPassword,
+      method: 'POST',
+      jsonBody: {
+        'current_password': currentPassword,
+        'new_password': newPassword,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> getProfile() async {
+    final body = await request(pathProfile);
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> putProfile(Map<String, dynamic> body) async {
+    final response = await request(
+      pathProfile,
+      method: 'PUT',
+      jsonBody: body,
+    );
+    return response as Map<String, dynamic>;
+  }
+
   Future<void> deleteAccount() async {
     await request(pathMe, method: 'DELETE');
     await tokens.clear();
