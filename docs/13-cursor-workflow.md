@@ -1,12 +1,12 @@
 # 13 — Cursor Workflow: Skills, Rules, Subagents & Token Efficiency
 
 > **Status:** Draft v0.1 — awaiting owner approval (decision D-08). **Verified facts** come from Cursor docs fetched 2026-11-08; items marked `[V]` need confirming in your UI.
-> **Summary:** Short always-on rule + 8 focused project skills (auto-discoverable) + 2 read-only subagents + task briefs + 3 small tracking files for session continuity. Exact token usage is only visible to *you* (context ring / CLI status line); agents can give labelled estimates.
+> **Summary:** Short always-on rule + 9 focused project skills (auto-discoverable) + 2 read-only subagents + task briefs + 3 small tracking files for session continuity. Exact token usage is only visible to *you* (context ring / CLI status line); agents can give labelled estimates.
 
 ## 1. What Cursor provides (researched)
 | Capability | Facts | Use here |
 |---|---|---|
-| **Skills** | Folder with `SKILL.md` (`name`, `description`, optional `paths`, `disable-model-invocation`, `metadata`); locations `.cursor/skills/` or `.agents/skills/`; discovered at start, invoked automatically or via `/skill-name`; only name+description in context until opened; `references/ scripts/ assets/` loaded on demand | 8 `coach-*` project skills |
+| **Skills** | Folder with `SKILL.md` (`name`, `description`, optional `paths`, `disable-model-invocation`, `metadata`); locations `.cursor/skills/` or `.agents/skills/`; discovered at start, invoked automatically or via `/skill-name`; only name+description in context until opened; `references/ scripts/ assets/` loaded on demand | 9 `coach-*` project skills |
 | **Rules** | `.cursor/rules/*.mdc` (`description`, `globs`, `alwaysApply`); types: always, intelligent, file-glob, manual; keep <500 lines (we use <50); `AGENTS.md` also supported | 1 always rule + 2 glob rules |
 | **Subagents** | `.cursor/agents/*.md` (`name`, `description`, `model`, `readonly`, `is_background`); own context window; return only a final message; parallel OK; cost ≈ tokens×N; one-shot tasks better as skills | `coach-researcher`, `coach-auditor` (both read-only) |
 | **Plan Mode** | Shift+Tab; asks questions, writes editable plan; saveable to workspace | M-size tasks |
@@ -27,6 +27,7 @@ Not found: agent-readable exact token counter; documented Plan-Mode/skills inter
 | `coach-implement` | 7 | Code per approved design + task brief | task brief, design docs | architecture changes (escalate via ACR) |
 | `coach-verify` | 8 | Tests, evals, review, DoD gate (uses built-in `/review*`) | brief, docs 11/12 | redesign; weaken gates |
 | `coach-docs-handoff` | 9, 10 | Doc sync, status, handoff, token estimates | git diff, trackers | alter approved decisions silently |
+| `coach-commit` | D-12 | Auto-commit after each verified unit (code **or** decisions/docs); do not wait for the owner | git-workflow rule | force-push, rewrite history, personal data |
 Combined deliberately: research+local-AI, docs+handoff (shared "continuity" job). Not created: separate skills per domain (grammar/pronunciation) — one `coach-learning-design` with tracks keeps the catalog small (~600 tokens est.).
 
 ## 3. Rules
@@ -49,7 +50,7 @@ flowchart LR
   P --> I[coach-implement]
   I --> V[coach-verify]
   V -->|fail| I
-  V -->|pass| H[coach-docs-handoff]
+  V -->|pass| H[coach-docs-handoff → coach-commit]
   L[coach-learning-design] -.-> D
   L -.-> I
 ```
@@ -69,7 +70,7 @@ Measure: `python3 scripts/docs_check.py --tokens` prints per-file **estimates**.
 **Habits:** reference files/sections instead of pasting docs; keep trackers short; rewrite (not append) HANDOFF; archive stale research into `docs/research/`.
 
 ## 6. Verification of this setup
-Static: `python3 scripts/docs_check.py` (frontmatter, name==folder, ≤500 lines, one-level references, links, IDs). **Live discovery `[V]`:** open *Customize → Skills* (or type `/coach-`) and confirm eight skills appear; open a new chat and ask "which skills are available?"; the always rule should show in the context ring breakdown. Skills present at conversation start are the ones indexed; a reload/new chat may be needed.
+Static: `python3 scripts/docs_check.py` (frontmatter, name==folder, ≤500 lines, one-level references, links, IDs). **Live discovery `[V]`:** open *Customize → Skills* (or type `/coach-`) and confirm nine skills appear; open a new chat and ask "which skills are available?"; the always rule should show in the context ring breakdown. Skills present at conversation start are the ones indexed; a reload/new chat may be needed.
 
 ## 7. Maintenance
 Update a skill when its owning doc/workflow changes (via `coach-docs-handoff` checklist); skills reference docs rather than copy them to avoid contradiction. Review skill set at each phase exit; delete unused skills.
