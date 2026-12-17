@@ -3,6 +3,7 @@ import {
   PATH_API_V1_AUTH_GOOGLE,
   PATH_API_V1_AUTH_LOGIN,
   PATH_API_V1_AUTH_LOGOUT,
+  PATH_API_V1_AUTH_PASSWORD,
   PATH_API_V1_AUTH_REFRESH,
   PATH_API_V1_AUTH_REGISTER,
   PATH_API_V1_AUTH_WS_TICKET,
@@ -50,6 +51,7 @@ import {
 } from "@/api/token";
 import type {
   AudioSignedUrlResponse,
+  ChangePasswordBody,
   DeleteAllDataBody,
   ExportDownload,
   HealthResponse,
@@ -57,6 +59,7 @@ import type {
   LexiconItem,
   LearnerMasteryRow,
   LearnerMetricsResponse,
+  MeResponse,
   ObservationDisputeBody,
   ObservationDisputeResponse,
   PlanItem,
@@ -71,6 +74,7 @@ import type {
   ProfileFactCreateBody,
   ProfileFactListResponse,
   ProfileFactPatchBody,
+  PatchMeBody,
   ProfileResponse,
   ProfileUpdate,
   ReviewResponse,
@@ -346,6 +350,18 @@ function newIdempotencyKey(): string {
 
 export function getHealth(): Promise<HealthResponse> {
   return apiGet<HealthResponse>(PATH_API_V1_HEALTH);
+}
+
+export function getMe(): Promise<MeResponse> {
+  return apiGet<MeResponse>(PATH_API_V1_ME);
+}
+
+export function patchMe(body: PatchMeBody): Promise<MeResponse> {
+  return apiPatch<MeResponse>(PATH_API_V1_ME, body);
+}
+
+export function changePassword(body: ChangePasswordBody): Promise<null> {
+  return apiPost<null>(PATH_API_V1_AUTH_PASSWORD, body);
 }
 
 export function getProfile(): Promise<ProfileResponse> {

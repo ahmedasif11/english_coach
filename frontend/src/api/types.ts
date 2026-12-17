@@ -23,6 +23,22 @@ export type HealthResponse = {
   jobs: { queued?: number; running?: number | null };
 };
 
+export type MeResponse = {
+  display_email: string | null;
+  auth_kind: "password" | "google";
+  created_at: string;
+};
+
+export type PatchMeBody = {
+  display_email: string;
+  current_password: string;
+};
+
+export type ChangePasswordBody = {
+  current_password: string;
+  new_password: string;
+};
+
 export type ProfileResponse = {
   display_name: string | null;
   l1: string | null;

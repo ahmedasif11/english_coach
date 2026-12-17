@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 
 import {
   ApiError,
+  changePassword,
   createFact,
   deleteAccount,
   deleteAllData,
@@ -11,16 +12,27 @@ import {
   deleteSession,
   downloadExport,
   getHealth,
+  getMe,
+  getProfile,
   listFacts,
   listSessions,
   patchFact,
+  patchMe,
+  putProfile,
 } from "@/api/client";
 import { isHostedBuild } from "@/api/token";
-import type { HealthResponse, ProfileFact, SessionSummary } from "@/api/types";
+import type { HealthResponse, ProfileFact, ProfileUpdate, SessionSummary } from "@/api/types";
 import { StateView } from "@/components/StateView";
 
 const KEY_MAX = 60;
 const VALUE_MAX = 300;
+const LEVELS = ["A2", "B1", "B2", "C1"] as const;
+const ACCENTS = ["General American", "British", "either"] as const;
+
+type AccountState =
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "ok" };
 
 type FactsState =
   | { kind: "loading" }
@@ -42,6 +54,31 @@ function asMessage(err: unknown): string {
 }
 
 export function SettingsScreen() {
+  const [accountState, setAccountState] = useState<AccountState>({ kind: "loading" });
+  const [authKind, setAuthKind] = useState<"password" | "google">("password");
+  const [headerEmail, setHeaderEmail] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [l1, setL1] = useState("");
+  const [goal, setGoal] = useState("");
+  const [accent, setAccent] = useState("");
+  const [selfLevel, setSelfLevel] = useState("");
+  const [minutes, setMinutes] = useState("");
+  const [interests, setInterests] = useState("");
+  const [youError, setYouError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [saveProfileBusy, setSaveProfileBusy] = useState(false);
+  const [saveEmailBusy, setSaveEmailBusy] = useState(false);
+  const [profileSavedMessage, setProfileSavedMessage] = useState<string | null>(null);
+  const [emailSavedMessage, setEmailSavedMessage] = useState<string | null>(null);
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [changePasswordBusy, setChangePasswordBusy] = useState(false);
+  const [changePasswordError, setChangePasswordError] = useState<string | null>(null);
+  const [passwordSavedMessage, setPasswordSavedMessage] = useState<string | null>(null);
+
   const [health, setHealth] = useState<HealthState>({ kind: "loading" });
   const [factsState, setFactsState] = useState<FactsState>({ kind: "loading" });
   const [sessionsState, setSessionsState] = useState<SessionsState>({ kind: "loading" });
@@ -68,6 +105,151 @@ export function SettingsScreen() {
   const [deleteAccountSuccess, setDeleteAccountSuccess] = useState(false);
 
   const hosted = isHostedBuild();
+  const isPasswordAuth = authKind === "password";
+
+  function buildProfilePutBody(): ProfileUpdate {
+    const l1Value = l1.trim();
+    const goalValue = goal.trim();
+    const body: ProfileUpdate = {
+      display_name: displayName.trim(),
+      l1: l1Value,
+      goals: [goalValue],
+    };
+    if (accent) {
+      body.target_accent = accent;
+    }
+    if (selfLevel) {
+      body.self_level = selfLevel;
+    }
+    const minutesText = minutes.trim();
+    if (minutesText !== "") {
+      body.available_min_per_day = Number.parseInt(minutesText, 10);
+    }
+    const interestList = interests
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+    if (interestList.length > 0) {
+      body.interests = interestList;
+    }
+    return body;
+  }
+
+  async function loadAccount() {
+    setAccountState({ kind: "loading" });
+    try {
+      const [me, profile] = await Promise.all([getMe(), getProfile()]);
+      setAuthKind(me.auth_kind);
+      setHeaderEmail(me.display_email);
+      setEmail(me.display_email ?? "");
+      setDisplayName(profile.display_name ?? "");
+      setL1(profile.l1 ?? "");
+      setGoal(profile.goals[0] ?? "");
+      const accentValue = profile.target_accent ?? "";
+      setAccent(ACCENTS.includes(accentValue as (typeof ACCENTS)[number]) ? accentValue : "");
+      const levelValue = profile.self_level ?? "";
+      setSelfLevel(LEVELS.includes(levelValue as (typeof LEVELS)[number]) ? levelValue : "");
+      setMinutes(
+        profile.available_min_per_day === null ? "" : String(profile.available_min_per_day),
+      );
+      setInterests(profile.interests.join(", "));
+      setAccountState({ kind: "ok" });
+    } catch (err) {
+      setAccountState({ kind: "error", message: asMessage(err) });
+    }
+  }
+
+  async function handleSaveProfile(e: FormEvent) {
+    e.preventDefault();
+    setProfileSavedMessage(null);
+    const l1Value = l1.trim();
+    const goalValue = goal.trim();
+    if (!l1Value || !goalValue) {
+      setProfileError("Native language and main goal are required.");
+      return;
+    }
+    const minutesText = minutes.trim();
+    if (minutesText !== "") {
+      const parsed = Number.parseInt(minutesText, 10);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 1440) {
+        setProfileError("Minutes per day must be a whole number from 0 to 1440.");
+        return;
+      }
+    }
+    setSaveProfileBusy(true);
+    setProfileError(null);
+    try {
+      await putProfile(buildProfilePutBody());
+      setProfileSavedMessage("Profile saved");
+    } catch (err) {
+      setProfileError(asMessage(err));
+    } finally {
+      setSaveProfileBusy(false);
+    }
+  }
+
+  async function handleSaveEmail(e: FormEvent) {
+    e.preventDefault();
+    setEmailSavedMessage(null);
+    const emailValue = email.trim();
+    if (!emailValue) {
+      setYouError("Email is required.");
+      return;
+    }
+    if (emailPassword.length < 8) {
+      setYouError("Enter your current password (8 characters or more).");
+      return;
+    }
+    setSaveEmailBusy(true);
+    setYouError(null);
+    try {
+      const me = await patchMe({
+        display_email: emailValue,
+        current_password: emailPassword,
+      });
+      setHeaderEmail(me.display_email);
+      setEmail(me.display_email ?? emailValue);
+      setEmailPassword("");
+      setEmailSavedMessage("Email updated");
+    } catch (err) {
+      setYouError(asMessage(err));
+    } finally {
+      setSaveEmailBusy(false);
+    }
+  }
+
+  async function handleChangePassword(e: FormEvent) {
+    e.preventDefault();
+    setPasswordSavedMessage(null);
+    if (currentPassword.length < 8 || currentPassword.length > 128) {
+      setChangePasswordError("Current password must be 8–128 characters.");
+      return;
+    }
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      setChangePasswordError("New password must be 8–128 characters.");
+      return;
+    }
+    setChangePasswordBusy(true);
+    setChangePasswordError(null);
+    try {
+      await changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setShowChangePassword(false);
+      setPasswordSavedMessage("Password updated");
+    } catch (err) {
+      setChangePasswordError(asMessage(err));
+    } finally {
+      setChangePasswordBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadAccount();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -251,6 +433,187 @@ export function SettingsScreen() {
         {" · "}
         <a href="/history/">History</a>
       </p>
+
+      {accountState.kind === "loading" && <StateView variant="loading" label="Account" />}
+      {accountState.kind === "error" && (
+        <StateView
+          variant="error"
+          message={accountState.message}
+          onRetry={() => void loadAccount()}
+        />
+      )}
+      {accountState.kind === "ok" && (
+        <>
+          <section aria-labelledby="you-heading">
+            <h2 id="you-heading">You</h2>
+            {displayName.trim() && headerEmail ? (
+              <p>
+                {displayName.trim()} — {headerEmail}
+              </p>
+            ) : null}
+            <label htmlFor="settings-display-name">Display name</label>
+            <input
+              id="settings-display-name"
+              value={displayName}
+              onChange={(ev) => setDisplayName(ev.target.value)}
+              autoComplete="name"
+            />
+            {isPasswordAuth ? (
+              <>
+                <form onSubmit={(e) => void handleSaveEmail(e)} aria-labelledby="you-heading">
+                  <label htmlFor="settings-email">Email</label>
+                  <input
+                    id="settings-email"
+                    type="email"
+                    value={email}
+                    onChange={(ev) => setEmail(ev.target.value)}
+                    autoComplete="email"
+                  />
+                  <label htmlFor="settings-email-password">Current password (to change email)</label>
+                  <input
+                    id="settings-email-password"
+                    type="password"
+                    value={emailPassword}
+                    onChange={(ev) => setEmailPassword(ev.target.value)}
+                    autoComplete="current-password"
+                  />
+                  <p>
+                    <button type="submit" disabled={saveEmailBusy}>
+                      {saveEmailBusy ? "Saving…" : "Update email"}
+                    </button>
+                  </p>
+                  {emailSavedMessage && <p>{emailSavedMessage}</p>}
+                </form>
+                <p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowChangePassword((prev) => !prev);
+                      setChangePasswordError(null);
+                      setPasswordSavedMessage(null);
+                    }}
+                  >
+                    Change password
+                  </button>
+                </p>
+                {showChangePassword && (
+                  <form onSubmit={(e) => void handleChangePassword(e)}>
+                    <label htmlFor="settings-current-password">Current password</label>
+                    <input
+                      id="settings-current-password"
+                      type="password"
+                      value={currentPassword}
+                      onChange={(ev) => setCurrentPassword(ev.target.value)}
+                      autoComplete="current-password"
+                    />
+                    <label htmlFor="settings-new-password">New password</label>
+                    <input
+                      id="settings-new-password"
+                      type="password"
+                      value={newPassword}
+                      onChange={(ev) => setNewPassword(ev.target.value)}
+                      autoComplete="new-password"
+                    />
+                    {changePasswordError && (
+                      <p className="status-error">
+                        <span className="status-label">Error:</span> {changePasswordError}
+                      </p>
+                    )}
+                    <p>
+                      <button type="submit" disabled={changePasswordBusy}>
+                        {changePasswordBusy ? "Saving…" : "Update password"}
+                      </button>
+                    </p>
+                  </form>
+                )}
+                {passwordSavedMessage && <p>{passwordSavedMessage}</p>}
+              </>
+            ) : (
+              <>
+                <p>
+                  <span className="status-label">Email:</span> {headerEmail ?? email}
+                </p>
+                <p>Managed by Google</p>
+              </>
+            )}
+            {youError && (
+              <p className="status-error">
+                <span className="status-label">Error:</span> {youError}
+              </p>
+            )}
+          </section>
+
+          <section aria-labelledby="learning-heading">
+            <h2 id="learning-heading">Learning</h2>
+            <form onSubmit={(e) => void handleSaveProfile(e)} aria-labelledby="learning-heading">
+              <label htmlFor="settings-l1">Native language</label>
+              <input
+                id="settings-l1"
+                value={l1}
+                onChange={(ev) => setL1(ev.target.value)}
+                autoComplete="language"
+              />
+              <label htmlFor="settings-goal">Main goal</label>
+              <textarea
+                id="settings-goal"
+                value={goal}
+                onChange={(ev) => setGoal(ev.target.value)}
+                rows={3}
+              />
+              <label htmlFor="settings-accent">Target accent</label>
+              <select
+                id="settings-accent"
+                value={accent}
+                onChange={(ev) => setAccent(ev.target.value)}
+              >
+                <option value="">Either / not sure</option>
+                {ACCENTS.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="settings-level">Self level</label>
+              <select
+                id="settings-level"
+                value={selfLevel}
+                onChange={(ev) => setSelfLevel(ev.target.value)}
+              >
+                <option value="">Not set</option>
+                {LEVELS.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="settings-minutes">Minutes per day</label>
+              <input
+                id="settings-minutes"
+                inputMode="numeric"
+                value={minutes}
+                onChange={(ev) => setMinutes(ev.target.value.replace(/\D/g, ""))}
+              />
+              <label htmlFor="settings-interests">Interests (comma-separated)</label>
+              <input
+                id="settings-interests"
+                value={interests}
+                onChange={(ev) => setInterests(ev.target.value)}
+              />
+              {profileError && (
+                <p className="status-error">
+                  <span className="status-label">Error:</span> {profileError}
+                </p>
+              )}
+              {profileSavedMessage && <p>{profileSavedMessage}</p>}
+              <p>
+                <button type="submit" disabled={saveProfileBusy}>
+                  {saveProfileBusy ? "Saving…" : "Save profile"}
+                </button>
+              </p>
+            </form>
+          </section>
+        </>
+      )}
 
       <section aria-labelledby="models-settings-heading">
         <h2 id="models-settings-heading">Models</h2>

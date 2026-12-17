@@ -8,10 +8,14 @@ import {
   deleteSession,
   downloadExport,
   getHealth,
+  getMe,
+  getProfile,
   listFacts,
   listSessions,
+  patchMe,
+  putProfile,
 } from "@/api/client";
-import type { HealthResponse, ProfileFact, SessionSummary } from "@/api/types";
+import type { HealthResponse, MeResponse, ProfileFact, ProfileResponse, SessionSummary } from "@/api/types";
 import { SettingsScreen } from "@/components/SettingsScreen";
 
 vi.mock("@/api/client", async (importOriginal) => {
@@ -28,6 +32,11 @@ vi.mock("@/api/client", async (importOriginal) => {
     deleteSession: vi.fn(),
     deleteAllData: vi.fn(),
     deleteAccount: vi.fn(),
+    getMe: vi.fn(),
+    getProfile: vi.fn(),
+    putProfile: vi.fn(),
+    patchMe: vi.fn(),
+    changePassword: vi.fn(),
   };
 });
 
@@ -55,6 +64,25 @@ const sampleFact: ProfileFact = {
   updated_at: "2025-01-01",
 };
 
+const sampleMe: MeResponse = {
+  display_email: "learner@example.com",
+  auth_kind: "password",
+  created_at: "2026-01-01T00:00:00Z",
+};
+
+const sampleProfile: ProfileResponse = {
+  display_name: "Alex",
+  l1: "Urdu",
+  target_accent: "General American",
+  goals: ["Speak clearly"],
+  interests: ["tech"],
+  self_level: "B1",
+  level_estimate: null,
+  available_min_per_day: 30,
+  settings: {},
+  updated_at: "2026-01-01T00:00:00Z",
+};
+
 const sampleSession: SessionSummary = {
   id: 42,
   mode: "conversation",
@@ -72,6 +100,13 @@ describe("SettingsScreen", () => {
 
   beforeEach(() => {
     vi.mocked(getHealth).mockResolvedValue(healthOk);
+    vi.mocked(getMe).mockResolvedValue(sampleMe);
+    vi.mocked(getProfile).mockResolvedValue(sampleProfile);
+    vi.mocked(putProfile).mockResolvedValue(sampleProfile);
+    vi.mocked(patchMe).mockResolvedValue({
+      ...sampleMe,
+      display_email: "new@example.com",
+    });
     vi.mocked(listFacts).mockResolvedValue({ facts: [sampleFact] });
     vi.mocked(listSessions).mockResolvedValue({ sessions: [sampleSession], limit: 50, offset: 0 });
     vi.mocked(createFact).mockResolvedValue({
@@ -94,9 +129,73 @@ describe("SettingsScreen", () => {
     URL.revokeObjectURL = vi.fn();
   });
 
+  it("load shows display name and email from me and profile", async () => {
+    render(<SettingsScreen />);
+    expect(await screen.findByText("Alex — learner@example.com")).toBeInTheDocument();
+    expect(screen.getByLabelText("Display name")).toHaveValue("Alex");
+    expect(screen.getByLabelText("Email")).toHaveValue("learner@example.com");
+    expect(screen.getByLabelText("Native language")).toHaveValue("Urdu");
+    expect(getMe).toHaveBeenCalled();
+    expect(getProfile).toHaveBeenCalled();
+  });
+
+  it("save profile sends PUT with coaching fields and display_name", async () => {
+    render(<SettingsScreen />);
+    await screen.findByText("Alex — learner@example.com");
+
+    fireEvent.change(screen.getByLabelText("Main goal"), { target: { value: "New goal" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+
+    await waitFor(() =>
+      expect(putProfile).toHaveBeenCalledWith({
+        display_name: "Alex",
+        l1: "Urdu",
+        goals: ["New goal"],
+        target_accent: "General American",
+        self_level: "B1",
+        available_min_per_day: 30,
+        interests: ["tech"],
+      }),
+    );
+    expect(await screen.findByText("Profile saved")).toBeInTheDocument();
+  });
+
+  it("password user PATCH me to update email", async () => {
+    render(<SettingsScreen />);
+    await screen.findByText("Alex — learner@example.com");
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+    fireEvent.change(screen.getByLabelText("Current password (to change email)"), {
+      target: { value: "password123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Update email" }));
+
+    await waitFor(() =>
+      expect(patchMe).toHaveBeenCalledWith({
+        display_email: "new@example.com",
+        current_password: "password123",
+      }),
+    );
+    expect(await screen.findByText("Email updated")).toBeInTheDocument();
+  });
+
+  it("google user has read-only email and no password controls", async () => {
+    vi.mocked(getMe).mockResolvedValue({
+      ...sampleMe,
+      auth_kind: "google",
+    });
+    render(<SettingsScreen />);
+    await screen.findByText("Managed by Google");
+    expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Update email" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Change password" })).not.toBeInTheDocument();
+    expect(screen.getByText("learner@example.com")).toBeInTheDocument();
+  });
+
   it("renders facts and read-only voice, retention, and correction copy", async () => {
     render(<SettingsScreen />);
     expect(await screen.findByText(/hobby:/)).toBeInTheDocument();
+    await screen.findByText("Alex — learner@example.com");
     expect(screen.getByText(/cricket/)).toBeInTheDocument();
     expect(screen.getByText(/\(Pinned\)/)).toBeInTheDocument();
     expect(screen.getByText(/Kokoro default/)).toBeInTheDocument();
