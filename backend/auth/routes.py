@@ -14,6 +14,7 @@ from backend.auth.refresh_store import (
     store_refresh,
 )
 from backend.auth.schemas import (
+    ChangePasswordRequest,
     EmailPasswordRequest,
     GoogleSignInRequest,
     LogoutRequest,
@@ -22,7 +23,9 @@ from backend.auth.schemas import (
     WsTicketResponse,
 )
 from backend.auth.users import (
+    WrongPasswordError,
     authenticate_password_user,
+    change_user_password,
     find_or_create_google_user,
     register_password_user,
 )
@@ -148,6 +151,24 @@ async def logout(request: Request, body: LogoutRequest) -> Response:
     clock = request.app.state.clock
     await asyncio.to_thread(revoke_refresh, session_factory, body.refresh_token, clock)
     _LOG.info("POST /api/auth/logout status=204")
+    return Response(status_code=204)
+
+
+@router.post("/password", status_code=204, response_class=Response)
+async def change_password(request: Request, body: ChangePasswordRequest) -> Response:
+    user_id = request_user_id(request)
+    session_factory = request.app.state.db
+    try:
+        await asyncio.to_thread(
+            change_user_password,
+            session_factory,
+            user_id,
+            current_password=body.current_password,
+            new_password=body.new_password,
+        )
+    except WrongPasswordError:
+        raise _unauthorized() from None
+    _LOG.info("POST /api/auth/password status=204 user_id=%s", user_id)
     return Response(status_code=204)
 
 

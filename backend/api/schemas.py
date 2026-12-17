@@ -13,6 +13,33 @@ ShortStr = Annotated[str, Field(max_length=_MAX_STR)]
 ShortStrList = list[ShortStr]
 
 
+class MeResponse(BaseModel):
+    display_email: str | None = None
+    auth_kind: Literal["password", "google"]
+    created_at: str
+
+
+class PatchMeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    display_email: str = Field(min_length=1, max_length=254)
+    current_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("display_email")
+    @classmethod
+    def validate_email_shape(cls, value: str) -> str:
+        from backend.auth.passwords import normalize_email
+
+        normalized = normalize_email(value)
+        if normalized.count("@") != 1:
+            msg = "invalid email"
+            raise ValueError(msg)
+        if len(normalized) > 254:
+            msg = "invalid email"
+            raise ValueError(msg)
+        return normalized
+
+
 class ProfileResponse(BaseModel):
     display_name: str | None = None
     l1: str | None = None

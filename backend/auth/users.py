@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.auth.google import GoogleClaims
 from backend.auth.passwords import auth_subject_for_email, hash_password, verify_password
 from backend.core.clock import Clock
-from backend.core.errors import Conflict
+from backend.core.errors import AuthKind, Conflict, NotFound
 from backend.storage.local_user import ensure_local_user_profile
 from backend.storage.models import User
 
@@ -35,17 +35,77 @@ def find_or_create_google_user(
         return int(user.id)
 
 
-def _email_taken(db: Session, normalized_email: str) -> bool:
+class WrongPasswordError(Exception):
+    """Current password did not verify."""
+
+
+def auth_kind_for_user(user: User) -> str:
+    return "password" if user.password_hash else "google"
+
+
+def _email_taken(db: Session, normalized_email: str, *, except_user_id: int | None = None) -> bool:
     subject = auth_subject_for_email(normalized_email)
-    row = db.scalars(
-        select(User.id).where(
-            or_(
-                User.auth_subject == subject,
-                func.lower(func.coalesce(User.display_email, "")) == normalized_email,
-            )
+    query = select(User.id).where(
+        or_(
+            User.auth_subject == subject,
+            func.lower(func.coalesce(User.display_email, "")) == normalized_email,
         )
-    ).first()
+    )
+    if except_user_id is not None:
+        query = query.where(User.id != except_user_id)
+    row = db.scalars(query).first()
     return row is not None
+
+
+def get_me_sync(
+    session_factory: sessionmaker[Session], user_id: int
+) -> tuple[str | None, str, str]:
+    with session_factory() as db:
+        row = db.get(User, user_id)
+        if row is None:
+            raise NotFound("not found")
+        return row.display_email, auth_kind_for_user(row), row.created_at
+
+
+def update_password_user_email(
+    session_factory: sessionmaker[Session],
+    user_id: int,
+    *,
+    email: str,
+    current_password: str,
+) -> None:
+    with session_factory() as db:
+        row = db.get(User, user_id)
+        if row is None:
+            raise NotFound("not found")
+        if row.password_hash is None:
+            raise AuthKind()
+        if not verify_password(current_password, row.password_hash):
+            raise WrongPasswordError()
+        if _email_taken(db, email, except_user_id=user_id):
+            raise Conflict("email already registered")
+        row.display_email = email
+        row.auth_subject = auth_subject_for_email(email)
+        db.commit()
+
+
+def change_user_password(
+    session_factory: sessionmaker[Session],
+    user_id: int,
+    *,
+    current_password: str,
+    new_password: str,
+) -> None:
+    with session_factory() as db:
+        row = db.get(User, user_id)
+        if row is None:
+            raise NotFound("not found")
+        if row.password_hash is None:
+            raise AuthKind()
+        if not verify_password(current_password, row.password_hash):
+            raise WrongPasswordError()
+        row.password_hash = hash_password(new_password)
+        db.commit()
 
 
 def register_password_user(

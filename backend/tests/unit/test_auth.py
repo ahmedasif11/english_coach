@@ -846,3 +846,221 @@ def test_local_offline_options_login_preflight_8080() -> None:
             headers={"Origin": _FLUTTER_WEB_ORIGIN},
         )
         assert reg.status_code == 201
+
+
+def _register_and_bearer(client: TestClient, email: str) -> dict[str, str]:
+    reg = client.post(
+        "/api/v1/auth/register",
+        json=_password_body(email=email),
+        headers={"Origin": _ORIGIN},
+    )
+    assert reg.status_code == 201
+    return _bearer(reg.json()["access_token"])
+
+
+@pytest.mark.parametrize("me_path", ["/api/me", "/api/v1/me"])
+def test_get_me_password_account_hosted(me_path: str) -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        bearer = _register_and_bearer(client, "me-user@example.com")
+        resp = client.get(me_path, headers=bearer)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["display_email"] == "me-user@example.com"
+        assert body["auth_kind"] == "password"
+        assert body["created_at"]
+
+
+def test_get_me_google_account_hosted() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        tokens = client.post(
+            "/api/auth/google",
+            json={
+                "id_token": sign_test_google_id_token(
+                    hmac_key=_TEST_HMAC,
+                    client_id=_CLIENT_ID,
+                    sub="google-me",
+                    exp=int((clock.now() + timedelta(hours=1)).timestamp()),
+                    email="google-me@example.com",
+                )
+            },
+            headers={"Origin": _ORIGIN},
+        ).json()
+        resp = client.get("/api/v1/me", headers=_bearer(tokens["access_token"]))
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["display_email"] == "google-me@example.com"
+        assert body["auth_kind"] == "google"
+
+
+def test_get_me_requires_bearer_hosted() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        assert client.get("/api/v1/me", headers={"Origin": _ORIGIN}).status_code == 401
+
+
+def test_get_me_scoped_to_bearer_user() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        bearer_a = _register_and_bearer(client, "user-a-me@example.com")
+        bearer_b = _register_and_bearer(client, "user-b-me@example.com")
+        me_a = client.get("/api/v1/me", headers=bearer_a).json()
+        me_b = client.get("/api/v1/me", headers=bearer_b).json()
+        assert me_a["display_email"] == "user-a-me@example.com"
+        assert me_b["display_email"] == "user-b-me@example.com"
+
+
+def test_patch_me_updates_email_and_login() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    client, app = _hosted_client(clock)
+    with client:
+        bearer = _register_and_bearer(client, "old-email@example.com")
+        patched = client.patch(
+            "/api/v1/me",
+            json={"display_email": "new-email@example.com", "current_password": "password12"},
+            headers=bearer,
+        )
+        assert patched.status_code == 200
+        assert patched.json()["display_email"] == "new-email@example.com"
+
+        engine = create_engine_for_settings(app.state.settings)
+        with OrmSession(engine) as db:
+            subject = auth_subject_for_email("new-email@example.com")
+            row = db.scalars(select(User).where(User.auth_subject == subject)).one()
+            assert row.display_email == "new-email@example.com"
+
+        login_new = client.post(
+            "/api/auth/login",
+            json=_password_body(email="new-email@example.com"),
+            headers={"Origin": _ORIGIN},
+        )
+        assert login_new.status_code == 200
+        login_old = client.post(
+            "/api/auth/login",
+            json=_password_body(email="old-email@example.com"),
+            headers={"Origin": _ORIGIN},
+        )
+        assert login_old.status_code == 401
+
+
+def test_patch_me_duplicate_email_409() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        _register_and_bearer(client, "taken@example.com")
+        bearer = _register_and_bearer(client, "owner@example.com")
+        resp = client.patch(
+            "/api/v1/me",
+            json={"display_email": "taken@example.com", "current_password": "password12"},
+            headers=bearer,
+        )
+        assert resp.status_code == 409
+
+
+def test_patch_me_wrong_password_401_same_as_login() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        bearer = _register_and_bearer(client, "patch-pw@example.com")
+        resp = client.patch(
+            "/api/v1/me",
+            json={"display_email": "other@example.com", "current_password": "wrongpass1"},
+            headers=bearer,
+        )
+        assert resp.status_code == 401
+        assert resp.json()["error"]["message"] == "invalid credentials"
+
+
+def test_google_user_cannot_patch_email_or_change_password() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        tokens = client.post(
+            "/api/auth/google",
+            json={"id_token": _google_id(clock, sub="google-no-patch", email="g@example.com")},
+            headers={"Origin": _ORIGIN},
+        ).json()
+        bearer = _bearer(tokens["access_token"])
+        patch = client.patch(
+            "/api/v1/me",
+            json={"display_email": "new@example.com", "current_password": "password12"},
+            headers=bearer,
+        )
+        assert patch.status_code == 409
+        assert patch.json()["error"]["code"] == "AUTH_KIND"
+        pwd = client.post(
+            "/api/v1/auth/password",
+            json={"current_password": "password12", "new_password": "newpassw0rd"},
+            headers=bearer,
+        )
+        assert pwd.status_code == 409
+        assert pwd.json()["error"]["code"] == "AUTH_KIND"
+
+
+def test_change_password_then_login() -> None:
+    clock = FixedClock(datetime(2026, 6, 1, 12, 0, 0, tzinfo=UTC))
+    with _hosted_client(clock)[0] as client:
+        bearer = _register_and_bearer(client, "chpw@example.com")
+        changed = client.post(
+            "/api/auth/password",
+            json={"current_password": "password12", "new_password": "newpassw0rd"},
+            headers=bearer,
+        )
+        assert changed.status_code == 204
+        assert (
+            client.post(
+                "/api/auth/login",
+                json=_password_body(email="chpw@example.com", password="newpassw0rd"),
+                headers={"Origin": _ORIGIN},
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                "/api/auth/login",
+                json=_password_body(email="chpw@example.com", password="password12"),
+                headers={"Origin": _ORIGIN},
+            ).status_code
+            == 401
+        )
+
+
+def test_local_offline_get_patch_me_allowed_usage_and_delete_404() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        settings = load_settings().model_copy(
+            update={"offline_guard": False, "data_dir": Path(tmp)},
+        )
+        run_migrations(settings)
+        app = create_app(settings)
+        launch = app.state.api_token
+        launch_headers = {"X-Coach-Token": launch, "Origin": _ORIGIN}
+        with TestClient(app, base_url=_API_BASE) as client:
+            reg = client.post(
+                "/api/v1/auth/register",
+                json=_password_body(email="local-me@example.com"),
+                headers={"Origin": _ORIGIN},
+            )
+            bearer = _bearer(reg.json()["access_token"])
+            assert client.get("/api/me", headers=bearer).status_code == 200
+            assert client.get("/api/v1/me", headers=bearer).status_code == 200
+            assert (
+                client.patch(
+                    "/api/me",
+                    json={
+                        "display_email": "local-new@example.com",
+                        "current_password": "password12",
+                    },
+                    headers=bearer,
+                ).status_code
+                == 200
+            )
+            assert client.get("/api/me/usage", headers=bearer).status_code == 404
+            assert client.delete("/api/me", headers=bearer).status_code == 404
+            auto_me = client.get("/api/me", headers=launch_headers)
+            assert auto_me.status_code == 200
+            assert auto_me.json()["auth_kind"] == "google"
+            patch_auto = client.patch(
+                "/api/me",
+                json={"display_email": "x@example.com", "current_password": "password12"},
+                headers=launch_headers,
+            )
+            assert patch_auto.status_code == 409
+            assert patch_auto.json()["error"]["code"] == "AUTH_KIND"

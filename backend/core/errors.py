@@ -48,6 +48,13 @@ class Conflict(CoachError):
     http_status = 409
 
 
+class AuthKind(Conflict):
+    code = "AUTH_KIND"
+
+    def __init__(self, message: str = "account uses Google sign-in") -> None:
+        super().__init__(message)
+
+
 class ModelUnavailable(CoachError):
     code = "MODEL_UNAVAILABLE"
     retryable = True

@@ -39,6 +39,7 @@ _AUTH_LOCAL_PASSWORD_PATHS = frozenset(
 _AUTH_LOCAL_BEARER_PATHS = frozenset(
     {
         "/api/auth/ws-ticket",
+        "/api/auth/password",
     }
 )
 
@@ -333,7 +334,9 @@ class ApiSecurityMiddleware(BaseHTTPMiddleware):
             return Response(status_code=204)
 
         if profile == "local-offline":
-            if logical_path == "/api/me" or logical_path.startswith("/api/me/"):
+            if logical_path.startswith("/api/me/"):
+                return _coach_error_response(NotFound("not found"))
+            if logical_path == "/api/me" and request.method == "DELETE":
                 return _coach_error_response(NotFound("not found"))
             if logical_path.startswith("/api/auth/") and logical_path not in (
                 _AUTH_LOCAL_PASSWORD_PATHS | _AUTH_LOCAL_BEARER_PATHS

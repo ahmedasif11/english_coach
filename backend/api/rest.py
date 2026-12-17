@@ -23,17 +23,24 @@ from backend.api.live_slot import session_is_live_sync, user_is_live_sync
 from backend.api.plan import router as plan_router
 from backend.api.practice import router as practice_router
 from backend.api.scenarios_route import router as scenarios_router
-from backend.api.security import Conflict, Unauthorized
+from backend.api.security import Unauthorized
 from backend.api.summary import router as summary_router
 from backend.audio.ingest import extract_multipart_file, ingest_upload, wav_duration_ms
 from backend.auth.context import learner_for_request, request_user_id
 from backend.auth.refresh_store import revoke_all_for_user
+from backend.auth.users import (
+    WrongPasswordError,
+    get_me_sync,
+    update_password_user_email,
+)
 from backend.conversation.scenarios import lookup_scenario
 from backend.conversation.topics import lookup_topic
 from backend.core.clock import Clock
 from backend.core.config import Settings
 from backend.core.errors import (
     AudioNotRetained,
+    AuthKind,
+    Conflict,
     InvalidScenarioId,
     InvalidTimedTalk,
     InvalidTopicId,
@@ -1259,6 +1266,53 @@ def _delete_hosted_account_sync(
         )
     revoke_all_for_user(session_factory, user_id, clock)
     _LOG.info("delete_hosted_account committed user_id=%s", user_id)
+
+
+@router.get("/me", response_model=schemas.MeResponse)
+async def get_me(request: Request) -> schemas.MeResponse:
+    user_id = request_user_id(request)
+    display_email, auth_kind, created_at = await asyncio.to_thread(
+        get_me_sync,
+        request.app.state.db,
+        user_id,
+    )
+    _LOG.info("GET /api/me status=200 user_id=%s", user_id)
+    return schemas.MeResponse(
+        display_email=display_email,
+        auth_kind=auth_kind,  # type: ignore[arg-type]
+        created_at=created_at,
+    )
+
+
+@router.patch("/me", response_model=schemas.MeResponse)
+async def patch_me(request: Request, body: schemas.PatchMeRequest) -> schemas.MeResponse:
+    user_id = request_user_id(request)
+    session_factory = request.app.state.db
+    try:
+        await asyncio.to_thread(
+            update_password_user_email,
+            session_factory,
+            user_id,
+            email=body.display_email,
+            current_password=body.current_password,
+        )
+    except WrongPasswordError:
+        raise Unauthorized("invalid credentials") from None
+    except AuthKind:
+        raise
+    except Conflict:
+        raise
+    display_email, auth_kind, created_at = await asyncio.to_thread(
+        get_me_sync,
+        session_factory,
+        user_id,
+    )
+    _LOG.info("PATCH /api/me status=200 user_id=%s", user_id)
+    return schemas.MeResponse(
+        display_email=display_email,
+        auth_kind=auth_kind,  # type: ignore[arg-type]
+        created_at=created_at,
+    )
 
 
 @router.get("/me/usage", response_model=schemas.UsageResponse)

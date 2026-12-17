@@ -5,6 +5,7 @@ const String pathAudioTurn_idFile = '/api/v1/audio/{turn_id}/file';
 const String pathAuthGoogle = '/api/v1/auth/google';
 const String pathAuthLogin = '/api/v1/auth/login';
 const String pathAuthLogout = '/api/v1/auth/logout';
+const String pathAuthPassword = '/api/v1/auth/password';
 const String pathAuthRefresh = '/api/v1/auth/refresh';
 const String pathAuthRegister = '/api/v1/auth/register';
 const String pathAuthWsTicket = '/api/v1/auth/ws-ticket';

@@ -5,6 +5,7 @@ export const PATH_API_V1_AUDIO_TURN_ID_FILE = "/api/v1/audio/{turn_id}/file";
 export const PATH_API_V1_AUTH_GOOGLE = "/api/v1/auth/google";
 export const PATH_API_V1_AUTH_LOGIN = "/api/v1/auth/login";
 export const PATH_API_V1_AUTH_LOGOUT = "/api/v1/auth/logout";
+export const PATH_API_V1_AUTH_PASSWORD = "/api/v1/auth/password";
 export const PATH_API_V1_AUTH_REFRESH = "/api/v1/auth/refresh";
 export const PATH_API_V1_AUTH_REGISTER = "/api/v1/auth/register";
 export const PATH_API_V1_AUTH_WS_TICKET = "/api/v1/auth/ws-ticket";
