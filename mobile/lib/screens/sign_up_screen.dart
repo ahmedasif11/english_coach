@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../api/api_errors.dart';
 import '../app_state.dart';
+import '../auth/google_sign_in_button.dart';
 import '../auth/google_sign_in_port.dart';
 import '../config/api_config.dart';
 import '../theme/tokens.dart';
@@ -127,16 +129,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.space16),
-                  Semantics(
-                    label: 'Sign up with Google',
-                    button: true,
-                    child: OutlinedButton.icon(
-                      onPressed: !_googleEnabled || _busy
-                          ? null
-                          : () => _signUpWithGoogle(),
-                      icon: const Icon(Icons.g_mobiledata, size: 28),
-                      label: const Text('Sign up with Google'),
-                    ),
+                  CoachGoogleSignInButton(
+                    variant: CoachGoogleButtonVariant.signUpWith,
+                    enabled: _googleEnabled,
+                    busy: _busy,
+                    googleSignInPort: widget.googleSignInPort,
+                    onBusyChanged: (busy) => setState(() => _busy = busy),
+                    onError: (message) => setState(() => _error = message),
+                    onIdToken: _finishGoogleSignUp,
                   ),
                   const SizedBox(height: AppSpacing.space24),
                   Semantics(
@@ -180,31 +180,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
   bool get _googleEnabled =>
       ApiConfig.hasGoogleServerClientId || widget.googleSignInPort != null;
 
-  GoogleSignInPort _googlePort() {
-    return widget.googleSignInPort ?? PluginGoogleSignInPort();
-  }
-
-  Future<void> _signUpWithGoogle() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+  Future<void> _finishGoogleSignUp(String token) async {
+    setState(() => _error = null);
     try {
-      final token = await _googlePort().idToken();
-      if (token == null) {
-        return;
-      }
       await widget.appState.api.loginWithIdToken(token);
       widget.appState.signedIn();
       if (mounted) {
         Navigator.of(context).pop();
       }
-    } catch (e) {
-      setState(() => _error = e.toString());
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
+    } on ApiException catch (e) {
+      setState(() => _error = e.message);
+    } catch (_) {
+      setState(() => _error = 'Sign-up failed. Try again.');
     }
   }
 
@@ -222,8 +209,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
       if (mounted) {
         Navigator.of(context).pop();
       }
-    } catch (e) {
-      setState(() => _error = e.toString());
+    } on ApiException catch (e) {
+      setState(() => _error = e.message);
+    } catch (_) {
+      setState(() => _error = 'Sign-up failed. Try again.');
     } finally {
       if (mounted) {
         setState(() => _busy = false);

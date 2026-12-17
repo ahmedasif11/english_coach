@@ -30,15 +30,16 @@ class PluginGoogleSignInPort implements GoogleSignInPort {
   final GoogleSignIn _signIn;
 
   static GoogleSignIn _defaultGoogleSignIn(bool isWeb) {
-    final params = googleSignInOAuthParams(isWeb: isWeb);
-    return GoogleSignIn(
-      clientId: params.clientId,
-      serverClientId: params.serverClientId,
-    );
+    return createCoachGoogleSignIn(isWeb: isWeb);
   }
 
   @override
   Future<String?> idToken() async {
+    if (kIsWeb) {
+      throw UnsupportedError(
+        'Web must use CoachGoogleSignInButton (GIS renderButton), not signIn().',
+      );
+    }
     final account = await _signIn.signIn();
     if (account == null) {
       return null;
@@ -46,4 +47,13 @@ class PluginGoogleSignInPort implements GoogleSignInPort {
     final auth = await account.authentication;
     return auth.idToken;
   }
+}
+
+/// Shared [GoogleSignIn] instance configuration for coach OAuth client IDs.
+GoogleSignIn createCoachGoogleSignIn({required bool isWeb}) {
+  final params = googleSignInOAuthParams(isWeb: isWeb);
+  return GoogleSignIn(
+    clientId: params.clientId,
+    serverClientId: params.serverClientId,
+  );
 }

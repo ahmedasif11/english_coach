@@ -82,6 +82,28 @@ void main() {
     expect(appState.tokens.isSignedIn, isTrue);
   });
 
+  testWidgets('Injected google port uses OutlinedButton, not GIS', (tester) async {
+    final appState = AppState(
+      apiClient: ApiClient(
+        tokens: TokenStore(),
+        baseUrl: base,
+        httpClient: MockClient((request) async {
+          return http.Response('{}', 200);
+        }),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SignInScreen(
+          appState: appState,
+          googleSignInPort: _FakeGooglePort(),
+        ),
+      ),
+    );
+
+    expect(find.byType(OutlinedButton), findsOneWidget);
+  });
+
   testWidgets('Cancelled Google sign-in stays signed out', (tester) async {
     var calls = 0;
     final appState = AppState(

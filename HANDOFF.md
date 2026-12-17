@@ -6,7 +6,7 @@
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 
 ## Where we are
-**T-107 done:** Continue/Sign up with Google posts an ID token to `/api/v1/auth/google`. Flutter bakes `API_BASE=http://127.0.0.1:8765` and the Web OAuth client id (GIS meta in `mobile/web/index.html`). `--dart-define` still overrides. Tests `[M]`: pytest **37** (auth/offline/jwks), `flutter test` **49**. No live Google pass. **T-106** keystore restore still stands.
+**T-107 done:** Continue/Sign up with Google posts an ID token to `/api/v1/auth/google`. Flutter bakes `API_BASE=http://127.0.0.1:8765` and the Web OAuth client id (GIS meta in `mobile/web/index.html`). `--dart-define` still overrides. Tests `[M]`: pytest **37** (auth/offline/jwks), `flutter test` **50**. No live Google pass. **T-106** keystore restore still stands.
 
 ## Read order
 1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` (T-107) → 4. DECISIONS D-21 / ADR-031
@@ -18,7 +18,7 @@ Voice-first English coach; default `local-offline` profile is offline and free, 
 
 ## Gotchas
 - API Google `aud` is `ENGLISH_COACH_GOOGLE_CLIENT_ID` from gitignored `.env` (`scripts/run` sources it). Flutter Web client id is compiled in `ApiConfig` (not the client secret).
-- Chrome GIS: add **Authorized JavaScript origins** `http://127.0.0.1:8080` (and `http://localhost:8080`) on the Web OAuth client. Full Flutter restart (not hot reload) after `web/index.html` changes. Web must not pass `serverClientId` (plugin assert).
+- Chrome GIS: add **Authorized JavaScript origins** `http://127.0.0.1:8080`. Flutter web uses GIS `renderButton` (ID token); do not use `signIn()` (access token only). Full restart after GIS button changes. Web must not pass `serverClientId`.
 - Android OAuth client: package `com.example.english_coach_mobile` + debug SHA-1. Flutter SDK: `/home/ahmed-asif/develop/flutter/bin/flutter`.
 
 ## Immediate next steps
