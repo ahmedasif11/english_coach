@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_pcm_sound/flutter_pcm_sound.dart';
 
 import 'playback.dart';
@@ -10,9 +11,13 @@ class FlutterPcmPlayback implements PcmPlayback {
     if (_initialized) {
       return;
     }
-    FlutterPcmSound.setLogLevel(LogLevel.error);
-    await FlutterPcmSound.setup(sampleRate: pcm16_24kSampleRate, channelCount: 1);
-    _initialized = true;
+    try {
+      FlutterPcmSound.setLogLevel(LogLevel.error);
+      await FlutterPcmSound.setup(sampleRate: pcm16_24kSampleRate, channelCount: 1);
+      _initialized = true;
+    } on MissingPluginException {
+      // Android/iOS plugin only; web uses WebPcmPlayback.
+    }
   }
 
   int _queued = 0;
@@ -30,10 +35,15 @@ class FlutterPcmPlayback implements PcmPlayback {
       return;
     }
     await _ensureInit();
+    if (!_initialized) {
+      return;
+    }
     _queued++;
     _playing = true;
     try {
       await FlutterPcmSound.feed(PcmArrayInt16.fromList(_bytesToInt16(pcm)));
+    } on MissingPluginException {
+      return;
     } finally {
       _queued--;
       if (_queued == 0) {
@@ -47,7 +57,11 @@ class FlutterPcmPlayback implements PcmPlayback {
     _queued = 0;
     _playing = false;
     if (_initialized) {
-      await FlutterPcmSound.release();
+      try {
+        await FlutterPcmSound.release();
+      } on MissingPluginException {
+        // ignore
+      }
       _initialized = false;
     }
     await _ensureInit();
@@ -56,7 +70,11 @@ class FlutterPcmPlayback implements PcmPlayback {
   @override
   Future<void> dispose() async {
     if (_initialized) {
-      await FlutterPcmSound.release();
+      try {
+        await FlutterPcmSound.release();
+      } on MissingPluginException {
+        // ignore
+      }
       _initialized = false;
     }
   }

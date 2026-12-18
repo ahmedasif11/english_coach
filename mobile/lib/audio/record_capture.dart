@@ -19,21 +19,22 @@ class RecordCapture implements PcmCapture {
     if (!await _recorder.hasPermission()) {
       return false;
     }
-    final stream = await _recorder.startStream(
-      const RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: targetSampleRate,
-        numChannels: 1,
-      ),
-    );
+    final Stream<List<int>> stream;
+    try {
+      stream = await _recorder.startStream(
+        const RecordConfig(
+          encoder: AudioEncoder.pcm16bits,
+          sampleRate: targetSampleRate,
+          numChannels: 1,
+          echoCancel: true,
+        ),
+      );
+    } catch (_) {
+      return false;
+    }
     resetPcmCarryForTests();
     _sub = stream.listen((chunk) {
-      final floats = <double>[];
-      for (var i = 0; i < chunk.length - 1; i += 2) {
-        final sample = chunk[i] | (chunk[i + 1] << 8);
-        final signed = sample > 32767 ? sample - 65536 : sample;
-        floats.add(signed / 32768.0);
-      }
+      final floats = pcm16LeToFloat32(chunk);
       for (final frame in float32ToPcm16Frames(floats, targetSampleRate)) {
         onFrame(frame);
       }

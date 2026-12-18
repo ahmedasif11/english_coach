@@ -5,8 +5,9 @@ import 'api/api_errors.dart';
 import 'api/token_store.dart';
 import 'audio/capture.dart';
 import 'audio/playback.dart';
+import 'audio/playback_create.dart'
+    if (dart.library.js_interop) 'audio/playback_create_web.dart';
 import 'audio/record_capture.dart';
-import 'audio/flutter_pcm_playback.dart';
 import 'auth/google_sign_in_port.dart';
 
 class AppState extends ChangeNotifier {
@@ -24,7 +25,7 @@ class AppState extends ChangeNotifier {
       api.onAuthRequired = _onAuthRequired;
     }
     this.capture = capture ?? RecordCapture();
-    this.playback = playback ?? FlutterPcmPlayback();
+    this.playback = playback ?? createPcmPlayback();
   }
 
   final Future<void> Function() _googleSignOut;

@@ -36,4 +36,10 @@ void main() {
     expect(isUplinkGateOpen(1, 'listening'), isFalse);
     expect(isUplinkGateOpen(0, 'speaking'), isFalse);
   });
+
+  test('pcm16LeToFloat32 decodes little-endian int16', () {
+    expect(pcm16LeToFloat32([0, 0]), [0.0]);
+    expect(pcm16LeToFloat32([0x00, 0x40]).first, closeTo(0.5, 0.001));
+    expect(pcm16LeToFloat32([0x00, 0x80]).first, closeTo(-1.0, 0.001));
+  });
 }

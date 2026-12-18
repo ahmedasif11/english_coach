@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 const int targetSampleRate = 16000;
 const int frameSamples = 320;
 const int frameBytes = frameSamples * 2;
@@ -78,6 +80,17 @@ List<int> _resampleTo16k(List<double> input, int inputSampleRate) {
     final sample = s0 + (s1 - s0) * frac;
     final c = sample.clamp(-1.0, 1.0);
     out.add((c * 32767).round());
+  }
+  return out;
+}
+
+Float32List pcm16LeToFloat32(List<int> bytes) {
+  final n = bytes.length ~/ 2;
+  final out = Float32List(n);
+  for (var i = 0; i < n; i++) {
+    final sample = bytes[i * 2] | (bytes[i * 2 + 1] << 8);
+    final signed = sample > 32767 ? sample - 65536 : sample;
+    out[i] = signed / 32768.0;
   }
   return out;
 }
