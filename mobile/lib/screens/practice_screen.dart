@@ -104,20 +104,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
   }
 
   bool get _canGoBack {
-    final status = _status;
-    final step = _step;
-    if (status == null || step == null || _leftRun) {
+    if (_leftRun || _status == null || _step == null) {
       return false;
     }
-    if (status['can_go_back'] == true) {
-      return true;
-    }
-    final progress = status['progress'];
-    if (progress is Map && (progress['done'] as int? ?? 0) > 0) {
-      return false;
-    }
-    final kind = step['kind']?.toString();
-    return kind == 'teach' || kind == 'noticing' || kind == 'item';
+    return _status!['can_go_back'] == true;
   }
 
   void _resetCaptureState() {

@@ -259,6 +259,15 @@ describe("PracticeScreen", () => {
     await waitFor(() => expect(endPracticeRun).toHaveBeenCalledWith(7));
   });
 
+  it("hides Previous on teach when can_go_back is absent", async () => {
+    vi.mocked(getPracticeNext).mockResolvedValue({ kind: "teach", sections: {} });
+    vi.mocked(getPracticeRun).mockResolvedValue({ ...statusFixture, stage: "teach" });
+    window.history.replaceState(null, "", "/practice/?run=12");
+    render(<PracticeScreen />);
+    await screen.findByText("Teach");
+    expect(screen.queryByRole("button", { name: "Previous" })).not.toBeInTheDocument();
+  });
+
   it("shows Previous on teach when can_go_back", async () => {
     vi.mocked(getPracticeNext).mockResolvedValue({ kind: "teach", sections: {} });
     vi.mocked(getPracticeRun).mockResolvedValue({ ...statusFixture, stage: "teach", can_go_back: true });

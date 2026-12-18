@@ -6,7 +6,7 @@
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 
 ## Where we are
-**T-114 done:** Practice Leave calls `/end` then pops (Flutter) or navigates to Today (web). Re-opening **Practise this** for the same concept resumes the active run when `POST /practice/runs` returns 409 with `run_id`. **Previous** uses `POST …/advance` `{action: back}` while `can_go_back` is true (before any item submission). Typed items use `TextEditingController`; empty submit shows an inline error.
+**T-114 done:** Practice **Leave** calls `/end` then pops (Flutter) or goes to Today (web) — the run is abandoned, so the next **Practise this** is a new diagnose. If the run is still active (navigate away without Leave), the same concept **resumes** on 409 `SESSION_ACTIVE` + `run_id`. **Previous** is only when `can_go_back` is true (before any item submission). Typed items use a bound field; empty submit shows an inline error.
 
 ## Read order
 1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` (**T-099** brief)
@@ -21,4 +21,4 @@ Voice-first English coach; default `local-offline` profile is offline and free, 
 
 ## Immediate next steps
 1. **T-099** — owner weekly review / P4 exit (see `TASKS.md`).
-2. Smoke Review → Practise this → MCQ → typed item → Leave and re-open same concept (resume, no fresh diagnose).
+2. Smoke Review → Practise this → MCQ → typed Continue; Leave then Practise this again (fresh diagnose); leave via Today without Leave (resume, no fresh diagnose).

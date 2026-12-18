@@ -278,14 +278,7 @@ export function PracticeScreen() {
     if (phase.kind !== "ready") {
       return false;
     }
-    if (phase.status?.can_go_back) {
-      return true;
-    }
-    if ((phase.status?.progress.done ?? 0) > 0) {
-      return false;
-    }
-    const kind = phase.step.kind;
-    return kind === "teach" || kind === "noticing" || kind === "item";
+    return phase.status?.can_go_back === true;
   }, [phase]);
 
   useEffect(() => {

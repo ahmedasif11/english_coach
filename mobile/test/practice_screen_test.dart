@@ -398,7 +398,39 @@ void main() {
     expect(find.text('Complete the sentence.'), findsOneWidget);
   });
 
-  testWidgets('Previous hidden when progress done > 0', (tester) async {
+  testWidgets('Previous hidden when can_go_back is false on teach', (tester) async {
+    final capture = _ConfigurableFakeCapture();
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final nextPath = _pathFor(pathPracticeRunsRun_idNext);
+    final runPath = _pathFor(pathPracticeRunsRun_id);
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: _base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == nextPath) {
+          return http.Response(
+            jsonEncode({'kind': 'teach', 'sections': {}}),
+            200,
+          );
+        }
+        if (request.url.path == runPath) {
+          return http.Response(
+            jsonEncode({
+              'stage': 'teach',
+              'progress': {'done': 0, 'total': 4},
+              'card_reviewed': true,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
+    expect(find.text('Previous'), findsNothing);
+  });
+
+  testWidgets('Previous hidden when can_go_back is false', (tester) async {
     final capture = _ConfigurableFakeCapture();
     final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
     final nextPath = _pathFor(pathPracticeRunsRun_idNext);
