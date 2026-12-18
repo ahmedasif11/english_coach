@@ -48,3 +48,9 @@ spikes/out/
 # Cursor IDE config (local only; not published)
 .cursor/
 .cursorignore
+# Local scratch (not product)
+/Untitled
+*.zip
+/mobile/References/
+# Harness dumps; named evidence (t034, t055, t081, …) stays tracked
+evals/reports/p1-eval-*
