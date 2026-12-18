@@ -100,6 +100,8 @@ exercises:
       scaffold: S3
       difficulty: 3
       prompt: Find the inverted clause after know.
+      instructions: Type the full corrected sentence.
+      hint: After where inside know, use statement order, not does she.
       incorrect_sentence: I do not know where does she work.
       error_category: R:WO
       correct_sentence: I do not know where she works.
@@ -192,6 +194,8 @@ exercises:
       scaffold: S3
       difficulty: 4
       prompt: Spot wrong order after wonder whether.
+      instructions: Type the full corrected sentence.
+      hint: Whether-clauses keep subject before the verb.
       incorrect_sentence: I wonder whether is she ready for the interview.
       error_category: R:WO
       correct_sentence: I wonder whether she is ready for the interview.

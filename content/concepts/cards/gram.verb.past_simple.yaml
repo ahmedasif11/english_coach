@@ -103,6 +103,8 @@ exercises:
       scaffold: S3
       difficulty: 2
       prompt: Find the mistake in this sentence about last week.
+      instructions: Type the full corrected sentence.
+      hint: On Friday calls for past tense, not present go.
       incorrect_sentence: She go to the market on Friday.
       error_category: R:VERB:TENSE
       correct_sentence: She went to the market on Friday.
@@ -196,6 +198,8 @@ exercises:
       scaffold: S3
       difficulty: 2
       prompt: Spot the verb mistake tied to "ago".
+      instructions: Type the full corrected sentence.
+      hint: Ago marks finished past; buy needs its past form.
       incorrect_sentence: He buy a new phone three days ago.
       error_category: R:VERB:TENSE
       correct_sentence: He bought a new phone three days ago.

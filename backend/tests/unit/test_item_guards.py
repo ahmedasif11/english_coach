@@ -140,6 +140,25 @@ def test_g3_skipped_when_no_incorrect_sentence() -> None:
     assert not any(i.guard == "G3" for i in validate_item_guards(item, card))
 
 
+def test_p2_error_spot_seeds_have_hint_instructions_and_pass_g4() -> None:
+    from backend.analysis.correct_use import P2_CARD_IDS, load_p2_card
+
+    for concept_id in P2_CARD_IDS:
+        card = load_p2_card(concept_id)
+        if card is None:
+            continue
+        seeds = (card.get("exercises") or {}).get("seed_items") or []
+        for item in seeds:
+            if not isinstance(item, dict) or item.get("type") != "error_spot":
+                continue
+            assert item.get("hint"), f"{concept_id} {item.get('id')} missing hint"
+            assert item.get("instructions"), f"{concept_id} {item.get('id')} missing instructions"
+            issues = validate_item_guards(item, card)
+            assert not any(i.guard == "G4" for i in issues), (
+                f"{concept_id} {item.get('id')}: {issues}"
+            )
+
+
 def test_g4_answer_leaks_into_prompt() -> None:
     card = _base_card()
     item = {

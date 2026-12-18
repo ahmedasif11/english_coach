@@ -146,6 +146,8 @@ exercises:
       scaffold: S3
       difficulty: 2
       prompt: Spot the verb error.
+      instructions: Type the full corrected sentence.
+      hint: Yesterday needs past went, not present go.
       incorrect_sentence: He go to school yesterday.
       error_category: R:VERB:TENSE
       correct_sentence: He went to school yesterday.

@@ -415,6 +415,8 @@ export type PracticeItemStep = {
   type: string;
   prompt: string;
   spoken: boolean;
+  instructions?: string;
+  incorrect_sentence?: string;
   choices?: Array<{ text: string }>;
 };
 

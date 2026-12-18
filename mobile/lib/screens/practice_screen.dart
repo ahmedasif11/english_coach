@@ -843,6 +843,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   List<Widget> _item(ThemeData theme, Map<String, dynamic> step) {
     final prompt = step['prompt']?.toString() ?? '';
+    final instructions = step['instructions']?.toString();
+    final incorrectSentence = step['incorrect_sentence']?.toString();
     final spoken = step['spoken'] == true;
     final choices = step['choices'];
     final choiceList = choices is List ? choices : <dynamic>[];
@@ -875,6 +877,20 @@ class _PracticeScreenState extends State<PracticeScreen> {
           height: AppTypography.lineHeight,
         ),
       ),
+      if (incorrectSentence != null && incorrectSentence.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.space16),
+        Text(
+          incorrectSentence,
+          style: AppTheme.quoteStyle(),
+        ),
+      ],
+      if (instructions != null && instructions.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.space16),
+        Text(
+          instructions,
+          style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.inkMuted),
+        ),
+      ],
       const SizedBox(height: AppSpacing.space24),
       if (choiceList.isNotEmpty)
         ...choiceList.whereType<Map>().map((c) {

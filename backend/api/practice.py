@@ -128,6 +128,10 @@ def _step_to_api(step: PracticeStep) -> dict[str, Any]:
             "prompt": step.prompt,
             "spoken": step.spoken,
         }
+        if step.instructions:
+            body["instructions"] = step.instructions
+        if step.incorrect_sentence:
+            body["incorrect_sentence"] = step.incorrect_sentence
         if step.choices is not None:
             body["choices"] = step.choices
         return body

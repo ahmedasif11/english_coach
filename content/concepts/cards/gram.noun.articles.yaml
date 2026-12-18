@@ -104,6 +104,8 @@ exercises:
       scaffold: S3
       difficulty: 2
       prompt: Find the missing determiner.
+      instructions: Type the full corrected sentence.
+      hint: Countable singular car needs a determiner before the adjective.
       incorrect_sentence: He drives old car to work.
       error_category: M:DET
       correct_sentence: He drives an old car to work.
@@ -196,6 +198,8 @@ exercises:
       scaffold: S3
       difficulty: 3
       prompt: Spot the unnecessary determiner before a general plural.
+      instructions: Type the full corrected sentence.
+      hint: General computers as a category usually skip the.
       incorrect_sentence: The computers are useful tools in every office.
       error_category: U:DET
       correct_sentence: Computers are useful tools in every office.

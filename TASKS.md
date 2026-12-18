@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-117 done.** **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2027,6 +2027,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-114 | Practice run UX: Leave ends and leaves; resume in-progress run; typed Continue; Previous before first attempt | FR-051, NFR-014 | agent (`composer-2.5`) | T-080, T-079, T-075 | **done** |
 | T-115 | Session handoff: pause / Continue / Start this instead (abandon) so a leftover active session does not block Talk, scenarios, or practice | FR-085, NFR-014, D-23, ADR-033 | agent (`composer-2.5`) | T-114 | **done** 2026-12-18 — `bc7ca4a`; 409 SESSION_ACTIVE extras; replace_active=abandon; POST /sessions/{id}/abandon; web + Flutter sheet |
 | T-116 | Flutter MCQ Continue posts the selected choice (T-114 controller regression); widget + Vitest coverage | FR-051, NFR-014 | agent (`composer-2.5`) | T-114 | **done** 2026-12-18 — `_submitItem` uses `_answer` when `choices` non-empty; **12** Flutter `[M]` + **2** Vitest MCQ cases; web unchanged |
+| T-117 | Practice item step shows error-spot sentence + instructions; ladder hint on retry (not leaked on GET next) | FR-051, NFR-014 | agent (`composer-2.5`) | T-116 | **done** |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -4295,6 +4296,51 @@ Steps:
 Verify:      cd mobile && flutter test test/practice_screen_test.dart;
              cd frontend && pnpm test -- PracticeScreen
 Depends on:  T-114        Risks: none architectural
+```
+
+### Brief — T-117 Practice item shows sentence + instructions; hint on retry
+```
+T-117 Practice item stimulus
+What:        After MCQ, an error-spot item shows the incorrect sentence to fix, plus instructions.
+             A wrong try still uses the ladder (prompt then hint). GET next never leaks
+             correct_sentence, accepted_answers, or item hint.
+Requirements: FR-051, NFR-014          Decisions/ADRs: D-10, D-12, ADR-017, G4
+Docs to read: docs/10-lld-api.md §11.1 ladder + §11.5 GET next item{};
+             backend/practice/engine.py ItemStep + _item_from_queue;
+             backend/api/practice.py _step_to_api (currently drops instructions);
+             content/concepts/cards/gram.verb.sv_agreement.yaml sva_error_1
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); then coach-verify,
+             coach-docs-handoff, coach-commit
+Files/components touched:
+  backend/practice/engine.py (ItemStep fields for instructions + incorrect_sentence);
+  backend/api/practice.py _step_to_api;
+  backend/tests/unit/test_practice_api.py and/or test_practice_engine.py;
+  docs/10-lld-api.md §11.5 item{} as-built additive fields only;
+  mobile/lib/screens/practice_screen.dart; mobile/test/practice_screen_test.dart;
+  frontend/src/components/PracticeScreen.tsx; frontend/src/api/types.ts;
+  frontend/src/components/PracticeScreen.test.tsx;
+  content/concepts/cards/*.yaml error_spot items: add hint (and instructions if missing)
+  that pass G4 (answer not a substring of hint/instructions/prompt)
+Out of scope: Showing item hint on first view (ladder + G4); Host/Origin/auth; Talk;
+             OpenAPI regen unless snapshot tests fail — then update snapshot + keep additive JSON
+Steps:
+  Owner: after MCQ, only “Find the agreement mistake.” with no sentence; hint missing too.
+  Cause: error_spot payload has incorrect_sentence; ItemStep/API send only prompt/choices/spoken.
+  instructions exists on ItemStep but _step_to_api drops it. error_spot seeds often have no hint
+  so rung-2 feedback is empty.
+  1. GET next item includes instructions when set; incorrect_sentence when set (error_spot).
+     Never correct_sentence, accepted_answers, keyed, hint on the step.
+  2. Flutter + web: prompt, then the sentence as a quote, then instructions, then choices/field.
+     Do not put hint on the first view.
+  3. Retry: existing feedback card; if kind is hint, text must be non-empty when the item has hint.
+     Add G4-safe hints on error_spot seeds that lack them (all eight P2 cards).
+  4. Tests: pytest next-step JSON for error_spot has the incorrect sentence, not the correction;
+     Flutter widget shows the sentence + instructions; Vitest same. Content validate / G4 tests.
+Verify:      uv run pytest backend/tests/unit/test_practice_api.py backend/tests/unit/test_practice_engine.py backend/tests/unit/test_item_guards.py -q;
+             uv run ruff check on touched backend files;
+             cd mobile && /home/ahmed-asif/develop/flutter/bin/flutter test test/practice_screen_test.dart;
+             cd frontend && pnpm test -- PracticeScreen
+Depends on:  T-116        Risks: G4 fail if hint contains the accepted answer
 ```
 
 

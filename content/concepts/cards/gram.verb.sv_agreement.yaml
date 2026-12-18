@@ -100,6 +100,8 @@ exercises:
       scaffold: S3
       difficulty: 2
       prompt: Find the agreement mistake.
+      instructions: Type the full corrected sentence.
+      hint: With he in the present, use does, not don't.
       incorrect_sentence: He don't like spicy food.
       error_category: R:VERB:SVA
       correct_sentence: He does not like spicy food.
@@ -192,6 +194,8 @@ exercises:
       scaffold: S3
       difficulty: 2
       prompt: Spot the wrong ending on the main verb.
+      instructions: Type the full corrected sentence.
+      hint: Weather is singular; the present verb needs -s.
       incorrect_sentence: The weather get cold in December.
       error_category: R:VERB:SVA
       correct_sentence: The weather gets cold in December.

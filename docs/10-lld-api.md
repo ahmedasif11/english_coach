@@ -271,7 +271,7 @@ Choice/text: normalised match against the key (case, punctuation, contractions `
 | `GET /practice/concepts/{id}/card` | → card view (teach sections; no answer keys) · 404 `NO_CARD` |
 | `POST /practice/runs` (`Idempotency-Key`) | `{concept_id, source_observation_id?, recommendation_id?, replace_active?}` → 201 `{run_id, session_id, stage}` · 409 `SESSION_ACTIVE` (top-level `session_id`, `mode`, `concept_id?`, `run_id?`, `scenario_id?`) · `replace_active=abandon` discards the other session then creates · 404 `NO_CARD` |
 | `GET /practice/runs/{id}` | → `{stage, progress{done,total}, scaffold_level, card_reviewed, verdict?, can_go_back?}` |
-| `GET /practice/runs/{id}/next` | → one step: `diagnose{evidence[]}` · `teach{sections}` · `noticing{pairs[]}` · `item{item_id, type, prompt, choices?, spoken}` · `verdict{verdict, evidence[]}` |
+| `GET /practice/runs/{id}/next` | → one step: `diagnose{evidence[]}` · `teach{sections}` · `noticing{pairs[]}` · `item{item_id, type, prompt, instructions?, incorrect_sentence?, choices?, spoken}` · `verdict{verdict, evidence[]}` |
 | `POST /practice/runs/{id}/advance` | `{action: start\|continue\|back}` for non-item stages → next step (`back` only before any item attempt) |
 | `POST /practice/runs/{id}/attempts` | JSON `{item_id, answer}` or multipart `{item_id, audio}` → `{outcome, rung, credit?, feedback{kind: prompt\|hint\|explicit, text}, you_said?, next: retry\|advance}` |
 | `POST /practice/runs/{id}/end` | → `{stage: abandoned}` |

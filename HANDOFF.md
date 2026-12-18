@@ -1,12 +1,12 @@
 # HANDOFF
 
-> **Updated:** 2026-12-18 · **Phase:** PL · **Next:** T-099 (owner) · **T-116 done** · MCQ Continue submit
+> **Updated:** 2026-12-18 · **Phase:** PL · **Next:** T-099 (owner) · **T-117 done** · error-spot stimulus
 
 ## Project in one paragraph
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 
 ## Where we are
-**T-116 done.** Flutter practice MCQ: choosing an option then **Continue** now POSTs that choice. T-114 had bound every item to a `TextEditingController`; `_submitItem` read `controller.text` first, so MCQ always looked empty. Submit now uses `_answer` when `choices` is non-empty (matches `_item` display). Widget + Vitest tests cover tap-and-continue and empty continue.
+**T-117 done.** Error-spot practice items now expose `incorrect_sentence` and `instructions` on `GET /practice/runs/{id}/next` (never hint or correct answers). Flutter and web render prompt → sentence → instructions → input. All sixteen P2 error-spot seeds have G4-safe hints for ladder rung 2.
 
 ## Read order
 1. `PROJECT_STATUS.md` → 2. this file → 3. `TASKS.md` (**T-099** brief)
@@ -22,4 +22,4 @@ Voice-first English coach; default `local-offline` profile is offline and free, 
 
 ## Immediate next steps
 1. **T-099** — owner weekly review / P4 exit.
-2. Smoke MCQ on Flutter Chrome: choose option → Continue → feedback (not “Choose an answer…”).
+2. Smoke SVA practice on Flutter Chrome: after MCQ, see the incorrect sentence and instructions; wrong twice should show item hint.

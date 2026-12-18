@@ -105,6 +105,8 @@ exercises:
       scaffold: S3
       difficulty: 3
       prompt: Find the mistake after has.
+      instructions: Type the full corrected sentence.
+      hint: After has use the past participle, not went.
       incorrect_sentence: He has went to the gym twice this week.
       error_category: R:VERB:FORM
       correct_sentence: He has gone to the gym twice this week.
@@ -199,6 +201,8 @@ exercises:
       scaffold: S3
       difficulty: 4
       prompt: Spot the clash with a closed calendar time.
+      instructions: Type the full corrected sentence.
+      hint: A named month in the past uses simple past, not have.
       incorrect_sentence: I have met him in January.
       error_category: R:VERB:TENSE
       correct_sentence: I met him in January.

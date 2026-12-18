@@ -184,6 +184,30 @@ def test_another_users_run_not_found() -> None:
     assert resp.status_code == 404
 
 
+def test_error_spot_next_item_json_includes_incorrect_sentence_only() -> None:
+    from backend.api.practice import _step_to_api
+    from backend.practice.engine import ItemStep
+
+    step = ItemStep(
+        item_id=99,
+        item_type="error_spot",
+        scaffold="S3",
+        spoken=False,
+        prompt="Find the agreement mistake.",
+        instructions="Type the full corrected sentence.",
+        incorrect_sentence="He don't like spicy food.",
+        stage="controlled",
+    )
+    body = _step_to_api(step)
+    assert body["incorrect_sentence"] == "He don't like spicy food."
+    assert body["instructions"] == "Type the full corrected sentence."
+    raw = json.dumps(body)
+    assert "does not like" not in raw
+    assert "hint" not in body
+    assert "correct_sentence" not in body
+    assert "accepted_answers" not in body
+
+
 def test_card_response_has_no_answer_keys() -> None:
     with _client(_test_settings(offline_guard=False))[0] as client, client as c:
         token = c.app.state.api_token

@@ -339,6 +339,48 @@ def test_guard_drop_logged(practice_stack) -> None:
         assert any(e.get("event") == "guard_drop" for e in log)
 
 
+def test_error_spot_item_step_includes_stimulus_not_answers(practice_stack) -> None:
+    from backend.api.practice import _step_to_api
+
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    error_id = stable_item_id("mini_error_1")
+    seed = next(i for i in mini["exercises"]["seed_items"] if i["id"] == "mini_error_1")
+    found = False
+    for _ in range(25):
+        step = practice.get_step(user_id, run_id)
+        assert step.kind == "item"
+        if step.item_id == error_id:
+            found = True
+            assert step.item_type == "error_spot"
+            assert step.incorrect_sentence == seed["incorrect_sentence"]
+            assert step.instructions == seed["instructions"]
+            api_body = _step_to_api(step)
+            assert api_body["incorrect_sentence"] == seed["incorrect_sentence"]
+            assert api_body["instructions"] == seed["instructions"]
+            assert "correct_sentence" not in api_body
+            assert "hint" not in api_body
+            assert "accepted_answers" not in api_body
+            assert "keyed" not in json.dumps(api_body)
+            wrong = practice.submit_attempt(user_id, run_id, error_id, "still wrong")
+            assert wrong.outcome == "retry"
+            assert wrong.feedback is not None
+            assert wrong.feedback.kind == "prompt"
+            wrong2 = practice.submit_attempt(user_id, run_id, error_id, "still wrong again")
+            assert wrong2.outcome == "retry"
+            assert wrong2.feedback is not None
+            assert wrong2.feedback.kind == "hint"
+            assert wrong2.feedback.text == seed["hint"]
+            break
+        if step.spoken:
+            practice.pass_spoken_item(user_id, run_id, step.item_id)
+        else:
+            _submit_correct_for_item(practice, user_id, run_id, step, mini)
+    assert found
+
+
 def test_speak_free_no_form_hint(practice_stack) -> None:
     practice, _, _, mini = practice_stack
     from backend.practice.items import PracticeQueueItem

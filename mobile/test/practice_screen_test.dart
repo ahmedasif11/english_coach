@@ -41,6 +41,16 @@ Map<String, dynamic> _textStep() => {
       'spoken': false,
     };
 
+Map<String, dynamic> _errorSpotStep() => {
+      'kind': 'item',
+      'item_id': 7,
+      'type': 'error_spot',
+      'prompt': 'Find the agreement mistake.',
+      'spoken': false,
+      'incorrect_sentence': "He don't like spicy food.",
+      'instructions': 'Type the full corrected sentence.',
+    };
+
 Map<String, dynamic> _mcqStep() => {
       'kind': 'item',
       'item_id': 6,
@@ -339,6 +349,17 @@ void main() {
     await _pumpTicks(tester, count: 20);
     expect(capture.stopCalls, greaterThanOrEqualTo(1));
     expect(endCalls, 1);
+  });
+
+  testWidgets('error-spot shows incorrect sentence and instructions', (tester) async {
+    final capture = _ConfigurableFakeCapture();
+    final api = _apiForStep(_errorSpotStep());
+    await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
+
+    expect(find.text('Find the agreement mistake.'), findsOneWidget);
+    expect(find.text("He don't like spicy food."), findsOneWidget);
+    expect(find.text('Type the full corrected sentence.'), findsOneWidget);
+    expect(find.text('Yesterday needs past went'), findsNothing);
   });
 
   testWidgets('MCQ posts selected choice on Continue', (tester) async {

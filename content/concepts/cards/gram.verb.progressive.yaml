@@ -117,6 +117,8 @@ exercises:
       scaffold: S3
       difficulty: 3
       prompt: Find the odd progressive form.
+      instructions: Type the full corrected sentence.
+      hint: Own is a state verb; skip is plus -ing here.
       incorrect_sentence: My uncle is owning two shops in the bazaar.
       error_category: R:VERB:FORM
       correct_sentence: My uncle owns two shops in the bazaar.
@@ -209,6 +211,8 @@ exercises:
       scaffold: S3
       difficulty: 4
       prompt: Spot the stative verb in progressive form.
+      instructions: Type the full corrected sentence.
+      hint: Hate is stative; use simple present, not is hating.
       incorrect_sentence: He is hating noisy traffic in the mornings.
       error_category: R:VERB:FORM
       correct_sentence: He hates noisy traffic in the mornings.

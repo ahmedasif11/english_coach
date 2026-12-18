@@ -100,6 +100,8 @@ exercises:
       scaffold: S3
       difficulty: 2
       prompt: Find the wrong plural form.
+      instructions: Type the full corrected sentence.
+      hint: Three before a countable noun needs plural -s on bridge.
       incorrect_sentence: The city built three new bridge last year.
       error_category: R:NOUN:NUM
       correct_sentence: The city built three new bridges last year.
@@ -192,6 +194,8 @@ exercises:
       scaffold: S3
       difficulty: 3
       prompt: Spot the mass noun used as a simple plural count.
+      instructions: Type the full corrected sentence.
+      hint: Information is usually uncountable; drop the plural -s.
       incorrect_sentence: We need more informations about the course fees.
       error_category: R:NOUN:NUM
       correct_sentence: We need more information about the course fees.

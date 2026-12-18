@@ -41,6 +41,16 @@ const textStep: PracticeStep = {
   spoken: false,
 };
 
+const errorSpotStep: PracticeStep = {
+  kind: "item",
+  item_id: 7,
+  type: "error_spot",
+  prompt: "Find the agreement mistake.",
+  spoken: false,
+  incorrect_sentence: "He don't like spicy food.",
+  instructions: "Type the full corrected sentence.",
+};
+
 const mcqStep: PracticeStep = {
   kind: "item",
   item_id: 6,
@@ -298,6 +308,16 @@ describe("PracticeScreen", () => {
 
     await waitFor(() => expect(submitPracticeAttempt).toHaveBeenCalledWith(10, 5, "hello"));
     expect(submitPracticeAttemptAudio).not.toHaveBeenCalled();
+  });
+
+  it("error-spot item shows incorrect sentence and instructions", async () => {
+    vi.mocked(getPracticeNext).mockResolvedValue(errorSpotStep);
+    window.history.replaceState(null, "", "/practice/?run=15");
+    render(<PracticeScreen />);
+    await screen.findByText("Find the agreement mistake.");
+    expect(screen.getByText("He don't like spicy food.")).toBeInTheDocument();
+    expect(screen.getByText("Type the full corrected sentence.")).toBeInTheDocument();
+    expect(screen.queryByText(/Yesterday needs past went/i)).not.toBeInTheDocument();
   });
 
   it("MCQ Continue posts the selected choice", async () => {

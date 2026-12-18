@@ -117,6 +117,8 @@ exercises:
       scaffold: S3
       difficulty: 3
       prompt: Find the extra preposition after discuss.
+      instructions: Type the full corrected sentence.
+      hint: Discuss takes a direct object; drop about after it.
       incorrect_sentence: The team discussed about safety rules yesterday.
       error_category: R:PREP
       correct_sentence: The team discussed safety rules yesterday.
@@ -209,6 +211,8 @@ exercises:
       scaffold: S3
       difficulty: 4
       prompt: Spot the wrong preposition after married.
+      instructions: Type the full corrected sentence.
+      hint: Married pairs with to, not with, before a person.
       incorrect_sentence: She is married with a teacher from Peshawar.
       error_category: R:PREP
       correct_sentence: She is married to a teacher from Peshawar.

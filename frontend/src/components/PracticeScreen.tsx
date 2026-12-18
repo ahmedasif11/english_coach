@@ -699,6 +699,12 @@ export function PracticeScreen() {
                 {phase.step.spoken ? "Spoken" : phase.step.choices?.length ? "Check" : "Typed"}
               </h2>
               <p>{phase.step.prompt}</p>
+              {phase.step.incorrect_sentence ? (
+                <p>
+                  <q>{phase.step.incorrect_sentence}</q>
+                </p>
+              ) : null}
+              {phase.step.instructions ? <p>{phase.step.instructions}</p> : null}
               {phase.step.choices && phase.step.choices.length > 0 ? (
                 <fieldset>
                   <legend className="status-label">Choose one</legend>

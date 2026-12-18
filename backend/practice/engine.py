@@ -90,6 +90,7 @@ class ItemStep(BaseModel):
     spoken: bool
     prompt: str
     instructions: str | None = None
+    incorrect_sentence: str | None = None
     choices: list[dict[str, str]] | None = None
     stage: Stage
 
@@ -1147,13 +1148,18 @@ class PracticeEngine:
         if item.item_type == "lexicon":
             lemma = str(payload.get("lemma") or "")
             prompt = f'Say or type one sentence that contains "{lemma}".'
+        instructions = payload.get("instructions")
+        instructions_str = str(instructions).strip() if instructions is not None else ""
+        incorrect = payload.get("incorrect_sentence")
+        incorrect_str = str(incorrect).strip() if incorrect is not None else ""
         return ItemStep(
             item_id=item.item_id,
             item_type=item.item_type,
             scaffold=item.scaffold,
             spoken=spoken,
             prompt=prompt,
-            instructions=payload.get("instructions"),
+            instructions=instructions_str or None,
+            incorrect_sentence=incorrect_str or None,
             choices=choices,
             stage=stage,
         )
