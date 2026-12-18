@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 
 import { ApiError, createSession, listScenarios } from "@/api/client";
 import type { ScenarioCatalogEntry } from "@/api/types";
+import { SessionActivePrompt } from "@/components/SessionActivePrompt";
 import { StateView } from "@/components/StateView";
+import { isSessionActiveError } from "@/lib/sessionActive";
 import { StatusChip } from "@/components/StatusChip";
 
 type LoadState =
@@ -19,6 +21,10 @@ export function ScenariosScreen() {
   const [levels, setLevels] = useState<Record<string, Level>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
+  const [sessionActiveExtras, setSessionActiveExtras] = useState<Record<string, unknown> | null>(
+    null,
+  );
+  const [pendingScenarioId, setPendingScenarioId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,18 +52,26 @@ export function ScenariosScreen() {
     };
   }, []);
 
-  async function handleStart(scenarioId: string) {
+  async function handleStart(scenarioId: string, replaceActive?: "abandon") {
     setBusyId(scenarioId);
     setStartError(null);
+    setSessionActiveExtras(null);
     const level = levels[scenarioId] ?? "default";
     try {
       const session = await createSession({
         mode: "conversation",
         scenario_id: scenarioId,
         level,
+        ...(replaceActive ? { replace_active: replaceActive } : {}),
       });
       window.location.href = `/talk/?session=${session.id}`;
     } catch (err) {
+      if (isSessionActiveError(err)) {
+        setSessionActiveExtras(err.extras ?? {});
+        setPendingScenarioId(scenarioId);
+        setBusyId(null);
+        return;
+      }
       const message = err instanceof ApiError ? err.message : "Could not start scenario.";
       setStartError(message);
       setBusyId(null);
@@ -85,6 +99,13 @@ export function ScenariosScreen() {
       {state.kind === "loading" && <StateView variant="loading" label="Scenarios" />}
       {state.kind === "error" && <StateView variant="error" message={state.message} />}
       {startError && <StateView variant="error" message={startError} />}
+      {sessionActiveExtras && pendingScenarioId && (
+        <SessionActivePrompt
+          extras={sessionActiveExtras}
+          busy={busyId === pendingScenarioId}
+          onStartInstead={() => void handleStart(pendingScenarioId, "abandon")}
+        />
+      )}
 
       {state.kind === "ok" && state.scenarios.length === 0 && (
         <StateView

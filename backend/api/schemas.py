@@ -88,6 +88,7 @@ class SessionCreateRequest(BaseModel):
     prompt_id: str | None = Field(default=None, max_length=32)
     duration_s: int | None = Field(default=None, ge=1, le=999)
     retell_of_session_id: int | None = None
+    replace_active: Literal["abandon"] | None = None
 
 
 class SessionCreatedResponse(BaseModel):
@@ -117,6 +118,11 @@ class SessionEndResponse(BaseModel):
     session_id: int
     status: Literal["analyzing", "ended"]
     job_id: int | None = None
+
+
+class SessionAbandonResponse(BaseModel):
+    session_id: int
+    status: Literal["ended"] = "ended"
 
 
 class ReviewResponse(BaseModel):
@@ -264,6 +270,7 @@ class PracticeRunCreateRequest(BaseModel):
     lexicon_item_id: int | None = None
     source_observation_id: int | None = None
     recommendation_id: int | None = None
+    replace_active: Literal["abandon"] | None = None
 
     @model_validator(mode="after")
     def exactly_one_practice_target(self) -> PracticeRunCreateRequest:

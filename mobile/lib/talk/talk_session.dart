@@ -90,6 +90,7 @@ class TalkSession extends ChangeNotifier {
     String? level,
     String? promptId,
     int? durationS,
+    String? replaceActive,
   }) async {
     userEnded = false;
     resumeAttempted = false;
@@ -117,6 +118,7 @@ class TalkSession extends ChangeNotifier {
         level: level,
         promptId: promptId,
         durationS: durationS,
+        replaceActive: replaceActive,
       );
     }
     sessionId = session['id'] as int;

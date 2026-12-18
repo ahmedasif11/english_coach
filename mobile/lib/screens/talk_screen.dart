@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 
 import '../app_state.dart';
+import '../api/api_errors.dart';
+import '../session_active.dart';
 import '../talk/talk_session.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
@@ -106,7 +108,7 @@ class _TalkScreenState extends State<TalkScreen> {
     }
   }
 
-  Future<void> _start({bool requestMic = false}) async {
+  Future<void> _start({bool requestMic = false, String? replaceActive}) async {
     _timedUiTimer?.cancel();
     _timedUiTimer = null;
     _timedDeadline = null;
@@ -118,7 +120,7 @@ class _TalkScreenState extends State<TalkScreen> {
       playback: widget.appState.playback,
       capture: requestMic ? widget.appState.capture : null,
     );
-    try {
+    Future<void> connect({String? replace}) async {
       if (widget.pendingSession != null) {
         await talk.startAndConnect(existingSession: widget.pendingSession);
       } else if (_activeTimedTalk) {
@@ -126,14 +128,62 @@ class _TalkScreenState extends State<TalkScreen> {
           mode: 'timed_talk',
           promptId: _timedPromptId,
           durationS: _timedDuration,
+          replaceActive: replace,
         );
       } else {
-        await talk.startAndConnect();
+        await talk.startAndConnect(replaceActive: replace);
       }
+    }
+    try {
+      await connect(replace: replaceActive);
       _detachSession();
       _session = talk;
       _attachSession(talk);
       setState(() => _starting = false);
+    } on ApiException catch (e) {
+      if (isSessionActive(e) && widget.pendingSession == null && replaceActive == null) {
+        setState(() => _starting = false);
+        final startInstead = await showSessionActiveSheet(context);
+        if (!mounted) {
+          return;
+        }
+        if (startInstead) {
+          await _start(requestMic: requestMic, replaceActive: 'abandon');
+          return;
+        }
+        final sid = sessionIdFromExtras(e.extras ?? {});
+        if (sid != null) {
+          setState(() => _starting = true);
+          try {
+            await talk.startAndConnect(
+              existingSession: {
+                'id': sid,
+                'ws_url': '/ws/v1/session/$sid',
+              },
+            );
+            _detachSession();
+            _session = talk;
+            _attachSession(talk);
+          } catch (err) {
+            setState(() {
+              _detachSession();
+              _session = talk..socketError = err.toString();
+              _attachSession(talk);
+            });
+          } finally {
+            if (mounted) {
+              setState(() => _starting = false);
+            }
+          }
+        }
+        return;
+      }
+      setState(() {
+        _starting = false;
+        _detachSession();
+        _session = talk..socketError = e.message;
+        _attachSession(talk);
+      });
     } catch (e) {
       setState(() {
         _starting = false;

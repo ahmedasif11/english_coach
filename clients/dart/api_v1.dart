@@ -41,6 +41,7 @@ const String pathProfileFactsFact_id = '/api/v1/profile/facts/{fact_id}';
 const String pathScenarios = '/api/v1/scenarios';
 const String pathSessions = '/api/v1/sessions';
 const String pathSessionsSession_id = '/api/v1/sessions/{session_id}';
+const String pathSessionsSession_idAbandon = '/api/v1/sessions/{session_id}/abandon';
 const String pathSessionsSession_idEnd = '/api/v1/sessions/{session_id}/end';
 const String pathSessionsSession_idReview = '/api/v1/sessions/{session_id}/review';
 const String pathSessionsSession_idTurns = '/api/v1/sessions/{session_id}/turns';

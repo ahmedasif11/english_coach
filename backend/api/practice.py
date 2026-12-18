@@ -9,11 +9,12 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import select, update
+from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.analysis.correct_use import P2_CARD_IDS, load_p2_card
 from backend.api import schemas
+from backend.api.active_session import prepare_for_new_live_session
 from backend.api.idempotency import remember_idempotency, replay_idempotency
 from backend.audio.ingest import extract_multipart_fields, ingest_upload
 from backend.auth.context import request_user_id
@@ -25,7 +26,6 @@ from backend.core.errors import (
     NoCard,
     NotFound,
     PayloadTooLarge,
-    SessionActive,
     UnsupportedAudio,
 )
 from backend.planner.planner import PlannerService
@@ -204,42 +204,6 @@ def _get_card_sync(
         return _card_teach_view(card, concept_id=concept_id, title=concept.title)
 
 
-def _assert_no_active_session(
-    session_factory: sessionmaker[Session],
-    user_id: int,
-) -> None:
-    with session_factory() as db:
-        active = db.scalars(
-            select(SessionRow).where(
-                SessionRow.user_id == user_id,
-                SessionRow.status == "active",
-            )
-        ).first()
-        if active is not None:
-            extras: dict[str, Any] = {
-                "session_id": int(active.id),
-                "mode": str(active.mode or ""),
-            }
-            if active.concept_id:
-                extras["concept_id"] = str(active.concept_id)
-            run_row = db.scalars(
-                select(PracticeRun)
-                .where(
-                    PracticeRun.user_id == user_id,
-                    PracticeRun.session_id == active.id,
-                    PracticeRun.stage != "abandoned",
-                )
-                .order_by(PracticeRun.id.desc())
-                .limit(1),
-            ).first()
-            if run_row is not None:
-                extras["run_id"] = int(run_row.id)
-            raise SessionActive(
-                "user already has an active session",
-                api_extras=extras,
-            )
-
-
 def _create_practice_run_sync(
     session_factory: sessionmaker[Session],
     clock: Clock,
@@ -247,7 +211,13 @@ def _create_practice_run_sync(
     user_id: int,
     body: schemas.PracticeRunCreateRequest,
 ) -> schemas.PracticeRunCreatedResponse:
-    _assert_no_active_session(session_factory, user_id)
+    prepare_for_new_live_session(
+        session_factory,
+        clock,
+        practice,
+        user_id,
+        body.replace_active,
+    )
     now = clock.now().isoformat().replace("+00:00", "Z")
     lexicon_item_id = body.lexicon_item_id
     concept_id = body.concept_id

@@ -96,6 +96,7 @@ describe("HistoryScreen", () => {
     render(<HistoryScreen />);
     await screen.findByRole("link", { name: /Session 1/ });
 
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute("href", "/talk/?session=1");
     expect(screen.getByRole("button", { name: "End session" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Session 2/ })).toBeInTheDocument();
     const buttons = screen.getAllByRole("button", { name: "End session" });

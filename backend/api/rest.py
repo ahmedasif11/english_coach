@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.analysis.markers import lookup_timed_talk_prompt
 from backend.api import schemas
+from backend.api.active_session import abandon_session_sync, prepare_for_new_live_session
 from backend.api.idempotency import remember_idempotency, replay_idempotency
 from backend.api.lexicon import router as lexicon_router
 from backend.api.live_slot import session_is_live_sync, user_is_live_sync
@@ -52,6 +53,7 @@ from backend.learner.schemas import AddFactInput, ProfileFactView, TimedTalkInpu
 from backend.learner.service import LearnerService
 from backend.models_mgr.manager import ModelManager
 from backend.models_mgr.registry import ALL_ROLES, LLM_ROLES
+from backend.practice.engine import PracticeEngine
 from backend.providers.llm_select import effective_llm_provider_name
 from backend.providers.models_config import load_models_yaml
 from backend.storage.blobs import BlobStore
@@ -296,7 +298,15 @@ def _create_session_sync(
     body: schemas.SessionCreateRequest,
     *,
     learner: LearnerService,
+    practice: PracticeEngine | None = None,
 ) -> schemas.SessionCreatedResponse:
+    prepare_for_new_live_session(
+        session_factory,
+        clock,
+        practice,
+        user_id,
+        body.replace_active,
+    )
     if body.mode == "timed_talk":
         prompt_id, target_s, retell_of = _timed_talk_fields_for_create(
             body, learner=learner, user_id=user_id,
@@ -317,14 +327,6 @@ def _create_session_sync(
         plan_json = plan_json_str
     now = clock.now().isoformat().replace("+00:00", "Z")
     with session_factory() as db:
-        active = db.scalars(
-            select(SessionRow).where(
-                SessionRow.user_id == user_id,
-                SessionRow.status == "active",
-            )
-        ).first()
-        if active is not None:
-            raise Conflict("user already has an active session")
         row = SessionRow(
             user_id=user_id,
             mode=body.mode,
@@ -890,6 +892,7 @@ async def create_session(
         user_id,
         body,
         learner=learner_for_request(request),
+        practice=request.app.state.practice,
     )
     if _is_v1_request(request):
         response = schemas.SessionCreatedResponse(
@@ -985,6 +988,41 @@ async def end_session(
             session_id,
             response.job_id,
         )
+    return response
+
+
+@router.post(
+    "/sessions/{session_id}/abandon",
+    status_code=200,
+    response_model=schemas.SessionAbandonResponse,
+)
+async def abandon_session(
+    request: Request, session_id: int
+) -> schemas.SessionAbandonResponse | JSONResponse:
+    user_id = request_user_id(request)
+    body_bytes = b"{}"
+    if _is_v1_request(request):
+        replay = replay_idempotency(request, user_id=user_id, body_bytes=body_bytes)
+        if replay is not None:
+            return replay
+    await asyncio.to_thread(
+        abandon_session_sync,
+        request.app.state.db,
+        request.app.state.clock,
+        request.app.state.practice,
+        user_id,
+        session_id,
+    )
+    response = schemas.SessionAbandonResponse(session_id=session_id)
+    if _is_v1_request(request):
+        remember_idempotency(
+            request,
+            user_id=user_id,
+            status_code=200,
+            body=response.model_dump(),
+            body_bytes=body_bytes,
+        )
+    _LOG.info("POST /api/sessions/%s/abandon status=200 session_status=ended", session_id)
     return response
 
 

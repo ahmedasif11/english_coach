@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_errors.dart';
+import '../session_active.dart';
 import '../app_state.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
@@ -64,7 +65,7 @@ class _ScenariosScreenState extends State<ScenariosScreen> {
     }
   }
 
-  Future<void> _start(String scenarioId) async {
+  Future<void> _start(String scenarioId, {String? replaceActive}) async {
     setState(() {
       _busyId = scenarioId;
       _startError = null;
@@ -75,6 +76,7 @@ class _ScenariosScreenState extends State<ScenariosScreen> {
         mode: 'conversation',
         scenarioId: scenarioId,
         level: level,
+        replaceActive: replaceActive,
       );
       if (!mounted) {
         return;
@@ -87,6 +89,36 @@ class _ScenariosScreenState extends State<ScenariosScreen> {
           ),
         ),
       );
+    } on ApiException catch (e) {
+      if (isSessionActive(e) && replaceActive == null && mounted) {
+        setState(() => _busyId = null);
+        final startInstead = await showSessionActiveSheet(context);
+        if (!mounted) {
+          return;
+        }
+        if (startInstead) {
+          await _start(scenarioId, replaceActive: 'abandon');
+          return;
+        }
+        final sid = sessionIdFromExtras(e.extras ?? {});
+        if (sid != null) {
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TalkScreen(
+                appState: widget.appState,
+                pendingSession: {
+                  'id': sid,
+                  'ws_url': '/ws/v1/session/$sid',
+                },
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      setState(() {
+        _startError = e.message;
+      });
     } catch (e) {
       setState(() {
         _startError = e is ApiException ? e.message : 'Could not start scenario.';

@@ -6,13 +6,15 @@ import threading
 import time
 
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
 from backend.core.config import Settings, load_settings
 from backend.jobs.runner import JobRunner
 from backend.main import create_app
 from backend.storage.db import create_engine_for_settings, run_migrations
-from backend.storage.models import Job, Review
+from backend.storage.models import Job, PracticeRun, Review
+from backend.storage.models import Session as SessionRow
 
 _API_BASE = "http://127.0.0.1:8765"
 _ORIGIN_OK = "http://127.0.0.1:8765"
@@ -381,3 +383,103 @@ def test_profile_settings_json_size_422() -> None:
             json={"settings": blob},
         )
     assert resp.status_code == 422
+
+
+def test_second_session_create_session_active_extras() -> None:
+    with _client(_test_settings(offline_guard=False))[0] as client:
+        token = client.app.state.api_token
+        first = client.post(
+            "/api/sessions",
+            headers=_auth_headers(token),
+            json={"mode": "conversation"},
+        )
+        assert first.status_code == 201
+        blocked = client.post(
+            "/api/sessions",
+            headers=_auth_headers(token),
+            json={"mode": "baseline"},
+        )
+        assert blocked.status_code == 409
+        body = blocked.json()
+        assert body["error"]["code"] == "SESSION_ACTIVE"
+        assert body["session_id"] == first.json()["id"]
+        assert body["mode"] == "conversation"
+
+
+def test_abandon_session_ended_no_job() -> None:
+    with _client(_test_settings(offline_guard=False))[0] as client:
+        token = client.app.state.api_token
+        factory: sessionmaker = client.app.state.db
+        created = client.post(
+            "/api/sessions",
+            headers=_auth_headers(token),
+            json={"mode": "conversation"},
+        )
+        sid = created.json()["id"]
+        with factory() as db:
+            before_jobs = int(db.scalar(select(func.count()).select_from(Job)) or 0)
+        abandoned = client.post(
+            f"/api/sessions/{sid}/abandon",
+            headers=_auth_headers(token),
+        )
+        assert abandoned.status_code == 200
+        assert abandoned.json() == {"session_id": sid, "status": "ended"}
+        with factory() as db:
+            sess = db.get(SessionRow, sid)
+            assert sess is not None
+            assert sess.status == "ended"
+            assert sess.ended_at is not None
+            after_jobs = int(db.scalar(select(func.count()).select_from(Job)) or 0)
+        assert after_jobs == before_jobs
+
+        second = client.post(f"/api/sessions/{sid}/abandon", headers=_auth_headers(token))
+        assert second.status_code == 409
+
+
+def test_replace_active_abandon_creates_second_session() -> None:
+    with _client(_test_settings(offline_guard=False))[0] as client:
+        token = client.app.state.api_token
+        first = client.post(
+            "/api/sessions",
+            headers=_auth_headers(token),
+            json={"mode": "conversation"},
+        )
+        assert first.status_code == 201
+        first_id = first.json()["id"]
+        second = client.post(
+            "/api/sessions",
+            headers=_auth_headers(token),
+            json={"mode": "baseline", "replace_active": "abandon"},
+        )
+        assert second.status_code == 201
+        second_id = second.json()["id"]
+        assert second_id != first_id
+        factory: sessionmaker = client.app.state.db
+        with factory() as db:
+            old = db.get(SessionRow, first_id)
+            assert old is not None
+            assert old.status == "ended"
+
+
+def test_abandon_active_practice_marks_run_abandoned() -> None:
+    _CONCEPT = "gram.verb.past_simple"
+    with _client(_test_settings(offline_guard=False))[0] as client:
+        token = client.app.state.api_token
+        factory: sessionmaker = client.app.state.db
+        run_resp = client.post(
+            "/api/v1/practice/runs",
+            headers={**_auth_headers(token), "Idempotency-Key": "abandon-practice"},
+            json={"concept_id": _CONCEPT},
+        )
+        assert run_resp.status_code == 201
+        session_id = run_resp.json()["session_id"]
+        run_id = run_resp.json()["run_id"]
+        abandoned = client.post(
+            f"/api/sessions/{session_id}/abandon",
+            headers=_auth_headers(token),
+        )
+        assert abandoned.status_code == 200
+        with factory() as db:
+            run = db.get(PracticeRun, run_id)
+            assert run is not None
+            assert run.stage == "abandoned"

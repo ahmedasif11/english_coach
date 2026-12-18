@@ -272,6 +272,28 @@ def test_end_run_abandoned_no_analysis_job() -> None:
         assert after_jobs == before_jobs
 
 
+def test_replace_active_abandon_creates_new_practice_run() -> None:
+    with _client(_test_settings(offline_guard=False))[0] as client, client as c:
+        token = c.app.state.api_token
+        conv = c.post(
+            "/api/v1/sessions",
+            headers=_v1_headers(token),
+            json={"mode": "conversation"},
+        )
+        assert conv.status_code == 201
+        created = c.post(
+            "/api/v1/practice/runs",
+            headers=_v1_headers(token),
+            json={"concept_id": _CONCEPT, "replace_active": "abandon"},
+        )
+        assert created.status_code == 201
+        factory: sessionmaker[Session] = c.app.state.db
+        with factory() as db:
+            old = db.get(SessionRow, conv.json()["id"])
+            assert old is not None
+            assert old.status == "ended"
+
+
 def test_v1_practice_requires_launch_token() -> None:
     with _client(_test_settings(offline_guard=False))[0] as client, client as c:
         resp = c.post(

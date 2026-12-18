@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  ApiError,
   createSession,
   endSession,
   fetchWsTicket,
@@ -14,8 +15,10 @@ import type { MetricsFrame, VoiceState } from "@/api/types";
 import { float32ToPcm16Frames, isUplinkGateOpen, resetPcmCarry } from "@/audio/pcm";
 import { levelFromRms, rmsFromTimeDomain } from "@/components/mic-level";
 import { Reed } from "@/components/Reed";
+import { SessionActivePrompt } from "@/components/SessionActivePrompt";
 import { StateView } from "@/components/StateView";
 import { StatusChip } from "@/components/StatusChip";
+import { isSessionActiveError } from "@/lib/sessionActive";
 
 const TEXT_MAX = 4000;
 const WORKLET_URL = "/pcm-capture-worklet.js";
@@ -121,6 +124,10 @@ export function TalkScreen() {
   const [typedText, setTypedText] = useState("");
   const [micError, setMicError] = useState<string | null>(null);
   const [socketError, setSocketError] = useState<string | null>(null);
+  const [sessionActiveExtras, setSessionActiveExtras] = useState<Record<string, unknown> | null>(
+    null,
+  );
+  const [startBusy, setStartBusy] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [analysisJobId, setAnalysisJobId] = useState<number | null>(null);
   const [analysisProgress, setAnalysisProgress] = useState<number | null>(null);
@@ -460,9 +467,10 @@ export function TalkScreen() {
     };
   }, [closeSocket, stopAllAudio]);
 
-  async function handleStart() {
+  async function handleStart(replaceActive?: "abandon") {
     resetPcmCarry();
     setSocketError(null);
+    setSessionActiveExtras(null);
     socketErrorShownRef.current = false;
     setMicError(null);
     setSessionId(null);
@@ -471,6 +479,7 @@ export function TalkScreen() {
     setAnalysisProgress(null);
     endingRef.current = false;
     helloOkRef.current = false;
+    setStartBusy(true);
     let session;
     let createdSession = false;
     try {
@@ -479,16 +488,27 @@ export function TalkScreen() {
           mode: "timed_talk",
           prompt_id: timedPromptId,
           duration_s: timedDuration,
+          ...(replaceActive ? { replace_active: replaceActive } : {}),
         });
         createdSession = true;
       } else if (resumeSessionId !== null) {
         session = { id: resumeSessionId, ws_url: `/ws/v1/session/${resumeSessionId}` };
       } else {
-        session = await createSession({ mode: "conversation" });
+        session = await createSession({
+          mode: "conversation",
+          ...(replaceActive ? { replace_active: replaceActive } : {}),
+        });
         createdSession = true;
       }
-    } catch {
-      setSocketError("Could not start session.");
+    } catch (err) {
+      if (isSessionActiveError(err) && resumeSessionId === null) {
+        setSessionActiveExtras(err.extras ?? {});
+        setStartBusy(false);
+        return;
+      }
+      const message = err instanceof ApiError ? err.message : "Could not start session.";
+      setSocketError(message);
+      setStartBusy(false);
       return;
     }
     let socketToken: string;
@@ -508,6 +528,7 @@ export function TalkScreen() {
         }
       }
       setSocketError("Could not authorize WebSocket.");
+      setStartBusy(false);
       return;
     }
     const protocols = wsProtocols(socketToken);
@@ -544,6 +565,7 @@ export function TalkScreen() {
     ws.onerror = () => {
       setSocketError("WebSocket error.");
     };
+    setStartBusy(false);
   }
 
   function toggleHandsFree() {
@@ -676,8 +698,15 @@ export function TalkScreen() {
               <span className="status-label">Error:</span> {socketError}
             </p>
           )}
+          {sessionActiveExtras && (
+            <SessionActivePrompt
+              extras={sessionActiveExtras}
+              busy={startBusy}
+              onStartInstead={() => void handleStart("abandon")}
+            />
+          )}
           <p>
-            <button type="button" onClick={() => void handleStart()}>
+            <button type="button" disabled={startBusy} onClick={() => void handleStart()}>
               Start
             </button>
           </p>

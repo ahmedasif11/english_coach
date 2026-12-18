@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSession, endSession, fetchWsTicket, wsProtocols } from "@/api/client";
+import { ApiError, createSession, endSession, fetchWsTicket, wsProtocols } from "@/api/client";
 import { getAccessToken, readToken, resetTokenCacheForTests } from "@/api/token";
 import { TalkScreen } from "@/components/TalkScreen";
 
@@ -150,6 +150,26 @@ describe("TalkScreen", () => {
     expect(await screen.findByText(/Could not start session/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
     expect(FakeWebSocket.instances).toHaveLength(0);
+  });
+
+  it("shows session active prompt and retries with replace_active", async () => {
+    vi.mocked(createSession)
+      .mockRejectedValueOnce(
+        new ApiError(409, "SESSION_ACTIVE", "active session", false, {
+          session_id: 9,
+          mode: "conversation",
+        }),
+      )
+      .mockResolvedValueOnce({ id: 2, ws_url: "/ws/v1/session/2" });
+    render(<TalkScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByRole("button", { name: "Start this instead" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start this instead" }));
+    await waitFor(() =>
+      expect(createSession).toHaveBeenLastCalledWith(
+        expect.objectContaining({ mode: "conversation", replace_active: "abandon" }),
+      ),
+    );
   });
 
   it("skips createSession when session query param is set", async () => {

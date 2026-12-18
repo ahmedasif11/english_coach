@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_errors.dart';
+import '../session_active.dart';
 import '../app_state.dart';
 import '../audio/wav.dart';
 import '../practice/practice_teach.dart';
@@ -11,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
 import 'progress_screen.dart';
+import 'talk_screen.dart';
 import 'today_screen.dart';
 
 const int _maxPracticePcmBytes = 960000;
@@ -299,6 +301,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   Future<int?> _createOrResumeRun({
     String? conceptId,
     int? lexiconItemId,
+    String? replaceActive,
   }) async {
     try {
       final created = await widget.appState.api.createPracticeRun(
@@ -306,30 +309,64 @@ class _PracticeScreenState extends State<PracticeScreen> {
         lexiconItemId: lexiconItemId,
         sourceObservationId: widget.observationId,
         recommendationId: widget.recommendationId,
+        replaceActive: replaceActive,
       );
       return created['run_id'] as int;
     } on ApiException catch (e) {
       if (e.status != 409 || e.code != 'SESSION_ACTIVE') {
         rethrow;
       }
+      if (replaceActive != null) {
+        rethrow;
+      }
       final extras = e.extras ?? {};
       final mode = extras['mode']?.toString() ?? '';
-      final runIdRaw = extras['run_id'];
-      final activeConcept = extras['concept_id']?.toString();
-      final int? runId = runIdRaw is int
-          ? runIdRaw
-          : (runIdRaw is num ? runIdRaw.toInt() : int.tryParse('$runIdRaw'));
+      final runId = runIdFromExtras(extras);
+      final activeConcept = conceptIdFromExtras(extras);
       if (mode == 'practice' &&
           runId != null &&
           conceptId != null &&
           activeConcept == conceptId) {
         return runId;
       }
+      if (!mounted) {
+        return null;
+      }
+      final startInstead = await showSessionActiveSheet(context);
+      if (!mounted) {
+        return null;
+      }
+      if (startInstead) {
+        return _createOrResumeRun(
+          conceptId: conceptId,
+          lexiconItemId: lexiconItemId,
+          replaceActive: 'abandon',
+        );
+      }
+      final resumeRun = runIdFromExtras(extras);
+      if (mode == 'practice' && resumeRun != null) {
+        return resumeRun;
+      }
+      final sid = sessionIdFromExtras(extras);
+      if (sid != null && mode != 'practice') {
+        if (mounted) {
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TalkScreen(
+                appState: widget.appState,
+                pendingSession: {
+                  'id': sid,
+                  'ws_url': '/ws/v1/session/$sid',
+                },
+              ),
+            ),
+          );
+        }
+        return null;
+      }
       setState(() {
         _starting = false;
-        _error = mode == 'conversation' || mode == 'baseline'
-            ? 'Finish your Talk session before starting practice.'
-            : 'You already have another practice session in progress.';
+        _error = 'Could not start practice.';
       });
       return null;
     }

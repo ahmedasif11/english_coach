@@ -840,7 +840,8 @@
           "action": {
             "enum": [
               "start",
-              "continue"
+              "continue",
+              "back"
             ],
             "title": "Action",
             "type": "string"
@@ -1073,6 +1074,18 @@
             ],
             "title": "Recommendation Id"
           },
+          "replace_active": {
+            "anyOf": [
+              {
+                "const": "abandon",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Active"
+          },
           "source_observation_id": {
             "anyOf": [
               {
@@ -1155,6 +1168,11 @@
       },
       "PracticeRunStatus": {
         "properties": {
+          "can_go_back": {
+            "default": false,
+            "title": "Can Go Back",
+            "type": "boolean"
+          },
           "card_reviewed": {
             "title": "Card Reviewed",
             "type": "boolean"
@@ -1668,6 +1686,25 @@
         "title": "ScenarioLevelSteersResponse",
         "type": "object"
       },
+      "SessionAbandonResponse": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "integer"
+          },
+          "status": {
+            "const": "ended",
+            "default": "ended",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "SessionAbandonResponse",
+        "type": "object"
+      },
       "SessionCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1729,6 +1766,18 @@
               }
             ],
             "title": "Prompt Id"
+          },
+          "replace_active": {
+            "anyOf": [
+              {
+                "const": "abandon",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Active"
           },
           "retell_of_session_id": {
             "anyOf": [
@@ -4096,6 +4145,48 @@
         ]
       }
     },
+    "/api/sessions/{session_id}/abandon": {
+      "post": {
+        "operationId": "abandon_session_api_sessions__session_id__abandon_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAbandonResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Abandon Session",
+        "tags": [
+          "api"
+        ]
+      }
+    },
     "/api/sessions/{session_id}/end": {
       "post": {
         "operationId": "end_session_api_sessions__session_id__end_post",
@@ -6024,6 +6115,48 @@
           }
         },
         "summary": "Get Session",
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/v1/sessions/{session_id}/abandon": {
+      "post": {
+        "operationId": "abandon_session_api_v1_sessions__session_id__abandon_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAbandonResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Abandon Session",
         "tags": [
           "api"
         ]

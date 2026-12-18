@@ -17,11 +17,13 @@ import {
 import type {
   PracticeAttemptResponse,
   PracticeItemStep,
+  PracticeRunCreateBody,
   PracticeRunStatus,
   PracticeStep,
 } from "@/api/types";
 import { levelFromRms, rmsFromTimeDomain } from "@/components/mic-level";
 import { Reed } from "@/components/Reed";
+import { SessionActivePrompt } from "@/components/SessionActivePrompt";
 import { StateView } from "@/components/StateView";
 
 const WORKLET_URL = "/pcm-capture-worklet.js";
@@ -50,7 +52,8 @@ function mergePcmChunks(chunks: Int16Array[]): Int16Array {
 
 type ScreenPhase =
   | { kind: "need_concept" }
-  | { kind: "starting" }
+  | { kind: "starting"; replaceActive?: "abandon" }
+  | { kind: "session_active"; extras: Record<string, unknown> }
   | { kind: "error"; message: string }
   | { kind: "ready"; runId: number; step: PracticeStep; status: PracticeRunStatus | null };
 
@@ -159,7 +162,7 @@ export function PracticeScreen() {
   const [phase, setPhase] = useState<ScreenPhase>(() =>
     query.conceptId === null && query.lexiconItemId === null && query.runId === null
       ? { kind: "need_concept" }
-      : { kind: "starting" },
+      : { kind: "starting", replaceActive: undefined },
   );
   const [answer, setAnswer] = useState("");
   const [lastFeedback, setLastFeedback] = useState<PracticeAttemptResponse | null>(null);
@@ -292,6 +295,7 @@ export function PracticeScreen() {
       return;
     }
     let cancelled = false;
+    const replaceActive = phase.kind === "starting" ? phase.replaceActive : undefined;
     async function boot() {
       try {
         if (query.runId !== null) {
@@ -303,23 +307,27 @@ export function PracticeScreen() {
           return;
         }
         let runId: number;
+        const createBody: PracticeRunCreateBody =
+          query.lexiconItemId !== null
+            ? { lexicon_item_id: query.lexiconItemId }
+            : {
+                concept_id: query.conceptId!,
+                source_observation_id: query.observationId,
+                recommendation_id: query.recommendationId,
+              };
+        if (replaceActive) {
+          createBody.replace_active = replaceActive;
+        }
         try {
-          const created = await createPracticeRun(
-            query.lexiconItemId !== null
-              ? { lexicon_item_id: query.lexiconItemId }
-              : {
-                  concept_id: query.conceptId!,
-                  source_observation_id: query.observationId,
-                  recommendation_id: query.recommendationId,
-                },
-          );
+          const created = await createPracticeRun(createBody);
           runId = created.run_id;
         } catch (err) {
           if (
             err instanceof ApiError &&
             err.status === 409 &&
             err.code === "SESSION_ACTIVE" &&
-            query.conceptId
+            query.conceptId &&
+            !replaceActive
           ) {
             const extras = err.extras ?? {};
             const mode = typeof extras.mode === "string" ? extras.mode : "";
@@ -335,15 +343,20 @@ export function PracticeScreen() {
             if (mode === "practice" && activeConcept === query.conceptId && Number.isFinite(resumed)) {
               runId = resumed;
             } else if (!cancelled) {
-              const message =
-                mode === "conversation" || mode === "baseline"
-                  ? "Finish your Talk session before starting practice."
-                  : "You already have another practice session in progress.";
-              setPhase({ kind: "error", message });
+              setPhase({ kind: "session_active", extras });
               return;
             } else {
               return;
             }
+          } else if (
+            err instanceof ApiError &&
+            err.status === 409 &&
+            err.code === "SESSION_ACTIVE" &&
+            !replaceActive &&
+            !cancelled
+          ) {
+            setPhase({ kind: "session_active", extras: err.extras ?? {} });
+            return;
           } else {
             throw err;
           }
@@ -373,7 +386,7 @@ export function PracticeScreen() {
     return () => {
       cancelled = true;
     };
-  }, [loadRun, phase.kind, query]);
+  }, [loadRun, phase, query]);
 
   const progressLabel = useMemo(() => {
     if (phase.kind !== "ready" || !phase.status) {
@@ -580,6 +593,13 @@ export function PracticeScreen() {
       )}
 
       {phase.kind === "starting" && <StateView variant="loading" label="Starting" />}
+
+      {phase.kind === "session_active" && (
+        <SessionActivePrompt
+          extras={phase.extras}
+          onStartInstead={() => setPhase({ kind: "starting", replaceActive: "abandon" })}
+        />
+      )}
 
       {phase.kind === "error" && (
         <StateView variant="error" message={phase.message} />

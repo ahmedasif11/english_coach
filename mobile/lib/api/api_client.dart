@@ -304,6 +304,7 @@ class ApiClient {
     String? level,
     String? promptId,
     int? durationS,
+    String? replaceActive,
   }) async {
     final jsonBody = <String, dynamic>{'mode': mode};
     if (scenarioId != null && scenarioId.isNotEmpty) {
@@ -317,6 +318,9 @@ class ApiClient {
     }
     if (durationS != null) {
       jsonBody['duration_s'] = durationS;
+    }
+    if (replaceActive != null && replaceActive.isNotEmpty) {
+      jsonBody['replace_active'] = replaceActive;
     }
     final body = await request(
       pathSessions,
@@ -577,12 +581,14 @@ class ApiClient {
     int? lexiconItemId,
     int? sourceObservationId,
     int? recommendationId,
+    String? replaceActive,
   }) async {
     final jsonBody = <String, dynamic>{
       if (conceptId != null && conceptId.isNotEmpty) 'concept_id': conceptId,
       if (lexiconItemId != null) 'lexicon_item_id': lexiconItemId,
       if (sourceObservationId != null) 'source_observation_id': sourceObservationId,
       if (recommendationId != null) 'recommendation_id': recommendationId,
+      if (replaceActive != null && replaceActive.isNotEmpty) 'replace_active': replaceActive,
     };
     final body = await request(
       pathPracticeRuns,

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, endSession, listSessions } from "@/api/client";
 import type { SessionSummary } from "@/api/types";
 import { StateView } from "@/components/StateView";
+import { continueHrefForSummary } from "@/lib/sessionActive";
 
 type LoadState =
   | { kind: "loading" }
@@ -96,6 +97,7 @@ export function HistoryScreen() {
               {s.status === "active" && (
                 <>
                   {" "}
+                  <a href={continueHrefForSummary(s)}>Continue</a>{" "}
                   <button
                     type="button"
                     disabled={endingId === s.id}

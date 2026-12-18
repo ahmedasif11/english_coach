@@ -5,7 +5,9 @@ import '../app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
 import '../widgets/studio_parts.dart';
+import 'practice_screen.dart';
 import 'review_screen.dart';
+import 'talk_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, required this.appState});
@@ -71,6 +73,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         itemBuilder: (context, index) => _SessionRow(
                           first: index == 0,
                           row: _sessions[index],
+                          appState: widget.appState,
                           onTap: (id) {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
@@ -92,11 +95,13 @@ class _SessionRow extends StatelessWidget {
   const _SessionRow({
     required this.row,
     required this.onTap,
+    required this.appState,
     this.first = false,
   });
 
   final bool first;
   final Map<String, dynamic> row;
+  final AppState appState;
   final void Function(int id) onTap;
 
   @override
@@ -109,6 +114,8 @@ class _SessionRow extends StatelessWidget {
     final mode = row['mode']?.toString() ?? '';
     final status = row['status']?.toString() ?? '';
     final statusUi = _sessionStatusUi(status);
+    final isActive = status.toLowerCase() == 'active';
+    final conceptId = row['concept_id']?.toString();
 
     return RuledRow(
       topRule: first,
@@ -148,6 +155,37 @@ class _SessionRow extends StatelessWidget {
             size: 16,
             textSize: AppTypography.captionSize + 1,
           ),
+          if (isActive) ...[
+            TextButton(
+              onPressed: () {
+                if (mode == 'practice' &&
+                    conceptId != null &&
+                    conceptId.isNotEmpty) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PracticeScreen(
+                        appState: appState,
+                        conceptId: conceptId,
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TalkScreen(
+                      appState: appState,
+                      pendingSession: {
+                        'id': id,
+                        'ws_url': '/ws/v1/session/$id',
+                      },
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Continue'),
+            ),
+          ],
           const SizedBox(width: AppSpacing.space4),
           const Icon(
             Icons.chevron_right,

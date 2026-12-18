@@ -68,6 +68,7 @@ export type SessionCreateBody = {
   level?: "easier" | "default" | "harder";
   prompt_id?: string;
   duration_s?: number;
+  replace_active?: "abandon";
 };
 
 export type SessionCreateResponse = {
@@ -320,6 +321,7 @@ export type PracticeRunCreateBody = {
   lexicon_item_id?: number;
   source_observation_id?: number | null;
   recommendation_id?: number | null;
+  replace_active?: "abandon";
 };
 
 export type LexiconItem = {

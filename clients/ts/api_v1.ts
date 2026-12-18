@@ -41,6 +41,7 @@ export const PATH_API_V1_PROFILE_FACTS_FACT_ID = "/api/v1/profile/facts/{fact_id
 export const PATH_API_V1_SCENARIOS = "/api/v1/scenarios";
 export const PATH_API_V1_SESSIONS = "/api/v1/sessions";
 export const PATH_API_V1_SESSIONS_SESSION_ID = "/api/v1/sessions/{session_id}";
+export const PATH_API_V1_SESSIONS_SESSION_ID_ABANDON = "/api/v1/sessions/{session_id}/abandon";
 export const PATH_API_V1_SESSIONS_SESSION_ID_END = "/api/v1/sessions/{session_id}/end";
 export const PATH_API_V1_SESSIONS_SESSION_ID_REVIEW = "/api/v1/sessions/{session_id}/review";
 export const PATH_API_V1_SESSIONS_SESSION_ID_TURNS = "/api/v1/sessions/{session_id}/turns";
