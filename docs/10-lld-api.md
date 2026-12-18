@@ -124,8 +124,9 @@ Unit tests: monotonic sanity, AC-6 property (any sequence of `exercise` observat
 | `GET /models` / `POST /models/{role}/warm` | registry/health; manual warm | P1 |
 | `GET/PUT /profile` ; `GET/POST/PATCH/DELETE /profile/facts` | coaching profile & personal memory | P1 |
 | `GET/PATCH /me` ; `POST /auth/password` | account identity (email, auth_kind; password change) | PL |
-| `POST /sessions` `{mode, scenario?, concept_id?}` → `{id, ws_url}` | start | P1 |
-| `POST /sessions/{id}/end` | end → enqueue analysis | P1 |
+| `POST /sessions` `{mode, scenario?, concept_id?, replace_active?}` → `{id, ws_url}` | start; 409 `SESSION_ACTIVE` extras; `replace_active=abandon` then create | P1 |
+| `POST /sessions/{id}/end` | Finish → enqueue analysis | P1 |
+| `POST /sessions/{id}/abandon` | discard: session `ended`, no job; practice run `abandoned` | PL |
 | `GET /sessions` `GET /sessions/{id}` `DELETE /sessions/{id}` | history | P1 |
 | `GET /sessions/{id}/review` | 404 until ready; includes `status` (`analyzing`) | P1 |
 | `POST /observations/{id}/dispute` `{reason, note?}` | dispute | P1 |
@@ -145,6 +146,8 @@ Errors: `{ "error": {"code": "MODEL_UNAVAILABLE", "message": "...", "retryable":
 **As built (T-027, 2026-11-19):** `/` is Setup/Health: offline badge from `health.offline`, model roles from `health.models.roles` (`loaded` vs registered), job queue line, mic test (getUserMedia + 3 s MediaRecorder playback; headphones notice). `/onboarding/` PUTs `l1`, `goals` (required) and optional accent, self level, minutes/day, interests via `putProfile`.
 
 **As built (T-028, 2026-11-19):** `/talk/` starts `POST /sessions` mode `conversation`, streams 16 kHz PCM16, plays tagged TTS, and shows analysis progress. See doc 06 §3 screen 4.
+
+**Design (T-115, ADR-033):** `POST /sessions` and `POST /practice/runs` without `replace_active` stay 409 `SESSION_ACTIVE` with extras `{session_id, mode, concept_id?, run_id?, scenario_id?}`. Same-activity resume is a client navigation (Talk `?session=`, practice `GET …/next`). `replace_active: "abandon"` (create body) or `POST /sessions/{id}/abandon` marks the active session `ended` (no analyze job) and any non-abandoned practice run `abandoned`, then the create proceeds. UI copy: Continue previous / Start this instead / Finish (End). Do not show the word abandoned. One `active` row per user stays. One live WebSocket per user stays.
 
 **As built (T-029, 2026-11-19):** `/history/` lists sessions. `/review/?session=<id>&job=<id>` loads `GET /sessions/{id}/review` (polls while `REVIEW_NOT_READY`) and `GET /jobs/{id}` when `job` is present (`failed`/`cancelled` stops the poll). Dispute is `POST /observations/{id}/dispute`. Learner audio is `GET /audio/{turn_id}` with the token header, then an object URL. No new API.
 
@@ -266,7 +269,7 @@ Choice/text: normalised match against the key (case, punctuation, contractions `
 |---|---|
 | `GET /practice/concepts` | → `[{concept_id, title, level, card_version, reviewed_by_owner, state}]` |
 | `GET /practice/concepts/{id}/card` | → card view (teach sections; no answer keys) · 404 `NO_CARD` |
-| `POST /practice/runs` (`Idempotency-Key`) | `{concept_id, source_observation_id?, recommendation_id?}` → 201 `{run_id, session_id, stage}` · 409 `SESSION_ACTIVE` (top-level `session_id`, `mode`, `concept_id?`, `run_id?`) · 404 `NO_CARD` |
+| `POST /practice/runs` (`Idempotency-Key`) | `{concept_id, source_observation_id?, recommendation_id?, replace_active?}` → 201 `{run_id, session_id, stage}` · 409 `SESSION_ACTIVE` (top-level `session_id`, `mode`, `concept_id?`, `run_id?`, `scenario_id?`) · `replace_active=abandon` discards the other session then creates · 404 `NO_CARD` |
 | `GET /practice/runs/{id}` | → `{stage, progress{done,total}, scaffold_level, card_reviewed, verdict?, can_go_back?}` |
 | `GET /practice/runs/{id}/next` | → one step: `diagnose{evidence[]}` · `teach{sections}` · `noticing{pairs[]}` · `item{item_id, type, prompt, choices?, spoken}` · `verdict{verdict, evidence[]}` |
 | `POST /practice/runs/{id}/advance` | `{action: start\|continue\|back}` for non-item stages → next step (`back` only before any item attempt) |

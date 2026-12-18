@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-115 doing.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2025,6 +2025,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-112 | Flutter web Talk: Web Audio playback + mic (no flutter_pcm_sound crash) | NFR-014, FR-010 | agent (in-session Cursor model) | T-054, T-107 | **done** 2026-12-18 — `WebPcmPlayback`; `record` echoCancel; Permissions-Policy; `flutter test` **67** `[M]` |
 | T-113 | Review live-use: refresh on fetchReview; deleted report without Retry; analysis % on Review | FR-026, NFR-014 | agent (`composer-2.5`) | T-029, T-054, T-112 | **done** |
 | T-114 | Practice run UX: Leave ends and leaves; resume in-progress run; typed Continue; Previous before first attempt | FR-051, NFR-014 | agent (`composer-2.5`) | T-080, T-079, T-075 | **done** |
+| T-115 | Session handoff: pause / Continue / Start this instead (abandon) so a leftover active session does not block Talk, scenarios, or practice | FR-085, NFR-014, D-23, ADR-033 | agent (`composer-2.5`) | T-114 | **doing** |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -4202,6 +4203,63 @@ Verify:      uv run pytest backend/tests/unit/test_practice_api.py backend/tests
              cd mobile && flutter test test/practice_screen_test.dart;
              cd frontend && pnpm test -- PracticeScreen
 Depends on:  T-079, T-080, T-075        Risks: 409 extras vs OpenAPI snapshot; Talk SESSION_ACTIVE must stay blocking
+```
+
+### Brief — T-115 Session handoff (pause / continue / abandon)
+```
+T-115 Session handoff
+What:        A leftover active Talk, scenario, practice, or timed-talk session must not block starting
+             another task. The learner can Continue the paused one, Finish it (review), or Start this
+             instead (quietly abandon: no resume, no analysis). Copy never says “abandoned”.
+Requirements: FR-085, FR-025, NFR-014   Decisions/ADRs: D-23, ADR-033, ADR-017, ADR-018, D-10, D-12
+Docs to read: docs/10-lld-api.md §5 POST /sessions + T-115 design note + §11.5 practice;
+             docs/06 J12; docs/09 session.status; DECISIONS ADR-033;
+             backend/api/rest.py _create_session_sync / end_session;
+             backend/api/practice.py _assert_no_active_session;
+             frontend TalkScreen/ScenariosScreen/PracticeScreen/HistoryScreen;
+             mobile talk_session, scenarios_screen, practice_screen, history if present
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); then coach-verify,
+             coach-docs-handoff, coach-commit
+Files/components touched:
+  backend/core/errors.py SessionActive extras;
+  backend/api/schemas.py SessionCreateRequest.replace_active, PracticeRunCreateRequest.replace_active;
+  backend/api/rest.py 409 SESSION_ACTIVE extras; POST /sessions/{id}/abandon; replace_active on create;
+  backend/api/practice.py abandon then create; extras include scenario_id;
+  backend/practice/engine.py end_run reuse from abandon;
+  backend/tests/unit/test_api_rest.py; backend/tests/unit/test_practice_api.py;
+  OpenAPI + generated clients only if a documented field is added (replace_active + abandon path);
+  frontend/src/api/client.ts; TalkScreen, ScenariosScreen, PracticeScreen, HistoryScreen + tests;
+  mobile/lib/api/api_client.dart; talk_session.dart; scenarios_screen.dart; practice_screen.dart;
+  History/Today start if they create sessions; matching tests
+Out of scope: Concurrent live sessions; new session.status values / migrations; changing Host/Origin/auth;
+             auto-abandon without the sheet; showing the word abandoned in the UI
+Steps:
+  1. POST /sessions without replace_active: if user has status=active, 409 SESSION_ACTIVE with the
+     same extras as practice (session_id, mode, concept_id?, run_id?, scenario_id?). Code must be
+     SESSION_ACTIVE not a generic CONFLICT.
+  2. POST /sessions/{id}/abandon (v1 + unversioned if that is the existing pattern): only the owner’s
+     active session. Session → ended + ended_at, NO analyze job. If a practice run on that session
+     is not already abandoned, mark it abandoned (reuse PracticeEngine.end_run). Idempotent-ish:
+     already ended without a job is 409 or 200 — pick 409 “session is not active” like /end.
+  3. replace_active: "abandon" on POST /sessions and POST /practice/runs: abandon the current active
+     session (if any), then create. Omit or null keeps today’s 409. Same-concept practice resume
+     (T-114) still happens on 409 when extras.concept_id matches — do not require replace for that.
+  4. Clients (web + Flutter): on 409 SESSION_ACTIVE when starting a *different* activity, show a
+     sheet/dialog: “Continue previous” (navigate to Talk ?session= or Practice run) vs
+     “Start this instead” (retry create with replace_active=abandon). Same-activity resume stays
+     silent (practice same concept; Talk with session query). History: Continue for active;
+     End session stays Finish (analysis). After Start this instead, go straight into the new task;
+     no abandoned screen.
+  5. Tests: pytest 409 extras on POST /sessions; abandon leaves ended + no job; replace_active
+     creates a second session; practice abandon-then-create. Flutter + Vitest: sheet on 409;
+     Continue navigates; Start this instead retries with replace_active; no “abandoned” string
+     in new UI copy (existing practice abandoned stage JSON is fine internally).
+Verify:      uv run pytest backend/tests/unit/test_api_rest.py backend/tests/unit/test_practice_api.py -q;
+             uv run ruff check on touched backend files;
+             cd mobile && flutter test (touched tests);
+             cd frontend && pnpm test -- TalkScreen ScenariosScreen PracticeScreen HistoryScreen
+Depends on:  T-114        Risks: OpenAPI snapshot if abandon path is added; leftover active rows in the
+             owner’s DB — abandon/replace must clear them so Talk can start
 ```
 
 

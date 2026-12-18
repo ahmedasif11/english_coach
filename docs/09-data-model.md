@@ -36,6 +36,8 @@ CREATE TABLE session(
   id INTEGER PRIMARY KEY, mode TEXT CHECK(mode IN('conversation','practice','baseline')),
   scenario TEXT, topic_id TEXT, concept_id TEXT, started_at TEXT, ended_at TEXT,
   status TEXT CHECK(status IN('active','ended','analyzing','analyzed','failed')),
+  -- active = live or paused (no socket). Discard without review: status ended, no analyze job
+  -- (practice_run.stage abandoned). No paused/abandoned session status (ADR-033).
   plan_json TEXT, brief_json TEXT, metrics_json TEXT, model_info_json TEXT);
 CREATE TABLE turn(
   id INTEGER PRIMARY KEY, session_id INT REFERENCES session(id) ON DELETE CASCADE,
