@@ -285,16 +285,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(CoachError)
     async def coach_error_handler(_request: object, exc: CoachError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.http_status,
-            content={
-                "error": {
-                    "code": exc.code,
-                    "message": exc.message,
-                    "retryable": exc.retryable,
-                }
-            },
-        )
+        content: dict[str, object] = {
+            "error": {
+                "code": exc.code,
+                "message": exc.message,
+                "retryable": exc.retryable,
+            }
+        }
+        if exc.api_extras:
+            content.update(exc.api_extras)
+        return JSONResponse(status_code=exc.http_status, content=content)
 
     return app
 

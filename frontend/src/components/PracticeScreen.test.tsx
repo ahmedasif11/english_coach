@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  advancePracticeRun,
+  endPracticeRun,
   getPracticeNext,
   getPracticeRun,
   submitPracticeAttempt,
@@ -18,6 +20,8 @@ vi.mock("@/api/client", async (importOriginal) => {
     getPracticeRun: vi.fn(),
     submitPracticeAttempt: vi.fn(),
     submitPracticeAttemptAudio: vi.fn(),
+    endPracticeRun: vi.fn(),
+    advancePracticeRun: vi.fn(),
   };
 });
 
@@ -120,6 +124,8 @@ describe("PracticeScreen", () => {
     vi.mocked(getPracticeRun).mockResolvedValue(statusFixture);
     vi.mocked(submitPracticeAttempt).mockResolvedValue(attemptOk);
     vi.mocked(submitPracticeAttemptAudio).mockResolvedValue(attemptOk);
+    vi.mocked(endPracticeRun).mockResolvedValue({ stage: "abandoned" });
+    vi.mocked(advancePracticeRun).mockResolvedValue({ kind: "teach", sections: {} });
   });
 
   afterEach(() => {
@@ -245,6 +251,22 @@ describe("PracticeScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     await waitFor(() => expect(submitPracticeAttemptAudio).toHaveBeenCalled());
     expect(submitPracticeAttemptAudio).toHaveBeenCalledTimes(1);
+  });
+
+  it("Leave practice ends the run", async () => {
+    await bootSpokenItem();
+    fireEvent.click(screen.getByRole("button", { name: "Leave practice" }));
+    await waitFor(() => expect(endPracticeRun).toHaveBeenCalledWith(7));
+  });
+
+  it("shows Previous on teach when can_go_back", async () => {
+    vi.mocked(getPracticeNext).mockResolvedValue({ kind: "teach", sections: {} });
+    vi.mocked(getPracticeRun).mockResolvedValue({ ...statusFixture, stage: "teach", can_go_back: true });
+    window.history.replaceState(null, "", "/practice/?run=11");
+    render(<PracticeScreen />);
+    await screen.findByRole("button", { name: "Previous" });
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    await waitFor(() => expect(advancePracticeRun).toHaveBeenCalledWith(11, "back"));
   });
 
   it("submits a typed answer on a non-spoken text item", async () => {

@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.core.clock import FixedClock
 from backend.core.config import load_settings
+from backend.core.errors import Conflict
 from backend.learner.concepts import load_concepts, sync_concepts
 from backend.learner.schemas import NewObservation, ObservationDetail
 from backend.learner.service import LearnerService
@@ -607,4 +608,61 @@ def _run_all_text_then_skip_spoken(
         else:
             _submit_correct_for_item(practice, user_id, run_id, step, mini)
     pytest.fail("run did not reach verdict")
+
+
+def test_advance_back_before_attempts(practice_stack) -> None:
+    practice, learner, factory, _ = practice_stack
+    user_id = _user_id(factory)
+    sess_id = _session_id(factory, user_id)
+    learner.add_observations([_error_obs(sess_id)])
+    session_id = _session_id(factory, user_id)
+    run_id = practice.create_run(
+        user_id,
+        session_id=session_id,
+        concept_id=_CONCEPT,
+    )
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    step = practice.get_step(user_id, run_id)
+    assert step.kind == "noticing"
+    practice.advance(user_id, run_id, "continue")
+    step = practice.get_step(user_id, run_id)
+    assert step.kind == "item"
+
+    back = practice.advance(user_id, run_id, "back")
+    assert back.kind == "noticing"
+    status = practice.get_run_status(user_id, run_id)
+    assert status["can_go_back"] is True
+
+    back = practice.advance(user_id, run_id, "back")
+    assert back.kind == "teach"
+    back = practice.advance(user_id, run_id, "back")
+    assert back.kind == "diagnose"
+    status = practice.get_run_status(user_id, run_id)
+    assert status["can_go_back"] is False
+
+
+def test_advance_back_blocked_after_attempt(practice_stack) -> None:
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    item_id = stable_item_id("mini_choose_1")
+    practice.get_step(user_id, run_id)
+    practice.submit_attempt(user_id, run_id, item_id, "wrong")
+    status = practice.get_run_status(user_id, run_id)
+    assert status["can_go_back"] is False
+
+    with pytest.raises(Conflict):
+        practice.advance(user_id, run_id, "back")
+
+
+def test_back_skipped_noticing_returns_teach(practice_stack) -> None:
+    practice, _, factory, _ = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    practice.get_step(user_id, run_id)
+    back = practice.advance(user_id, run_id, "back")
+    assert back.kind == "teach"
 

@@ -56,7 +56,7 @@ Stage = Literal[
     "verdict",
     "abandoned",
 ]
-AdvanceAction = Literal["start", "continue"]
+AdvanceAction = Literal["start", "continue", "back"]
 
 
 class PracticeEngineError(Exception):
@@ -150,6 +150,7 @@ class _RunRuntime(BaseModel):
     skipped_noticing: bool = False
     source_observation_id: int | None = None
     lexicon_hint_shown: bool = False
+    attempt_events: int = 0
 
 
 def _iso_now(clock: Clock) -> str:
@@ -387,6 +388,14 @@ class PracticeEngine:
     def _save(self, run: PracticeRun, runtime: _RunRuntime) -> None:
         run.item_queue_json = runtime.model_dump_json()
 
+    def _can_go_back(self, run: PracticeRun, runtime: _RunRuntime) -> bool:
+        if runtime.credits or runtime.attempt_events > 0:
+            return False
+        stage = str(run.stage or "")
+        if stage in ("teach", "noticing"):
+            return True
+        return stage == "controlled" and runtime.controlled_index == 0
+
     def get_run_status(self, user_id: int, run_id: int) -> dict[str, Any]:
         with self._session_factory() as db:
             run, runtime, _card = self._load(db, user_id, run_id)
@@ -404,6 +413,7 @@ class PracticeEngine:
             }
             if run.verdict:
                 status["verdict"] = run.verdict
+            status["can_go_back"] = self._can_go_back(run, runtime)
             return status
 
     def end_run(self, user_id: int, run_id: int) -> AbandonedStep:
@@ -432,6 +442,12 @@ class PracticeEngine:
                 return AbandonedStep()
             if stage == "verdict":
                 return self._verdict_step(run, runtime)
+
+            if action == "back":
+                step = self._advance_back(db, run, runtime, card, user_id)
+                self._save(run, runtime)
+                db.commit()
+                return step
 
             if stage == "diagnose":
                 if action != "start":
@@ -470,6 +486,34 @@ class PracticeEngine:
                 raise Conflict(f"stage {stage} uses item attempts, not advance")
 
             raise PracticeEngineError(f"cannot advance from stage {stage}")
+
+    def _advance_back(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        user_id: int,
+    ) -> PracticeStep:
+        if runtime.credits or runtime.attempt_events > 0:
+            raise Conflict("cannot go back after attempts")
+        stage = str(run.stage or "")
+        runtime.active = None
+        if stage == "teach":
+            run.stage = "diagnose"
+            return self._diagnose_step(db, user_id, run)
+        if stage == "noticing":
+            run.stage = "teach"
+            return self._teach_step(run, card)
+        if stage == "controlled":
+            if runtime.controlled_index > 0:
+                raise Conflict("cannot go back past first item")
+            if runtime.skipped_noticing:
+                run.stage = "teach"
+                return self._teach_step(run, card)
+            run.stage = "noticing"
+            return self._noticing_step(db, user_id, run)
+        raise Conflict(f"cannot go back from stage {stage}")
 
     def get_step(self, user_id: int, run_id: int) -> PracticeStep:
         with self._session_factory() as db:
@@ -526,6 +570,9 @@ class PracticeEngine:
                 )
                 db.commit()
                 return result
+
+            runtime.attempt_events += 1
+            self._save(run, runtime)
 
             if not item_is_scorable(item.item_type):
                 if self.asr_b_available():
@@ -627,9 +674,11 @@ class PracticeEngine:
             if active.item_id != item_id:
                 raise Conflict("item_id does not match active item")
 
+            runtime.attempt_events += 1
+            self._save(run, runtime)
+
             if item.item_type == "lexicon":
                 if not self.asr_b_available():
-                    self._save(run, runtime)
                     db.commit()
                     feedback = AttemptFeedback(
                         kind="prompt",

@@ -97,6 +97,7 @@ AppState _appState({
 ApiClient _apiForStep(
   Map<String, dynamic> step, {
   void Function(http.Request request)? onAttemptsPost,
+  void Function()? onEndPost,
 }) {
   final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
   final attemptsPath = _pathFor(pathPracticeRunsRun_idAttempts);
@@ -118,6 +119,7 @@ ApiClient _apiForStep(
         return http.Response(jsonEncode(_attemptOk()), 200);
       }
       if (request.url.path == endPath && request.method == 'POST') {
+        onEndPost?.call();
         return http.Response(jsonEncode({'stage': 'abandoned'}), 200);
       }
       return http.Response('{}', 404);
@@ -271,7 +273,7 @@ void main() {
     await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
 
     expect(find.widgetWithText(FilledButton, 'Record'), findsNothing);
-    tester.widget<TextField>(find.byType(TextField)).onChanged?.call('  hello  ');
+    await tester.enterText(find.byType(TextField), '  hello  ');
     await _pumpTicks(tester);
     await _tap(tester, find.widgetWithText(ElevatedButton, 'Submit'));
     await _pumpTicks(tester, count: 20);
@@ -309,7 +311,11 @@ void main() {
 
   testWidgets('Leave practice stops capture while recording', (tester) async {
     final capture = _DelayedFrameFakeCapture();
-    final api = _apiForStep(_spokenStep());
+    var endCalls = 0;
+    final api = _apiForStep(
+      _spokenStep(),
+      onEndPost: () => endCalls++,
+    );
     await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
 
     await _tap(tester, find.widgetWithText(FilledButton, 'Record'));
@@ -319,6 +325,110 @@ void main() {
     await _tap(tester, find.text('Leave practice'));
     await _pumpTicks(tester, count: 20);
     expect(capture.stopCalls, greaterThanOrEqualTo(1));
+    expect(endCalls, 1);
+  });
+
+  testWidgets('empty typed submit shows error and does not POST', (tester) async {
+    final capture = _ConfigurableFakeCapture();
+    var attemptPosts = 0;
+    final api = _apiForStep(
+      _textStep(),
+      onAttemptsPost: (_) => attemptPosts++,
+    );
+    await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
+
+    await _tap(tester, find.widgetWithText(ElevatedButton, 'Submit'));
+    await _pumpTicks(tester);
+    expect(find.textContaining('Enter an answer'), findsOneWidget);
+    expect(attemptPosts, 0);
+  });
+
+  testWidgets('resume on SESSION_ACTIVE loads existing run', (tester) async {
+    const concept = 'gram.verb.past_simple';
+    final capture = _ConfigurableFakeCapture();
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final nextPath = _pathFor(pathPracticeRunsRun_idNext);
+    final runPath = _pathFor(pathPracticeRunsRun_id);
+    var nextCalls = 0;
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: _base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == pathPracticeRuns && request.method == 'POST') {
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'SESSION_ACTIVE',
+                'message': 'active',
+                'retryable': false,
+              },
+              'session_id': 1,
+              'mode': 'practice',
+              'concept_id': concept,
+              'run_id': _runId,
+            }),
+            409,
+          );
+        }
+        if (request.url.path == nextPath) {
+          nextCalls++;
+          return http.Response(jsonEncode(_textStep()), 200);
+        }
+        if (request.url.path == runPath) {
+          return http.Response(jsonEncode(_runStatus()), 200);
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PracticeScreen(
+          appState: _appState(api: api, capture: capture),
+          conceptId: concept,
+        ),
+      ),
+    );
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      if (find.text('Complete the sentence.').evaluate().isNotEmpty) {
+        break;
+      }
+    }
+    expect(nextCalls, greaterThanOrEqualTo(1));
+    expect(find.text('Complete the sentence.'), findsOneWidget);
+  });
+
+  testWidgets('Previous hidden when progress done > 0', (tester) async {
+    final capture = _ConfigurableFakeCapture();
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final nextPath = _pathFor(pathPracticeRunsRun_idNext);
+    final runPath = _pathFor(pathPracticeRunsRun_id);
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: _base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == nextPath) {
+          return http.Response(
+            jsonEncode({'kind': 'teach', 'sections': {}}),
+            200,
+          );
+        }
+        if (request.url.path == runPath) {
+          return http.Response(
+            jsonEncode({
+              'stage': 'teach',
+              'progress': {'done': 1, 'total': 4},
+              'card_reviewed': true,
+              'can_go_back': false,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
+    expect(find.text('Previous'), findsNothing);
   });
 }
 

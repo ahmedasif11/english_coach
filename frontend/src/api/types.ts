@@ -375,6 +375,7 @@ export type PracticeRunStatus = {
   scaffold_level?: string | null;
   card_reviewed: boolean;
   verdict?: "improving" | "needs_more" | null;
+  can_go_back?: boolean;
 };
 
 export type PracticeFeedback = {

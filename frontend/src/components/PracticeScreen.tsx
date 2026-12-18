@@ -167,6 +167,7 @@ export function PracticeScreen() {
   const [isRecording, setIsRecording] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [captureError, setCaptureError] = useState<string | null>(null);
+  const [itemError, setItemError] = useState<string | null>(null);
   const [recordLevel, setRecordLevel] = useState(0);
 
   const streamRef = useRef<MediaStream | null>(null);
@@ -270,7 +271,22 @@ export function PracticeScreen() {
     setPhase({ kind: "ready", runId, step, status });
     setLastFeedback(null);
     setAnswer("");
+    setItemError(null);
   }, [resetCaptureState]);
+
+  const canGoBack = useMemo(() => {
+    if (phase.kind !== "ready") {
+      return false;
+    }
+    if (phase.status?.can_go_back) {
+      return true;
+    }
+    if ((phase.status?.progress.done ?? 0) > 0) {
+      return false;
+    }
+    const kind = phase.step.kind;
+    return kind === "teach" || kind === "noticing" || kind === "item";
+  }, [phase]);
 
   useEffect(() => {
     return () => {
@@ -293,21 +309,58 @@ export function PracticeScreen() {
           setPhase({ kind: "need_concept" });
           return;
         }
-        const created = await createPracticeRun(
-          query.lexiconItemId !== null
-            ? { lexicon_item_id: query.lexiconItemId }
-            : {
-                concept_id: query.conceptId!,
-                source_observation_id: query.observationId,
-                recommendation_id: query.recommendationId,
-              },
-        );
+        let runId: number;
+        try {
+          const created = await createPracticeRun(
+            query.lexiconItemId !== null
+              ? { lexicon_item_id: query.lexiconItemId }
+              : {
+                  concept_id: query.conceptId!,
+                  source_observation_id: query.observationId,
+                  recommendation_id: query.recommendationId,
+                },
+          );
+          runId = created.run_id;
+        } catch (err) {
+          if (
+            err instanceof ApiError &&
+            err.status === 409 &&
+            err.code === "SESSION_ACTIVE" &&
+            query.conceptId
+          ) {
+            const extras = err.extras ?? {};
+            const mode = typeof extras.mode === "string" ? extras.mode : "";
+            const activeConcept =
+              typeof extras.concept_id === "string" ? extras.concept_id : null;
+            const rawRunId = extras.run_id;
+            const resumed =
+              typeof rawRunId === "number"
+                ? rawRunId
+                : typeof rawRunId === "string"
+                  ? Number(rawRunId)
+                  : NaN;
+            if (mode === "practice" && activeConcept === query.conceptId && Number.isFinite(resumed)) {
+              runId = resumed;
+            } else if (!cancelled) {
+              const message =
+                mode === "conversation" || mode === "baseline"
+                  ? "Finish your Talk session before starting practice."
+                  : "You already have another practice session in progress.";
+              setPhase({ kind: "error", message });
+              return;
+            } else {
+              return;
+            }
+          } else {
+            throw err;
+          }
+        }
         if (cancelled) {
           return;
         }
         if (typeof window !== "undefined") {
           const params = new URLSearchParams(window.location.search);
-          params.set("run", String(created.run_id));
+          params.set("run", String(runId));
           params.delete("concept");
           params.delete("lexicon");
           params.delete("observation");
@@ -315,7 +368,7 @@ export function PracticeScreen() {
           const nextUrl = `${window.location.pathname}?${params.toString()}`;
           window.history.replaceState(null, "", nextUrl);
         }
-        await loadRun(created.run_id);
+        await loadRun(runId);
       } catch (err) {
         if (!cancelled) {
           const message = err instanceof ApiError ? err.message : "Could not start practice.";
@@ -337,7 +390,7 @@ export function PracticeScreen() {
     return `${done} / ${total}`;
   }, [phase]);
 
-  async function handleAdvance(action: "start" | "continue") {
+  async function handleAdvance(action: "start" | "continue" | "back") {
     if (phase.kind !== "ready") {
       return;
     }
@@ -347,6 +400,8 @@ export function PracticeScreen() {
       const status = await getPracticeRun(phase.runId);
       setPhase({ kind: "ready", runId: phase.runId, step, status });
       setLastFeedback(null);
+      setAnswer("");
+      setItemError(null);
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Could not continue.";
       setPhase({ kind: "error", message });
@@ -444,11 +499,22 @@ export function PracticeScreen() {
     }
     if (item.spoken && !audioBlob && !answer.trim()) {
       setCaptureError("Add a short recording or type your answer.");
+      setItemError(null);
+      return;
+    }
+    if (!item.spoken && !answer.trim()) {
+      setItemError(
+        item.choices?.length
+          ? "Choose an answer before continuing."
+          : "Enter an answer before submitting.",
+      );
+      setCaptureError(null);
       return;
     }
     setBusy(true);
     setLastFeedback(null);
     setCaptureError(null);
+    setItemError(null);
     try {
       let result: PracticeAttemptResponse;
       if (item.spoken && audioBlob) {
@@ -482,11 +548,25 @@ export function PracticeScreen() {
     setBusy(true);
     try {
       await endPracticeRun(phase.runId);
+      window.location.href = "/today/";
     } catch {
-      // Best-effort end.
+      setPhase({ kind: "error", message: "Could not end practice. Try again." });
     } finally {
       setBusy(false);
     }
+  }
+
+  function previousControl() {
+    if (!canGoBack) {
+      return null;
+    }
+    return (
+      <p>
+        <button type="button" disabled={busy} onClick={() => void handleAdvance("back")}>
+          Previous
+        </button>
+      </p>
+    );
   }
 
   return (
@@ -564,6 +644,7 @@ export function PracticeScreen() {
                 sections={phase.step.sections}
                 cardReviewed={phase.status?.card_reviewed ?? true}
               />
+              {previousControl()}
               <p>
                 <button type="button" disabled={busy} onClick={() => void handleAdvance("continue")}>
                   Continue
@@ -587,6 +668,7 @@ export function PracticeScreen() {
                   </li>
                 ))}
               </ul>
+              {previousControl()}
               <p>
                 <button type="button" disabled={busy} onClick={() => void handleAdvance("continue")}>
                   Continue
@@ -614,7 +696,10 @@ export function PracticeScreen() {
                           type="radio"
                           name="practice-choice"
                           checked={answer === choice.text}
-                          onChange={() => setAnswer(choice.text)}
+                          onChange={() => {
+                            setAnswer(choice.text);
+                            setItemError(null);
+                          }}
                         />{" "}
                         {choice.text}
                       </label>
@@ -627,7 +712,10 @@ export function PracticeScreen() {
                   <textarea
                     id="practice-answer"
                     value={answer}
-                    onChange={(e) => setAnswer(e.target.value)}
+                    onChange={(e) => {
+                      setAnswer(e.target.value);
+                      setItemError(null);
+                    }}
                     rows={3}
                   />
                 </p>
@@ -678,20 +766,34 @@ export function PracticeScreen() {
                   <span className="status-label">Feedback:</span> {lastFeedback.feedback.text}
                 </p>
               )}
+              {itemError && (
+                <p className="status-error">
+                  <span className="status-label">Error:</span> {itemError}
+                </p>
+              )}
+              {previousControl()}
               <p>
                 <button
                   type="button"
                   disabled={
                     busy ||
                     isRecording ||
-                    (phase.step.spoken
-                      ? !audioBlob && !answer.trim()
-                      : !answer.trim() && !phase.step.choices)
+                    (phase.step.spoken ? !audioBlob && !answer.trim() : false)
                   }
                   onClick={() => void handleSubmitItem(phase.step as PracticeItemStep)}
                 >
-                  Submit
+                  {phase.step.choices?.length ? "Continue" : "Submit"}
                 </button>
+              </p>
+            </section>
+          )}
+
+          {phase.step.kind === "abandoned" && (
+            <section aria-labelledby="abandoned-heading">
+              <h2 id="abandoned-heading">Practice ended</h2>
+              <p>You left this run. You can start again from Today when you are ready.</p>
+              <p>
+                <a href="/today/">Back to Today</a>
               </p>
             </section>
           )}
@@ -711,7 +813,8 @@ export function PracticeScreen() {
             </section>
           )}
 
-          {phase.step.kind !== "verdict" && phase.step.kind !== "abandoned" && (
+          {phase.step.kind !== "verdict" &&
+            phase.step.kind !== "abandoned" && (
             <p>
               <button type="button" disabled={busy} onClick={() => void handleLeave()}>
                 Leave practice

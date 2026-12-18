@@ -85,7 +85,56 @@ def test_second_active_session_session_active() -> None:
             json={"concept_id": _CONCEPT},
         )
         assert blocked.status_code == 409
-        assert blocked.json()["error"]["code"] == "SESSION_ACTIVE"
+        body = blocked.json()
+        assert body["error"]["code"] == "SESSION_ACTIVE"
+        assert body["session_id"] == conv.json()["id"]
+        assert body["mode"] == "conversation"
+
+
+def test_active_practice_session_includes_run_id() -> None:
+    with _client(_test_settings(offline_guard=False))[0] as client, client as c:
+        token = c.app.state.api_token
+        created = _create_run(c, token)
+        blocked = c.post(
+            "/api/v1/practice/runs",
+            headers=_v1_headers(token),
+            json={"concept_id": _CONCEPT},
+        )
+        assert blocked.status_code == 409
+        body = blocked.json()
+        assert body["error"]["code"] == "SESSION_ACTIVE"
+        assert body["run_id"] == created["run_id"]
+        assert body["session_id"] == created["session_id"]
+        assert body["mode"] == "practice"
+        assert body["concept_id"] == _CONCEPT
+
+
+def test_advance_back_before_attempts() -> None:
+    with _client(_test_settings(offline_guard=False))[0] as client, client as c:
+        token = c.app.state.api_token
+        created = _create_run(c, token)
+        run_id = created["run_id"]
+        headers = _v1_headers(token)
+        c.post(
+            f"/api/v1/practice/runs/{run_id}/advance",
+            headers=headers,
+            json={"action": "start"},
+        )
+        c.post(
+            f"/api/v1/practice/runs/{run_id}/advance",
+            headers=headers,
+            json={"action": "continue"},
+        )
+        back = c.post(
+            f"/api/v1/practice/runs/{run_id}/advance",
+            headers=headers,
+            json={"action": "back"},
+        )
+        assert back.status_code == 200
+        assert back.json()["kind"] in ("noticing", "teach")
+
+        status = c.get(f"/api/v1/practice/runs/{run_id}", headers=headers)
+        assert status.json().get("can_go_back") is True
 
 
 def test_unknown_concept_no_card() -> None:

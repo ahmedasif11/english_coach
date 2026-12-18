@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2024,6 +2024,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-111 | Flutter logout stays on login (no Google silent re-auth) | FR-083, NFR-014 | agent (`composer-2.5`) | T-107, T-109 | **done** 2026-12-17 — shared GIS instance + `AppState.logOut`; `flutter test` **65** `[M]` |
 | T-112 | Flutter web Talk: Web Audio playback + mic (no flutter_pcm_sound crash) | NFR-014, FR-010 | agent (in-session Cursor model) | T-054, T-107 | **done** 2026-12-18 — `WebPcmPlayback`; `record` echoCancel; Permissions-Policy; `flutter test` **67** `[M]` |
 | T-113 | Review live-use: refresh on fetchReview; deleted report without Retry; analysis % on Review | FR-026, NFR-014 | agent (`composer-2.5`) | T-029, T-054, T-112 | **done** |
+| T-114 | Practice run UX: Leave ends and leaves; resume in-progress run; typed Continue; Previous before first attempt | FR-051, NFR-014 | agent (`composer-2.5`) | T-080, T-079, T-075 | **done** |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -4147,5 +4148,61 @@ Verify:      uv run pytest backend/tests/unit/test_api_rest.py -q -k review;
              cd frontend && pnpm test -- ReviewScreen client.test
 Depends on:  T-029, T-054        Risks: 401 after failed refresh is still a real login failure — send to sign-in, do not fake a deleted report
 ```
+
+### Brief — T-114 Practice leave / resume / continue / previous
+```
+T-114 Practice run UX
+What:        From Review “Practise this”, a run can be left, resumed, and continued through MCQ then typed
+             items. Leave actually leaves. Re-opening the same concept resumes the in-progress run instead
+             of always diagnosing from scratch. Previous exists before any attempt is scored.
+Requirements: FR-051, NFR-014          Decisions/ADRs: D-10, D-12, ADR-002, ADR-017
+Docs to read: doc 10 §11.1 stage machine + §11.5 practice routes; mobile/lib/screens/practice_screen.dart;
+             frontend/src/components/PracticeScreen.tsx; backend/api/practice.py create/end
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); then coach-verify, coach-docs-handoff, coach-commit
+Files/components touched:
+  backend/core/errors.py (optional extras on SessionActive);
+  backend/api/security.py _coach_error_response extras if needed;
+  backend/api/practice.py (_assert_no_active_session payload);
+  backend/practice/engine.py (advance action back, only pre-attempt);
+  backend/tests/unit/test_practice_api.py; backend/tests/unit/test_practice_engine.py;
+  mobile/lib/screens/practice_screen.dart; mobile/lib/api/api_client.dart; mobile/lib/api/api_errors.dart;
+  mobile/test/practice_screen_test.dart;
+  frontend/src/components/PracticeScreen.tsx; frontend/src/api/client.ts; frontend/src/components/PracticeScreen.test.tsx
+Out of scope: Rewinding scored items / deleting observations; new practice stages; OpenAPI regen unless a
+             documented field is added (409 extras may stay additive like T-113); Talk session UX;
+             changing Host/Origin/auth
+Steps:
+  Owner-reported path: Review → Practise this → diagnose/teach info → MCQ choose → typed fill card.
+  Bugs: Leave practice is a no-op in the UI (POST /end may succeed, screen stays on the item);
+        AppBar/system back pops without ending, so the next Practise this is 409 or a brand-new run;
+        createPracticeRun always starts diagnose; no Previous; typed item Submit can desync
+        (Flutter TextField with no controller).
+  1. Leave: POST /end, then show abandoned (or immediately pop/navigate to Review/Today). Never
+     swallow the end and stay on the live item. System/AppBar back = Leave (end + leave screen).
+     After Leave, the user is not stuck on the fill card.
+  2. Resume: POST /practice/runs when the user already has an active practice session for that
+     concept must load that run at GET …/next (not diagnose again). Additive 409 SESSION_ACTIVE
+     extras {session_id, run_id?, mode, concept_id?} are allowed (keep code SESSION_ACTIVE).
+     If the active session is Talk or a different concept, show a clear message — do not start a
+     second session. Same-concept resume is the default for Practise this / Today start.
+  3. Typed/MCQ continue: MCQ still needs an explicit Submit/Continue after a choice (or auto-submit
+     on choose — pick one and test it). Fill/transform: bind the text field to item_id (Flutter
+     controller) so Submit/Continue uses the visible text. Empty answer must not silently return.
+     After a successful advance, show the next item; retry stays on the same item with Try again.
+  4. Previous: visible on teach, noticing, and item steps only while this run has zero attempts
+     (engine credits/attempts empty). POST advance {action: back} teach→diagnose, noticing→teach,
+     first controlled item→noticing or teach. Hidden after the first scored attempt. Do not
+     unwrite Learner observations. Do not add Previous across scored items.
+  5. Tests: Flutter Leave pops or shows abandoned and calls end; resume on SESSION_ACTIVE with
+     run_id; typed Submit with controller; Previous hidden after an attempt. Vitest Leave navigates
+     or shows abandoned. Pytest back before attempts; back after attempts is conflict/hidden;
+     409 extras include run_id for an active practice session.
+Verify:      uv run pytest backend/tests/unit/test_practice_api.py backend/tests/unit/test_practice_engine.py -q;
+             uv run ruff check on touched backend files;
+             cd mobile && flutter test test/practice_screen_test.dart;
+             cd frontend && pnpm test -- PracticeScreen
+Depends on:  T-079, T-080, T-075        Risks: 409 extras vs OpenAPI snapshot; Talk SESSION_ACTIVE must stay blocking
+```
+
 
 

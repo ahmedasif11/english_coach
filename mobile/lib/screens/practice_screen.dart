@@ -49,8 +49,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
   Map<String, dynamic>? _status;
   String? _conceptTitle;
   String _answer = '';
+  final Map<int, TextEditingController> _answerControllers = {};
+  int? _activeItemId;
+  String? _itemError;
   Map<String, dynamic>? _lastFeedback;
   bool _busy = false;
+  bool _leftRun = false;
   bool _isRecording = false;
   bool _captureActive = false;
   String? _captureError;
@@ -76,7 +80,44 @@ class _PracticeScreenState extends State<PracticeScreen> {
   void dispose() {
     _recordTick?.cancel();
     unawaited(_releaseMicInProgress());
+    for (final c in _answerControllers.values) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  TextEditingController _textControllerForItem(int itemId) {
+    if (_activeItemId != itemId) {
+      for (final c in _answerControllers.values) {
+        c.dispose();
+      }
+      _answerControllers.clear();
+      _activeItemId = itemId;
+    }
+    final existing = _answerControllers[itemId];
+    if (existing != null) {
+      return existing;
+    }
+    final controller = TextEditingController();
+    _answerControllers[itemId] = controller;
+    return controller;
+  }
+
+  bool get _canGoBack {
+    final status = _status;
+    final step = _step;
+    if (status == null || step == null || _leftRun) {
+      return false;
+    }
+    if (status['can_go_back'] == true) {
+      return true;
+    }
+    final progress = status['progress'];
+    if (progress is Map && (progress['done'] as int? ?? 0) > 0) {
+      return false;
+    }
+    final kind = step['kind']?.toString();
+    return kind == 'teach' || kind == 'noticing' || kind == 'item';
   }
 
   void _resetCaptureState() {
@@ -219,7 +260,15 @@ class _PracticeScreenState extends State<PracticeScreen> {
       _starting = false;
       _lastFeedback = null;
       _answer = '';
+      _itemError = null;
+      _leftRun = false;
       _resetCaptureState();
+      if (step['kind'] == 'item' && step['item_id'] is int) {
+        final itemId = step['item_id'] as int;
+        final controller = _textControllerForItem(itemId);
+        controller.text = '';
+        _answer = '';
+      }
       if (step['kind'] == 'teach') {
         _rememberConceptTitle(step);
       }
@@ -241,19 +290,58 @@ class _PracticeScreenState extends State<PracticeScreen> {
         });
         return;
       }
+      final created = await _createOrResumeRun(
+        conceptId: conceptId,
+        lexiconItemId: lexiconItemId,
+      );
+      if (created == null) {
+        return;
+      }
+      await _loadRun(created);
+    } catch (e) {
+      setState(() {
+        _starting = false;
+        _error = e is ApiException ? e.message : 'Could not start practice.';
+      });
+    }
+  }
+
+  Future<int?> _createOrResumeRun({
+    String? conceptId,
+    int? lexiconItemId,
+  }) async {
+    try {
       final created = await widget.appState.api.createPracticeRun(
         conceptId: conceptId,
         lexiconItemId: lexiconItemId,
         sourceObservationId: widget.observationId,
         recommendationId: widget.recommendationId,
       );
-      final runId = created['run_id'] as int;
-      await _loadRun(runId);
-    } catch (e) {
+      return created['run_id'] as int;
+    } on ApiException catch (e) {
+      if (e.status != 409 || e.code != 'SESSION_ACTIVE') {
+        rethrow;
+      }
+      final extras = e.extras ?? {};
+      final mode = extras['mode']?.toString() ?? '';
+      final runIdRaw = extras['run_id'];
+      final activeConcept = extras['concept_id']?.toString();
+      final int? runId = runIdRaw is int
+          ? runIdRaw
+          : (runIdRaw is num ? runIdRaw.toInt() : int.tryParse('$runIdRaw'));
+      if (mode == 'practice' &&
+          runId != null &&
+          conceptId != null &&
+          activeConcept == conceptId) {
+        return runId;
+      }
       setState(() {
         _starting = false;
-        _error = e is ApiException ? e.message : 'Could not start practice.';
+        _error = mode == 'conversation' || mode == 'baseline'
+            ? 'Finish your Talk session before starting practice.'
+            : 'You already have another practice session in progress.';
       });
+      return null;
     }
   }
 
@@ -283,6 +371,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
     return null;
   }
 
+  Future<void> _advanceBack() async => _advance('back');
+
   Future<void> _advance(String action) async {
     final runId = _runId;
     if (runId == null) {
@@ -296,6 +386,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
         _step = Map<String, dynamic>.from(step);
         _status = Map<String, dynamic>.from(status);
         _lastFeedback = null;
+        _itemError = null;
+        if (_step!['kind'] == 'item' && _step!['item_id'] is int) {
+          final itemId = _step!['item_id'] as int;
+          final controller = _textControllerForItem(itemId);
+          controller.text = '';
+          _answer = '';
+        }
         if (_step!['kind'] == 'teach') {
           _rememberConceptTitle(_step!);
         }
@@ -319,16 +416,23 @@ class _PracticeScreenState extends State<PracticeScreen> {
     final spoken = step['spoken'] == true;
     final choices = step['choices'];
     final hasChoices = choices is List && choices.isNotEmpty;
-    final answer = _answer.trim();
+    final controller =
+        step['item_id'] is int ? _textControllerForItem(step['item_id'] as int) : null;
+    final answer = (controller?.text ?? _answer).trim();
     final recordedWav = _recordedWav;
     if (spoken) {
       if (recordedWav == null && answer.isEmpty) {
         setState(() {
           _captureError = 'Add a short recording or type your answer.';
+          _itemError = null;
         });
         return;
       }
-    } else if (!hasChoices && answer.isEmpty) {
+    } else if (answer.isEmpty) {
+      setState(() {
+        _itemError = hasChoices ? 'Choose an answer before continuing.' : 'Enter an answer before submitting.';
+        _captureError = null;
+      });
       return;
     }
     setState(() => _busy = true);
@@ -364,23 +468,67 @@ class _PracticeScreenState extends State<PracticeScreen> {
     setState(() {
       _lastFeedback = null;
       _answer = '';
+      _itemError = null;
+      if (_activeItemId != null) {
+        _answerControllers[_activeItemId!]?.clear();
+      }
       _resetCaptureState();
     });
   }
 
-  Future<void> _leave() async {
+  Future<void> _leave({bool popAfter = false}) async {
     final runId = _runId;
-    if (runId == null) {
+    if (runId == null || _leftRun) {
+      if (popAfter && mounted) {
+        Navigator.of(context).pop();
+      }
       return;
     }
     await _releaseMicInProgress();
     setState(() => _busy = true);
     try {
       await widget.appState.api.endPracticeRun(runId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _leftRun = true;
+        _step = {'kind': 'abandoned'};
+        _status = {
+          ...?_status,
+          'stage': 'abandoned',
+        };
+        _lastFeedback = null;
+        _itemError = null;
+      });
+      if (popAfter && mounted) {
+        Navigator.of(context).pop();
+      }
     } catch (_) {
-      // Best-effort end.
+      if (mounted) {
+        setState(() {
+          _error = 'Could not end practice. Try again.';
+        });
+      }
     } finally {
-      setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Future<void> _onSystemBack() async {
+    final showLeave = !_starting &&
+        !_needConcept &&
+        _error == null &&
+        _step != null &&
+        _step!['kind'] != 'verdict' &&
+        _step!['kind'] != 'abandoned' &&
+        !_leftRun;
+    if (showLeave) {
+      await _leave(popAfter: true);
+    } else if (mounted) {
+      Navigator.of(context).pop();
     }
   }
 
@@ -415,13 +563,24 @@ class _PracticeScreenState extends State<PracticeScreen> {
         _step!['kind'] != 'verdict' &&
         _step!['kind'] != 'abandoned';
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          unawaited(_onSystemBack());
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Practice'),
+        automaticallyImplyLeading: true,
+        leading: BackButton(
+          onPressed: _busy ? null : _onSystemBack,
+        ),
         actions: [
           if (showLeave)
             TextButton(
-              onPressed: _busy ? null : _leave,
+              onPressed: _busy ? null : () => _leave(popAfter: true),
               child: const Text('Leave practice'),
             ),
         ],
@@ -453,6 +612,23 @@ class _PracticeScreenState extends State<PracticeScreen> {
               ..._stepBody(theme),
             ],
           ],
+        ),
+      ),
+    ),
+    );
+  }
+
+  Widget? _previousButton() {
+    if (!_canGoBack || _busy) {
+      return null;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.space16),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: _advanceBack,
+          child: const Text('Previous'),
         ),
       ),
     );
@@ -552,6 +728,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
       ),
       const SizedBox(height: AppSpacing.space16),
       PracticeTeachBlock(sections: sections, cardReviewed: cardReviewed),
+      if (_previousButton() != null) ...[
+        const SizedBox(height: AppSpacing.space24),
+        _previousButton()!,
+      ],
       const SizedBox(height: AppSpacing.space32),
       SizedBox(
         width: double.infinity,
@@ -617,6 +797,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
           ),
         ];
       }),
+      if (_previousButton() != null) ...[
+        const SizedBox(height: AppSpacing.space16),
+        _previousButton()!,
+      ],
       const SizedBox(height: AppSpacing.space16),
       SizedBox(
         width: double.infinity,
@@ -645,10 +829,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
     final youSaid = _lastFeedback?['you_said']?.toString();
     final outcome = _lastFeedback?['outcome']?.toString();
     final nextAction = _lastFeedback?['next']?.toString();
-    final answer = _answer.trim();
+    final itemId = step['item_id'] as int;
+    final textController = _textControllerForItem(itemId);
+    final answer = (choiceList.isNotEmpty ? _answer : textController.text).trim();
     final canSubmit = spoken
-        ? !_isRecording && (_recordedWav != null || answer.isNotEmpty)
-        : answer.isNotEmpty;
+        ? !_isRecording && (_recordedWav != null || textController.text.trim().isNotEmpty)
+        : true;
     final micBlocked = _captureError != null &&
         _captureError!.toLowerCase().contains('unavailable');
 
@@ -672,7 +858,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
               borderRadius: BorderRadius.circular(AppRadius.radiusMd),
               child: InkWell(
                 borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                onTap: _busy ? null : () => setState(() => _answer = text),
+                onTap: _busy
+                    ? null
+                    : () => setState(() {
+                          _answer = text;
+                          _itemError = null;
+                        }),
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -703,9 +894,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
         })
       else if (!spoken)
         TextField(
+          controller: textController,
           decoration: const InputDecoration(labelText: 'Your answer'),
           maxLines: 3,
-          onChanged: (v) => setState(() => _answer = v),
+          onChanged: (v) => setState(() {
+            _answer = v;
+            _itemError = null;
+          }),
         ),
       if (spoken) ...[
         Row(
@@ -806,11 +1001,15 @@ class _PracticeScreenState extends State<PracticeScreen> {
           const SizedBox(height: AppSpacing.space16),
         ],
         TextField(
+          controller: textController,
           decoration: InputDecoration(
             labelText: micBlocked ? 'Your answer (typed)' : 'Or type your answer',
           ),
           maxLines: 2,
-          onChanged: (v) => setState(() => _answer = v),
+          onChanged: (v) => setState(() {
+            _answer = v;
+            _itemError = null;
+          }),
         ),
         if (_captureError != null)
           Padding(
@@ -849,13 +1048,25 @@ class _PracticeScreenState extends State<PracticeScreen> {
           ),
         ],
       ],
+      if (_itemError != null)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.space12),
+          child: Text(
+            _itemError!,
+            style: theme.textTheme.bodySmall?.copyWith(color: StatusColors.attention),
+          ),
+        ),
+      if (_previousButton() != null) ...[
+        const SizedBox(height: AppSpacing.space16),
+        _previousButton()!,
+      ],
       if (_lastFeedback == null || nextAction != 'retry') ...[
         const SizedBox(height: AppSpacing.space24),
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
             onPressed: _busy || !canSubmit ? null : _submitItem,
-            child: const Text('Submit'),
+            child: Text(choiceList.isNotEmpty ? 'Continue' : 'Submit'),
           ),
         ),
       ],

@@ -93,12 +93,20 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly retryable: boolean;
+  readonly extras?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string, retryable: boolean) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retryable: boolean,
+    extras?: Record<string, unknown>,
+  ) {
     super(message);
     this.status = status;
     this.code = code;
     this.retryable = retryable;
+    this.extras = extras;
   }
 }
 
@@ -146,6 +154,16 @@ function pathOpenWithoutAuth(method: string, path: string): boolean {
   return false;
 }
 
+function apiErrorExtras(body: Record<string, unknown>): Record<string, unknown> | undefined {
+  const extras: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(body)) {
+    if (key !== "error") {
+      extras[key] = value;
+    }
+  }
+  return Object.keys(extras).length > 0 ? extras : undefined;
+}
+
 function parseApiError(status: number, body: unknown): ApiError {
   if (
     typeof body === "object" &&
@@ -154,12 +172,14 @@ function parseApiError(status: number, body: unknown): ApiError {
     typeof (body as { error: unknown }).error === "object" &&
     (body as { error: unknown }).error !== null
   ) {
-    const err = (body as { error: { code?: string; message?: string; retryable?: boolean } }).error;
+    const record = body as Record<string, unknown>;
+    const err = record.error as { code?: string; message?: string; retryable?: boolean };
     return new ApiError(
       status,
       err.code ?? `HTTP_${status}`,
       err.message ?? "Request failed",
       Boolean(err.retryable),
+      apiErrorExtras(record),
     );
   }
   return new ApiError(status, `HTTP_${status}`, "Request failed", false);
@@ -721,7 +741,7 @@ export function getPracticeNext(runId: number): Promise<PracticeStep> {
 
 export function advancePracticeRun(
   runId: number,
-  action: "start" | "continue",
+  action: "start" | "continue" | "back",
 ): Promise<PracticeStep> {
   return apiPost<PracticeStep>(
     fillApiPath(PATH_API_V1_PRACTICE_RUNS_RUN_ID_ADVANCE, { run_id: runId }),

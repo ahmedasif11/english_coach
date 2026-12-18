@@ -292,12 +292,13 @@ class PracticeRunStatus(BaseModel):
     scaffold_level: str | None = None
     card_reviewed: bool
     verdict: Literal["improving", "needs_more"] | None = None
+    can_go_back: bool = False
 
 
 class PracticeAdvanceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["start", "continue"]
+    action: Literal["start", "continue", "back"]
 
 
 class PracticeAttemptRequest(BaseModel):

@@ -258,6 +258,7 @@ Choice/text: normalised match against the key (case, punctuation, contractions `
 **As built (T-077):** multipart attempts call `submit_spoken_attempt` (JSON still `submit_attempt`). ASR-B is pre-acquired in `_enter_next_stage` when leaving `controlled`, and released on verdict or `end_run`. `you_said` is optional on the attempt response. OpenAPI snapshot unchanged. 37 practice pytest `[M]` 2026-12-10 (`test_practice_spoken.py` plus engine and API).
 **As built (T-100):** the web exercise records on Record (`getUserMedia` with echo cancellation, the Talk AudioWorklet, silent gain). Samples are 16 kHz mono PCM16, capped at 30 s, wrapped as `practice.wav`, and posted with the existing multipart attempt. Stop, the cap, Leave, and unmount release the mic. A typed answer still submits when there is no recording. The clip is not played. Frontend **96** Vitest `[M]` 2026-12-11. No browser mic pass.
 **As built (T-101):** Flutter Practice records through the existing `PcmCapture`, wraps the PCM16 frames as `practice.wav` (16 kHz mono, 30 s cap), and posts the same multipart attempt. Stop, the cap, Leave, and dispose stop the capture. A typed answer still submits when there is no recording. The clip is not played. `flutter test` **26** passed `[M]` 2026-12-11. No device run.
+**As built (T-114):** Leave ends the run and leaves the screen; AppBar/system back does the same. `SESSION_ACTIVE` on `POST /practice/runs` adds top-level resume hints; same-concept practice resumes via `GET …/next`. `advance` action `back` and `can_go_back` on run status (hidden after any item submission). Web and Flutter bind typed answers to controllers. **32** practice pytest; Flutter practice **9**; frontend PracticeScreen **10** Vitest `[M]` 2026-12-18.
 ### 11.4 Delayed probe
 `recompute` sets `next_probe_due` (§3.1). `due_probes` feeds the planner `due` factor and the conversation item's probe targets. In the Talk session, nudges follow doc 08 §2.2; `nudges[].due` is frozen at session start so the scaffold tag (doc 05 §3) is reproducible. A failed probe is an `error` observation like any other.
 ### 11.5 `/api/v1` routes (bearer in `hosted`, launch token in `local-offline`; `user_id` from auth only; another user's id → 404)
@@ -265,10 +266,10 @@ Choice/text: normalised match against the key (case, punctuation, contractions `
 |---|---|
 | `GET /practice/concepts` | → `[{concept_id, title, level, card_version, reviewed_by_owner, state}]` |
 | `GET /practice/concepts/{id}/card` | → card view (teach sections; no answer keys) · 404 `NO_CARD` |
-| `POST /practice/runs` (`Idempotency-Key`) | `{concept_id, source_observation_id?, recommendation_id?}` → 201 `{run_id, session_id, stage}` · 409 `SESSION_ACTIVE` · 404 `NO_CARD` |
-| `GET /practice/runs/{id}` | → `{stage, progress{done,total}, scaffold_level, card_reviewed, verdict?}` |
+| `POST /practice/runs` (`Idempotency-Key`) | `{concept_id, source_observation_id?, recommendation_id?}` → 201 `{run_id, session_id, stage}` · 409 `SESSION_ACTIVE` (top-level `session_id`, `mode`, `concept_id?`, `run_id?`) · 404 `NO_CARD` |
+| `GET /practice/runs/{id}` | → `{stage, progress{done,total}, scaffold_level, card_reviewed, verdict?, can_go_back?}` |
 | `GET /practice/runs/{id}/next` | → one step: `diagnose{evidence[]}` · `teach{sections}` · `noticing{pairs[]}` · `item{item_id, type, prompt, choices?, spoken}` · `verdict{verdict, evidence[]}` |
-| `POST /practice/runs/{id}/advance` | `{action: start\|continue}` for non-item stages → next step |
+| `POST /practice/runs/{id}/advance` | `{action: start\|continue\|back}` for non-item stages → next step (`back` only before any item attempt) |
 | `POST /practice/runs/{id}/attempts` | JSON `{item_id, answer}` or multipart `{item_id, audio}` → `{outcome, rung, credit?, feedback{kind: prompt\|hint\|explicit, text}, you_said?, next: retry\|advance}` |
 | `POST /practice/runs/{id}/end` | → `{stage: abandoned}` |
 | `GET /plan/today` | → `{plan_date, items[{id, activity, concept_id?, title, reason{text, observation_id?, quote?, date}, est_min, status}]}` |

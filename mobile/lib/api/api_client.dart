@@ -60,6 +60,17 @@ class ApiClient {
     return false;
   }
 
+  Map<String, dynamic>? _apiErrorExtras(Map body) {
+    final extras = <String, dynamic>{};
+    for (final entry in body.entries) {
+      if (entry.key == 'error') {
+        continue;
+      }
+      extras[entry.key.toString()] = entry.value;
+    }
+    return extras.isEmpty ? null : extras;
+  }
+
   ApiException parseApiError(int status, dynamic body) {
     if (body is Map && body['error'] is Map) {
       final err = body['error'] as Map;
@@ -68,6 +79,7 @@ class ApiClient {
         code: err['code']?.toString() ?? 'HTTP_$status',
         message: err['message']?.toString() ?? 'Request failed',
         retryable: err['retryable'] == true,
+        extras: _apiErrorExtras(body),
       );
     }
     return ApiException(

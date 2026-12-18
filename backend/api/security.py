@@ -98,16 +98,16 @@ class NotImplementedYet(CoachError):
 
 
 def _coach_error_response(exc: CoachError) -> JSONResponse:
-    return JSONResponse(
-        status_code=exc.http_status,
-        content={
-            "error": {
-                "code": exc.code,
-                "message": exc.message,
-                "retryable": exc.retryable,
-            }
-        },
-    )
+    content: dict[str, object] = {
+        "error": {
+            "code": exc.code,
+            "message": exc.message,
+            "retryable": exc.retryable,
+        }
+    }
+    if exc.api_extras:
+        content.update(exc.api_extras)
+    return JSONResponse(status_code=exc.http_status, content=content)
 
 
 def _parse_host_header(host_header: str | None) -> tuple[str | None, int | None]:

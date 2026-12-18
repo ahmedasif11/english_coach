@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 
 class CoachError(Exception):
     """Base application error with API mapping metadata."""
@@ -8,9 +10,10 @@ class CoachError(Exception):
     retryable: bool = False
     http_status: int = 500
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, *, api_extras: dict[str, Any] | None = None) -> None:
         super().__init__(message)
         self.message = message
+        self.api_extras = api_extras
 
 
 class ConfigError(CoachError):

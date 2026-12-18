@@ -216,7 +216,28 @@ def _assert_no_active_session(
             )
         ).first()
         if active is not None:
-            raise SessionActive("user already has an active session")
+            extras: dict[str, Any] = {
+                "session_id": int(active.id),
+                "mode": str(active.mode or ""),
+            }
+            if active.concept_id:
+                extras["concept_id"] = str(active.concept_id)
+            run_row = db.scalars(
+                select(PracticeRun)
+                .where(
+                    PracticeRun.user_id == user_id,
+                    PracticeRun.session_id == active.id,
+                    PracticeRun.stage != "abandoned",
+                )
+                .order_by(PracticeRun.id.desc())
+                .limit(1),
+            ).first()
+            if run_row is not None:
+                extras["run_id"] = int(run_row.id)
+            raise SessionActive(
+                "user already has an active session",
+                api_extras=extras,
+            )
 
 
 def _create_practice_run_sync(
