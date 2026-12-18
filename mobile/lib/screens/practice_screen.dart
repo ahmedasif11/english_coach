@@ -445,7 +445,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
     final hasChoices = choices is List && choices.isNotEmpty;
     final controller =
         step['item_id'] is int ? _textControllerForItem(step['item_id'] as int) : null;
-    final answer = (controller?.text ?? _answer).trim();
+    final answer = hasChoices
+        ? _answer.trim()
+        : (controller?.text ?? _answer).trim();
     final recordedWav = _recordedWav;
     if (spoken) {
       if (recordedWav == null && answer.isEmpty) {

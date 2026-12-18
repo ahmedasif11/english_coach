@@ -41,6 +41,18 @@ Map<String, dynamic> _textStep() => {
       'spoken': false,
     };
 
+Map<String, dynamic> _mcqStep() => {
+      'kind': 'item',
+      'item_id': 6,
+      'type': 'choose',
+      'prompt': 'Choose the correct sentence.',
+      'spoken': false,
+      'choices': [
+        {'text': 'I went yesterday.'},
+        {'text': 'I go yesterday.'},
+      ],
+    };
+
 Map<String, dynamic> _attemptOk() => {
       'outcome': 'ok',
       'next': 'retry',
@@ -157,6 +169,7 @@ Future<void> _pumpPractice(
     await tester.pump(const Duration(milliseconds: 20));
     if (find.text('Record').evaluate().isNotEmpty ||
         find.text('Complete the sentence.').evaluate().isNotEmpty ||
+        find.text('Choose the correct sentence.').evaluate().isNotEmpty ||
         find.textContaining('Could not').evaluate().isNotEmpty) {
       break;
     }
@@ -326,6 +339,43 @@ void main() {
     await _pumpTicks(tester, count: 20);
     expect(capture.stopCalls, greaterThanOrEqualTo(1));
     expect(endCalls, 1);
+  });
+
+  testWidgets('MCQ posts selected choice on Continue', (tester) async {
+    final capture = _ConfigurableFakeCapture();
+    http.Request? attemptsRequest;
+    final api = _apiForStep(
+      _mcqStep(),
+      onAttemptsPost: (r) => attemptsRequest = r,
+    );
+    await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
+
+    expect(find.byType(TextField), findsNothing);
+    await _tap(tester, find.text('I went yesterday.'));
+    await _pumpTicks(tester);
+    await _tap(tester, find.widgetWithText(ElevatedButton, 'Continue'));
+    await _pumpTicks(tester, count: 20);
+
+    expect(attemptsRequest, isNotNull);
+    final decoded = jsonDecode(utf8.decode(attemptsRequest!.bodyBytes)) as Map<String, dynamic>;
+    expect(decoded['item_id'], 6);
+    expect(decoded['answer'], 'I went yesterday.');
+    expect(find.textContaining('Choose an answer'), findsNothing);
+  });
+
+  testWidgets('MCQ Continue with no selection shows error and does not POST', (tester) async {
+    final capture = _ConfigurableFakeCapture();
+    var attemptPosts = 0;
+    final api = _apiForStep(
+      _mcqStep(),
+      onAttemptsPost: (_) => attemptPosts++,
+    );
+    await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
+
+    await _tap(tester, find.widgetWithText(ElevatedButton, 'Continue'));
+    await _pumpTicks(tester);
+    expect(find.textContaining('Choose an answer'), findsOneWidget);
+    expect(attemptPosts, 0);
   });
 
   testWidgets('empty typed submit shows error and does not POST', (tester) async {

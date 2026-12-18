@@ -41,6 +41,15 @@ const textStep: PracticeStep = {
   spoken: false,
 };
 
+const mcqStep: PracticeStep = {
+  kind: "item",
+  item_id: 6,
+  type: "choose",
+  prompt: "Choose the correct sentence.",
+  spoken: false,
+  choices: [{ text: "I went yesterday." }, { text: "I go yesterday." }],
+};
+
 const statusFixture: PracticeRunStatus = {
   stage: "guided",
   progress: { done: 0, total: 2 },
@@ -288,6 +297,35 @@ describe("PracticeScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 
     await waitFor(() => expect(submitPracticeAttempt).toHaveBeenCalledWith(10, 5, "hello"));
+    expect(submitPracticeAttemptAudio).not.toHaveBeenCalled();
+  });
+
+  it("MCQ Continue posts the selected choice", async () => {
+    vi.mocked(getPracticeNext).mockResolvedValue(mcqStep);
+    window.history.replaceState(null, "", "/practice/?run=13");
+    render(<PracticeScreen />);
+    await screen.findByText("Choose the correct sentence.");
+
+    fireEvent.click(screen.getByLabelText("I went yesterday."));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() =>
+      expect(submitPracticeAttempt).toHaveBeenCalledWith(13, 6, "I went yesterday."),
+    );
+    expect(submitPracticeAttemptAudio).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Choose an answer/i)).not.toBeInTheDocument();
+  });
+
+  it("MCQ Continue with no selection shows error and does not POST", async () => {
+    vi.mocked(getPracticeNext).mockResolvedValue(mcqStep);
+    window.history.replaceState(null, "", "/practice/?run=14");
+    render(<PracticeScreen />);
+    await screen.findByText("Choose the correct sentence.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByText(/Choose an answer before continuing/i)).toBeInTheDocument();
+    expect(submitPracticeAttempt).not.toHaveBeenCalled();
     expect(submitPracticeAttemptAudio).not.toHaveBeenCalled();
   });
 });

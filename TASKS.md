@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2026,6 +2026,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-113 | Review live-use: refresh on fetchReview; deleted report without Retry; analysis % on Review | FR-026, NFR-014 | agent (`composer-2.5`) | T-029, T-054, T-112 | **done** |
 | T-114 | Practice run UX: Leave ends and leaves; resume in-progress run; typed Continue; Previous before first attempt | FR-051, NFR-014 | agent (`composer-2.5`) | T-080, T-079, T-075 | **done** |
 | T-115 | Session handoff: pause / Continue / Start this instead (abandon) so a leftover active session does not block Talk, scenarios, or practice | FR-085, NFR-014, D-23, ADR-033 | agent (`composer-2.5`) | T-114 | **done** 2026-12-18 — `bc7ca4a`; 409 SESSION_ACTIVE extras; replace_active=abandon; POST /sessions/{id}/abandon; web + Flutter sheet |
+| T-116 | Flutter MCQ Continue posts the selected choice (T-114 controller regression); widget + Vitest coverage | FR-051, NFR-014 | agent (`composer-2.5`) | T-114 | **done** 2026-12-18 — `_submitItem` uses `_answer` when `choices` non-empty; **12** Flutter `[M]` + **2** Vitest MCQ cases; web unchanged |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -4260,6 +4261,40 @@ Verify:      uv run pytest backend/tests/unit/test_api_rest.py backend/tests/uni
              cd frontend && pnpm test -- TalkScreen ScenariosScreen PracticeScreen HistoryScreen
 Depends on:  T-114        Risks: OpenAPI snapshot if abandon path is added; leftover active rows in the
              owner’s DB — abandon/replace must clear them so Talk can start
+```
+
+### Brief — T-116 Flutter MCQ continue uses selected choice
+```
+T-116 Flutter MCQ continue
+What:        Choosing an MCQ option then tapping Continue submits that option. Empty MCQ still
+             shows “Choose an answer before continuing.” and does not POST.
+Requirements: FR-051, NFR-014          Decisions/ADRs: D-10, D-12, ADR-017
+Docs to read: TASKS T-114 step 3; mobile/lib/screens/practice_screen.dart _submitItem vs _item;
+             frontend/src/components/PracticeScreen.tsx handleSubmitItem
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); then coach-verify,
+             coach-docs-handoff, coach-commit
+Files/components touched:
+  mobile/lib/screens/practice_screen.dart;
+  mobile/test/practice_screen_test.dart;
+  frontend/src/components/PracticeScreen.tsx only if the same bug exists;
+  frontend/src/components/PracticeScreen.test.tsx
+Out of scope: New practice stages; OpenAPI; Host/Origin/auth; Talk; redesign of submit vs auto-advance
+Steps:
+  Owner: option is selected (radio/highlight) but Continue shows Choose an answer before continuing.
+  Cause: T-114 bound typed items to TextEditingController; _submitItem uses
+  (controller?.text ?? _answer). For choose items the field is empty so _answer is ignored.
+  1. Flutter: when step.choices is non-empty, the submitted answer is the selected choice text
+     (_answer), not the unused controller. Typed items still use the controller. Spoken still
+     recording-or-typed. Empty MCQ: same error copy, no POST. Successful tap posts JSON
+     {item_id, answer} with the choice text.
+  2. Tests: widget test with choices, tap option, Continue, POST body answer is that text;
+     Continue with no selection shows the choose-an-answer copy and attemptPosts==0.
+     Vitest: same two cases if web already shares `answer` state (add tests even if no product change).
+  3. Scan practice_screen for the same controller-vs-_answer mix on retry / try-again; do not
+     refactor unrelated UI.
+Verify:      cd mobile && flutter test test/practice_screen_test.dart;
+             cd frontend && pnpm test -- PracticeScreen
+Depends on:  T-114        Risks: none architectural
 ```
 
 
