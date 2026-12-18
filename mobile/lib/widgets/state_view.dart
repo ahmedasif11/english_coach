@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
 enum StateViewKind { loading, error, empty, jobRunning }
 
 /// Shared loading / error / empty / job-running presentation.
+///
+/// Plain on purpose: a sentence, a thin rule, at most one action. No
+/// illustrations, no boxed panels.
 class StateView extends StatelessWidget {
-  const StateView.loading({super.key, this.message = 'LOADING'})
+  const StateView.loading({super.key, this.message = 'Loading'})
       : kind = StateViewKind.loading,
         errorMessage = null,
         emptyMessage = null,
@@ -20,7 +24,7 @@ class StateView extends StatelessWidget {
     required this.errorMessage,
     this.onRetry,
   })  : kind = StateViewKind.error,
-        message = 'ERROR',
+        message = 'Error',
         emptyMessage = null,
         onEmptyAction = null,
         emptyActionLabel = null,
@@ -32,7 +36,7 @@ class StateView extends StatelessWidget {
     this.emptyActionLabel,
     this.onEmptyAction,
   })  : kind = StateViewKind.empty,
-        message = 'EMPTY',
+        message = 'Empty',
         errorMessage = null,
         onRetry = null,
         progressPercent = null;
@@ -41,7 +45,7 @@ class StateView extends StatelessWidget {
     super.key,
     this.progressPercent,
   })  : kind = StateViewKind.jobRunning,
-        message = 'RUNNING',
+        message = 'Running',
         errorMessage = null,
         emptyMessage = null,
         onRetry = null,
@@ -59,59 +63,95 @@ class StateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final monoLabel = StudioTokens.monoUpper(context);
+    const bodyStyle = TextStyle(
+      fontSize: AppTypography.bodySize,
+      color: AppColors.ink,
+      height: AppTypography.lineHeight,
+    );
+    const mutedStyle = TextStyle(
+      fontSize: AppTypography.labelSize,
+      color: AppColors.inkMuted,
+      height: AppTypography.lineHeight,
+    );
+
     switch (kind) {
       case StateViewKind.loading:
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: StudioTokens.spaceUnit * 3),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.space24),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(message, style: monoLabel),
-              const SizedBox(height: StudioTokens.spaceUnit * 2),
+              Text(message, style: mutedStyle),
+              const SizedBox(height: AppSpacing.space8),
               const LinearProgressIndicator(
                 minHeight: 2,
-                backgroundColor: StudioTokens.hairline,
-                color: StudioTokens.amber,
+                backgroundColor: AppColors.hairline,
+                color: AppColors.accent,
               ),
             ],
           ),
         );
       case StateViewKind.error:
-        return ConsolePanel(
-          accentColor: StudioTokens.errorClay,
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.space12,
+            AppSpacing.space8,
+            AppSpacing.space8,
+            AppSpacing.space8,
+          ),
+          decoration: BoxDecoration(
+            color: StatusColors.errorTint(0.07),
+            border: const Border(
+              left: BorderSide(color: StatusColors.error, width: 3),
+            ),
+          ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.report_gmailerrorred_outlined, color: StudioTokens.errorClay),
-                  const SizedBox(width: StudioTokens.spaceUnit),
-                  Text('ERROR', style: monoLabel.copyWith(color: StudioTokens.errorClay)),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 3),
+                    child: Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: StatusColors.error,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.space8),
+                  Expanded(child: Text(errorMessage ?? '', style: bodyStyle)),
                 ],
               ),
-              const SizedBox(height: StudioTokens.spaceUnit),
-              Text(errorMessage ?? '', style: StudioTokens.prose(context)),
-              if (onRetry != null) ...[
-                const SizedBox(height: StudioTokens.spaceUnit * 2),
-                FilledButton(
-                  onPressed: onRetry,
-                  child: const Text('Retry'),
+              if (onRetry != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: onRetry,
+                    child: const Text('Retry'),
+                  ),
                 ),
-              ],
             ],
           ),
         );
       case StateViewKind.empty:
-        return ConsolePanel(
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.space12),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('EMPTY', style: monoLabel),
-              const SizedBox(height: StudioTokens.spaceUnit),
-              Text(emptyMessage ?? '', style: StudioTokens.prose(context)),
+              Text(
+                emptyMessage ?? '',
+                style: AppTheme.serif(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w400,
+                  color: AppColors.ink,
+                ),
+              ),
               if (onEmptyAction != null && emptyActionLabel != null) ...[
-                const SizedBox(height: StudioTokens.spaceUnit * 2),
+                const SizedBox(height: AppSpacing.space8),
                 FilledButton(
                   onPressed: onEmptyAction,
                   child: Text(emptyActionLabel!),
@@ -122,28 +162,28 @@ class StateView extends StatelessWidget {
         );
       case StateViewKind.jobRunning:
         final pct = progressPercent;
-        return ConsolePanel(
-          accentColor: StudioTokens.amberDim,
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.space12),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                pct != null ? 'RUNNING ${pct.clamp(0, 100)}%' : 'RUNNING',
-                style: monoLabel,
+                pct != null ? 'Running ${pct.clamp(0, 100)}%' : 'Running',
+                style: mutedStyle,
               ),
-              const SizedBox(height: StudioTokens.spaceUnit),
+              const SizedBox(height: AppSpacing.space8),
               if (pct != null)
                 LinearProgressIndicator(
                   value: pct.clamp(0, 100) / 100,
-                  minHeight: 4,
-                  backgroundColor: StudioTokens.hairline,
-                  color: StudioTokens.amber,
+                  minHeight: 3,
+                  backgroundColor: AppColors.hairline,
+                  color: AppColors.accent,
                 )
               else
                 const LinearProgressIndicator(
                   minHeight: 2,
-                  backgroundColor: StudioTokens.hairline,
-                  color: StudioTokens.amber,
+                  backgroundColor: AppColors.hairline,
+                  color: AppColors.accent,
                 ),
             ],
           ),

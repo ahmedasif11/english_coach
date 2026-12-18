@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
+import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
+import '../widgets/studio_parts.dart';
 import 'practice_screen.dart';
 
 class WordsScreen extends StatefulWidget {
@@ -113,45 +115,23 @@ class _WordsScreenState extends State<WordsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Words')),
       body: StudioContent(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.space24 - 4,
+          0,
+          AppSpacing.space24 - 4,
+          AppSpacing.space32,
+        ),
         child: ListView(
           children: [
-            Text(
-              'Filter by status',
-              style: TextStyle(
-                fontSize: AppTypography.labelSize,
-                fontWeight: AppTypography.labelWeight,
-                color: AppColors.inkMuted,
-                height: AppTypography.lineHeight,
-              ),
+            _FilterBar(
+              options: _statusOptions,
+              selected: _statusFilter,
+              onSelected: (value) {
+                setState(() => _statusFilter = value);
+                _reload();
+              },
             ),
-            const SizedBox(height: AppSpacing.space8),
-            Wrap(
-              spacing: AppSpacing.space8,
-              runSpacing: AppSpacing.space8,
-              children: _statusOptions.map((opt) {
-                final selected = _statusFilter == opt.$1;
-                return FilterChip(
-                  label: Text(opt.$2),
-                  selected: selected,
-                  onSelected: (_) {
-                    setState(() => _statusFilter = opt.$1);
-                    _reload();
-                  },
-                  showCheckmark: true,
-                  checkmarkColor: AppColors.onAccent,
-                  selectedColor: AppColors.accent.withValues(alpha: 0.18),
-                  labelStyle: TextStyle(
-                    fontSize: AppTypography.labelSize,
-                    color: selected ? AppColors.accent : AppColors.ink,
-                    fontWeight: selected ? FontWeight.w600 : AppTypography.labelWeight,
-                  ),
-                  side: BorderSide(
-                    color: selected ? AppColors.accent : AppColors.hairline,
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: AppSpacing.space24),
+            const SizedBox(height: AppSpacing.space16),
             if (_loading) const StateView.loading(message: 'Loading'),
             if (_error != null)
               StateView.error(errorMessage: _error, onRetry: _reload),
@@ -168,7 +148,7 @@ class _WordsScreenState extends State<WordsScreen> {
                   },
                 )
               else
-                ..._items.map(_itemBlock),
+                for (var i = 0; i < _items.length; i++) _itemBlock(_items[i], first: i == 0),
             ],
           ],
         ),
@@ -176,7 +156,7 @@ class _WordsScreenState extends State<WordsScreen> {
     );
   }
 
-  Widget _itemBlock(Map<String, dynamic> item) {
+  Widget _itemBlock(Map<String, dynamic> item, {required bool first}) {
     final id = item['id'] as int?;
     final lemma = item['lemma']?.toString() ?? '';
     final status = item['status']?.toString() ?? '';
@@ -187,122 +167,140 @@ class _WordsScreenState extends State<WordsScreen> {
     final practiceOk =
         status == 'learning' || status == 'used_unprompted' || status == 'established';
     final statusUi = _lexiconStatusUi(status);
+    final meta = <String>[
+      if (band != null && band.isNotEmpty) band,
+      if (source != null && source.isNotEmpty) source,
+      if (fsrsDue != null && fsrsDue.isNotEmpty) 'Due $fsrsDue',
+    ].join(' · ');
+    const compact = Size(88, 44);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.space12),
-      child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-          side: const BorderSide(color: AppColors.hairline),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.space16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return RuledRow(
+      topRule: first,
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.space16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                lemma,
-                style: TextStyle(
-                  fontSize: AppTypography.bodySize + 2,
-                  fontWeight: AppTypography.titleWeight,
-                  color: AppColors.ink,
-                  height: AppTypography.lineHeight,
-                ),
+              Expanded(
+                child: Text(lemma, style: AppTheme.serif(fontSize: 22)),
               ),
-              const SizedBox(height: AppSpacing.space12),
-              Row(
-                children: [
-                  Icon(statusUi.icon, size: 18, color: statusUi.color),
-                  const SizedBox(width: AppSpacing.space8),
-                  Text(
-                    statusUi.label,
-                    style: TextStyle(
-                      fontSize: AppTypography.labelSize,
-                      fontWeight: AppTypography.labelWeight,
-                      color: statusUi.color,
-                      height: AppTypography.lineHeight,
-                    ),
-                  ),
-                ],
+              const SizedBox(width: AppSpacing.space12),
+              InlineStatus(
+                icon: statusUi.icon,
+                label: statusUi.label,
+                color: statusUi.color,
+                textSize: AppTypography.captionSize + 1,
               ),
-              if ((band != null && band.isNotEmpty) ||
-                  (source != null && source.isNotEmpty) ||
-                  (fsrsDue != null && fsrsDue.isNotEmpty)) ...[
-                const SizedBox(height: AppSpacing.space8),
-                Wrap(
-                  spacing: AppSpacing.space8,
-                  runSpacing: AppSpacing.space4,
-                  children: [
-                    if (band != null && band.isNotEmpty) _MetaLabel(icon: Icons.school_outlined, text: band),
-                    if (source != null && source.isNotEmpty)
-                      _MetaLabel(icon: Icons.source_outlined, text: source),
-                    if (fsrsDue != null && fsrsDue.isNotEmpty)
-                      _MetaLabel(icon: Icons.event_outlined, text: 'Due $fsrsDue'),
-                  ],
-                ),
-              ],
-              if (status == 'proposed' && id != null) ...[
-                const SizedBox(height: AppSpacing.space16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: busy ? null : () => _keep(id),
-                        icon: const Icon(Icons.bookmark_add_outlined),
-                        label: Text(busy ? 'Working…' : 'Keep'),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.space12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: busy ? null : () => _skip(id),
-                        icon: const Icon(Icons.skip_next_outlined),
-                        label: const Text('Skip'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              if (practiceOk && id != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => _practice(id),
-                    icon: const Icon(Icons.play_circle_outline),
-                    label: const Text('Practice this word'),
-                  ),
-                ),
             ],
           ),
-        ),
+          if (meta.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space4),
+            Text(
+              meta,
+              style: const TextStyle(
+                fontSize: AppTypography.labelSize,
+                color: AppColors.inkMuted,
+                height: AppTypography.lineHeight,
+              ),
+            ),
+          ],
+          if (status == 'proposed' && id != null) ...[
+            const SizedBox(height: AppSpacing.space12),
+            Row(
+              children: [
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: compact),
+                  onPressed: busy ? null : () => _keep(id),
+                  child: Text(busy ? 'Working…' : 'Keep'),
+                ),
+                const SizedBox(width: AppSpacing.space8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: compact),
+                  onPressed: busy ? null : () => _skip(id),
+                  child: const Text('Skip'),
+                ),
+              ],
+            ),
+          ],
+          if (practiceOk && id != null) ...[
+            const SizedBox(height: AppSpacing.space4),
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(48, 44),
+                alignment: Alignment.centerLeft,
+              ),
+              onPressed: () => _practice(id),
+              child: const Text('Practice this word'),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-class _MetaLabel extends StatelessWidget {
-  const _MetaLabel({required this.icon, required this.text});
+/// One-line status filter. The selected option is underlined, not boxed.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
 
-  final IconData icon;
-  final String text;
+  final List<(String, String)> options;
+  final String selected;
+  final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: AppColors.inkMuted),
-        const SizedBox(width: AppSpacing.space4),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: AppTypography.captionSize,
-            color: AppColors.inkMuted,
-            height: AppTypography.lineHeight,
-          ),
-        ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final opt in options)
+            Semantics(
+              button: true,
+              selected: selected == opt.$1,
+              label: opt.$2,
+              child: InkWell(
+                onTap: () => onSelected(opt.$1),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.only(right: AppSpacing.space16),
+                  alignment: Alignment.center,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: selected == opt.$1
+                              ? AppColors.accent
+                              : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: Text(
+                      opt.$2,
+                      style: TextStyle(
+                        fontSize: AppTypography.labelSize + 1,
+                        fontWeight:
+                            selected == opt.$1 ? FontWeight.w700 : FontWeight.w500,
+                        color: selected == opt.$1
+                            ? AppColors.ink
+                            : AppColors.inkMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

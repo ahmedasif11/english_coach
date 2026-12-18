@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
+import '../widgets/studio_parts.dart';
 
 class WeekScreen extends StatefulWidget {
   const WeekScreen({super.key, required this.appState});
@@ -76,19 +77,16 @@ class _WeekScreenState extends State<WeekScreen> {
           children: [
             TextField(
               controller: _weekStartController,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Week start (optional, YYYY-MM-DD)',
+                suffixIcon: IconButton(
+                  tooltip: 'Load week',
+                  icon: const Icon(Icons.refresh_outlined),
+                  onPressed: _reload,
+                ),
               ),
+              textInputAction: TextInputAction.done,
               onSubmitted: (_) => _reload(),
-            ),
-            const SizedBox(height: AppSpacing.space12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: _reload,
-                icon: const Icon(Icons.refresh_outlined),
-                label: const Text('Load week'),
-              ),
             ),
             const SizedBox(height: AppSpacing.space24),
             if (_loading) const StateView.loading(message: 'Loading'),
@@ -98,163 +96,90 @@ class _WeekScreenState extends State<WeekScreen> {
               if (weekStart != null && weekStart.isNotEmpty)
                 Text(
                   _formatWeekHeading(weekStart),
-                  style: TextStyle(
-                    fontSize: AppTypography.titleSize,
-                    fontWeight: AppTypography.titleWeight,
-                    color: AppColors.ink,
-                    height: AppTypography.lineHeight,
-                  ),
+                  style: AppTheme.serif(fontSize: 26),
                 ),
-              const SizedBox(height: AppSpacing.space24),
+              const SizedBox(height: AppSpacing.space16),
               if (!proseEmpty)
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(AppSpacing.space16),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                    border: Border.all(color: AppColors.hairline),
+                  padding: const EdgeInsets.only(left: AppSpacing.space16),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      left: BorderSide(color: AppColors.accent, width: 3),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(prose, style: AppTheme.quoteStyle()),
+                      Text(
+                        prose,
+                        style: AppTheme.quoteStyle(fontSize: 18).copyWith(height: 1.5),
+                      ),
                       if (proseSource != null && proseSource.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.space12),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: 16,
-                              color: AppColors.inkMuted,
-                            ),
-                            const SizedBox(width: AppSpacing.space4),
-                            Text(
-                              'Summary source: $proseSource',
-                              style: TextStyle(
-                                fontSize: AppTypography.captionSize,
-                                color: AppColors.inkMuted,
-                                height: AppTypography.lineHeight,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: AppSpacing.space8),
+                        Text(
+                          'Summary source: $proseSource',
+                          style: const TextStyle(
+                            fontSize: AppTypography.captionSize,
+                            color: AppColors.inkMuted,
+                            height: AppTypography.lineHeight,
+                          ),
                         ),
                       ],
                     ],
                   ),
                 )
               else
-                StateView.empty(
+                const StateView.empty(
                   emptyMessage: 'No summary prose for this week yet.',
                 ),
-              const SizedBox(height: AppSpacing.space24),
-              Text(
-                'Facts',
-                style: TextStyle(
-                  fontSize: AppTypography.labelSize,
-                  fontWeight: AppTypography.labelWeight,
-                  color: AppColors.inkMuted,
-                  height: AppTypography.lineHeight,
-                ),
-              ),
+              const SizedBox(height: AppSpacing.space32),
+              const GroupLabel('Facts'),
               const SizedBox(height: AppSpacing.space8),
-              if (facts != null)
-                Material(
-                  color: AppColors.surfaceRaised,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                    side: const BorderSide(color: AppColors.hairline),
+              if (facts != null) ...[
+                _FactLine(
+                  first: true,
+                  label: 'Minutes',
+                  value: '${facts['minutes'] ?? '—'}',
+                ),
+                _FactLine(
+                  label: 'Sessions',
+                  value: '${facts['sessions'] ?? '—'}',
+                ),
+                _FactLine(
+                  label: 'Words',
+                  value: '${facts['words'] ?? '—'}',
+                ),
+                if (facts['lexicon_kept'] is Map)
+                  _FactLine(
+                    label: 'Words kept',
+                    value: '${(facts['lexicon_kept'] as Map)['count'] ?? '—'}',
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.space16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _FactLine(
-                          icon: Icons.timer_outlined,
-                          label: 'Minutes',
-                          value: '${facts['minutes'] ?? '—'}',
-                        ),
-                        _FactLine(
-                          icon: Icons.forum_outlined,
-                          label: 'Sessions',
-                          value: '${facts['sessions'] ?? '—'}',
-                        ),
-                        _FactLine(
-                          icon: Icons.text_fields_outlined,
-                          label: 'Words',
-                          value: '${facts['words'] ?? '—'}',
-                        ),
-                        if (facts['lexicon_kept'] is Map)
-                          _FactLine(
-                            icon: Icons.bookmark_added_outlined,
-                            label: 'Words kept',
-                            value: '${(facts['lexicon_kept'] as Map)['count'] ?? '—'}',
-                          ),
-                        if (facts['lexicon_established'] is Map)
-                          _FactLine(
-                            icon: Icons.verified_outlined,
-                            label: 'Words established',
-                            value:
-                                '${(facts['lexicon_established'] as Map)['count'] ?? '—'}',
-                          ),
-                        if (facts['top_grammar_category'] is Map) ...[
-                          Builder(
-                            builder: (context) {
-                              final top = facts['top_grammar_category'] as Map;
-                              return _FactLine(
-                                icon: Icons.category_outlined,
-                                label: 'Top grammar focus',
-                                value: '${top['category_id']} (${top['count']})',
-                              );
-                            },
-                          ),
-                        ],
-                        if (facts['next_focus'] is Map) ...[
-                          const SizedBox(height: AppSpacing.space8),
-                          Builder(
-                            builder: (context) {
-                              final nf = facts['next_focus'] as Map;
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.arrow_forward_outlined,
-                                        size: 18,
-                                        color: AppColors.accent,
-                                      ),
-                                      const SizedBox(width: AppSpacing.space8),
-                                      Text(
-                                        'Next focus',
-                                        style: TextStyle(
-                                          fontSize: AppTypography.labelSize,
-                                          fontWeight: AppTypography.labelWeight,
-                                          color: AppColors.ink,
-                                          height: AppTypography.lineHeight,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: AppSpacing.space4),
-                                  Text(
-                                    '${nf['title']} — ${nf['reason']}',
-                                    style: TextStyle(
-                                      fontSize: AppTypography.bodySize,
-                                      color: AppColors.inkMuted,
-                                      height: AppTypography.lineHeight,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ],
+                if (facts['lexicon_established'] is Map)
+                  _FactLine(
+                    label: 'Words established',
+                    value: '${(facts['lexicon_established'] as Map)['count'] ?? '—'}',
+                  ),
+                if (facts['top_grammar_category'] is Map)
+                  _FactLine(
+                    label: 'Top grammar focus',
+                    value:
+                        '${(facts['top_grammar_category'] as Map)['category_id']} (${(facts['top_grammar_category'] as Map)['count']})',
+                  ),
+                if (facts['next_focus'] is Map) ...[
+                  const SizedBox(height: AppSpacing.space24),
+                  const GroupLabel('Next focus'),
+                  const SizedBox(height: AppSpacing.space4),
+                  Text(
+                    '${(facts['next_focus'] as Map)['title']} — ${(facts['next_focus'] as Map)['reason']}',
+                    style: AppTheme.serif(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w400,
+                      height: 1.4,
                     ),
                   ),
-                ),
+                ],
+              ],
             ],
           ],
         ),
@@ -288,42 +213,35 @@ class _WeekScreenState extends State<WeekScreen> {
 
 class _FactLine extends StatelessWidget {
   const _FactLine({
-    required this.icon,
     required this.label,
     required this.value,
+    this.first = false,
   });
 
-  final IconData icon;
   final String label;
   final String value;
+  final bool first;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+    return RuledRow(
+      topRule: first,
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          Icon(icon, size: 18, color: AppColors.accent),
-          const SizedBox(width: AppSpacing.space12),
           Expanded(
             child: Text(
               label,
-              style: TextStyle(
-                fontSize: AppTypography.labelSize,
+              style: const TextStyle(
+                fontSize: AppTypography.bodySize,
                 color: AppColors.inkMuted,
                 height: AppTypography.lineHeight,
               ),
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: AppTypography.labelSize,
-              fontWeight: AppTypography.labelWeight,
-              color: AppColors.ink,
-              height: AppTypography.lineHeight,
-            ),
-          ),
+          Text(value, style: AppTheme.serif(fontSize: 20, fontWeight: FontWeight.w500)),
         ],
       ),
     );

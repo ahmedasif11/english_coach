@@ -334,15 +334,16 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: AccountScreen(appState: appState)));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Delete account'));
-    await tester.tap(find.text('Delete account'));
+    final deleteButton = find.widgetWithText(FilledButton, 'Delete account');
+    await tester.ensureVisible(deleteButton);
+    await tester.tap(deleteButton);
     await tester.pump();
     expect(deleteCalls, 0);
 
     await tester.enterText(find.byKey(const Key('settings-delete-confirm')), 'DELETE');
     await tester.pump();
-    await tester.ensureVisible(find.text('Delete account'));
-    await tester.tap(find.text('Delete account'));
+    await tester.ensureVisible(deleteButton);
+    await tester.tap(deleteButton);
     await tester.pumpAndSettle();
     expect(deleteCalls, 1);
   });

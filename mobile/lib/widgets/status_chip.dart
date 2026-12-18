@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 
-/// Mono status chip — label is primary; colour and shape distinguish confirmed vs suspected.
+/// Small status tag. Label and icon carry the meaning; colour only reinforces.
+/// Confirmed = solid tint, suspected = outline only.
 class StatusChip extends StatelessWidget {
   const StatusChip({
     super.key,
@@ -18,28 +19,35 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = accentColor ?? (confirmed ? StudioTokens.successSage : StudioTokens.amberDim);
-    final mono = StudioTokens.mono(context, fontSize: 11);
 
     return Semantics(
       label: label,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: confirmed ? color.withValues(alpha: 0.15) : Colors.transparent,
+          color: confirmed ? color.withValues(alpha: 0.12) : Colors.transparent,
           border: confirmed ? null : Border.all(color: color),
-          borderRadius: BorderRadius.circular(StudioTokens.controlRadius),
+          borderRadius: BorderRadius.circular(AppRadius.radiusSm - 2),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              confirmed ? Icons.square : Icons.crop_square,
-              size: 10,
+              confirmed ? Icons.check_circle_outline : Icons.edit_note_outlined,
+              size: 14,
               color: color,
               semanticLabel: confirmed ? 'Confirmed' : 'Suspected',
             ),
             const SizedBox(width: 6),
-            Text(label.toUpperCase(), style: mono.copyWith(color: StudioTokens.text)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: AppTypography.captionSize,
+                fontWeight: AppTypography.labelWeight,
+                color: AppColors.ink,
+                height: AppTypography.lineHeight,
+              ),
+            ),
           ],
         ),
       ),

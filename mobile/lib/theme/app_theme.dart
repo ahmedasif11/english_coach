@@ -22,6 +22,28 @@ abstract final class AppTheme {
     );
   }
 
+  /// Serif for headings and anything the coach "says" or the learner reads
+  /// closely. System serif only, so nothing has to be bundled.
+  static TextStyle serif({
+    Color? color,
+    double? fontSize,
+    FontWeight? fontWeight,
+    double? height,
+    FontStyle? fontStyle,
+    double? letterSpacing,
+  }) {
+    return TextStyle(
+      fontFamily: 'Georgia',
+      fontFamilyFallback: _quoteFallback,
+      color: color ?? AppColors.ink,
+      fontSize: fontSize ?? AppTypography.titleSize,
+      fontWeight: fontWeight ?? FontWeight.w600,
+      height: height ?? 1.25,
+      fontStyle: fontStyle,
+      letterSpacing: letterSpacing,
+    );
+  }
+
   static ThemeData get light => _buildLight();
 
   static ThemeData get talkTheme => _buildTalk();
@@ -69,7 +91,7 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge,
+        titleTextStyle: serif(fontSize: 22, color: AppColors.ink),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -280,31 +302,37 @@ abstract final class AppTheme {
       );
     }
 
+    TextStyle sf(TextStyle t) => t.copyWith(
+          fontFamily: 'Georgia',
+          fontFamilyFallback: _quoteFallback,
+          height: 1.25,
+        );
+
     return TextTheme(
-      displayLarge: base(
+      displayLarge: sf(base(
         size: AppTypography.displaySize,
         weight: AppTypography.displayWeight,
-      ),
-      displayMedium: base(
+      )),
+      displayMedium: sf(base(
         size: AppTypography.titleSize + 4,
         weight: AppTypography.displayWeight,
-      ),
-      displaySmall: base(
+      )),
+      displaySmall: sf(base(
         size: AppTypography.titleSize + 2,
         weight: AppTypography.titleWeight,
-      ),
-      headlineLarge: base(
+      )),
+      headlineLarge: sf(base(
         size: AppTypography.titleSize,
         weight: AppTypography.titleWeight,
-      ),
-      headlineMedium: base(
+      )),
+      headlineMedium: sf(base(
         size: AppTypography.titleSize,
         weight: AppTypography.titleWeight,
-      ),
-      headlineSmall: base(
+      )),
+      headlineSmall: sf(base(
         size: AppTypography.bodySize + 2,
         weight: AppTypography.titleWeight,
-      ),
+      )),
       titleLarge: base(
         size: AppTypography.bodySize + 2,
         weight: AppTypography.titleWeight,

@@ -7,6 +7,8 @@ import '../screens/today_screen.dart';
 import '../theme/tokens.dart';
 
 /// Signed-in shell: Today / Talk (centre) / You bottom navigation.
+///
+/// Settings and sign-out are not in the shell. They live under You → Settings.
 class ConsoleScaffold extends StatefulWidget {
   const ConsoleScaffold({super.key, required this.appState, this.initialIndex = 0});
 
@@ -40,10 +42,8 @@ class _ConsoleScaffoldState extends State<ConsoleScaffold> {
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(
-            top: BorderSide(color: AppColors.hairline),
-          ),
+          color: AppColors.canvas,
+          border: Border(top: BorderSide(color: AppColors.hairline)),
         ),
         child: SafeArea(
           top: false,
@@ -53,43 +53,37 @@ class _ConsoleScaffoldState extends State<ConsoleScaffold> {
                 final selected = states.contains(WidgetState.selected);
                 return TextStyle(
                   fontSize: AppTypography.captionSize,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: selected ? AppColors.accent : AppColors.inkMuted,
                 );
               }),
-              iconTheme: WidgetStateProperty.resolveWith((states) {
-                return const IconThemeData(size: 24);
-              }),
             ),
             child: NavigationBar(
-              height: 72,
-              backgroundColor: AppColors.surface,
+              height: 68,
+              backgroundColor: AppColors.canvas,
               surfaceTintColor: Colors.transparent,
               shadowColor: Colors.transparent,
               elevation: 0,
-              indicatorColor: AppColors.accent.withValues(alpha: 0.14),
+              indicatorColor: Colors.transparent,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               selectedIndex: _index,
               onDestinationSelected: (i) => setState(() => _index = i),
-              destinations: [
-              _navDestination(
-                label: 'Today',
-                icon: Icons.wb_sunny_outlined,
-                selectedIcon: Icons.wb_sunny,
-                emphasized: false,
-              ),
-              _navDestination(
-                label: 'Talk',
-                icon: Icons.mic_none_rounded,
-                selectedIcon: Icons.mic_rounded,
-                emphasized: true,
-              ),
-              _navDestination(
-                label: 'You',
-                icon: Icons.person_outline_rounded,
-                selectedIcon: Icons.person_rounded,
-                emphasized: false,
-              ),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.today_outlined, color: AppColors.inkMuted),
+                  selectedIcon: Icon(Icons.today, color: AppColors.accent),
+                  label: 'Today',
+                ),
+                NavigationDestination(
+                  icon: _TalkMark(selected: false),
+                  selectedIcon: _TalkMark(selected: true),
+                  label: 'Talk',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded, color: AppColors.inkMuted),
+                  selectedIcon: Icon(Icons.person_rounded, color: AppColors.accent),
+                  label: 'You',
+                ),
               ],
             ),
           ),
@@ -97,36 +91,25 @@ class _ConsoleScaffoldState extends State<ConsoleScaffold> {
       ),
     );
   }
+}
 
-  NavigationDestination _navDestination({
-    required String label,
-    required IconData icon,
-    required IconData selectedIcon,
-    required bool emphasized,
-  }) {
-    final double size = emphasized ? 30 : 24;
-    const Color idleColor = AppColors.inkMuted;
-    const Color activeColor = AppColors.accent;
+/// The one solid mark in the bar: Talk is the thing you come here to do.
+class _TalkMark extends StatelessWidget {
+  const _TalkMark({required this.selected});
 
-    Widget iconWidget(IconData data, {required bool isSelected}) {
-      return Semantics(
-        label: label,
-        button: true,
-        selected: isSelected,
-        child: Icon(
-          data,
-          size: size,
-          color: isSelected ? activeColor : idleColor,
-          weight: isSelected ? 700 : 400,
-          fill: isSelected ? 1.0 : 0.0,
-        ),
-      );
-    }
+  final bool selected;
 
-    return NavigationDestination(
-      icon: iconWidget(icon, isSelected: false),
-      selectedIcon: iconWidget(selectedIcon, isSelected: true),
-      label: label,
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 52,
+      height: 34,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? AppColors.accentPressed : AppColors.accent,
+        borderRadius: BorderRadius.circular(AppRadius.radiusMd + 2),
+      ),
+      child: const Icon(Icons.mic_rounded, size: 22, color: AppColors.onAccent),
     );
   }
 }

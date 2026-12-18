@@ -5,7 +5,9 @@ import '../app_state.dart';
 import '../auth/google_sign_in_button.dart';
 import '../auth/google_sign_in_port.dart';
 import '../config/api_config.dart';
+import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import '../widgets/state_view.dart';
 import 'sign_up_screen.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -45,11 +47,14 @@ class _SignInScreenState extends State<SignInScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.space24,
-              vertical: AppSpacing.space32,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.space24 + 4,
+              AppSpacing.space32 + AppSpacing.space24,
+              AppSpacing.space24 + 4,
+              AppSpacing.space32,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
@@ -58,17 +63,21 @@ class _SignInScreenState extends State<SignInScreen> {
                 children: [
                   Text(
                     'English Coach',
-                    textAlign: TextAlign.center,
-                    style: textTheme.displaySmall?.copyWith(
-                      color: AppColors.ink,
-                      fontWeight: AppTypography.displayWeight,
+                    style: AppTheme.serif(fontSize: 36, height: 1.15),
+                  ),
+                  const SizedBox(height: AppSpacing.space12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 36,
+                      height: 3,
+                      color: AppColors.accent,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.space8),
+                  const SizedBox(height: AppSpacing.space12),
                   Text(
                     'Log in to continue',
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
+                    style: textTheme.bodyLarge?.copyWith(color: AppColors.inkMuted),
                   ),
                   const SizedBox(height: AppSpacing.space32),
                   Semantics(
@@ -98,32 +107,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     const SizedBox(height: AppSpacing.space16),
                     Semantics(
                       liveRegion: true,
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.space12),
-                        decoration: BoxDecoration(
-                          color: StatusColors.errorTint(),
-                          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.error_outline,
-                              color: StatusColors.error,
-                              size: 20,
-                            ),
-                            const SizedBox(width: AppSpacing.space8),
-                            Expanded(
-                              child: Text(
-                                _error!,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: StatusColors.error,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      child: StateView.error(errorMessage: _error),
                     ),
                   ],
                   const SizedBox(height: AppSpacing.space24),

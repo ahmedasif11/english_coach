@@ -183,9 +183,9 @@ class _VoiceInstrumentState extends State<VoiceInstrument>
           ),
           const SizedBox(height: AppSpacing.space8),
           Text(
-            _semanticsLabel(widget.state).toUpperCase(),
-            style: textTheme.labelSmall?.copyWith(
-              letterSpacing: 1.2,
+            _semanticsLabel(widget.state),
+            style: textTheme.labelMedium?.copyWith(
+              letterSpacing: 0.3,
               color: muted,
               fontWeight: AppTypography.labelWeight,
             ),

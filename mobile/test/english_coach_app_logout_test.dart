@@ -69,56 +69,71 @@ AppState _signedInAppState(MockClient client, {Future<void> Function()? googleSi
 }
 
 void main() {
-  testWidgets('EnglishCoachApp stays on sign-in after Today Log out', (tester) async {
-  var googleSignOutCalls = 0;
-  var logoutApiCalls = 0;
-  final client = _signedInClient(onLogout: () => logoutApiCalls++);
-  final appState = _signedInAppState(
-    client,
-    googleSignOut: () async {
-      googleSignOutCalls++;
-    },
-  );
+  testWidgets('Today carries no settings or log out controls', (tester) async {
+    final appState = _signedInAppState(_signedInClient(onLogout: () {}));
 
-  await tester.pumpWidget(EnglishCoachApp(appState: appState));
-  await tester.pumpAndSettle();
+    await tester.pumpWidget(EnglishCoachApp(appState: appState));
+    await tester.pumpAndSettle();
 
-  expect(find.text('Log out'), findsOneWidget);
-  await tester.tap(find.text('Log out'));
-  await tester.pumpAndSettle();
-
-  expect(googleSignOutCalls, 1);
-  expect(logoutApiCalls, 1);
-  expect(appState.tokens.isSignedIn, isFalse);
-  expect(appState.authRequired, isTrue);
-  expect(find.text('Log in to continue'), findsOneWidget);
+    expect(find.text('Log out'), findsNothing);
+    expect(find.text('Sign out'), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
+    expect(find.byIcon(Icons.settings_outlined), findsNothing);
   });
 
-  testWidgets('EnglishCoachApp stays on sign-in after Settings Sign out', (tester) async {
-  var googleSignOutCalls = 0;
-  final client = _signedInClient(onLogout: () {});
-  final appState = _signedInAppState(
-    client,
-    googleSignOut: () async {
-      googleSignOutCalls++;
-    },
-  );
+  testWidgets('Bottom navigation is Today, Talk and You', (tester) async {
+    final appState = _signedInAppState(_signedInClient(onLogout: () {}));
 
-  await tester.pumpWidget(EnglishCoachApp(appState: appState));
-  await tester.pumpAndSettle();
+    await tester.pumpWidget(EnglishCoachApp(appState: appState));
+    await tester.pumpAndSettle();
 
-  await tester.tap(find.byTooltip('Settings'));
-  await tester.pumpAndSettle();
+    final bar = find.byType(NavigationBar);
+    expect(bar, findsOneWidget);
+    for (final label in ['Today', 'Talk', 'You']) {
+      expect(
+        find.descendant(of: bar, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+  });
 
-  expect(find.byType(AccountScreen), findsOneWidget);
-  await tester.ensureVisible(find.text('Sign out'));
-  await tester.tap(find.text('Sign out'));
-  await tester.pumpAndSettle();
+  testWidgets('EnglishCoachApp stays on sign-in after You > Settings > Sign out',
+      (tester) async {
+    var googleSignOutCalls = 0;
+    var logoutApiCalls = 0;
+    final client = _signedInClient(onLogout: () => logoutApiCalls++);
+    final appState = _signedInAppState(
+      client,
+      googleSignOut: () async {
+        googleSignOutCalls++;
+      },
+    );
 
-  expect(googleSignOutCalls, 1);
-  expect(appState.tokens.isSignedIn, isFalse);
-  expect(appState.authRequired, isTrue);
-  expect(find.text('Log in to continue'), findsOneWidget);
+    await tester.pumpWidget(EnglishCoachApp(appState: appState));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('You'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Settings'));
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AccountScreen), findsOneWidget);
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(googleSignOutCalls, 1);
+    expect(logoutApiCalls, 1);
+    expect(appState.tokens.isSignedIn, isFalse);
+    expect(appState.authRequired, isTrue);
+    expect(find.text('Log in to continue'), findsOneWidget);
   });
 }
 

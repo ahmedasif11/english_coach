@@ -5,14 +5,9 @@ import '../app_state.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
-import 'account_screen.dart';
-import 'history_screen.dart';
+import '../widgets/studio_parts.dart';
 import 'practice_screen.dart';
-import 'progress_screen.dart';
-import 'scenarios_screen.dart';
 import 'talk_screen.dart';
-import 'week_screen.dart';
-import 'words_screen.dart';
 
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key, required this.appState, this.embedded = false});
@@ -135,6 +130,15 @@ class _TodayScreenState extends State<TodayScreen> {
     if (raw == null || raw.isEmpty) return null;
     final parsed = DateTime.tryParse(raw);
     if (parsed == null) return raw;
+    const weekdays = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
     const months = [
       'January',
       'February',
@@ -149,15 +153,22 @@ class _TodayScreenState extends State<TodayScreen> {
       'November',
       'December',
     ];
-    return '${months[parsed.month - 1]} ${parsed.day}, ${parsed.year}';
+    return '${weekdays[parsed.weekday - 1]}, ${months[parsed.month - 1]} ${parsed.day}';
   }
 
   @override
   Widget build(BuildContext context) {
     final items = _plan?['items'] as List<dynamic>? ?? [];
     final planItems = items.whereType<Map>().take(3).toList();
-    final planDateRaw = _plan?['plan_date']?.toString();
-    final planDateLabel = _formatPlanDate(planDateRaw);
+    final planDateLabel = _formatPlanDate(_plan?['plan_date']?.toString());
+    final leadIndex = planItems.indexWhere(
+      (m) => _PlanItemRow.isStartable(m) && m['status']?.toString() != 'skipped',
+    );
+    var totalMin = 0;
+    for (final m in planItems) {
+      final v = m['est_min'];
+      if (v is num && m['status']?.toString() != 'skipped') totalMin += v.toInt();
+    }
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -166,176 +177,75 @@ class _TodayScreenState extends State<TodayScreen> {
           : AppBar(
               title: const Text('Today'),
             ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.space16,
-              AppSpacing.space16,
-              AppSpacing.space16,
-              AppSpacing.space32,
-            ),
-            children: [
-              _TodayHeader(
-                embedded: widget.embedded,
-                greeting: _greeting(),
-                planDateLabel: planDateLabel,
-                onLogout: () => widget.appState.logOut(),
-                onSettings: () => _push(AccountScreen(appState: widget.appState)),
+      body: SafeArea(
+        bottom: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.space24 - 4,
+                AppSpacing.space24,
+                AppSpacing.space24 - 4,
+                AppSpacing.space32,
               ),
-              const SizedBox(height: AppSpacing.space24),
-              if (_loading) const StateView.loading(message: 'Loading your plan'),
-              if (_error != null)
-                StateView.error(errorMessage: _error, onRetry: _reload),
-              if (_actionError != null) ...[
-                _InlineActionError(message: _actionError!),
-                const SizedBox(height: AppSpacing.space16),
-              ],
-              if (!_loading && _error == null) ...[
-                if (planItems.isEmpty)
-                  StateView.empty(
-                    emptyMessage: 'You\'re all caught up for today.',
-                    emptyActionLabel: 'Start a Talk',
-                    onEmptyAction: () => _push(TalkScreen(appState: widget.appState)),
-                  )
-                else
-                  ...planItems.map((raw) => _PlanItemCard(
-                        raw: raw,
+              children: [
+                ScreenHeading(
+                  eyebrow: planDateLabel,
+                  title: _greeting(),
+                  size: 32,
+                ),
+                const SizedBox(height: AppSpacing.space32),
+                if (_loading) const StateView.loading(message: 'Loading your plan'),
+                if (_error != null)
+                  StateView.error(errorMessage: _error, onRetry: _reload),
+                if (_actionError != null) ...[
+                  StateView.error(errorMessage: _actionError),
+                  const SizedBox(height: AppSpacing.space16),
+                ],
+                if (!_loading && _error == null) ...[
+                  if (planItems.isEmpty)
+                    StateView.empty(
+                      emptyMessage: 'You\'re all caught up for today.',
+                      emptyActionLabel: 'Start a Talk',
+                      onEmptyAction: () => _push(TalkScreen(appState: widget.appState)),
+                    )
+                  else ...[
+                    GroupLabel(
+                      'Today\'s plan',
+                      trailing: totalMin > 0 ? '$totalMin min' : null,
+                    ),
+                    const SizedBox(height: AppSpacing.space8),
+                    for (var i = 0; i < planItems.length; i++)
+                      _PlanItemRow(
+                        index: i + 1,
+                        raw: planItems[i],
+                        lead: i == leadIndex,
                         busyId: _busyId,
                         onAccept: _accept,
                         onSkip: _skip,
-                        onStartConversation: () => _push(TalkScreen(appState: widget.appState)),
+                        onStartConversation: () =>
+                            _push(TalkScreen(appState: widget.appState)),
                         onStartPractice: _openPractice,
                         onStartLexiconPractice: _openLexiconPractice,
-                      )),
+                      ),
+                  ],
+                ],
               ],
-              const SizedBox(height: AppSpacing.space32),
-              _ExploreLinks(onNavigate: _push, appState: widget.appState),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TodayHeader extends StatelessWidget {
-  const _TodayHeader({
-    required this.embedded,
-    required this.greeting,
-    required this.planDateLabel,
-    required this.onLogout,
-    required this.onSettings,
-  });
-
-  final bool embedded;
-  final String greeting;
-  final String? planDateLabel;
-  final VoidCallback onLogout;
-  final VoidCallback onSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final titleStyle = TextStyle(
-      fontSize: AppTypography.displaySize,
-      fontWeight: AppTypography.displayWeight,
-      color: AppColors.ink,
-      height: AppTypography.lineHeight,
-    );
-    final subtitleStyle = TextStyle(
-      fontSize: AppTypography.labelSize,
-      fontWeight: AppTypography.labelWeight,
-      color: AppColors.inkMuted,
-      height: AppTypography.lineHeight,
-    );
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(greeting, style: titleStyle),
-              if (planDateLabel != null) ...[
-                const SizedBox(height: AppSpacing.space4),
-                Text(planDateLabel!, style: subtitleStyle),
-              ] else if (!embedded) ...[
-                const SizedBox(height: AppSpacing.space4),
-                Text('Today', style: subtitleStyle),
-              ],
-            ],
-          ),
-        ),
-        if (embedded)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Settings',
-                onPressed: onSettings,
-                icon: const Icon(Icons.settings_outlined),
-                color: AppColors.inkMuted,
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                ),
-              ),
-              TextButton(
-                onPressed: onLogout,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: AppColors.inkMuted,
-                ),
-                child: const Text('Log out'),
-              ),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
-class _InlineActionError extends StatelessWidget {
-  const _InlineActionError({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.space12),
-      decoration: BoxDecoration(
-        color: StatusColors.errorTint(),
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        border: Border.all(color: StatusColors.error.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.error_outline, color: StatusColors.error, size: 20),
-          const SizedBox(width: AppSpacing.space8),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: AppTypography.bodySize,
-                color: AppColors.ink,
-                height: AppTypography.lineHeight,
-              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _PlanItemCard extends StatelessWidget {
-  const _PlanItemCard({
+class _PlanItemRow extends StatelessWidget {
+  const _PlanItemRow({
+    required this.index,
     required this.raw,
+    required this.lead,
     required this.busyId,
     required this.onAccept,
     required this.onSkip,
@@ -344,13 +254,27 @@ class _PlanItemCard extends StatelessWidget {
     required this.onStartLexiconPractice,
   });
 
+  final int index;
   final Map<dynamic, dynamic> raw;
+  final bool lead;
   final int? busyId;
   final Future<void> Function(int itemId) onAccept;
   final Future<void> Function(int itemId) onSkip;
   final VoidCallback onStartConversation;
   final void Function(String conceptId, int recommendationId) onStartPractice;
   final void Function(int lexiconItemId, int recommendationId) onStartLexiconPractice;
+
+  /// Whether the item has something the Start button can open.
+  static bool isStartable(Map<dynamic, dynamic> raw) {
+    final activity = raw['activity']?.toString() ?? '';
+    final id = raw['id'];
+    final conceptId = raw['concept_id']?.toString();
+    final lexiconItemId = raw['lexicon_item_id'];
+    final practiceOk =
+        activity == 'practice' && conceptId != null && conceptId.isNotEmpty;
+    final lexiconOk = activity == 'lexicon' && lexiconItemId is int && id is int;
+    return activity == 'conversation' || (practiceOk && id is int) || lexiconOk;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -367,131 +291,144 @@ class _PlanItemCard extends StatelessWidget {
     if (reason is Map && reason['text'] is String) {
       reasonText = reason['text'] as String;
     }
-    final practiceOk = activity == 'practice' && conceptId != null && conceptId.isNotEmpty;
-    final lexiconPracticeOk = activity == 'lexicon' && lexiconItemId != null && id != null;
-    final canStart =
-        activity == 'conversation' || (practiceOk && id != null) || lexiconPracticeOk;
+    final canStart = isStartable(raw);
     final busy = id != null && busyId == id;
+    final skipped = status == 'skipped';
+    final showStatus = status != 'open';
     final statusUi = _statusUi(status);
-    final muted = status == 'skipped';
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.space16),
+    final meta = <String>[
+      if (estMin != null) '$estMin min',
+      if (activity.isNotEmpty) _activityLabel(activity),
+    ].join(' · ');
+
+    void start() {
+      if (activity == 'conversation') {
+        onStartConversation();
+      } else if (activity == 'practice' &&
+          conceptId != null &&
+          conceptId.isNotEmpty &&
+          id != null) {
+        onStartPractice(conceptId, id);
+      } else if (activity == 'lexicon' && lexiconItemId != null && id != null) {
+        onStartLexiconPractice(lexiconItemId, id);
+      }
+    }
+
+    final startStyle = ButtonStyle(
+      minimumSize: WidgetStateProperty.all(const Size(88, 44)),
+    );
+
+    return RuledRow(
+      topRule: index == 1,
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.space16),
       child: Opacity(
-        opacity: muted ? 0.72 : 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.radiusLg),
-            border: Border.all(color: AppColors.hairline),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.ink.withValues(alpha: 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+        opacity: skipped ? 0.6 : 1,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 30,
+              child: Text(
+                '$index',
+                style: AppTheme.serif(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w400,
+                  color: lead ? AppColors.accent : AppColors.inkMuted,
+                ),
               ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.space16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: AppTypography.titleSize,
-                          fontWeight: AppTypography.titleWeight,
-                          color: AppColors.ink,
-                          height: AppTypography.lineHeight,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.space8),
-                    _StatusBadge(statusUi: statusUi),
-                  ],
-                ),
-                if (reasonText != null) ...[
-                  const SizedBox(height: AppSpacing.space8),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    reasonText,
-                    style: AppTheme.quoteStyle(
-                      color: AppColors.inkMuted,
-                      fontSize: AppTypography.bodySize,
-                    ),
+                    title,
+                    style: AppTheme.serif(fontSize: 20, height: 1.3),
                   ),
-                ],
-                const SizedBox(height: AppSpacing.space12),
-                Wrap(
-                  spacing: AppSpacing.space8,
-                  runSpacing: AppSpacing.space8,
-                  children: [
-                    _MetaChip(
-                      icon: Icons.schedule,
-                      label: estMin != null ? '$estMin min' : '—',
-                    ),
-                    if (activity.isNotEmpty)
-                      _MetaChip(
-                        icon: Icons.category_outlined,
-                        label: _activityLabel(activity),
+                  if (reasonText != null) ...[
+                    const SizedBox(height: AppSpacing.space4),
+                    Text(
+                      reasonText,
+                      style: AppTheme.quoteStyle(
+                        color: AppColors.inkMuted,
+                        fontSize: 15,
                       ),
+                    ),
                   ],
-                ),
-                if (canStart) ...[
-                  const SizedBox(height: AppSpacing.space16),
-                  FilledButton(
-                    onPressed: busy
-                        ? null
-                        : () {
-                            if (activity == 'conversation') {
-                              onStartConversation();
-                            } else if (practiceOk && id != null) {
-                              onStartPractice(conceptId, id);
-                            } else if (lexiconPracticeOk) {
-                              onStartLexiconPractice(lexiconItemId, id);
-                            }
-                          },
-                    child: const Text('Start'),
-                  ),
-                ],
-                if (status == 'open' || status == 'accepted') ...[
                   const SizedBox(height: AppSpacing.space8),
-                  Row(
+                  Wrap(
+                    spacing: AppSpacing.space12,
+                    runSpacing: AppSpacing.space4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (status == 'open' && id != null)
-                        OutlinedButton(
-                          onPressed: busy ? null : () => onAccept(id),
-                          child: busy
-                              ? SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppColors.accent,
-                                  ),
-                                )
-                              : const Text('Accept'),
-                        ),
-                      const Spacer(),
-                      if (id != null)
-                        TextButton(
-                          onPressed: busy ? null : () => onSkip(id),
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            foregroundColor: AppColors.inkMuted,
+                      if (meta.isNotEmpty)
+                        Text(
+                          meta,
+                          style: const TextStyle(
+                            fontSize: AppTypography.labelSize,
+                            color: AppColors.inkMuted,
+                            height: AppTypography.lineHeight,
                           ),
-                          child: const Text('Skip'),
+                        ),
+                      if (showStatus)
+                        InlineStatus(
+                          icon: statusUi.icon,
+                          label: statusUi.label,
+                          color: statusUi.color,
                         ),
                     ],
                   ),
+                  if (canStart || status == 'open' || status == 'accepted') ...[
+                    const SizedBox(height: AppSpacing.space12),
+                    Wrap(
+                      spacing: AppSpacing.space8,
+                      runSpacing: AppSpacing.space8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (canStart && lead)
+                          FilledButton(
+                            style: startStyle,
+                            onPressed: busy ? null : start,
+                            child: const Text('Start'),
+                          )
+                        else if (canStart)
+                          OutlinedButton(
+                            style: startStyle,
+                            onPressed: busy ? null : start,
+                            child: const Text('Start'),
+                          ),
+                        if (status == 'open' && id != null)
+                          OutlinedButton(
+                            style: startStyle,
+                            onPressed: busy ? null : () => onAccept(id),
+                            child: busy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.accent,
+                                    ),
+                                  )
+                                : const Text('Accept'),
+                          ),
+                        if ((status == 'open' || status == 'accepted') && id != null)
+                          TextButton(
+                            onPressed: busy ? null : () => onSkip(id),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 44),
+                              foregroundColor: AppColors.inkMuted,
+                            ),
+                            child: const Text('Skip'),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -508,175 +445,38 @@ class _StatusUi {
     required this.icon,
     required this.label,
     required this.color,
-    required this.background,
   });
 
   final IconData icon;
   final String label;
   final Color color;
-  final Color background;
 }
 
 _StatusUi _statusUi(String status) {
   switch (status) {
     case 'accepted':
-      return _StatusUi(
+      return const _StatusUi(
         icon: Icons.check_circle_outline,
         label: 'Accepted',
         color: StatusColors.positive,
-        background: StatusColors.positiveTint(),
       );
     case 'skipped':
-      return _StatusUi(
-        icon: Icons.notifications_off_outlined,
+      return const _StatusUi(
+        icon: Icons.remove_circle_outline,
         label: 'Skipped',
         color: AppColors.inkMuted,
-        background: AppColors.surfaceRaised,
       );
     case 'open':
-      return _StatusUi(
+      return const _StatusUi(
         icon: Icons.radio_button_unchecked,
         label: 'Open',
         color: StatusColors.info,
-        background: StatusColors.infoTint(),
       );
     default:
-      final label = status.isEmpty ? 'Unknown' : status;
       return _StatusUi(
         icon: Icons.help_outline,
-        label: label,
+        label: status.isEmpty ? 'Unknown' : status,
         color: AppColors.inkMuted,
-        background: AppColors.surfaceRaised,
       );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.statusUi});
-
-  final _StatusUi statusUi;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: statusUi.label,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.space8,
-          vertical: AppSpacing.space4,
-        ),
-        decoration: BoxDecoration(
-          color: statusUi.background,
-          borderRadius: BorderRadius.circular(AppRadius.radiusPill),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(statusUi.icon, size: 16, color: statusUi.color),
-            const SizedBox(width: AppSpacing.space4),
-            Text(
-              statusUi.label,
-              style: TextStyle(
-                fontSize: AppTypography.captionSize,
-                fontWeight: AppTypography.labelWeight,
-                color: statusUi.color,
-                height: AppTypography.lineHeight,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.space8,
-        vertical: AppSpacing.space4,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppRadius.radiusPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: AppColors.inkMuted),
-          const SizedBox(width: AppSpacing.space4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: AppTypography.captionSize,
-              fontWeight: AppTypography.labelWeight,
-              color: AppColors.inkMuted,
-              height: AppTypography.lineHeight,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ExploreLinks extends StatelessWidget {
-  const _ExploreLinks({required this.onNavigate, required this.appState});
-
-  final void Function(Widget screen) onNavigate;
-  final AppState appState;
-
-  @override
-  Widget build(BuildContext context) {
-    final labelStyle = TextStyle(
-      fontSize: AppTypography.captionSize,
-      fontWeight: AppTypography.labelWeight,
-      color: AppColors.inkMuted,
-      height: AppTypography.lineHeight,
-      letterSpacing: 0.4,
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Explore', style: labelStyle),
-        const SizedBox(height: AppSpacing.space8),
-        Wrap(
-          spacing: AppSpacing.space4,
-          runSpacing: AppSpacing.space4,
-          children: [
-            _exploreLink('Words', () => onNavigate(WordsScreen(appState: appState))),
-            _exploreLink('Scenarios', () => onNavigate(ScenariosScreen(appState: appState))),
-            _exploreLink(
-              'Timed talk',
-              () => onNavigate(TalkScreen(appState: appState, timedTalk: true)),
-            ),
-            _exploreLink('Week', () => onNavigate(WeekScreen(appState: appState))),
-            _exploreLink('History', () => onNavigate(HistoryScreen(appState: appState))),
-            _exploreLink('Progress', () => onNavigate(ProgressScreen(appState: appState))),
-            _exploreLink('Settings', () => onNavigate(AccountScreen(appState: appState))),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _exploreLink(String label, VoidCallback onTap) {
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(48, 40),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space12),
-        foregroundColor: AppColors.ink,
-      ),
-      child: Text(label),
-    );
   }
 }

@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
+import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
+import '../widgets/studio_parts.dart';
 
 const _unsetSentinel = '';
 const _levels = ['A2', 'B1', 'B2', 'C1'];
@@ -151,14 +153,6 @@ class _AccountScreenState extends State<AccountScreen> {
       }
       _loadBusy = false;
     });
-  }
-
-  String _displayInitial() {
-    final name = _displayNameController.text.trim();
-    if (name.isEmpty) {
-      return '?';
-    }
-    return name.substring(0, 1).toUpperCase();
   }
 
   Map<String, dynamic> _profilePutBody() {
@@ -330,69 +324,42 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  Widget _sectionLabel(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: AppTypography.labelSize,
-        fontWeight: AppTypography.labelWeight,
-        color: AppColors.inkMuted,
-        height: AppTypography.lineHeight,
-      ),
-    );
-  }
-
-  Widget _quietCard({required List<Widget> children}) {
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        side: const BorderSide(color: AppColors.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.space16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
+  /// A titled group of fields. Every section after the first gets a hairline
+  /// above it instead of sitting in its own bordered card.
+  Widget _section({
+    required String title,
+    required List<Widget> children,
+    bool first = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!first) ...[
+          const Divider(),
+          const SizedBox(height: AppSpacing.space24),
+        ],
+        Text(title, style: AppTheme.serif(fontSize: 20)),
+        const SizedBox(height: AppSpacing.space16),
+        ...children,
+        const SizedBox(height: AppSpacing.space32),
+      ],
     );
   }
 
   Widget _buildHeader() {
     final displayName = _displayNameController.text.trim();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: 36,
-          backgroundColor: AppColors.surfaceRaised,
-          foregroundColor: AppColors.accent,
-          child: Text(
-            _displayInitial(),
-            style: TextStyle(
-              fontSize: AppTypography.titleSize,
-              fontWeight: AppTypography.titleWeight,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.space12),
         Text(
           displayName.isEmpty ? 'Your account' : displayName,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: AppTypography.titleSize,
-            fontWeight: AppTypography.titleWeight,
-            color: AppColors.ink,
-            height: AppTypography.lineHeight,
-          ),
+          style: AppTheme.serif(fontSize: 30),
         ),
         if (_headerEmail != null && _headerEmail!.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.space4),
           Text(
             _headerEmail!,
-            textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: AppTypography.labelSize,
               color: AppColors.inkMuted,
               height: AppTypography.lineHeight,
@@ -404,195 +371,256 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Widget _buildYouSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return _section(
+      title: 'You',
+      first: true,
       children: [
-        _sectionLabel('You'),
-        const SizedBox(height: AppSpacing.space8),
-        _quietCard(
-          children: [
-            TextField(
-              key: const Key('settings-display-name'),
-              controller: _displayNameController,
-              decoration: const InputDecoration(labelText: 'Display name'),
-              textInputAction: TextInputAction.next,
-              onChanged: (_) => setState(() {}),
+        TextField(
+          key: const Key('settings-display-name'),
+          controller: _displayNameController,
+          decoration: const InputDecoration(labelText: 'Display name'),
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: AppSpacing.space12),
+        if (_isPasswordAuth) ...[
+          TextField(
+            key: const Key('settings-email'),
+            controller: _emailController,
+            decoration: const InputDecoration(labelText: 'Email'),
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: AppSpacing.space12),
+          TextField(
+            key: const Key('settings-email-password'),
+            controller: _emailPasswordController,
+            decoration: const InputDecoration(
+              labelText: 'Current password (to change email)',
             ),
-            const SizedBox(height: AppSpacing.space12),
-            if (_isPasswordAuth) ...[
-              TextField(
-                key: const Key('settings-email'),
-                controller: _emailController,
-                decoration: const InputDecoration(labelText: 'Email'),
-                keyboardType: TextInputType.emailAddress,
-                autocorrect: false,
-                textInputAction: TextInputAction.next,
-              ),
-              const SizedBox(height: AppSpacing.space12),
-              TextField(
-                key: const Key('settings-email-password'),
-                controller: _emailPasswordController,
-                decoration: const InputDecoration(
-                  labelText: 'Current password (to change email)',
-                ),
-                obscureText: true,
-                textInputAction: TextInputAction.done,
-              ),
-              const SizedBox(height: AppSpacing.space16),
-              FilledButton(
-                onPressed: _saveEmailBusy ? null : _saveEmail,
-                child: Text(_saveEmailBusy ? 'Saving…' : 'Update email'),
-              ),
-              const SizedBox(height: AppSpacing.space12),
-              Material(
-                color: AppColors.surfaceRaised,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.radiusSm),
-                ),
-                child: InkWell(
-                  onTap: _showChangePasswordSheet,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.space16,
-                        vertical: AppSpacing.space12,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.lock_outline, color: AppColors.accent),
-                          const SizedBox(width: AppSpacing.space12),
-                          Expanded(
-                            child: Text(
-                              'Change password',
-                              style: TextStyle(
-                                fontSize: AppTypography.bodySize,
-                                fontWeight: AppTypography.titleWeight,
-                                color: AppColors.ink,
-                              ),
-                            ),
-                          ),
-                          Icon(Icons.chevron_right, color: AppColors.inkMuted),
-                        ],
-                      ),
+            obscureText: true,
+            textInputAction: TextInputAction.done,
+          ),
+          const SizedBox(height: AppSpacing.space12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              onPressed: _saveEmailBusy ? null : _saveEmail,
+              child: Text(_saveEmailBusy ? 'Saving…' : 'Update email'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space8),
+          RuledRow(
+            topRule: true,
+            onTap: _showChangePasswordSheet,
+            child: const Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Change password',
+                    style: TextStyle(
+                      fontSize: AppTypography.bodySize,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                      height: AppTypography.lineHeight,
                     ),
                   ),
                 ),
+                Icon(Icons.chevron_right, color: AppColors.inkMuted),
+              ],
+            ),
+          ),
+        ] else ...[
+          InputDecorator(
+            decoration: const InputDecoration(
+              labelText: 'Email',
+              enabled: false,
+            ),
+            child: Text(
+              _headerEmail ?? _emailController.text,
+              style: const TextStyle(
+                fontSize: AppTypography.bodySize,
+                color: AppColors.ink,
               ),
-            ] else ...[
-              InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  enabled: false,
-                ),
-                child: Text(
-                  _headerEmail ?? _emailController.text,
-                  style: TextStyle(
-                    fontSize: AppTypography.bodySize,
-                    color: AppColors.ink,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.space4),
-              Text(
-                'Managed by Google',
-                style: TextStyle(
-                  fontSize: AppTypography.captionSize,
-                  color: AppColors.inkMuted,
-                ),
-              ),
-            ],
-            if (_youError != null) ...[
-              const SizedBox(height: AppSpacing.space12),
-              StateView.error(errorMessage: _youError),
-            ],
-          ],
-        ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space4),
+          const Text(
+            'Managed by Google',
+            style: TextStyle(
+              fontSize: AppTypography.captionSize,
+              color: AppColors.inkMuted,
+            ),
+          ),
+        ],
+        if (_youError != null) ...[
+          const SizedBox(height: AppSpacing.space12),
+          StateView.error(errorMessage: _youError),
+        ],
       ],
     );
   }
 
   Widget _buildLearningSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return _section(
+      title: 'Learning',
       children: [
-        _sectionLabel('Learning'),
-        const SizedBox(height: AppSpacing.space8),
-        _quietCard(
+        TextField(
+          key: const Key('settings-l1'),
+          controller: _l1Controller,
+          decoration: const InputDecoration(
+            labelText: 'Native language',
+          ),
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: AppSpacing.space12),
+        TextField(
+          key: const Key('settings-goal'),
+          controller: _goalController,
+          decoration: const InputDecoration(labelText: 'Main goal'),
+          maxLines: 3,
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: AppSpacing.space12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
-              key: const Key('settings-l1'),
-              controller: _l1Controller,
-              decoration: const InputDecoration(
-                labelText: 'Native language',
+            Expanded(
+              flex: 3,
+              child: DropdownButtonFormField<String>(
+                key: const Key('settings-target-accent'),
+                value: _accent,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Target accent'),
+                items: [
+                  const DropdownMenuItem<String>(
+                    value: _unsetSentinel,
+                    child: Text('Either / not sure'),
+                  ),
+                  for (final a in _accents)
+                    DropdownMenuItem(value: a, child: Text(a)),
+                ],
+                onChanged: (v) => setState(() => _accent = v ?? _unsetSentinel),
               ),
-              textInputAction: TextInputAction.next,
             ),
-            const SizedBox(height: AppSpacing.space12),
-            TextField(
-              key: const Key('settings-goal'),
-              controller: _goalController,
-              decoration: const InputDecoration(labelText: 'Main goal'),
-              maxLines: 3,
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: AppSpacing.space12),
-            DropdownButtonFormField<String>(
-              key: const Key('settings-target-accent'),
-              value: _accent,
-              decoration: const InputDecoration(labelText: 'Target accent'),
-              items: [
-                const DropdownMenuItem<String>(
-                  value: _unsetSentinel,
-                  child: Text('Either / not sure'),
-                ),
-                for (final a in _accents)
-                  DropdownMenuItem(value: a, child: Text(a)),
-              ],
-              onChanged: (v) => setState(() => _accent = v ?? _unsetSentinel),
-            ),
-            const SizedBox(height: AppSpacing.space12),
-            DropdownButtonFormField<String>(
-              key: const Key('settings-self-level'),
-              value: _selfLevel,
-              decoration: const InputDecoration(labelText: 'Self level'),
-              items: [
-                const DropdownMenuItem<String>(
-                  value: _unsetSentinel,
-                  child: Text('Not set'),
-                ),
-                for (final level in _levels)
-                  DropdownMenuItem(value: level, child: Text(level)),
-              ],
-              onChanged: (v) => setState(() => _selfLevel = v ?? _unsetSentinel),
-            ),
-            const SizedBox(height: AppSpacing.space12),
-            TextField(
-              controller: _minutesController,
-              decoration: const InputDecoration(
-                labelText: 'Minutes per day',
+            const SizedBox(width: AppSpacing.space12),
+            Expanded(
+              flex: 2,
+              child: DropdownButtonFormField<String>(
+                key: const Key('settings-self-level'),
+                value: _selfLevel,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Self level'),
+                items: [
+                  const DropdownMenuItem<String>(
+                    value: _unsetSentinel,
+                    child: Text('Not set'),
+                  ),
+                  for (final level in _levels)
+                    DropdownMenuItem(value: level, child: Text(level)),
+                ],
+                onChanged: (v) => setState(() => _selfLevel = v ?? _unsetSentinel),
               ),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            ),
-            const SizedBox(height: AppSpacing.space12),
-            TextField(
-              controller: _interestsController,
-              decoration: const InputDecoration(
-                labelText: 'Interests (comma-separated)',
-              ),
-              textInputAction: TextInputAction.done,
-            ),
-            if (_profileError != null) ...[
-              const SizedBox(height: AppSpacing.space12),
-              StateView.error(errorMessage: _profileError),
-            ],
-            const SizedBox(height: AppSpacing.space16),
-            FilledButton(
-              onPressed: _saveProfileBusy ? null : _saveProfile,
-              child: Text(_saveProfileBusy ? 'Saving…' : 'Save profile'),
             ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.space12),
+        TextField(
+          controller: _minutesController,
+          decoration: const InputDecoration(
+            labelText: 'Minutes per day',
+          ),
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+        const SizedBox(height: AppSpacing.space12),
+        TextField(
+          controller: _interestsController,
+          decoration: const InputDecoration(
+            labelText: 'Interests (comma-separated)',
+          ),
+          textInputAction: TextInputAction.done,
+        ),
+        if (_profileError != null) ...[
+          const SizedBox(height: AppSpacing.space12),
+          StateView.error(errorMessage: _profileError),
+        ],
+        const SizedBox(height: AppSpacing.space16),
+        FilledButton(
+          onPressed: _saveProfileBusy ? null : _saveProfile,
+          child: Text(_saveProfileBusy ? 'Saving…' : 'Save profile'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSessionSection() {
+    return _section(
+      title: 'Session',
+      children: [
+        OutlinedButton(
+          onPressed: _logoutBusy ? null : _logout,
+          child: Text(_logoutBusy ? 'Signing out…' : 'Sign out'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDeleteSection() {
+    return _section(
+      title: 'Delete account',
+      children: [
+        const Text(
+          'Permanently delete your account and personal data on the server. '
+          'Type DELETE to confirm.',
+          style: TextStyle(
+            fontSize: AppTypography.labelSize,
+            color: AppColors.inkMuted,
+            height: AppTypography.lineHeight,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space12),
+        TextField(
+          key: const Key('settings-delete-confirm'),
+          controller: _confirmController,
+          decoration: const InputDecoration(
+            labelText: 'Confirmation',
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: AppSpacing.space12),
+          StateView.error(errorMessage: _error),
+        ],
+        if (_liveSessionMessage != null) ...[
+          const SizedBox(height: AppSpacing.space12),
+          InlineStatus(
+            icon: Icons.mic_off_outlined,
+            label: _liveSessionMessage!,
+            color: StatusColors.attention,
+            size: 18,
+          ),
+        ],
+        const SizedBox(height: AppSpacing.space16),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: StatusColors.error,
+            foregroundColor: AppColors.onAccent,
+            disabledBackgroundColor: AppColors.hairline,
+          ).copyWith(
+            backgroundColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.disabled)) {
+                return AppColors.hairline;
+              }
+              if (states.contains(WidgetState.pressed)) {
+                return StatusColors.error.withValues(alpha: 0.85);
+              }
+              return StatusColors.error;
+            }),
+          ),
+          onPressed: _deleteEnabled ? _deleteAccount : null,
+          child: Text(_busy ? 'Deleting…' : 'Delete account'),
         ),
       ],
     );
@@ -609,163 +637,15 @@ class _AccountScreenState extends State<AccountScreen> {
                 ? StateView.error(errorMessage: _loadError, onRetry: _load)
                 : SingleChildScrollView(
                     child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildHeader(),
-                      const SizedBox(height: AppSpacing.space32),
-                      _buildYouSection(),
-                      const SizedBox(height: AppSpacing.space32),
-                      _buildLearningSection(),
-                      const SizedBox(height: AppSpacing.space32),
-                      _sectionLabel('Session'),
-                      const SizedBox(height: AppSpacing.space8),
-                      Material(
-                        color: AppColors.surface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                          side: const BorderSide(color: AppColors.hairline),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: _logoutBusy ? null : _logout,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.space16,
-                                vertical: AppSpacing.space12,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.logout, color: AppColors.accent),
-                                  const SizedBox(width: AppSpacing.space16),
-                                  Expanded(
-                                    child: Text(
-                                      _logoutBusy ? 'Signing out…' : 'Sign out',
-                                      style: TextStyle(
-                                        fontSize: AppTypography.bodySize,
-                                        fontWeight: AppTypography.titleWeight,
-                                        color: AppColors.ink,
-                                        height: AppTypography.lineHeight,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.space32),
-                      _sectionLabel('Account & data'),
-                      const SizedBox(height: AppSpacing.space8),
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.space16),
-                        decoration: BoxDecoration(
-                          color: StatusColors.errorTint(0.08),
-                          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                          border: Border.all(
-                            color: StatusColors.error.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(
-                                  Icons.warning_amber_outlined,
-                                  color: StatusColors.error,
-                                ),
-                                const SizedBox(width: AppSpacing.space12),
-                                Expanded(
-                                  child: Text(
-                                    'Permanently delete your account and personal data on the server. Type DELETE to confirm.',
-                                    style: TextStyle(
-                                      fontSize: AppTypography.labelSize,
-                                      color: AppColors.ink,
-                                      height: AppTypography.lineHeight,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.space16),
-                            TextField(
-                              key: const Key('settings-delete-confirm'),
-                              controller: _confirmController,
-                              decoration: const InputDecoration(
-                                labelText: 'Confirmation',
-                              ),
-                              onChanged: (_) => setState(() {}),
-                            ),
-                            if (_error != null) ...[
-                              const SizedBox(height: AppSpacing.space12),
-                              StateView.error(errorMessage: _error),
-                            ],
-                            if (_liveSessionMessage != null) ...[
-                              const SizedBox(height: AppSpacing.space12),
-                              Container(
-                                padding: const EdgeInsets.all(AppSpacing.space12),
-                                decoration: BoxDecoration(
-                                  color: StatusColors.attentionTint(),
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.radiusSm),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.mic_off_outlined,
-                                      color: StatusColors.attention,
-                                    ),
-                                    const SizedBox(width: AppSpacing.space8),
-                                    Expanded(
-                                      child: Text(
-                                        _liveSessionMessage!,
-                                        style: TextStyle(
-                                          fontSize: AppTypography.labelSize,
-                                          color: StatusColors.attention,
-                                          height: AppTypography.lineHeight,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: AppSpacing.space16),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: StatusColors.error,
-                                foregroundColor: AppColors.onAccent,
-                                disabledBackgroundColor: AppColors.hairline,
-                              ).copyWith(
-                                backgroundColor:
-                                    WidgetStateProperty.resolveWith((states) {
-                                  if (states.contains(WidgetState.disabled)) {
-                                    return AppColors.hairline;
-                                  }
-                                  if (states.contains(WidgetState.pressed)) {
-                                    return StatusColors.error.withValues(alpha: 0.85);
-                                  }
-                                  return StatusColors.error;
-                                }),
-                              ),
-                              onPressed: _deleteEnabled ? _deleteAccount : null,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.delete_forever_outlined),
-                                  const SizedBox(width: AppSpacing.space8),
-                                  Text(_busy ? 'Deleting…' : 'Delete account'),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeader(),
+                        const SizedBox(height: AppSpacing.space32),
+                        _buildYouSection(),
+                        _buildLearningSection(),
+                        _buildSessionSection(),
+                        _buildDeleteSection(),
+                      ],
                     ),
                   ),
       ),

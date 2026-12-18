@@ -5,7 +5,9 @@ import '../app_state.dart';
 import '../auth/google_sign_in_button.dart';
 import '../auth/google_sign_in_port.dart';
 import '../config/api_config.dart';
+import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import '../widgets/state_view.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({
@@ -41,7 +43,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: const Text('Create account'),
         leading: Semantics(
           label: 'Back',
           button: true,
@@ -52,11 +53,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
         ),
       ),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.space24,
-              vertical: AppSpacing.space16,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.space24 + 4,
+              AppSpacing.space16,
+              AppSpacing.space24 + 4,
+              AppSpacing.space32,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
@@ -65,14 +69,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 children: [
                   Text(
                     'Join English Coach',
-                    style: textTheme.headlineSmall?.copyWith(color: AppColors.ink),
+                    style: AppTheme.serif(fontSize: 32, height: 1.15),
                   ),
-                  const SizedBox(height: AppSpacing.space8),
+                  const SizedBox(height: AppSpacing.space12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 36,
+                      height: 3,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.space12),
                   Text(
                     'Email and password only — your data stays with your coach.',
-                    style: textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
+                    style: textTheme.bodyLarge?.copyWith(color: AppColors.inkMuted),
                   ),
-                  const SizedBox(height: AppSpacing.space24),
+                  const SizedBox(height: AppSpacing.space32),
                   Semantics(
                     label: 'Email',
                     child: TextField(
@@ -100,32 +113,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     const SizedBox(height: AppSpacing.space16),
                     Semantics(
                       liveRegion: true,
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.space12),
-                        decoration: BoxDecoration(
-                          color: StatusColors.errorTint(),
-                          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.error_outline,
-                              color: StatusColors.error,
-                              size: 20,
-                            ),
-                            const SizedBox(width: AppSpacing.space8),
-                            Expanded(
-                              child: Text(
-                                _error!,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: StatusColors.error,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      child: StateView.error(errorMessage: _error),
                     ),
                   ],
                   const SizedBox(height: AppSpacing.space16),

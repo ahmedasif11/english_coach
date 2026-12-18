@@ -1019,9 +1019,9 @@ class _PracticeRunHeader extends StatelessWidget {
         Row(
           children: [
             Text(
-              stageLabel.toUpperCase(),
+              stageLabel,
               style: theme.textTheme.labelMedium?.copyWith(
-                letterSpacing: 0.5,
+                letterSpacing: 0.2,
                 color: AppColors.accent,
                 fontWeight: FontWeight.w600,
               ),

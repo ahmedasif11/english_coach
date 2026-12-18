@@ -4,6 +4,7 @@ import '../api/api_errors.dart';
 import '../app_state.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
+import '../widgets/studio_parts.dart';
 import 'review_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -65,11 +66,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         emptyActionLabel: 'Go to Talk',
                         onEmptyAction: () => Navigator.of(context).pop(),
                       )
-                    : ListView.separated(
+                    : ListView.builder(
                         itemCount: _sessions.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: AppSpacing.space8),
                         itemBuilder: (context, index) => _SessionRow(
+                          first: index == 0,
                           row: _sessions[index],
                           onTap: (id) {
                             Navigator.of(context).push(
@@ -92,8 +92,10 @@ class _SessionRow extends StatelessWidget {
   const _SessionRow({
     required this.row,
     required this.onTap,
+    this.first = false,
   });
 
+  final bool first;
   final Map<String, dynamic> row;
   final void Function(int id) onTap;
 
@@ -108,59 +110,51 @@ class _SessionRow extends StatelessWidget {
     final status = row['status']?.toString() ?? '';
     final statusUi = _sessionStatusUi(status);
 
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        side: const BorderSide(color: AppColors.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => onTap(id),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.space16,
-            vertical: AppSpacing.space12,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _formatSessionDate(started),
-                      style: TextStyle(
-                        fontSize: AppTypography.bodySize,
-                        fontWeight: AppTypography.titleWeight,
-                        color: AppColors.ink,
-                        height: AppTypography.lineHeight,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.space4),
-                    Text(
-                      _modeLabel(mode),
-                      style: TextStyle(
-                        fontSize: AppTypography.labelSize,
-                        color: AppColors.inkMuted,
-                        height: AppTypography.lineHeight,
-                      ),
-                    ),
-                  ],
+    return RuledRow(
+      topRule: first,
+      onTap: () => onTap(id),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _formatSessionDate(started),
+                  style: const TextStyle(
+                    fontSize: AppTypography.bodySize,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
+                    height: AppTypography.lineHeight,
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.space12),
-              _StatusPill(statusUi: statusUi),
-              const SizedBox(width: AppSpacing.space4),
-              Icon(
-                Icons.chevron_right,
-                color: AppColors.inkMuted.withValues(alpha: 0.7),
-                semanticLabel: 'Open review',
-              ),
-            ],
+                Text(
+                  _modeLabel(mode),
+                  style: const TextStyle(
+                    fontSize: AppTypography.labelSize,
+                    color: AppColors.inkMuted,
+                    height: AppTypography.lineHeight,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: AppSpacing.space12),
+          InlineStatus(
+            icon: statusUi.icon,
+            label: statusUi.label,
+            color: statusUi.color,
+            size: 16,
+            textSize: AppTypography.captionSize + 1,
+          ),
+          const SizedBox(width: AppSpacing.space4),
+          const Icon(
+            Icons.chevron_right,
+            color: AppColors.inkMuted,
+            semanticLabel: 'Open review',
+          ),
+        ],
       ),
     );
   }
@@ -252,39 +246,4 @@ class _SessionStatusUi {
   final IconData icon;
   final Color color;
   final Color background;
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.statusUi});
-
-  final _SessionStatusUi statusUi;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.space8,
-        vertical: AppSpacing.space4,
-      ),
-      decoration: BoxDecoration(
-        color: statusUi.background.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.radiusPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(statusUi.icon, size: 16, color: statusUi.color, semanticLabel: statusUi.label),
-          const SizedBox(width: AppSpacing.space4),
-          Text(
-            statusUi.label,
-            style: TextStyle(
-              fontSize: AppTypography.captionSize,
-              fontWeight: AppTypography.labelWeight,
-              color: statusUi.color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

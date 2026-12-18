@@ -50,8 +50,8 @@ abstract final class AppSpacing {
 
 abstract final class AppRadius {
   static const double radiusSm = 8;
-  static const double radiusMd = 12;
-  static const double radiusLg = 20;
+  static const double radiusMd = 10;
+  static const double radiusLg = 14;
   static const double radiusPill = 999;
 }
 
@@ -123,13 +123,19 @@ abstract final class StudioTokens {
   }
 }
 
-/// Studio panel: rounded card with optional left accent rule.
+/// A slip of paper: white, square-cornered, with a rule down the left edge.
+/// The rule is hairline by default and carries a status colour when given one.
 class ConsolePanel extends StatelessWidget {
   const ConsolePanel({
     super.key,
     required this.child,
     this.accentColor = AppColors.hairline,
-    this.padding = const EdgeInsets.all(AppSpacing.space16),
+    this.padding = const EdgeInsets.fromLTRB(
+      AppSpacing.space16,
+      AppSpacing.space12,
+      AppSpacing.space16,
+      AppSpacing.space12,
+    ),
   });
 
   final Widget child;
@@ -138,15 +144,16 @@ class ConsolePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Clean "quiet studio" surface card: uniform hairline border + rounded
-    // corners. The legacy left-accent rule is intentionally dropped (a
-    // non-uniform border with borderRadius is not paintable in Flutter).
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        border: Border.all(color: AppColors.hairline),
+        border: Border(
+          left: BorderSide(color: accentColor, width: 3),
+          top: const BorderSide(color: AppColors.hairline),
+          right: const BorderSide(color: AppColors.hairline),
+          bottom: const BorderSide(color: AppColors.hairline),
+        ),
       ),
       padding: padding,
       child: child,
@@ -154,6 +161,7 @@ class ConsolePanel extends StatelessWidget {
   }
 }
 
+/// Heading for a block of content (serif, sentence case).
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key});
 
@@ -162,10 +170,20 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+      padding: const EdgeInsets.only(
+        top: AppSpacing.space8,
+        bottom: AppSpacing.space8,
+      ),
       child: Text(
         text,
-        style: StudioTokens.monoUpper(context),
+        style: const TextStyle(
+          fontFamily: 'Georgia',
+          fontFamilyFallback: ['Times New Roman', 'serif'],
+          fontSize: 19,
+          fontWeight: FontWeight.w600,
+          color: AppColors.ink,
+          height: 1.25,
+        ),
       ),
     );
   }

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../api/api_errors.dart';
 import '../app_state.dart';
 import '../mastery_labels.dart';
+import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
+import '../widgets/studio_parts.dart';
 import 'account_screen.dart';
 import 'history_screen.dart';
 import 'week_screen.dart';
@@ -66,206 +68,210 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final sessions = _metrics?['sessions'] as List<dynamic>? ?? [];
     final practiceMinutes = _metrics?['practice_minutes'];
-    final masteryRows = _mastery.whereType<Map>().toList();
+    final masteryRows = _mastery
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+    final loaded = !_loading && _error == null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('You')),
-      body: StudioContent(
-        child: ListView(
-          children: [
-            if (_loading) const StateView.loading(message: 'Loading'),
-            if (_error != null)
-              StateView.error(errorMessage: _error, onRetry: _load),
-            if (!_loading && _error == null) ...[
-              Text(
-                'Mastery overview',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppColors.inkMuted,
-                  fontWeight: AppTypography.labelWeight,
-                ),
+      backgroundColor: AppColors.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          color: AppColors.accent,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: StudioContent(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.space24 - 4,
+                AppSpacing.space24,
+                AppSpacing.space24 - 4,
+                AppSpacing.space32,
               ),
-              const SizedBox(height: AppSpacing.space12),
-              if (masteryRows.isEmpty)
-                StateView.empty(
-                  emptyMessage: 'No concepts tracked yet.',
-                  emptyActionLabel: 'Reload',
-                  onEmptyAction: _load,
-                )
-              else
-                ...masteryRows.map((raw) {
-                  final row = Map<String, dynamic>.from(raw);
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.space8),
-                    child: _MasteryConceptRow(row: row),
-                  );
-                }),
-              const SizedBox(height: AppSpacing.space24),
-              Text(
-                'Last 30 days',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppColors.inkMuted,
-                  fontWeight: AppTypography.labelWeight,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const ScreenHeading(title: 'You', size: 32),
+                  const SizedBox(height: AppSpacing.space24),
+                  if (loaded) ...[
+                    _StatsStrip(
+                      practiceMinutes: practiceMinutes,
+                      sessions: sessions,
+                    ),
+                    const SizedBox(height: AppSpacing.space24),
+                  ],
+                  NavRow(
+                    topRule: true,
+                    title: 'History',
+                    subtitle: 'Past sessions and reviews',
+                    onTap: () => _push(HistoryScreen(appState: widget.appState)),
+                  ),
+                  NavRow(
+                    title: 'Words',
+                    subtitle: 'Lexicon and practice',
+                    onTap: () => _push(WordsScreen(appState: widget.appState)),
+                  ),
+                  NavRow(
+                    title: 'Week',
+                    subtitle: 'Weekly summary',
+                    onTap: () => _push(WeekScreen(appState: widget.appState)),
+                  ),
+                  const SizedBox(height: AppSpacing.space32),
+                  if (_loading) const StateView.loading(message: 'Loading'),
+                  if (_error != null)
+                    StateView.error(errorMessage: _error, onRetry: _load),
+                  if (loaded) ...[
+                    Text(
+                      'Mastery',
+                      style: AppTheme.serif(fontSize: 22),
+                    ),
+                    const SizedBox(height: AppSpacing.space12),
+                    if (masteryRows.isEmpty)
+                      const StateView.empty(
+                        emptyMessage: 'No concepts tracked yet.',
+                      )
+                    else
+                      _MasteryGroups(rows: masteryRows),
+                    if (sessions.whereType<Map>().isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.space32),
+                      _ActivityList(sessions: sessions),
+                    ],
+                  ],
+                  const SizedBox(height: AppSpacing.space32 + AppSpacing.space16),
+                  NavRow(
+                    topRule: true,
+                    title: 'Settings',
+                    subtitle: 'Account and sign out',
+                    onTap: () => _push(AccountScreen(appState: widget.appState)),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.space12),
-              _MetricsSummary(
-                practiceMinutes: practiceMinutes,
-                sessions: sessions,
-              ),
-              const SizedBox(height: AppSpacing.space24),
-              Text(
-                'Explore',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppColors.inkMuted,
-                  fontWeight: AppTypography.labelWeight,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.space8),
-              _HubNavTile(
-                icon: Icons.history_outlined,
-                label: 'History',
-                subtitle: 'Past sessions and reviews',
-                onTap: () => _push(HistoryScreen(appState: widget.appState)),
-              ),
-              _HubNavTile(
-                icon: Icons.menu_book_outlined,
-                label: 'Words',
-                subtitle: 'Lexicon and practice',
-                onTap: () => _push(WordsScreen(appState: widget.appState)),
-              ),
-              _HubNavTile(
-                icon: Icons.calendar_view_week_outlined,
-                label: 'Week',
-                subtitle: 'Weekly summary',
-                onTap: () => _push(WeekScreen(appState: widget.appState)),
-              ),
-              _HubNavTile(
-                icon: Icons.settings_outlined,
-                label: 'Settings',
-                subtitle: 'Account and sign out',
-                onTap: () => _push(AccountScreen(appState: widget.appState)),
-              ),
-            ],
-          ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _MasteryConceptRow extends StatelessWidget {
-  const _MasteryConceptRow({required this.row});
+const _masteryOrder = ['needs_practice', 'improving', 'unassessed', 'mastered'];
 
-  final Map<String, dynamic> row;
+class _MasteryGroups extends StatelessWidget {
+  const _MasteryGroups({required this.rows});
+
+  final List<Map<String, dynamic>> rows;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final title =
-        row['title']?.toString() ?? row['concept_id']?.toString() ?? '';
-    final stateKey = row['state']?.toString() ?? '';
-    final stateLabel = masteryStateLabel(stateKey);
-    final statusUi = _masteryStatusUi(stateKey);
-    final regressed = row['regressed'] == true;
-    final draft = row['card_reviewed'] == false;
+    final byState = <String, List<Map<String, dynamic>>>{};
+    for (final row in rows) {
+      byState.putIfAbsent(row['state']?.toString() ?? '', () => []).add(row);
+    }
+    final keys = <String>[
+      ..._masteryOrder.where(byState.containsKey),
+      ...byState.keys.where((k) => !_masteryOrder.contains(k)),
+    ];
 
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        side: const BorderSide(color: AppColors.hairline),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.space16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: AppColors.ink,
-                fontWeight: AppTypography.titleWeight,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.space12),
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final key in keys) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.space12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Icon(statusUi.icon, size: 18, color: statusUi.color),
+                InlineStatus(
+                  icon: _masteryStatusUi(key).icon,
+                  label: masteryStateLabel(key),
+                  color: _masteryStatusUi(key).color,
+                  size: 18,
+                  textSize: AppTypography.bodySize,
+                ),
                 const SizedBox(width: AppSpacing.space8),
                 Text(
-                  stateLabel,
-                  style: TextStyle(
+                  '${byState[key]!.length}',
+                  style: const TextStyle(
                     fontSize: AppTypography.labelSize,
-                    fontWeight: AppTypography.labelWeight,
-                    color: statusUi.color,
-                    height: AppTypography.lineHeight,
+                    color: AppColors.inkMuted,
                   ),
                 ),
               ],
             ),
-            if (regressed || draft) ...[
-              const SizedBox(height: AppSpacing.space8),
-              Wrap(
-                spacing: AppSpacing.space12,
-                runSpacing: AppSpacing.space4,
-                children: [
-                  if (regressed) _SubtleFlag(
-                    icon: Icons.trending_down,
-                    label: 'Regressed',
-                    color: StatusColors.attention,
-                  ),
-                  if (draft)
-                    _SubtleFlag(
-                      icon: Icons.edit_note_outlined,
-                      label: 'Draft card',
-                      color: AppColors.inkMuted,
-                    ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SubtleFlag extends StatelessWidget {
-  const _SubtleFlag({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16, color: color.withValues(alpha: 0.85)),
-        const SizedBox(width: AppSpacing.space4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: AppTypography.captionSize,
-            color: color.withValues(alpha: 0.85),
-            height: AppTypography.lineHeight,
           ),
-        ),
+          const SizedBox(height: AppSpacing.space4),
+          for (var i = 0; i < byState[key]!.length; i++)
+            _MasteryConceptRow(row: byState[key]![i], first: i == 0),
+        ],
       ],
     );
   }
 }
 
-class _MetricsSummary extends StatelessWidget {
-  const _MetricsSummary({
+class _MasteryConceptRow extends StatelessWidget {
+  const _MasteryConceptRow({required this.row, required this.first});
+
+  final Map<String, dynamic> row;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final title =
+        row['title']?.toString() ?? row['concept_id']?.toString() ?? '';
+    final regressed = row['regressed'] == true;
+    final draft = row['card_reviewed'] == false;
+
+    return RuledRow(
+      topRule: first,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: AppTypography.bodySize,
+                color: AppColors.ink,
+                height: AppTypography.lineHeight,
+              ),
+            ),
+          ),
+          if (regressed || draft) ...[
+            const SizedBox(width: AppSpacing.space12),
+            Wrap(
+              spacing: AppSpacing.space12,
+              children: [
+                if (regressed)
+                  const InlineStatus(
+                    icon: Icons.trending_down,
+                    label: 'Regressed',
+                    color: StatusColors.attention,
+                    size: 15,
+                    textSize: AppTypography.captionSize,
+                  ),
+                if (draft)
+                  const InlineStatus(
+                    icon: Icons.edit_note_outlined,
+                    label: 'Draft card',
+                    color: AppColors.inkMuted,
+                    size: 15,
+                    textSize: AppTypography.captionSize,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StatsStrip extends StatelessWidget {
+  const _StatsStrip({
     required this.practiceMinutes,
     required this.sessions,
   });
@@ -275,132 +281,110 @@ class _MetricsSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final sessionMaps = sessions.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
-    final sessionCount = sessionMaps.length;
+    final sessionMaps =
+        sessions.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
     double? avgErrors;
-    if (sessionMaps.isNotEmpty) {
-      var sum = 0.0;
-      var n = 0;
-      for (final row in sessionMaps) {
-        final e = row['errors_per_100w'];
-        if (e is num) {
-          sum += e.toDouble();
-          n++;
-        }
-      }
-      if (n > 0) {
-        avgErrors = sum / n;
+    var sum = 0.0;
+    var n = 0;
+    for (final row in sessionMaps) {
+      final e = row['errors_per_100w'];
+      if (e is num) {
+        sum += e.toDouble();
+        n++;
       }
     }
+    if (n > 0) avgErrors = sum / n;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: AppSpacing.space8,
-          runSpacing: AppSpacing.space8,
+        const GroupLabel('Last 30 days'),
+        const SizedBox(height: AppSpacing.space12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _StatBlock(
-              icon: Icons.timer_outlined,
-              label: 'Practice',
-              value: '${practiceMinutes ?? 0} min',
-            ),
-            _StatBlock(
-              icon: Icons.forum_outlined,
+            _Figure(value: '${practiceMinutes ?? 0}', unit: 'min', label: 'Practice'),
+            _Figure(
+              value: '${sessionMaps.length}',
               label: 'Session days',
-              value: '$sessionCount',
             ),
             if (avgErrors != null)
-              _StatBlock(
-                icon: Icons.rate_review_outlined,
-                label: 'Avg errors / 100w',
+              _Figure(
                 value: avgErrors.toStringAsFixed(1),
+                label: 'Errors / 100 words',
               ),
           ],
         ),
-        if (sessionMaps.isEmpty) ...[
-          const SizedBox(height: AppSpacing.space12),
-          StateView.empty(
-            emptyMessage: 'No conversation days recorded yet.',
-          ),
-        ] else ...[
-          const SizedBox(height: AppSpacing.space16),
-          Text(
-            'Activity',
-            style: theme.textTheme.labelLarge?.copyWith(color: AppColors.inkMuted),
-          ),
-          const SizedBox(height: AppSpacing.space8),
-          ...sessionMaps.take(14).map((row) => _SessionTrendRow(row: row, maxWords: _maxWords(sessionMaps))),
-        ],
       ],
     );
   }
-
-  static int _maxWords(List<Map<String, dynamic>> rows) {
-    var max = 1;
-    for (final row in rows) {
-      final w = row['words'];
-      if (w is num && w.toInt() > max) {
-        max = w.toInt();
-      }
-    }
-    return max;
-  }
 }
 
-class _StatBlock extends StatelessWidget {
-  const _StatBlock({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+class _Figure extends StatelessWidget {
+  const _Figure({required this.value, required this.label, this.unit});
 
-  final IconData icon;
-  final String label;
   final String value;
+  final String label;
+  final String? unit;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 120),
-      padding: const EdgeInsets.all(AppSpacing.space12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceRaised,
-        borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-        border: Border.all(color: AppColors.hairline),
-      ),
+    return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: AppColors.accent),
-              const SizedBox(width: AppSpacing.space8),
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: AppTypography.captionSize,
-                    color: AppColors.inkMuted,
-                    height: AppTypography.lineHeight,
+          Text.rich(
+            TextSpan(
+              text: value,
+              style: AppTheme.serif(fontSize: 28, fontWeight: FontWeight.w500),
+              children: [
+                if (unit != null)
+                  TextSpan(
+                    text: ' $unit',
+                    style: const TextStyle(
+                      fontSize: AppTypography.labelSize,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.inkMuted,
+                    ),
                   ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.space4),
           Text(
-            value,
-            style: TextStyle(
-              fontSize: AppTypography.bodySize,
-              fontWeight: AppTypography.titleWeight,
-              color: AppColors.ink,
+            label,
+            style: const TextStyle(
+              fontSize: AppTypography.captionSize,
+              color: AppColors.inkMuted,
               height: AppTypography.lineHeight,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ActivityList extends StatelessWidget {
+  const _ActivityList({required this.sessions});
+
+  final List<dynamic> sessions;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows =
+        sessions.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    var maxWords = 1;
+    for (final row in rows) {
+      final w = row['words'];
+      if (w is num && w.toInt() > maxWords) maxWords = w.toInt();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const GroupLabel('Recent days'),
+        const SizedBox(height: AppSpacing.space12),
+        ...rows.take(14).map((row) => _SessionTrendRow(row: row, maxWords: maxWords)),
+      ],
     );
   }
 }
@@ -424,10 +408,10 @@ class _SessionTrendRow extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 88,
+            width: 84,
             child: Text(
               date,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: AppTypography.captionSize,
                 color: AppColors.inkMuted,
                 height: AppTypography.lineHeight,
@@ -436,100 +420,25 @@ class _SessionTrendRow extends StatelessWidget {
           ),
           Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.radiusSm),
+              borderRadius: BorderRadius.circular(2),
               child: LinearProgressIndicator(
                 value: fraction,
-                minHeight: 8,
-                backgroundColor: AppColors.hairline,
-                color: AppColors.accent.withValues(alpha: 0.55),
+                minHeight: 6,
+                backgroundColor: AppColors.surfaceRaised,
+                color: AppColors.accent.withValues(alpha: 0.6),
               ),
             ),
           ),
-          const SizedBox(width: AppSpacing.space8),
+          const SizedBox(width: AppSpacing.space12),
           Text(
             '$words w · ${minutes}m · $errors e',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: AppTypography.captionSize,
               color: AppColors.inkMuted,
               height: AppTypography.lineHeight,
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _HubNavTile extends StatelessWidget {
-  const _HubNavTile({
-    required this.icon,
-    required this.label,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.space8),
-      child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-          side: const BorderSide(color: AppColors.hairline),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.space16,
-                vertical: AppSpacing.space12,
-              ),
-              child: Row(
-                children: [
-                  Icon(icon, color: AppColors.accent),
-                  const SizedBox(width: AppSpacing.space16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: AppTypography.bodySize,
-                            fontWeight: AppTypography.titleWeight,
-                            color: AppColors.ink,
-                            height: AppTypography.lineHeight,
-                          ),
-                        ),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: AppTypography.captionSize,
-                            color: AppColors.inkMuted,
-                            height: AppTypography.lineHeight,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right,
-                    color: AppColors.inkMuted.withValues(alpha: 0.7),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../api/api_errors.dart';
 import '../app_state.dart';
+import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widgets/state_view.dart';
+import '../widgets/studio_parts.dart';
 import 'talk_screen.dart';
 
 typedef ScenarioLevel = String;
@@ -114,14 +116,16 @@ class _ScenariosScreenState extends State<ScenariosScreen> {
                 emptyActionLabel: 'Reload',
                 onEmptyAction: _load,
               ),
-            if (!_loading && _error == null) ..._scenarios.map(_scenarioBlock),
+            if (!_loading && _error == null)
+              for (var i = 0; i < _scenarios.length; i++)
+                _scenarioBlock(_scenarios[i], first: i == 0),
           ],
         ),
       ),
     );
   }
 
-  Widget _scenarioBlock(Map<String, dynamic> scenario) {
+  Widget _scenarioBlock(Map<String, dynamic> scenario, {required bool first}) {
     final id = scenario['id']?.toString() ?? '';
     final title = scenario['title']?.toString() ?? id;
     final goals = scenario['goals'] as List<dynamic>? ?? [];
@@ -132,90 +136,71 @@ class _ScenariosScreenState extends State<ScenariosScreen> {
       return g['text']?.toString() ?? g['id']?.toString() ?? '';
     }).where((t) => t.isNotEmpty).take(3).toList();
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.space16),
-      child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.radiusMd),
-          side: const BorderSide(color: AppColors.hairline),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.space16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: AppTypography.bodySize + 2,
-                  fontWeight: AppTypography.titleWeight,
-                  color: AppColors.ink,
-                  height: AppTypography.lineHeight,
-                ),
-              ),
-              if (goalTexts.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.space12),
-                ...goalTexts.map(
-                  (text) => Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.space4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.flag_outlined,
-                          size: 16,
-                          color: AppColors.accent.withValues(alpha: 0.85),
-                        ),
-                        const SizedBox(width: AppSpacing.space8),
-                        Expanded(
-                          child: Text(
-                            text,
-                            style: TextStyle(
-                              fontSize: AppTypography.labelSize,
-                              color: AppColors.inkMuted,
-                              height: AppTypography.lineHeight,
-                            ),
+    return RuledRow(
+      topRule: first,
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.space16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: AppTheme.serif(fontSize: 21, height: 1.3)),
+          if (goalTexts.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.space8),
+            ...goalTexts.map(
+              (text) => Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.space4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 9, right: AppSpacing.space8),
+                      child: SizedBox(
+                        width: 4,
+                        height: 4,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: AppColors.inkMuted,
+                            shape: BoxShape.circle,
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                    Expanded(
+                      child: Text(
+                        text,
+                        style: const TextStyle(
+                          fontSize: AppTypography.labelSize + 1,
+                          color: AppColors.inkMuted,
+                          height: AppTypography.lineHeight,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: AppSpacing.space16),
-              Text(
-                'Difficulty',
-                style: TextStyle(
-                  fontSize: AppTypography.labelSize,
-                  fontWeight: AppTypography.labelWeight,
-                  color: AppColors.inkMuted,
-                  height: AppTypography.lineHeight,
-                ),
               ),
-              const SizedBox(height: AppSpacing.space8),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'easier', label: Text('Easier')),
-                  ButtonSegment(value: 'default', label: Text('Default')),
-                  ButtonSegment(value: 'harder', label: Text('Harder')),
-                ],
-                selected: {level},
-                onSelectionChanged: id.isEmpty
-                    ? null
-                    : (selection) {
-                        final v = selection.first;
-                        setState(() => _levels[id] = v);
-                      },
-              ),
-              const SizedBox(height: AppSpacing.space16),
-              FilledButton(
-                onPressed: busy || id.isEmpty ? null : () => _start(id),
-                child: Text(busy ? 'Starting…' : 'Start'),
-              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.space16),
+          SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 'easier', label: Text('Easier')),
+              ButtonSegment(value: 'default', label: Text('Default')),
+              ButtonSegment(value: 'harder', label: Text('Harder')),
             ],
+            selected: {level},
+            onSelectionChanged: id.isEmpty
+                ? null
+                : (selection) {
+                    final v = selection.first;
+                    setState(() => _levels[id] = v);
+                  },
           ),
-        ),
+          const SizedBox(height: AppSpacing.space12),
+          FilledButton(
+            onPressed: busy || id.isEmpty ? null : () => _start(id),
+            child: Text(busy ? 'Starting…' : 'Start'),
+          ),
+        ],
       ),
     );
   }
