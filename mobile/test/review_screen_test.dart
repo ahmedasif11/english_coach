@@ -220,6 +220,54 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  testWidgets('active session not_ready stops with no review message', (tester) async {
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final reviewPath = fillApiPath(pathSessionsSession_idReview, {
+      'session_id': sessionId.toString(),
+    });
+    var fetchCount = 0;
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == Uri.parse(base + reviewPath).path) {
+          fetchCount++;
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'REVIEW_NOT_READY',
+                'message': 'review not ready',
+                'retryable': true,
+              },
+              'status': 'active',
+            }),
+            404,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    final appState = AppState(
+      tokenStore: tokens,
+      apiClient: api,
+      capture: _FakeCapture(),
+      playback: _FakePlayback(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReviewScreen(appState: appState, initialSessionId: sessionId),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+
+    expect(find.text('No review for this session'), findsOneWidget);
+    expect(find.text('PREPARING'), findsNothing);
+    expect(find.text('Analysing…'), findsNothing);
+    expect(fetchCount, 1);
+  });
+
   testWidgets('deleted session shows gone message without Retry', (tester) async {
     final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
     final reviewPath = fillApiPath(pathSessionsSession_idReview, {

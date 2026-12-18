@@ -78,6 +78,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
           });
           return;
         }
+        if (status == 'active' || status == 'ended') {
+          setState(() {
+            _loading = false;
+            _error = 'No review for this session';
+            _onRetry = null;
+          });
+          return;
+        }
         final pct = result.progress != null
             ? (result.progress! * 100).round().clamp(0, 100)
             : null;

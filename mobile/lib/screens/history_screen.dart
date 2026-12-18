@@ -7,6 +7,7 @@ import '../widgets/state_view.dart';
 import '../widgets/studio_parts.dart';
 import 'practice_screen.dart';
 import 'review_screen.dart';
+import 'session_status_ui.dart';
 import 'talk_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -113,13 +114,29 @@ class _SessionRow extends StatelessWidget {
     final started = row['started_at']?.toString() ?? '';
     final mode = row['mode']?.toString() ?? '';
     final status = row['status']?.toString() ?? '';
-    final statusUi = _sessionStatusUi(status);
+    final statusUi = sessionStatusUi(status);
     final isActive = status.toLowerCase() == 'active';
     final conceptId = row['concept_id']?.toString();
 
     return RuledRow(
       topRule: first,
-      onTap: () => onTap(id),
+      onTap: () {
+        if (isActive &&
+            mode == 'practice' &&
+            conceptId != null &&
+            conceptId.isNotEmpty) {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PracticeScreen(
+                appState: appState,
+                conceptId: conceptId,
+              ),
+            ),
+          );
+          return;
+        }
+        onTap(id);
+      },
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -235,53 +252,4 @@ class _SessionRow extends StatelessWidget {
         .map((p) => '${p[0].toUpperCase()}${p.substring(1).toLowerCase()}')
         .join(' ');
   }
-
-  static _SessionStatusUi _sessionStatusUi(String status) {
-    final s = status.toLowerCase();
-    if (s.contains('fail') || s == 'cancelled' || s == 'canceled') {
-      return const _SessionStatusUi(
-        label: 'Failed',
-        icon: Icons.error_outline,
-        color: StatusColors.error,
-        background: StatusColors.error,
-      );
-    }
-    if (s.contains('analy') || s == 'pending' || s == 'running') {
-      return const _SessionStatusUi(
-        label: 'Analysing',
-        icon: Icons.hourglass_top_outlined,
-        color: StatusColors.info,
-        background: StatusColors.info,
-      );
-    }
-    if (s.contains('complete') || s == 'ready' || s == 'done') {
-      return const _SessionStatusUi(
-        label: 'Complete',
-        icon: Icons.check_circle_outline,
-        color: StatusColors.positive,
-        background: StatusColors.positive,
-      );
-    }
-    final display = status.isEmpty ? 'Unknown' : status;
-    return _SessionStatusUi(
-      label: display[0].toUpperCase() + display.substring(1),
-      icon: Icons.info_outline,
-      color: StatusColors.info,
-      background: StatusColors.info,
-    );
-  }
-}
-
-class _SessionStatusUi {
-  const _SessionStatusUi({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.background,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final Color background;
 }
