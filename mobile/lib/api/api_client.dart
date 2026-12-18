@@ -111,13 +111,12 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> request(
+  Future<({int statusCode, dynamic body})> _exchange(
     String path, {
     String method = 'GET',
     Object? jsonBody,
     Map<String, String>? extraHeaders,
     bool skipAuth = false,
-    bool retried = false,
     String? idempotencyKey,
   }) async {
     final hasBase = (_baseUrl ?? ApiConfig.base).isNotEmpty;
@@ -171,10 +170,30 @@ class ApiClient {
         parsed = response.body;
       }
     }
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return parsed;
+    return (statusCode: response.statusCode, body: parsed);
+  }
+
+  Future<dynamic> request(
+    String path, {
+    String method = 'GET',
+    Object? jsonBody,
+    Map<String, String>? extraHeaders,
+    bool skipAuth = false,
+    bool retried = false,
+    String? idempotencyKey,
+  }) async {
+    final (:statusCode, :body) = await _exchange(
+      path,
+      method: method,
+      jsonBody: jsonBody,
+      extraHeaders: extraHeaders,
+      skipAuth: skipAuth,
+      idempotencyKey: idempotencyKey,
+    );
+    if (statusCode >= 200 && statusCode < 300) {
+      return body;
     }
-    if (response.statusCode == 401 &&
+    if (statusCode == 401 &&
         !skipAuth &&
         !pathOpenWithoutAuth(method, path) &&
         !retried) {
@@ -194,7 +213,7 @@ class ApiClient {
         onAuthRequired?.call();
       }
     }
-    throw parseApiError(response.statusCode, parsed);
+    throw parseApiError(statusCode, body);
   }
 
   static String newIdempotencyKey({Random? random}) {
@@ -356,29 +375,48 @@ class ApiClient {
     final path = fillApiPath(pathSessionsSession_idReview, {
       'session_id': sessionId.toString(),
     });
-    final uri = Uri.parse(_restUrl(path));
-    final headers = <String, String>{
-      'Accept': 'application/json',
-      'Authorization': 'Bearer ${tokens.accessToken}',
-    };
-    final response = await _http.get(uri, headers: headers);
-    dynamic parsed;
-    if (response.body.isNotEmpty) {
-      parsed = jsonDecode(response.body);
+    Future<({int statusCode, dynamic body})> load({required bool retried}) async {
+      final (:statusCode, :body) = await _exchange(path);
+      if (statusCode == 401 && !retried) {
+        try {
+          await refreshAccessToken();
+          return load(retried: true);
+        } catch (_) {
+          await tokens.clear();
+          onAuthRequired?.call();
+        }
+      }
+      return (statusCode: statusCode, body: body);
     }
-    if (response.statusCode == 200) {
-      return ReviewFetchResult.ready(parsed as Map<String, dynamic>);
+
+    final (:statusCode, :body) = await load(retried: false);
+    if (statusCode == 200) {
+      return ReviewFetchResult.ready(body as Map<String, dynamic>);
     }
-    if (response.statusCode == 404 &&
-        parsed is Map &&
-        parsed['error'] is Map &&
-        parsed['error']['code'] == 'REVIEW_NOT_READY') {
-      final status = parsed['status'];
+    if (statusCode == 404 &&
+        body is Map &&
+        body['error'] is Map &&
+        body['error']['code'] == 'REVIEW_NOT_READY') {
+      final status = body['status'];
+      double? progress;
+      final prog = body['progress'];
+      if (prog is num) {
+        progress = prog.toDouble().clamp(0.0, 1.0);
+      }
+      int? jobId;
+      final rawJobId = body['job_id'];
+      if (rawJobId is int) {
+        jobId = rawJobId;
+      } else if (rawJobId is num) {
+        jobId = rawJobId.toInt();
+      }
       return ReviewFetchResult.notReady(
         sessionStatus: status is String ? status : null,
+        progress: progress,
+        jobId: jobId,
       );
     }
-    throw parseApiError(response.statusCode, parsed);
+    throw parseApiError(statusCode, body);
   }
 
   Future<Map<String, dynamic>> getJob(int jobId) async {
@@ -706,22 +744,36 @@ class ApiClient {
 }
 
 class ReviewFetchResult {
-  ReviewFetchResult._({required this.state, this.review, this.sessionStatus});
+  ReviewFetchResult._({
+    required this.state,
+    this.review,
+    this.sessionStatus,
+    this.progress,
+    this.jobId,
+  });
 
   factory ReviewFetchResult.ready(Map<String, dynamic> review) {
     return ReviewFetchResult._(state: 'ready', review: review);
   }
 
-  factory ReviewFetchResult.notReady({String? sessionStatus}) {
+  factory ReviewFetchResult.notReady({
+    String? sessionStatus,
+    double? progress,
+    int? jobId,
+  }) {
     return ReviewFetchResult._(
       state: 'not_ready',
       sessionStatus: sessionStatus,
+      progress: progress,
+      jobId: jobId,
     );
   }
 
   final String state;
   final Map<String, dynamic>? review;
   final String? sessionStatus;
+  final double? progress;
+  final int? jobId;
 }
 
 List<String> wsProtocols(String ticket) {

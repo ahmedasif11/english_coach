@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2023,6 +2023,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-110 | Web Settings: You + Learning on `/settings/` | FR-001, FR-084, NFR-014 | agent (`composer-2.5`) | T-108 | **done** 2026-12-17 — You + Learning above facts/models/export/delete; frontend **109** Vitest + typecheck + build `[M]` |
 | T-111 | Flutter logout stays on login (no Google silent re-auth) | FR-083, NFR-014 | agent (`composer-2.5`) | T-107, T-109 | **done** 2026-12-17 — shared GIS instance + `AppState.logOut`; `flutter test` **65** `[M]` |
 | T-112 | Flutter web Talk: Web Audio playback + mic (no flutter_pcm_sound crash) | NFR-014, FR-010 | agent (in-session Cursor model) | T-054, T-107 | **done** 2026-12-18 — `WebPcmPlayback`; `record` echoCancel; Permissions-Policy; `flutter test` **67** `[M]` |
+| T-113 | Review live-use: refresh on fetchReview; deleted report without Retry; analysis % on Review | FR-026, NFR-014 | agent (`composer-2.5`) | T-029, T-054, T-112 | **done** |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -4101,6 +4102,50 @@ Verify:      flutter test; flutter analyze on touched lib files. Owner: hot rest
 Depends on:  T-054, T-107        Risks: Chrome autoplay (resume AudioContext on the Start click via clear())
 Done:        WebPcmPlayback on js_interop; Permissions-Policy microphone=(self); echoCancel on RecordConfig.
 Result:      done 2026-12-18. flutter test **67** `[M]`. Hot restart of the running Chrome session was not confirmed.
+```
+
+### Brief — T-113 Review live-use (token, deleted, analysis %)
+```
+T-113 Review live-use
+What:        Opening Review while analysis is running shows the same Analysing… + percent UI as Talk (not
+             “missing or invalid token” + Retry). A deleted/missing session shows a non-retryable gone
+             message. fetchReview uses the same 401 refresh as other REST calls.
+Requirements: FR-026, NFR-014          Decisions/ADRs: D-14, ADR-017
+Docs to read: doc 10 GET review + jobs; mobile/lib/api/api_client.dart fetchReview vs request;
+             mobile/lib/screens/{review,talk,history}_screen.dart; frontend ReviewScreen pollOnce
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); then coach-verify, coach-docs-handoff, coach-commit
+Files/components touched:
+  backend/api/rest.py (_get_review_sync / get_review REVIEW_NOT_READY JSON);
+  backend/tests/unit/test_api_rest.py;
+  mobile/lib/api/api_client.dart; mobile/lib/screens/review_screen.dart;
+  mobile/test/api_client_test.dart; mobile/test/review_screen_test.dart;
+  frontend/src/api/client.ts; frontend/src/api/client.test.ts;
+  frontend/src/components/ReviewScreen.tsx; frontend/src/components/ReviewScreen.test.tsx
+Out of scope: OpenAPI regen unless a documented schema field is added; SessionSummary.job_id;
+             persisting Flutter-web refresh (MemoryTokenVault); session delete API; Settings UX;
+             WS on Review; Flutter History reload-on-resume (unless a tiny hook is needed)
+Steps:
+  1. fetchReview (Dart + TS) must go through the authenticated request helper so 401 refreshes
+     once. Keep treating 404 REVIEW_NOT_READY as not_ready (not an exception).
+  2. Additive REVIEW_NOT_READY JSON: include progress (0.0–1.0 from the session’s analyze_session
+     job payload, same lookup pattern as delete_session) and optional job_id. No new route.
+     Extend test_review_not_ready_then_ready to assert progress is present when a job exists.
+  3. Flutter ReviewScreen: while not_ready / analyzing, keep the preparing/analysing view and
+     show percent like Talk (_analysisProgress). On 404 NOT_FOUND (session not found), show
+     “This report was deleted or doesn’t exist” with NO Retry. Failed/cancelled stay errors.
+     Do not surface “missing or invalid token” as a retryable review error when the resource is gone
+     or still analyzing.
+  4. Next ReviewScreen: same percent via StateView jobRunning; do not stop the poll on getJob
+     errors except terminal job status; 404 NOT_FOUND is gone, not Retry; keep polling on
+     REVIEW_NOT_READY.
+  5. Tests first/alongside: Dart fetchReview 401 then refresh then REVIEW_NOT_READY; widget
+     analyzing % and deleted no Retry; Vitest fetchReview refresh + ReviewScreen analyzing percent
+     and NOT_FOUND copy.
+Verify:      uv run pytest backend/tests/unit/test_api_rest.py -q -k review;
+             uv run ruff check backend/api/rest.py backend/tests/unit/test_api_rest.py;
+             cd mobile && flutter test test/api_client_test.dart test/review_screen_test.dart;
+             cd frontend && pnpm test -- ReviewScreen client.test
+Depends on:  T-029, T-054        Risks: 401 after failed refresh is still a real login failure — send to sign-in, do not fake a deleted report
 ```
 
 

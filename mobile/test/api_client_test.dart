@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:english_coach_api/api_v1.dart';
 
 import 'package:english_coach_mobile/api/api_client.dart';
+import 'package:english_coach_mobile/api/path_util.dart';
 import 'package:english_coach_mobile/api/token_store.dart';
 import 'package:english_coach_mobile/api/token_vault.dart';
 
@@ -83,6 +84,64 @@ void main() {
     );
     await client.loginWithIdToken('tok');
     expect(authUrl, '$base$pathAuthGoogle');
+  });
+
+  test('fetchReview refreshes on 401 then returns not_ready', () async {
+    var refreshCalls = 0;
+    var reviewCalls = 0;
+    final reviewPath = fillApiPath(pathSessionsSession_idReview, {'session_id': '7'});
+    final tokens = TokenStore()
+      ..setTokens(access: 'old', refresh: 'refresh-1');
+    final client = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == pathAuthRefresh) {
+          refreshCalls++;
+          return http.Response(
+            jsonEncode({
+              'access_token': 'new',
+              'refresh_token': 'refresh-2',
+              'token_type': 'bearer',
+              'expires_in': 900,
+            }),
+            200,
+          );
+        }
+        if (request.url.path == Uri.parse(base + reviewPath).path) {
+          reviewCalls++;
+          if (reviewCalls == 1) {
+            return http.Response(
+              jsonEncode({
+                'error': {'code': 'UNAUTHORIZED', 'message': 'expired'},
+              }),
+              401,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'REVIEW_NOT_READY',
+                'message': 'review not ready',
+                'retryable': true,
+              },
+              'status': 'analyzing',
+              'progress': 0.5,
+              'job_id': 9,
+            }),
+            404,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    final result = await client.fetchReview(7);
+    expect(refreshCalls, 1);
+    expect(reviewCalls, 2);
+    expect(result.state, 'not_ready');
+    expect(result.sessionStatus, 'analyzing');
+    expect(result.progress, 0.5);
+    expect(result.jobId, 9);
   });
 
   test('refresh runs once on 401 and retries', () async {

@@ -493,18 +493,41 @@ async def end_session_and_enqueue(
     return job_id
 
 
+def _latest_analyze_job_for_session(
+    db: Session,
+    user_id: int,
+    session_id: int,
+) -> tuple[int | None, float | None]:
+    rows = db.scalars(
+        select(Job)
+        .where(Job.user_id == user_id, Job.type == "analyze_session")
+        .order_by(Job.id.desc())
+    ).all()
+    for row in rows:
+        payload = _parse_payload(row.payload_json)
+        if int(payload.get("session_id", -1)) != session_id:
+            continue
+        progress_raw = payload.get("progress")
+        progress: float | None = None
+        if isinstance(progress_raw, (int, float)):
+            progress = max(0.0, min(1.0, float(progress_raw)))
+        return int(row.id), progress
+    return None, None
+
+
 def _get_review_sync(
     session_factory: sessionmaker[Session],
     user_id: int,
     session_id: int,
-) -> schemas.ReviewResponse | tuple[str, str | None]:
+) -> schemas.ReviewResponse | tuple[str, str | None, float | None, int | None]:
     with session_factory() as db:
         session_row = db.get(SessionRow, session_id)
         if session_row is None or int(session_row.user_id) != user_id:
             raise NotFound(f"session not found: {session_id}")
         review = db.scalars(select(Review).where(Review.session_id == session_id)).first()
         if review is None:
-            return _REVIEW_NOT_READY, session_row.status
+            job_id, progress = _latest_analyze_job_for_session(db, user_id, session_id)
+            return _REVIEW_NOT_READY, session_row.status, progress, job_id
         content = _json_dict(review.content_json)
         return schemas.ReviewResponse(
             session_id=session_id,
@@ -971,18 +994,20 @@ async def get_review(request: Request, session_id: int) -> schemas.ReviewRespons
         _get_review_sync, request.app.state.db, request_user_id(request), session_id
     )
     if isinstance(result, tuple):
-        code, status = result
-        return JSONResponse(
-            status_code=404,
-            content={
-                "error": {
-                    "code": code,
-                    "message": "review not ready",
-                    "retryable": True,
-                },
-                "status": status,
+        code, status, progress, job_id = result
+        content: dict[str, Any] = {
+            "error": {
+                "code": code,
+                "message": "review not ready",
+                "retryable": True,
             },
-        )
+            "status": status,
+        }
+        if progress is not None:
+            content["progress"] = progress
+        if job_id is not None:
+            content["job_id"] = job_id
+        return JSONResponse(status_code=404, content=content)
     return result
 
 

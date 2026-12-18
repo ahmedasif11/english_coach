@@ -234,7 +234,11 @@ type RequestOptions = {
   retried?: boolean;
 };
 
-async function request<T>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<T> {
+async function exchange(
+  path: string,
+  init: RequestInit = {},
+  options: RequestOptions = {},
+): Promise<{ status: number; body: unknown }> {
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
   if (!options.skipAuth && !pathOpenWithoutAuth(method, path)) {
@@ -266,25 +270,31 @@ async function request<T>(path: string, init: RequestInit = {}, options: Request
   }
 
   const body = await readJson(response);
-  if (!response.ok) {
-    if (
-      response.status === 401 &&
-      readRefreshToken() &&
-      !options.skipAuth &&
-      !pathOpenWithoutAuth(method, path) &&
-      !options.retried
-    ) {
-      try {
-        await refreshAccessToken();
-        return request<T>(path, init, { ...options, retried: true });
-      } catch {
-        clearAuthStorage();
-        notifyAuthRequired();
-      }
-    }
-    throw parseApiError(response.status, body);
+  return { status: response.status, body };
+}
+
+async function request<T>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const { status, body } = await exchange(path, init, options);
+  if (status >= 200 && status < 300) {
+    return body as T;
   }
-  return body as T;
+  if (
+    status === 401 &&
+    readRefreshToken() &&
+    !options.skipAuth &&
+    !pathOpenWithoutAuth(method, path) &&
+    !options.retried
+  ) {
+    try {
+      await refreshAccessToken();
+      return request<T>(path, init, { ...options, retried: true });
+    } catch {
+      clearAuthStorage();
+      notifyAuthRequired();
+    }
+  }
+  throw parseApiError(status, body);
 }
 
 export function apiGet<T>(path: string): Promise<T> {
@@ -423,24 +433,36 @@ export function listSessions(limit = 50, offset = 0): Promise<SessionListRespons
 
 export type ReviewFetchResult =
   | { state: "ready"; review: ReviewResponse }
-  | { state: "not_ready"; sessionStatus: string | null };
+  | {
+      state: "not_ready";
+      sessionStatus: string | null;
+      progress?: number;
+      jobId?: number;
+    };
 
 export async function fetchReview(sessionId: number): Promise<ReviewFetchResult> {
   const path = fillApiPath(PATH_API_V1_SESSIONS_SESSION_ID_REVIEW, { session_id: sessionId });
-  const headers = authHeaders();
-  headers.set("Accept", "application/json");
-  let response: Response;
-  try {
-    response = await fetch(restUrl(path), { method: "GET", headers });
-  } catch {
-    throw new ApiError(0, "NETWORK", "Network request failed", true);
+
+  async function load(retried: boolean): Promise<{ status: number; body: unknown }> {
+    const result = await exchange(path, { method: "GET" });
+    if (result.status === 401 && readRefreshToken() && !retried) {
+      try {
+        await refreshAccessToken();
+        return load(true);
+      } catch {
+        clearAuthStorage();
+        notifyAuthRequired();
+      }
+    }
+    return result;
   }
-  const body = await readJson(response);
-  if (response.ok) {
+
+  const { status, body } = await load(false);
+  if (status >= 200 && status < 300) {
     return { state: "ready", review: body as ReviewResponse };
   }
   if (
-    response.status === 404 &&
+    status === 404 &&
     typeof body === "object" &&
     body !== null &&
     "error" in body &&
@@ -448,11 +470,24 @@ export async function fetchReview(sessionId: number): Promise<ReviewFetchResult>
     (body as { error: { code?: string } }).error !== null &&
     (body as { error: { code?: string } }).error.code === "REVIEW_NOT_READY"
   ) {
-    const top = body as { status?: unknown };
-    const status = typeof top.status === "string" ? top.status : null;
-    return { state: "not_ready", sessionStatus: status };
+    const top = body as { status?: unknown; progress?: unknown; job_id?: unknown };
+    const sessionStatus = typeof top.status === "string" ? top.status : null;
+    let progress: number | undefined;
+    if (typeof top.progress === "number" && Number.isFinite(top.progress)) {
+      progress = Math.max(0, Math.min(1, top.progress));
+    }
+    let jobId: number | undefined;
+    if (typeof top.job_id === "number" && Number.isInteger(top.job_id)) {
+      jobId = top.job_id;
+    }
+    return {
+      state: "not_ready",
+      sessionStatus,
+      ...(progress !== undefined ? { progress } : {}),
+      ...(jobId !== undefined ? { jobId } : {}),
+    };
   }
-  throw parseApiError(response.status, body);
+  throw parseApiError(status, body);
 }
 
 export function getReview(sessionId: number): Promise<ReviewResponse> {

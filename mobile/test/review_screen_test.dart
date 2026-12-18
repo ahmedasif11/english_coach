@@ -171,6 +171,99 @@ void main() {
     expect(find.text('Retell change'), findsOneWidget);
     expect(find.textContaining('Word count change: 5'), findsOneWidget);
   });
+
+  testWidgets('shows analysing percent while review not ready', (tester) async {
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final reviewPath = fillApiPath(pathSessionsSession_idReview, {
+      'session_id': sessionId.toString(),
+    });
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == Uri.parse(base + reviewPath).path) {
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'REVIEW_NOT_READY',
+                'message': 'review not ready',
+                'retryable': true,
+              },
+              'status': 'analyzing',
+              'progress': 0.42,
+            }),
+            404,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    final appState = AppState(
+      tokenStore: tokens,
+      apiClient: api,
+      capture: _FakeCapture(),
+      playback: _FakePlayback(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReviewScreen(appState: appState, initialSessionId: sessionId),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Analysing…'), findsOneWidget);
+    expect(find.text('42%'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('deleted session shows gone message without Retry', (tester) async {
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final reviewPath = fillApiPath(pathSessionsSession_idReview, {
+      'session_id': sessionId.toString(),
+    });
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == Uri.parse(base + reviewPath).path) {
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'NOT_FOUND',
+                'message': 'session not found: $sessionId',
+                'retryable': false,
+              },
+            }),
+            404,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    final appState = AppState(
+      tokenStore: tokens,
+      apiClient: api,
+      capture: _FakeCapture(),
+      playback: _FakePlayback(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReviewScreen(appState: appState, initialSessionId: sessionId),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('This report was deleted or doesn\'t exist'),
+      findsOneWidget,
+    );
+    expect(find.text('Retry'), findsNothing);
+  });
 }
 
 class _FakeCapture implements PcmCapture {

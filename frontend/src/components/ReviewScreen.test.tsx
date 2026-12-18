@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { disputeObservation, endSession, fetchReview, getJob } from "@/api/client";
+import { ApiError, disputeObservation, endSession, fetchReview, getJob } from "@/api/client";
 import type { ReviewResponse } from "@/api/types";
 import { ReviewScreen } from "@/components/ReviewScreen";
 
@@ -167,6 +167,28 @@ describe("ReviewScreen", () => {
     render(<ReviewScreen />);
     expect(await screen.findByText(/analyzing/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "End session" })).toBeNull();
+  });
+
+  it("shows analysis percent from REVIEW_NOT_READY progress", async () => {
+    vi.mocked(fetchReview).mockResolvedValue({
+      state: "not_ready",
+      sessionStatus: "analyzing",
+      progress: 0.42,
+    });
+    render(<ReviewScreen />);
+    expect(await screen.findByText("42", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("Progress:", { exact: false })).toBeInTheDocument();
+  });
+
+  it("shows gone message without retry on NOT_FOUND", async () => {
+    vi.mocked(fetchReview).mockRejectedValue(
+      new ApiError(404, "NOT_FOUND", "session not found: 1", false),
+    );
+    render(<ReviewScreen />);
+    expect(
+      await screen.findByText("This report was deleted or doesn't exist"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
   it("stops on failed job when job query is set", async () => {

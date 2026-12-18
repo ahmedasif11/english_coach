@@ -12,7 +12,7 @@ from backend.core.config import Settings, load_settings
 from backend.jobs.runner import JobRunner
 from backend.main import create_app
 from backend.storage.db import create_engine_for_settings, run_migrations
-from backend.storage.models import Review
+from backend.storage.models import Job, Review
 
 _API_BASE = "http://127.0.0.1:8765"
 _ORIGIN_OK = "http://127.0.0.1:8765"
@@ -221,7 +221,8 @@ def test_review_not_ready_then_ready() -> None:
             json={"mode": "conversation"},
         )
         sid = created.json()["id"]
-        client.post(f"/api/sessions/{sid}/end", headers=_auth_headers(token))
+        ended = client.post(f"/api/sessions/{sid}/end", headers=_auth_headers(token))
+        job_id = ended.json()["job_id"]
 
         not_ready = client.get(f"/api/sessions/{sid}/review", headers=_auth_headers(token))
         assert not_ready.status_code == 404
@@ -229,6 +230,19 @@ def test_review_not_ready_then_ready() -> None:
         assert body["error"]["code"] == "REVIEW_NOT_READY"
         assert body["error"]["retryable"] is True
         assert body["status"] == "analyzing"
+        assert body["job_id"] == job_id
+
+        with factory() as db:
+            job = db.get(Job, job_id)
+            assert job is not None
+            payload = json.loads(job.payload_json)
+            payload["progress"] = 0.42
+            job.payload_json = json.dumps(payload, separators=(",", ":"))
+            db.commit()
+
+        with_progress = client.get(f"/api/sessions/{sid}/review", headers=_auth_headers(token))
+        assert with_progress.status_code == 404
+        assert with_progress.json()["progress"] == 0.42
 
         with factory() as db:
             db.add(

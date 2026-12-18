@@ -51,9 +51,9 @@ const FLUENCY_ROWS: Array<{ key: string; label: string }> = [
 type ScreenPhase =
   | { kind: "need_session" }
   | { kind: "loading" }
-  | { kind: "analyzing"; status: string | null }
+  | { kind: "analyzing"; status: string | null; percent?: number | null }
   | { kind: "job_failed"; message: string }
-  | { kind: "error"; message: string }
+  | { kind: "error"; message: string; retryable?: boolean }
   | { kind: "ready"; review: ReviewResponse };
 
 type DisputeUiState = {
@@ -539,12 +539,8 @@ export function ReviewScreen() {
           });
           return;
         }
-      } catch (err) {
-        if (err instanceof ApiError && err.code !== "NETWORK") {
-          stoppedRef.current = true;
-          setPhase({ kind: "error", message: err.message });
-          return;
-        }
+      } catch {
+        // Keep polling fetchReview (e.g. job 404).
       }
     }
 
@@ -558,13 +554,27 @@ export function ReviewScreen() {
         setPhase({ kind: "ready", review: result.review });
         return;
       }
+      if (result.jobId != null && pollJobId === null) {
+        setPollJobId(result.jobId);
+      }
       let status = result.sessionStatus;
       if (pollJobId !== null && status === "active") {
         status = "analyzing";
       }
-      setPhase({ kind: "analyzing", status });
+      const percent =
+        result.progress != null ? Math.round(result.progress * 100) : null;
+      setPhase({ kind: "analyzing", status, percent });
     } catch (err) {
       if (stoppedRef.current) {
+        return;
+      }
+      if (err instanceof ApiError && err.code === "NOT_FOUND") {
+        stoppedRef.current = true;
+        setPhase({
+          kind: "error",
+          message: "This report was deleted or doesn't exist",
+          retryable: false,
+        });
         return;
       }
       const message = err instanceof ApiError ? err.message : "Could not load review.";
@@ -614,7 +624,7 @@ export function ReviewScreen() {
 
       {phase.kind === "analyzing" && (
         <>
-          <StateView variant="jobRunning" label="Analysis" />
+          <StateView variant="jobRunning" label="Analysis" percent={phase.percent ?? null} />
           <p aria-live="polite">
             <span className="status-label">Status:</span> {phase.status ?? "analyzing"} — review not ready yet.
           </p>
@@ -638,7 +648,19 @@ export function ReviewScreen() {
       )}
 
       {phase.kind === "error" && (
-        <StateView variant="error" message={phase.message} />
+        <StateView
+          variant="error"
+          message={phase.message}
+          onRetry={
+            phase.retryable === false
+              ? undefined
+              : () => {
+                  stoppedRef.current = false;
+                  setPhase({ kind: "loading" });
+                  void pollOnce();
+                }
+          }
+        />
       )}
 
       {phase.kind === "ready" && <ReviewBody review={phase.review} />}

@@ -13,6 +13,7 @@ import {
   downloadExport,
   fetchReview,
   fetchTurnAudio,
+  fillApiPath,
   getHealth,
   getJob,
   getProfile,
@@ -25,6 +26,7 @@ import {
   wsProtocols,
 } from "@/api/client";
 import {
+  PATH_API_V1_AUTH_REFRESH,
   PATH_API_V1_DATA,
   PATH_API_V1_EXPORT,
   PATH_API_V1_HEALTH,
@@ -33,6 +35,7 @@ import {
   PATH_API_V1_PROFILE_FACTS,
   PATH_API_V1_SESSIONS,
   PATH_API_V1_SESSIONS_SESSION_ID_END,
+  PATH_API_V1_SESSIONS_SESSION_ID_REVIEW,
 } from "../../../clients/ts/api_v1";
 import {
   CoachTokenError,
@@ -40,6 +43,8 @@ import {
   readToken,
   resetAuthStateForTests,
   resetTokenCacheForTests,
+  setAccessToken,
+  storeRefreshToken,
 } from "@/api/token";
 
 function setCoachTokenMeta(content: string) {
@@ -331,6 +336,65 @@ describe("api client", () => {
 
     const result = await fetchReview(7);
     expect(result).toEqual({ state: "not_ready", sessionStatus: "analyzing" });
+  });
+
+  it("fetchReview refreshes on 401 then returns not_ready with progress", async () => {
+    setAccessToken("old");
+    storeRefreshToken("refresh-1");
+    let reviewCalls = 0;
+    const reviewPath = fillApiPath(PATH_API_V1_SESSIONS_SESSION_ID_REVIEW, { session_id: 7 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith(PATH_API_V1_AUTH_REFRESH)) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () =>
+              JSON.stringify({
+                access_token: "new",
+                refresh_token: "refresh-2",
+                token_type: "bearer",
+                expires_in: 900,
+              }),
+          };
+        }
+        if (url === reviewPath || url.endsWith("/sessions/7/review")) {
+          reviewCalls += 1;
+          if (reviewCalls === 1) {
+            return {
+              ok: false,
+              status: 401,
+              text: async () =>
+                JSON.stringify({
+                  error: { code: "UNAUTHORIZED", message: "expired", retryable: false },
+                }),
+            };
+          }
+          return {
+            ok: false,
+            status: 404,
+            text: async () =>
+              JSON.stringify({
+                error: { code: "REVIEW_NOT_READY", message: "review not ready", retryable: true },
+                status: "analyzing",
+                progress: 0.55,
+                job_id: 12,
+              }),
+          };
+        }
+        return { ok: false, status: 404, text: async () => "{}" };
+      }),
+    );
+
+    const result = await fetchReview(7);
+    expect(reviewCalls).toBe(2);
+    expect(result).toEqual({
+      state: "not_ready",
+      sessionStatus: "analyzing",
+      progress: 0.55,
+      jobId: 12,
+    });
   });
 
   it("getJob hits jobs path", async () => {

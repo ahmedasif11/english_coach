@@ -26,6 +26,9 @@ class ReviewScreen extends StatefulWidget {
 class _ReviewScreenState extends State<ReviewScreen> {
   bool _loading = true;
   String? _error;
+  VoidCallback? _onRetry;
+  int? _analysisPercent;
+  bool _analyzing = false;
   Map<String, dynamic>? _review;
 
   @override
@@ -38,6 +41,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _onRetry = _load;
+      _analysisPercent = null;
+      _analyzing = false;
     });
     try {
       int? sid = widget.initialSessionId;
@@ -59,6 +65,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           setState(() {
             _review = result.review;
             _loading = false;
+            _analysisPercent = null;
           });
           return;
         }
@@ -67,16 +74,33 @@ class _ReviewScreenState extends State<ReviewScreen> {
           setState(() {
             _loading = false;
             _error = 'Review job $status.';
+            _onRetry = _load;
           });
           return;
         }
-        setState(() => _loading = true);
+        final pct = result.progress != null
+            ? (result.progress! * 100).round().clamp(0, 100)
+            : null;
+        setState(() {
+          _loading = true;
+          _analysisPercent = pct;
+          _analyzing = status == 'analyzing';
+        });
         await Future<void>.delayed(const Duration(seconds: 2));
       }
     } catch (e) {
+      if (e is ApiException && e.code == 'NOT_FOUND') {
+        setState(() {
+          _loading = false;
+          _error = 'This report was deleted or doesn\'t exist';
+          _onRetry = null;
+        });
+        return;
+      }
       setState(() {
         _loading = false;
         _error = e is ApiException ? e.message : e.toString();
+        _onRetry = _load;
       });
     }
   }
@@ -98,9 +122,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ),
       body: StudioContent(
         child: _loading
-            ? const _ReviewPreparingView()
+            ? _ReviewPreparingView(percent: _analysisPercent, analyzing: _analyzing)
             : _error != null
-                ? StateView.error(errorMessage: _error, onRetry: _load)
+                ? StateView.error(errorMessage: _error, onRetry: _onRetry)
                 : ListView(
                     children: [
                       if (summaryText.isNotEmpty) ...[
@@ -430,10 +454,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
 }
 
 class _ReviewPreparingView extends StatelessWidget {
-  const _ReviewPreparingView();
+  const _ReviewPreparingView({this.percent, this.analyzing = false});
+
+  final int? percent;
+  final bool analyzing;
 
   @override
   Widget build(BuildContext context) {
+    final value = percent != null ? percent!.clamp(0, 100) / 100.0 : null;
+    final showAnalyzing = analyzing;
     return ConsolePanel(
       accentColor: StatusColors.info,
       child: Column(
@@ -444,7 +473,7 @@ class _ReviewPreparingView extends StatelessWidget {
               const Icon(Icons.hourglass_top_outlined, color: StatusColors.info, size: 20),
               const SizedBox(width: AppSpacing.space8),
               Text(
-                'PREPARING',
+                showAnalyzing ? 'ANALYSING' : 'PREPARING',
                 style: TextStyle(
                   fontSize: AppTypography.captionSize,
                   fontWeight: FontWeight.w600,
@@ -456,19 +485,51 @@ class _ReviewPreparingView extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.space12),
           Text(
-            'Your review is being prepared.',
+            showAnalyzing
+                ? 'Analysing…'
+                : 'Your review is being prepared.',
             style: TextStyle(
               fontSize: AppTypography.bodySize,
               color: AppColors.ink,
               height: AppTypography.lineHeight,
             ),
           ),
+          if (showAnalyzing) ...[
+            const SizedBox(height: AppSpacing.space8),
+            Text(
+              'This takes a few minutes. Stay here — we will open the review when it is ready.',
+              style: TextStyle(
+                fontSize: AppTypography.captionSize,
+                color: AppColors.inkMuted,
+                height: AppTypography.lineHeight,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.space16),
-          const LinearProgressIndicator(
-            minHeight: 2,
-            backgroundColor: AppColors.hairline,
-            color: AppColors.accent,
-          ),
+          if (value != null)
+            LinearProgressIndicator(
+              value: value,
+              minHeight: 2,
+              backgroundColor: AppColors.hairline,
+              color: AppColors.accent,
+            )
+          else
+            const LinearProgressIndicator(
+              minHeight: 2,
+              backgroundColor: AppColors.hairline,
+              color: AppColors.accent,
+            ),
+          if (percent != null) ...[
+            const SizedBox(height: AppSpacing.space8),
+            Text(
+              '${percent!.clamp(0, 100)}%',
+              style: TextStyle(
+                fontSize: AppTypography.captionSize,
+                color: AppColors.inkMuted,
+              ),
+              textAlign: TextAlign.end,
+            ),
+          ],
         ],
       ),
     );
