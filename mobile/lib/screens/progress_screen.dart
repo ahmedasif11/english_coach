@@ -18,10 +18,12 @@ class ProgressScreen extends StatefulWidget {
   final AppState appState;
 
   @override
-  State<ProgressScreen> createState() => _ProgressScreenState();
+  State<ProgressScreen> createState() => ProgressScreenState();
 }
 
-class _ProgressScreenState extends State<ProgressScreen> {
+class ProgressScreenState extends State<ProgressScreen> {
+  /// Reload mastery and metrics (e.g. when You tab is selected after analysis).
+  void reload() => _load();
   bool _loading = true;
   String? _error;
   List<dynamic> _mastery = [];

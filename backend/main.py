@@ -175,6 +175,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             review_prompts=load_review_prompts(),
             gmap_version=gmap_version,
             clock=clock,
+            planner=app.state.planner,
         )
         app.state.analyze_deps = analyze_deps
         app.state.audio_store = AudioStore(resolved.data_dir)

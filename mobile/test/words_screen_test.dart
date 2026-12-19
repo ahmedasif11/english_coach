@@ -51,6 +51,34 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Keep'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Skip'), findsOneWidget);
   });
+
+  testWidgets('empty all list explains Finish and Proposed', (tester) async {
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: 'https://coach.test',
+      httpClient: MockClient((request) async {
+        if (request.url.path == pathLexicon) {
+          return http.Response(jsonEncode([]), 200);
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    final appState = AppState(
+      tokenStore: tokens,
+      apiClient: api,
+      capture: _FakeCapture(),
+      playback: _FakePlayback(),
+    );
+
+    await tester.pumpWidget(MaterialApp(home: WordsScreen(appState: appState)));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Words appear as Proposed'),
+      findsOneWidget,
+    );
+  });
 }
 
 class _FakeCapture implements PcmCapture {

@@ -29,6 +29,7 @@ from backend.core.errors import ModelUnavailable, NotFound, ProviderTimeout, Pro
 from backend.jobs.runner import Handler, JobContext  # Handler = async (ctx) -> None
 from backend.learner.service import LearnerService
 from backend.models_mgr.manager import ModelManager, transcribe
+from backend.planner.planner import PlannerService
 from backend.providers.base import LLMOptions, Msg, Transcript, Word
 from backend.storage.models import Job, Turn
 from backend.storage.models import Session as SessionRow
@@ -65,6 +66,7 @@ class AnalyzeDeps:
     review_prompts: ReviewPromptBundle
     gmap_version: str
     clock: Clock
+    planner: PlannerService | None = None
 
 
 def _word_to_checkpoint(w: Word) -> dict[str, Any]:
@@ -525,6 +527,16 @@ def build_analyze_handler(deps: AnalyzeDeps) -> Handler:
                     grammar=deps.settings.grammar,
                     gmap_version=deps.gmap_version,
                 )
+                if deps.planner is not None:
+                    with deps.session_factory() as db:
+                        sess_row = db.get(SessionRow, session_id)
+                        uid = (
+                            int(sess_row.user_id)
+                            if sess_row is not None and sess_row.user_id is not None
+                            else None
+                        )
+                    if uid is not None:
+                        deps.planner.mark_stale(uid)
             elif stage == "11":
                 if stage1_result is None:
                     stage1_result = _stage_result_from_payload(ctx.payload, "1") or {"turns": []}

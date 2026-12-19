@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.analysis.persist import run_persist_stage
-from backend.analysis.vocab import select_lexicon_candidates
+from backend.analysis.vocab import run_vocab_stage, select_lexicon_candidates
 from backend.core.clock import FixedClock
 from backend.core.config import load_settings
 from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
@@ -415,6 +416,12 @@ def test_null_self_level_no_above_level() -> None:
     assert candidates[0]["source"] == "gap"
 
 
+def _write_minimal_cefr_band(data_dir: Path) -> None:
+    path = data_dir / "resources" / "cefrj" / "lemma_band.tsv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("lemma\tband\nendeavor\tB2\n", encoding="utf-8")
+
+
 @pytest.fixture
 def session_factory() -> sessionmaker[Session]:
     settings = load_settings()
@@ -513,3 +520,108 @@ def test_persist_proposes_lexicon_once(
             ),
         ).all()
         assert len(rows) == 1
+
+
+def test_run_vocab_stage_uses_level_estimate_for_above_level(
+    session_factory: sessionmaker[Session],
+) -> None:
+    with session_factory() as db:
+        user = User(created_at="2026-06-01T12:00:00Z")
+        db.add(user)
+        db.flush()
+        db.add(
+            Profile(
+                user_id=user.id,
+                self_level=None,
+                level_estimate="intermediate",
+            ),
+        )
+        s = SessionRow(mode="conversation", status="analyzing", user_id=user.id)
+        db.add(s)
+        db.flush()
+        db.add(
+            Turn(
+                session_id=s.id,
+                idx=0,
+                speaker="learner",
+                text_display="We should endeavor together.",
+                text_verbatim="We should endeavor together.",
+            ),
+        )
+        db.commit()
+        sid = s.id
+        turn = db.scalars(select(Turn).where(Turn.session_id == sid)).first()
+        assert turn is not None
+        tid = int(turn.id)
+    stage1 = {
+        "turns": [
+            {
+                "turn_id": tid,
+                "idx": 0,
+                "tokens": ["endeavor", "together"],
+                "filler_count": 0,
+            },
+        ],
+    }
+    settings = load_settings()
+    _write_minimal_cefr_band(settings.data_dir)
+    out = run_vocab_stage(
+        stage1,
+        session_factory=session_factory,
+        session_id=sid,
+        new_words_max=5,
+        data_dir=settings.data_dir,
+    )
+    above = [c for c in out.get("candidates") or [] if c.get("source") == "above_level"]
+    assert above, (
+        "level_estimate (B1) should allow above-level candidates; "
+        f"resources_missing={out.get('resources_missing')} candidates={out.get('candidates')}"
+    )
+
+
+def test_run_vocab_stage_b1_fallback_when_levels_unset(
+    session_factory: sessionmaker[Session],
+) -> None:
+    with session_factory() as db:
+        user = User(created_at="2026-06-01T12:00:00Z")
+        db.add(user)
+        db.flush()
+        db.add(Profile(user_id=user.id, self_level=None, level_estimate=None))
+        s = SessionRow(mode="conversation", status="analyzing", user_id=user.id)
+        db.add(s)
+        db.flush()
+        db.add(
+            Turn(
+                session_id=s.id,
+                idx=0,
+                speaker="learner",
+                text_display="We should endeavor together.",
+                text_verbatim="We should endeavor together.",
+            ),
+        )
+        db.commit()
+        sid = s.id
+        turn = db.scalars(select(Turn).where(Turn.session_id == sid)).first()
+        assert turn is not None
+        tid = int(turn.id)
+    stage1 = {
+        "turns": [
+            {
+                "turn_id": tid,
+                "idx": 0,
+                "tokens": ["endeavor", "together"],
+                "filler_count": 0,
+            },
+        ],
+    }
+    settings = load_settings()
+    _write_minimal_cefr_band(settings.data_dir)
+    out = run_vocab_stage(
+        stage1,
+        session_factory=session_factory,
+        session_id=sid,
+        new_words_max=5,
+        data_dir=settings.data_dir,
+    )
+    above = [c for c in out.get("candidates") or [] if c.get("source") == "above_level"]
+    assert above, "B1 selection fallback should still propose above-level words"

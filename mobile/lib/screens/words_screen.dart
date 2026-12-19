@@ -140,12 +140,17 @@ class _WordsScreenState extends State<WordsScreen> {
             if (!_loading && _error == null) ...[
               if (_items.isEmpty)
                 StateView.empty(
-                  emptyMessage: 'No words in this list.',
-                  emptyActionLabel: 'Show all',
-                  onEmptyAction: () {
-                    setState(() => _statusFilter = '');
-                    _reload();
-                  },
+                  emptyMessage: _statusFilter.isEmpty
+                      ? 'Words appear as Proposed after you finish a Talk and analysis completes. '
+                          'Tap Keep on Review or here to move them to Learning.'
+                      : 'No words in this list.',
+                  emptyActionLabel: _statusFilter.isEmpty ? null : 'Show all',
+                  onEmptyAction: _statusFilter.isEmpty
+                      ? null
+                      : () {
+                          setState(() => _statusFilter = '');
+                          _reload();
+                        },
                 )
               else
                 for (var i = 0; i < _items.length; i++) _itemBlock(_items[i], first: i == 0),
@@ -157,7 +162,7 @@ class _WordsScreenState extends State<WordsScreen> {
   }
 
   Widget _itemBlock(Map<String, dynamic> item, {required bool first}) {
-    final id = item['id'] as int?;
+    final id = (item['id'] as num?)?.toInt();
     final lemma = item['lemma']?.toString() ?? '';
     final status = item['status']?.toString() ?? '';
     final source = item['source']?.toString();

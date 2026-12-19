@@ -43,12 +43,14 @@ def _build_analyze_deps(
     from backend.jobs.analyze import AnalyzeDeps
     from backend.learner.concepts import default_concepts_path, load_concepts
     from backend.learner.service import LearnerService
+    from backend.planner.planner import PlannerService
     from backend.storage.local_user import ensure_local_user_and_profile
 
     with session_factory() as db:
         user_id, _profile = ensure_local_user_and_profile(db, clock)
         db.commit()
     learner = LearnerService(session_factory, clock, user_id=user_id)
+    planner = PlannerService(session_factory, clock, learner, settings=settings)
     concept_entries = load_concepts(default_concepts_path())
     concept_ids = frozenset(e.id for e in concept_entries)
     repo = Path(__file__).resolve().parents[1]
@@ -70,6 +72,7 @@ def _build_analyze_deps(
         review_prompts=load_review_prompts(),
         gmap_version=gmap_version,
         clock=clock,
+        planner=planner,
     )
 
 

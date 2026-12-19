@@ -8,6 +8,8 @@ import {
   endSession,
   fetchReview,
   getJob,
+  keepLexiconItem,
+  skipLexiconItem,
 } from "@/api/client";
 import type {
   ObservationDisputeReason,
@@ -215,6 +217,12 @@ function DisputeControls({
 
 function ReviewBody({ review }: { review: ReviewResponse }) {
   const content = review.content;
+
+  const [disputes, setDisputes] = useState<Record<number, DisputeUiState>>({});
+  const [dismissedLexiconIds, setDismissedLexiconIds] = useState<Set<number>>(() => new Set());
+  const [lexiconBusyId, setLexiconBusyId] = useState<number | null>(null);
+  const [lexiconActionError, setLexiconActionError] = useState<string | null>(null);
+
   if (content.version !== "review.v1") {
     return (
       <p className="status-error">
@@ -222,8 +230,6 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
       </p>
     );
   }
-
-  const [disputes, setDisputes] = useState<Record<number, DisputeUiState>>({});
 
   const emptyDispute = useCallback(
     (): DisputeUiState => ({
@@ -274,7 +280,9 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
   const newWords = content.vocab?.new_words ?? [];
   const also = content.also_noticed ?? [];
   const notices = content.notices ?? [];
-  const lexiconCandidates = content.lexicon_candidates ?? [];
+  const lexiconCandidates = (content.lexicon_candidates ?? []).filter(
+    (c) => !dismissedLexiconIds.has(c.id),
+  );
   const lexiconNudges = content.lexicon_nudges ?? [];
   const scenarioGoals = content.scenario_goals ?? [];
   const markers = content.markers ?? [];
@@ -309,6 +317,12 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
         </section>
       )}
 
+      {lexiconActionError && (
+        <p className="status-error">
+          <span className="status-label">Error:</span> {lexiconActionError}
+        </p>
+      )}
+
       {lexiconCandidates.length > 0 && (
         <section aria-labelledby="lexicon-candidates-heading">
           <h2 id="lexicon-candidates-heading">Word candidates</h2>
@@ -317,6 +331,51 @@ function ReviewBody({ review }: { review: ReviewResponse }) {
               <li key={c.id}>
                 {c.lemma}
                 {c.source ? ` (${c.source})` : ""}
+                {" · "}
+                <button
+                  type="button"
+                  disabled={lexiconBusyId === c.id}
+                  onClick={() => {
+                    void (async () => {
+                      setLexiconBusyId(c.id);
+                      setLexiconActionError(null);
+                      try {
+                        await keepLexiconItem(c.id);
+                        setDismissedLexiconIds((prev) => new Set(prev).add(c.id));
+                      } catch (err) {
+                        const message =
+                          err instanceof ApiError ? err.message : "Could not keep word.";
+                        setLexiconActionError(message);
+                      } finally {
+                        setLexiconBusyId(null);
+                      }
+                    })();
+                  }}
+                >
+                  Keep
+                </button>
+                <button
+                  type="button"
+                  disabled={lexiconBusyId === c.id}
+                  onClick={() => {
+                    void (async () => {
+                      setLexiconBusyId(c.id);
+                      setLexiconActionError(null);
+                      try {
+                        await skipLexiconItem(c.id);
+                        setDismissedLexiconIds((prev) => new Set(prev).add(c.id));
+                      } catch (err) {
+                        const message =
+                          err instanceof ApiError ? err.message : "Could not skip word.";
+                        setLexiconActionError(message);
+                      } finally {
+                        setLexiconBusyId(null);
+                      }
+                    })();
+                  }}
+                >
+                  Skip
+                </button>
               </li>
             ))}
           </ul>

@@ -1,28 +1,32 @@
 # HANDOFF
 
-> **Updated:** 2026-12-19 · **Phase:** P4 guided talk · **Next:** T-099 (owner) · T-124/T-125 done
+> **Updated:** 2026-12-19 · **Phase:** P4 · **Next:** T-099 (owner) · T-081 · T-055
 
 ## Project in one paragraph
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 
 ## Where we are
-**Coach me** (`guided_talk`): conversation plus live grammar-only “Try: …” then the coach replies. Default Talk is unchanged. FR-027 still out. Mastery still from Finish analysis.
+**T-126 done:** Finish analysis now updates mastery and lexicon for the signed-in user. You → Mastery and Words refresh from real post-analysis data.
 
-- **T-124:** mode, one temp-0 corrector on held conversation LLM, WS `correction`, migration 012.
-- **T-125:** Flutter Talk **Coach me**; web `/talk/?mode=guided_talk`.
+- Stage **10** persists observations then **`recompute`** per session `concept_id` (GEC + `correct_use`); checkpoint **`mastery_changes`**.
+- Stage **8** uses **`learner_level_for_user`**; **B1** for above-level selection only when Settings level is unset (profile unchanged).
+- **`planner.mark_stale`** after stage 10 when planner is on `AnalyzeDeps` (API + worker).
+- Flutter **You** tab reloads Progress; Words empty copy; Review **Keep/Skip**. Web Review **Keep/Skip** on word candidates.
+
+## How the owner sees updates
+1. **Talk** → **Finish** (end session). Wait until Review is ready (analysing % on Review).
+2. **Review** → **Words to keep** → **Keep** (or **You → Words**, filter **Proposed**).
+3. **You → Mastery** — open the **You** tab (reloads) to see grammar groups move off **Unassessed** when evidence exists.
+4. **Settings → self level** still optional; above-level words use estimate or B1 for proposals only.
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. D-26, ADR-035 → docs/08 §2.4, docs/10 §12.8
-
-## Decisions that matter now
-- **D-26 / ADR-035:** guided talk; live GEC is display+TTS only.
-- **D-12:** auto-commit; GitHub **ahmedasif11** only.
+1. `PROJECT_STATUS.md` → 2. this file → 3. docs/08 §4.2–4.3 (T-126 as-built)
 
 ## Gotchas
-- Restart API so Alembic **012** applies (`DOCKER_CONTEXT=default ./scripts/run`). Flutter Chrome **hot-restart** (`R`).
-- Live corrector needs loopback Ollama on the conversation model; 4 s `[E]` then skip correction.
-- Default **Start talking** never emits `correction`.
+- Restart API/worker after pull so analyze deps include **planner** on the worker path.
+- IndexedStack still builds Progress once at shell start; **selecting You again** triggers reload.
+- Empty Words before first analysed session is expected; copy explains Finish → analysis → Proposed.
 
 ## Immediate next steps
-1. Restart backend + hot-restart Flutter; try **Coach me** on Talk.
-2. **T-099** / **T-081** / **T-055** remain open.
+1. **T-099** / **T-081** / **T-055** remain open.
+2. Smoke: one Talk Finish → Review → Keep a word → **You** Mastery + Words filters.

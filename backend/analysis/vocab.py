@@ -15,8 +15,9 @@ from backend.analysis.divergence import normalize
 from backend.analysis.gec_diff import token_spans
 from backend.analysis.markers import join_learner_text_display, match_structure_markers
 from backend.learner import mastery as mastery_mod
-from backend.storage.models import Profile, Turn
+from backend.learner.evidence import learner_level_for_user
 from backend.storage.models import Session as SessionRow
+from backend.storage.models import Turn
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _FUNCTION_WORDS_PATH = _REPO_ROOT / "content" / "lexicon" / "function_words.txt"
@@ -412,14 +413,12 @@ def run_vocab_stage(
         confirmed_spans.append((int(f["turn_id"]), int(f["start"]), int(f["end"])))
 
     session_turns: list[dict[str, Any]] = []
-    self_level_raw: str | None = None
+    selection_level_raw: str | None = None
     with session_factory() as db:
         sess = db.get(SessionRow, session_id)
         user_id = int(sess.user_id) if sess is not None and sess.user_id is not None else None
         if user_id is not None:
-            profile = db.scalars(select(Profile).where(Profile.user_id == user_id)).first()
-            if profile is not None:
-                self_level_raw = profile.self_level
+            selection_level_raw = learner_level_for_user(db, user_id)
         db_turns = db.scalars(
             select(Turn).where(Turn.session_id == session_id).order_by(Turn.idx),
         ).all()
@@ -442,7 +441,10 @@ def run_vocab_stage(
 
     function_words = load_function_words()
     lemma_band_map, resources_missing = load_lemma_band_map(resolved_data_dir)
-    self_level_norm = mastery_mod._normalize_level(self_level_raw)
+    self_level_norm = mastery_mod._normalize_level(selection_level_raw)
+    if self_level_norm is None:
+        # Selection-only default when profile has no level (doc 08 stage 8).
+        self_level_norm = "B1"
 
     def _lemmatize(token: str) -> str:
         from simplemma import lemmatize

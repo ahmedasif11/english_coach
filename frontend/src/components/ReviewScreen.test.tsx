@@ -1,7 +1,15 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, disputeObservation, endSession, fetchReview, getJob } from "@/api/client";
+import {
+  ApiError,
+  disputeObservation,
+  endSession,
+  fetchReview,
+  getJob,
+  keepLexiconItem,
+  skipLexiconItem,
+} from "@/api/client";
 import type { ReviewResponse } from "@/api/types";
 import { ReviewScreen } from "@/components/ReviewScreen";
 
@@ -13,6 +21,8 @@ vi.mock("@/api/client", async (importOriginal) => {
     getJob: vi.fn(),
     endSession: vi.fn(),
     disputeObservation: vi.fn(),
+    keepLexiconItem: vi.fn(),
+    skipLexiconItem: vi.fn(),
   };
 });
 
@@ -96,6 +106,33 @@ describe("ReviewScreen", () => {
     render(<ReviewScreen />);
     await screen.findByText(/Good effort today/);
     expect(screen.queryByRole("link", { name: "Practise this" })).toBeNull();
+  });
+
+  it("calls keepLexiconItem from word candidates", async () => {
+    const withLexicon: ReviewResponse = {
+      ...reviewFixture,
+      content: {
+        ...reviewFixture.content,
+        lexicon_candidates: [
+          { id: 7, lemma: "mitigate", source: "above_level", cefr_band: "B2", zipf: 3.5 },
+        ],
+      },
+    };
+    vi.mocked(fetchReview).mockResolvedValue({ state: "ready", review: withLexicon });
+    vi.mocked(keepLexiconItem).mockResolvedValue({
+      id: 7,
+      lemma: "mitigate",
+      status: "learning",
+      source: "above_level",
+      cefr_band: "B2",
+      zipf: 3.5,
+      fsrs_due: null,
+    });
+    render(<ReviewScreen />);
+    await screen.findByRole("heading", { name: "Word candidates" });
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    await waitFor(() => expect(keepLexiconItem).toHaveBeenCalledWith(7));
+    expect(skipLexiconItem).not.toHaveBeenCalled();
   });
 
   it("shows Practise this when practise is set", async () => {

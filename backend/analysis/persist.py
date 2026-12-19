@@ -33,6 +33,36 @@ _LOG = logging.getLogger(__name__)
 _DETECTOR = "gec.corrector_vote"
 
 
+def _distinct_session_concept_ids(
+    session_factory: sessionmaker[Session],
+    session_id: int,
+) -> list[str]:
+    with session_factory() as db:
+        rows = db.scalars(
+            select(Observation.concept_id)
+            .where(
+                Observation.session_id == session_id,
+                Observation.concept_id.is_not(None),
+            )
+            .distinct()
+        ).all()
+    return sorted({str(r) for r in rows if r})
+
+
+def _recompute_session_mastery(
+    *,
+    learner: LearnerService,
+    user_id: int,
+    session_factory: sessionmaker[Session],
+    session_id: int,
+) -> int:
+    concept_ids = _distinct_session_concept_ids(session_factory, session_id)
+    if not concept_ids:
+        return 0
+    changes = learner.recompute(user_id, concept_ids)
+    return len(changes)
+
+
 def _context_for_mode(mode: str | None) -> str:
     if mode == "baseline":
         return "baseline"
@@ -460,6 +490,14 @@ def run_persist_stage(
                 nudges=nudges,
                 session_mode=session_mode,
             )
+        mastery_changes = 0
+        if user_id is not None:
+            mastery_changes = _recompute_session_mastery(
+                learner=learner,
+                user_id=user_id,
+                session_factory=session_factory,
+                session_id=session_id,
+            )
         return {
             "observation_ids": all_ids,
             "inserted": False,
@@ -468,6 +506,7 @@ def run_persist_stage(
             "promoted_ids": list(promo.promoted_ids),
             "lexicon_proposed": lexicon_proposed,
             "lexicon_qualifying": lexicon_qualifying,
+            "mastery_changes": mastery_changes,
         }
     default_context = _context_for_mode(session_mode)
 
@@ -543,13 +582,24 @@ def run_persist_stage(
     obs_ids = list(gec_ids) + list(all_cu)
     confirmed, suspected = _status_counts(session_factory, session_id)
 
+    mastery_changes = 0
+    if user_id is not None:
+        mastery_changes = _recompute_session_mastery(
+            learner=learner,
+            user_id=user_id,
+            session_factory=session_factory,
+            session_id=session_id,
+        )
+
     _LOG.info(
-        "analyze stage 10 session_id=%s gec_inserted=%s cu_inserted=%s obs_count=%s promoted=%s",
+        "analyze stage 10 session_id=%s gec_inserted=%s cu_inserted=%s "
+        "obs_count=%s promoted=%s mastery_changes=%s",
         session_id,
         inserted_gec,
         bool(cu_ids),
         len(obs_ids),
         len(promo.promoted_ids),
+        mastery_changes,
     )
     return {
         "observation_ids": obs_ids,
@@ -559,4 +609,5 @@ def run_persist_stage(
         "promoted_ids": list(promo.promoted_ids),
         "lexicon_proposed": lexicon_proposed,
         "lexicon_qualifying": lexicon_qualifying,
+        "mastery_changes": mastery_changes,
     }

@@ -21,11 +21,19 @@ class ConsoleScaffold extends StatefulWidget {
 
 class _ConsoleScaffoldState extends State<ConsoleScaffold> {
   late int _index;
+  final _progressKey = GlobalKey<ProgressScreenState>();
 
   @override
   void initState() {
     super.initState();
     _index = widget.initialIndex;
+  }
+
+  void _onNavSelected(int i) {
+    setState(() => _index = i);
+    if (i == 2) {
+      _progressKey.currentState?.reload();
+    }
   }
 
   @override
@@ -37,7 +45,7 @@ class _ConsoleScaffoldState extends State<ConsoleScaffold> {
         children: [
           TodayScreen(appState: widget.appState, embedded: true),
           TalkScreen(appState: widget.appState, embedded: true),
-          ProgressScreen(appState: widget.appState),
+          ProgressScreen(key: _progressKey, appState: widget.appState),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
@@ -67,7 +75,7 @@ class _ConsoleScaffoldState extends State<ConsoleScaffold> {
               indicatorColor: Colors.transparent,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               selectedIndex: _index,
-              onDestinationSelected: (i) => setState(() => _index = i),
+              onDestinationSelected: _onNavSelected,
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.today_outlined, color: AppColors.inkMuted),

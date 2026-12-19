@@ -10,7 +10,7 @@ from backend.core.config import load_settings
 from backend.learner.concepts import default_concepts_path, load_concepts, sync_concepts
 from backend.learner.service import LearnerService
 from backend.storage.db import create_engine_for_settings, run_migrations
-from backend.storage.models import Observation
+from backend.storage.models import MasteryState, Observation, User
 from backend.storage.models import Session as SessionRow
 
 
@@ -159,6 +159,72 @@ def test_suspected_finding_demoted_by_detail(session_factory: sessionmaker[Sessi
         assert obs.status == "suspected"
         detail = js.loads(obs.detail_json or "{}")
         assert detail.get("demoted_by") == ["votes", "classifier_invalid"]
+
+
+def test_persist_recomputes_mastery_for_user(
+    session_factory: sessionmaker[Session],
+) -> None:
+    from datetime import UTC, datetime
+
+    settings = load_settings()
+    clock = FixedClock(datetime(2026, 6, 1, 12, tzinfo=UTC))
+    with session_factory() as db:
+        user = User(created_at="2026-06-01T12:00:00Z")
+        db.add(user)
+        db.flush()
+        s = SessionRow(mode="conversation", status="analyzing", user_id=user.id)
+        db.add(s)
+        db.commit()
+        sid = s.id
+        user_id = user.id
+    learner = LearnerService(session_factory, clock, user_id=user_id)
+    stage4 = {
+        "sentences": [{"turn_id": 1, "sent_idx": 0, "text": "Yesterday I go home."}],
+        "prompt_version": "gec.v1",
+        "model": "fake-llm",
+    }
+    stage5 = {
+        "edits": [
+            {
+                "turn_id": 1,
+                "sent_idx": 0,
+                "start": 12,
+                "end": 14,
+                "original": "go",
+                "replacement": "went",
+                "op": "R",
+            }
+        ]
+    }
+    confirmed = _finding(tier="confirmed")
+    first = run_persist_stage(
+        session_factory=session_factory,
+        learner=learner,
+        session_id=sid,
+        stage4=stage4,
+        stage5=stage5,
+        stage6={"findings": [confirmed]},
+        grammar=settings.grammar,
+        gmap_version="gmap.v1",
+    )
+    assert first["inserted"] is True
+    assert first.get("mastery_changes", 0) >= 0
+    with session_factory() as db:
+        row = db.get(MasteryState, {"user_id": user_id, "concept_id": "gram.verb.tense"})
+        assert row is not None
+        assert row.state != "unassessed" or row.last_evidence_at is not None
+    second = run_persist_stage(
+        session_factory=session_factory,
+        learner=learner,
+        session_id=sid,
+        stage4=stage4,
+        stage5=stage5,
+        stage6={"findings": [confirmed]},
+        grammar=settings.grammar,
+        gmap_version="gmap.v1",
+    )
+    assert second["inserted"] is False
+    assert "mastery_changes" in second
 
 
 def test_corrected_none_without_matching_edit(session_factory: sessionmaker[Session]) -> None:

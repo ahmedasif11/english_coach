@@ -30,6 +30,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
   int? _analysisPercent;
   bool _analyzing = false;
   Map<String, dynamic>? _review;
+  final Set<int> _dismissedLexiconIds = {};
+  int? _lexiconBusyId;
+  String? _lexiconActionError;
 
   @override
   void initState() {
@@ -152,6 +155,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       ..._focusWidgets(reviewV1),
                       ..._positivesSection(reviewV1),
                       ..._lexiconSection(reviewV1),
+                      if (_lexiconActionError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.space16),
+                          child: StateView.error(errorMessage: _lexiconActionError),
+                        ),
                       ..._scenarioGoalsSection(reviewV1),
                       ..._markersSection(reviewV1),
                       ..._retellSection(reviewV1),
@@ -253,18 +261,76 @@ class _ReviewScreenState extends State<ReviewScreen> {
     ];
   }
 
+  Future<void> _keepLexicon(int itemId) async {
+    setState(() {
+      _lexiconBusyId = itemId;
+      _lexiconActionError = null;
+    });
+    try {
+      await widget.appState.api.keepLexiconItem(itemId);
+      if (mounted) {
+        setState(() => _dismissedLexiconIds.add(itemId));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _lexiconActionError =
+              e is ApiException ? e.message : 'Could not keep word.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _lexiconBusyId = null);
+      }
+    }
+  }
+
+  Future<void> _skipLexicon(int itemId) async {
+    setState(() {
+      _lexiconBusyId = itemId;
+      _lexiconActionError = null;
+    });
+    try {
+      await widget.appState.api.skipLexiconItem(itemId);
+      if (mounted) {
+        setState(() => _dismissedLexiconIds.add(itemId));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _lexiconActionError =
+              e is ApiException ? e.message : 'Could not skip word.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _lexiconBusyId = null);
+      }
+    }
+  }
+
   List<Widget> _lexiconSection(Map<String, dynamic>? reviewV1) {
     final candidates = reviewV1?['lexicon_candidates'];
     if (candidates is! List || candidates.isEmpty) {
       return [];
     }
+    final visible = candidates.whereType<Map>().where((c) {
+      final id = (c['id'] as num?)?.toInt();
+      return id == null || !_dismissedLexiconIds.contains(id);
+    }).toList();
+    if (visible.isEmpty) {
+      return [];
+    }
+    const compact = Size(88, 44);
     return [
       const SectionLabel('Words to keep'),
-      ...candidates.whereType<Map>().map((c) {
+      ...visible.map((c) {
+        final id = (c['id'] as num?)?.toInt();
         final lemma = c['lemma']?.toString() ?? '';
         final source = c['source']?.toString();
         final band = c['cefr_band']?.toString();
         final zipf = c['zipf'];
+        final busy = id != null && _lexiconBusyId == id;
         final meta = <String>[
           if (source != null && source.isNotEmpty) source,
           if (band != null && band.isNotEmpty) band,
@@ -300,6 +366,24 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       ),
                     ),
                   ),
+                if (id != null) ...[
+                  const SizedBox(height: AppSpacing.space12),
+                  Row(
+                    children: [
+                      FilledButton(
+                        style: FilledButton.styleFrom(minimumSize: compact),
+                        onPressed: busy ? null : () => _keepLexicon(id),
+                        child: Text(busy ? 'Working…' : 'Keep'),
+                      ),
+                      const SizedBox(width: AppSpacing.space8),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(minimumSize: compact),
+                        onPressed: busy ? null : () => _skipLexicon(id),
+                        child: const Text('Skip'),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

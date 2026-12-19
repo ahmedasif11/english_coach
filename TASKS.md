@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open; **T-124** **T-125** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-123 done.** **T-104 done.**
+> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open; **T-124** **T-125** **T-126** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-123 done.** **T-104 done.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3293,6 +3293,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-099 | P4 exit verify (ROADMAP P4 exit criteria) | P4 exit | agent+owner | T-098 | **open** — code for T-091…T-098 is in. Exit criteria (owner audits, three weeks of use, scenario ratings) are not run. |
 | T-124 | Guided talk: session mode + live grammar corrector + WS `correction` | FR-087, ADR-035 | agent (`composer-2.5`) | D-26 | **done** 2026-12-19 — `live_gec`, mode, WS `correction`, migration 012; **11** guided_talk pytest `[M]` |
 | T-125 | Guided talk launch on Flutter Talk + web Talk | FR-087, NFR-014 | agent (`composer-2.5`) | T-124 | **done** 2026-12-19 — Coach me on Flutter + `/talk/?mode=guided_talk`; flutter talk tests **11** `[M]`; frontend TalkScreen Vitest |
+| T-126 | Finish analysis updates mastery + lexicon; You/Words refresh | FR-042, FR-058, FR-070, NFR-014 | agent (`composer-2.5`) | T-069, T-090, T-098 | **done** 2026-12-19 — stage 10 `recompute` + `mastery_changes`; stage 8 level + B1 selection fallback; planner `mark_stale`; Flutter/web Keep-Skip + You reload. **37** pytest + ruff `[M]`; Flutter **10** widget `[M]`; frontend **12** Vitest `[M]`; `docs_check` pass `[M]`. |
 | T-102 | Email + password log in and sign up; Google button is a no-op; store the account in Postgres | FR-083, D-19, ADR-029 | agent (`composer-2.5`) | D-19 | **done** 2026-12-13 — migration 011, PBKDF2 passwords, register/login on both profiles; web + Flutter account screens; **5** password pytest + **21** `test_auth.py` `[M]`; frontend **102** Vitest; `flutter test` **33** passed `[M]`; ruff clean |
 | T-103 | Multi-user Today/plan/practice: unscoped shared `LearnerService` | FR-083, ADR-018, D-14 | agent (`composer-2.5`) | T-102 | **done** 2026-12-13 — `app.state.learner` no longer pinned to auto user; planner/practice/analyze honor `request_user_id`; **2** new planner pytest + full **890** passed, **2** failed (partial-migration `password_hash`), **1** skipped `[M]`; ruff + docs_check clean |
 | T-104 | Studio design language + functional states on existing screens (web + Flutter) | NFR-014, ADR-014, ADR-009 | agent (`composer-2.5`) | T-052, T-079, T-080, T-100, T-101 | **done** 2026-12-15 — `6cfb447`; presentation/chrome only. Frontend **102** Vitest + typecheck + build `[M]`; `flutter test` **33** passed `[M]`. No browser or device pass. Flutter History screen added for NFR-014. Review focus items have no confidence field, so no invented chips. |
@@ -4600,6 +4601,49 @@ Must do:
 Verify:      flutter test (talk_screen + talk_session); cd frontend && pnpm test TalkScreen;
              pnpm typecheck
 Depends on:  T-124        Risks: audio seq collision with coach turn; 409 sheet copy
+```
+
+### Brief — T-126 Mastery + lexicon after Finish
+```
+T-126 Finish analysis updates mastery and lexicon; You/Words refresh
+What:        After Talk Finish analysis, Learner Model recomputes mastery and proposes
+             lexicon items for the session user. You → Mastery and You → Words show
+             that data (reload on tab; Keep/Skip on Review candidates).
+Requirements: FR-042, FR-058, FR-070, NFR-014
+Decisions/ADRs: ADR-002, ADR-026
+Docs to read: docs/07 B (recompute after persist); docs/08 §4.2–4.3; docs/10 §11.5;
+             persist.py, vocab.py, planner.list_mastery, mobile progress/words/review
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10)
+Files:       backend/analysis/persist.py, vocab.py, jobs/analyze.py, main.py (planner
+             on AnalyzeDeps optional); tests persist/vocab; Flutter console_scaffold,
+             progress_screen, words_screen, review_screen + tests; web ReviewScreen
+             Keep/Skip if missing; docs 08/10 as-built + HANDOFF
+Out of scope: new APIs; changing fold numbers; FR-027; live mastery during Talk
+Must do:
+  1. run_persist_stage: after observations, if session.user_id set, learner.recompute
+     on concept_ids from this session's observations (both insert and idempotent
+     resume paths). Return mastery_changes count. Tests: confirmed finding →
+     MasteryState not all unassessed; second persist does not duplicate.
+  2. After stage 10, planner.mark_stale(user_id) when planner is injected. Add
+     optional AnalyzeDeps.planner: PlannerService | None = None so existing
+     positional-safe tests keep compiling; wire app.state.planner in main.py
+     and worker.py.
+  3. run_vocab_stage: CEFR compare uses learner_level_for_user (self_level or
+     level_estimate). If both null, treat as B1 for candidate selection only
+     (do not write profile). Keep select_lexicon_candidates(None) behaviour for
+     unit tests of that function. Test: profile with only level_estimate still
+     yields above_level; unset both still proposes Zipf/B1-relative words.
+  4. Flutter: ConsoleScaffold reloads ProgressScreen when You is selected
+     (IndexedStack currently freezes initState). Words empty copy explains
+     Finish → analysis → Proposed. Parse lexicon id as num. Review Words to
+     keep: Keep/Skip using candidate id (API already has it).
+  5. Web Review: Keep/Skip on Word candidates (not only a link to /words/).
+Verify:      uv run pytest on persist/vocab/planner slices + ruff; flutter test
+             progress_screen words_screen review_screen; frontend ReviewScreen
+             + WordsScreen tests; python3 scripts/docs_check.py
+Depends on:  T-069, T-090, T-098
+Risks:       recompute cost on large observation sets; B1 default if owner
+             wanted no above-level until Settings level is set
 ```
 
 

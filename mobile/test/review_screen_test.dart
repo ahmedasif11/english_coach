@@ -166,8 +166,15 @@ void main() {
 
     expect(find.text('Words to keep'), findsOneWidget);
     expect(find.textContaining('mitigate'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Keep'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Skip'), findsOneWidget);
     expect(find.text('Scenario goals'), findsOneWidget);
     expect(find.text('Talk markers'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('Word count change: 5'),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Retell change'), findsOneWidget);
     expect(find.textContaining('Word count change: 5'), findsOneWidget);
   });
