@@ -577,7 +577,16 @@ class PracticeEngine:
 
             if not item_is_scorable(item.item_type):
                 if self.asr_b_available():
-                    raise Conflict("spoken items require an audio upload")
+                    return self._submit_spoken_typed_answer(
+                        db,
+                        run,
+                        runtime,
+                        card,
+                        user_id,
+                        item,
+                        item_id,
+                        answer,
+                    )
                 return self._submit_spoken_text_fallback(
                     db,
                     run,
@@ -762,6 +771,79 @@ class PracticeEngine:
                 return result
             finally:
                 delete_practice_attempt_clip(self._data_dir, rel)
+
+    def _submit_spoken_typed_answer(
+        self,
+        db: Session,
+        run: PracticeRun,
+        runtime: _RunRuntime,
+        card: dict[str, Any],
+        user_id: int,
+        item: PracticeQueueItem,
+        item_id: int,
+        answer: str,
+    ) -> AttemptResult:
+        active = runtime.active or _ActiveItem(item_id=item_id, try_no=1)
+        if active.item_id != item_id:
+            raise Conflict("item_id does not match active item")
+
+        pasted = answer.strip()
+        if not pasted:
+            raise Conflict("spoken items require audio or a typed answer")
+
+        if item.item_type == "speak_free":
+            self._learner.record_item_outcome(
+                user_id,
+                int(run.id),
+                PracticeItemRef(item_id=item.item_id),
+                final_rung=active.try_no,
+                outcome="not_attempted",
+                scaffold=item.scaffold,
+                card_version=str(run.card_version or "1"),
+                quote=pasted,
+                try_no=active.try_no,
+                response_text=pasted,
+                skip_observation=True,
+            )
+            runtime.active = None
+            self._advance_after_item(
+                db,
+                run,
+                runtime,
+                card,
+                user_id,
+                item,
+                recorded=False,
+            )
+            db.commit()
+            next_step = self.get_step(user_id, int(run.id))
+            return AttemptResult(
+                outcome="advance",
+                rung=active.try_no,
+                next_step=next_step,
+            )
+
+        spoken = score_spoken_transcripts(
+            concept_id=str(run.concept_id or ""),
+            item=item.payload,
+            text_display=pasted,
+            text_verbatim=pasted,
+        )
+        result = self._apply_spoken_eval(
+            db,
+            run,
+            runtime,
+            card,
+            user_id,
+            item,
+            active,
+            spoken,
+            response_text=pasted,
+        )
+        db.commit()
+        if result.outcome != "retry":
+            result.next_step = self.get_step(user_id, int(run.id))
+        return result
 
     def _submit_spoken_text_fallback(
         self,

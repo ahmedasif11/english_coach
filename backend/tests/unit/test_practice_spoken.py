@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.core.clock import FixedClock
 from backend.core.config import load_settings
-from backend.core.errors import NotFound
+from backend.core.errors import Conflict, NotFound
 from backend.learner.concepts import load_concepts, sync_concepts
 from backend.learner.service import LearnerService
 from backend.practice.engine import ItemStep, PracticeEngine
@@ -297,6 +297,62 @@ def test_asr_b_preacquired_entering_guided(spoken_stack) -> None:
         run = db.get(PracticeRun, run_id)
         runtime = json.loads(run.item_queue_json or "{}")
         assert runtime.get("asr_b_preacquired") is True
+
+
+def test_spoken_typed_guided_scores_while_asr_available(spoken_stack) -> None:
+    practice, _, factory, mini, _, _ = spoken_stack
+    user_id, run_id = _user_and_run(practice, factory)
+    step = _reach_guided_item(practice, user_id, run_id, mini)
+    answer = "Yesterday I ate cereal for breakfast."
+    result = practice.submit_attempt(user_id, run_id, step.item_id, answer)
+    assert result.outcome == "correct"
+    assert result.spoken_unavailable is not True
+    assert result.you_said == answer
+
+
+def test_spoken_typed_empty_answer_409_while_asr_available(spoken_stack) -> None:
+    practice, _, factory, mini, _, _ = spoken_stack
+    user_id, run_id = _user_and_run(practice, factory)
+    step = _reach_guided_item(practice, user_id, run_id, mini)
+    with pytest.raises(Conflict, match="audio or a typed answer"):
+        practice.submit_attempt(user_id, run_id, step.item_id, "   ")
+
+
+def test_spoken_typed_free_not_attempted_no_observation(spoken_stack) -> None:
+    practice, _, factory, mini, _, _ = spoken_stack
+    user_id, run_id = _user_and_run(practice, factory)
+    _reach_guided_item(practice, user_id, run_id, mini)
+    for _ in range(2):
+        step = practice.get_step(user_id, run_id)
+        assert isinstance(step, ItemStep) and step.spoken
+        practice.pass_spoken_item(user_id, run_id, step.item_id)
+    step = practice.get_step(user_id, run_id)
+    assert isinstance(step, ItemStep) and step.stage == "transfer" and step.spoken
+    with factory() as db:
+        before = len(
+            db.scalars(
+                select(Observation).where(
+                    Observation.user_id == user_id,
+                    Observation.detector == "practice.item",
+                )
+            ).all()
+        )
+    result = practice.submit_attempt(
+        user_id,
+        run_id,
+        step.item_id,
+        "I took a train to Murree last winter.",
+    )
+    assert result.outcome == "advance"
+    assert result.spoken_unavailable is not True
+    with factory() as db:
+        obs = db.scalars(
+            select(Observation).where(
+                Observation.user_id == user_id,
+                Observation.detector == "practice.item",
+            )
+        ).all()
+        assert len(obs) == before
 
 
 def test_spoken_text_fallback_when_asr_unavailable(spoken_stack) -> None:
