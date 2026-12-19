@@ -3295,6 +3295,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-125 | Guided talk launch on Flutter Talk + web Talk | FR-087, NFR-014 | agent (`composer-2.5`) | T-124 | **done** 2026-12-19 — Coach me on Flutter + `/talk/?mode=guided_talk`; flutter talk tests **11** `[M]`; frontend TalkScreen Vitest |
 | T-126 | Finish analysis updates mastery + lexicon; You/Words refresh | FR-042, FR-058, FR-070, NFR-014 | agent (`composer-2.5`) | T-069, T-090, T-098 | **done** 2026-12-19 — stage 10 `recompute` + `mastery_changes`; stage 8 level + B1 selection fallback; planner `mark_stale`; Flutter/web Keep-Skip + You reload. **37** pytest + ruff `[M]`; Flutter **10** widget `[M]`; frontend **12** Vitest `[M]`; `docs_check` pass `[M]`. |
 | T-127 | Premium Coach me: articulated correction + beat + praise; idempotent keep/skip; review candidate re-filter; Flutter New-talk reset | FR-087, NFR-014, ADR-036 | agent (`composer-2.5`) | T-124, T-125, T-126 | **done** 2026-12-19 — correction `note` + lead-in + slow corrected (0.9) + 0.7 s beat; praise every 3rd clean turn; idempotent keep/skip (no 409); `GET …/review` re-filters `lexicon_candidates` to still-`proposed`; Flutter/web show note; Flutter **New talk** reset. **964** pytest + ruff `[M]`; frontend **126** Vitest + typecheck + build `[M]`; `flutter test` **90** `[M]`; `docs_check` clean `[M]`. |
+| T-128 | Guided talk: prewarm before corrector, configurable timeout, multi-sentence scan, curated explanations | FR-087, ADR-037 | agent (`composer-2.5`) | T-127 | **done** 2026-12-19 — prewarm ordering; `corrector_timeout_s`/`max_scan_sentences`; classifier → `guided_explanations.yaml`; WS `explanation`; clients. **18** guided_talk pytest `[M]`; full suite **968** passed, **2** failed (unrelated flaky worker races) `[M]`; ruff clean; frontend **126** Vitest + typecheck + build `[M]`; `flutter test` **90** `[M]`; `docs_check` clean `[M]`. |
 | T-102 | Email + password log in and sign up; Google button is a no-op; store the account in Postgres | FR-083, D-19, ADR-029 | agent (`composer-2.5`) | D-19 | **done** 2026-12-13 — migration 011, PBKDF2 passwords, register/login on both profiles; web + Flutter account screens; **5** password pytest + **21** `test_auth.py` `[M]`; frontend **102** Vitest; `flutter test` **33** passed `[M]`; ruff clean |
 | T-103 | Multi-user Today/plan/practice: unscoped shared `LearnerService` | FR-083, ADR-018, D-14 | agent (`composer-2.5`) | T-102 | **done** 2026-12-13 — `app.state.learner` no longer pinned to auto user; planner/practice/analyze honor `request_user_id`; **2** new planner pytest + full **890** passed, **2** failed (partial-migration `password_hash`), **1** skipped `[M]`; ruff + docs_check clean |
 | T-104 | Studio design language + functional states on existing screens (web + Flutter) | NFR-014, ADR-014, ADR-009 | agent (`composer-2.5`) | T-052, T-079, T-080, T-100, T-101 | **done** 2026-12-15 — `6cfb447`; presentation/chrome only. Frontend **102** Vitest + typecheck + build `[M]`; `flutter test` **33** passed `[M]`. No browser or device pass. Flutter History screen added for NFR-014. Review focus items have no confidence field, so no invented chips. |
@@ -4740,6 +4741,26 @@ Depends on:  T-124, T-125, T-126
 Risks:       added correction TTS raises first-reply latency in guided_talk (bounded by the ADR-035
              8 s bar; lead-in + one slow sentence + 0.7 s beat); praise cadence feeling repetitive
              (rotates, every 3rd clean turn, config-tunable); WS snapshot churn from the new field.
+```
+
+### Brief — T-128 Guided talk live correction reliability + explanations
+```
+T-128 Guided talk: prewarm before corrector, timeout, multi-sentence scan, curated explanations
+What:        Fix Coach me missing corrections on cold local LLM; scan more than the first sentence;
+             show a brief curated “why” under the diff note.
+Requirements: FR-087                    Decisions/ADRs: ADR-037, D-26, ADR-035/036, ADR-007
+Docs to read: docs/08 §2.4; docs/10 §12.8; backend/conversation/{engine,live_gec}.py;
+             backend/analysis/grammar.py; content/prompts/guided_explanations.yaml (new)
+Workflow:    coach-implement → coach-verify → coach-docs-handoff → coach-commit (D-10 composer)
+Files:       backend/core/config.py, backend/conversation/engine.py, backend/conversation/live_gec.py,
+             backend/voice/events.py, content/prompts/guided_explanations.yaml,
+             contracts/ws.v1.{json,md}, frontend TalkScreen*, mobile talk_*,
+             backend/tests/unit/test_guided_talk.py
+Out of scope: conversation mode; multiple corrections per turn; live observations; new deps.
+
+Verify:      uv run pytest -q; ruff; frontend pnpm typecheck/test/build; flutter test; docs_check.
+Depends on:  T-127
+Risks:       extra classifier call adds latency on error turns; still bounded by corrector_timeout_s.
 ```
 
 

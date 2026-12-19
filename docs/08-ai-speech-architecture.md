@@ -68,11 +68,11 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 - **Retell:** a second session with the same `prompt_id` and `retell_of_session_id`. A different prompt is 422.
 - **As built (T-095, 2026-12-12):** three prompts in `content/timed_talk/prompts.yaml` (`reviewed_by_owner: false`). `POST /sessions` takes `prompt_id` and `duration_s` (omitted → 90) and writes the `timed_talk` row at create. One PCM buffer until `{"t":"end_turn"}` or the deadline; 2000 ms of silence does not end it. Close text is exactly "Thanks. I'll review that talk." No `conversation_llm` acquire. A second retell of the same original is 422.
 
-### 2.4 Guided talk (D-26, ADR-035)
+### 2.4 Guided talk (D-26, ADR-035, ADR-036, ADR-037)
 - `session.mode = guided_talk`. Same VoiceLoop as `conversation` (reply + greeting). Coach prompt stays `conv.v2`.
-- After ASR-A, ConversationEngine runs **one** temperature-0 JSON corrector on `text_display` (split sentences 3–60 words; skip others) using the **held conversation LLM**. Reuse `content/prompts/gec.yaml` Stage A and `derive_edits_for_correction`. Drop style/dialect. **Do not** vote 3 samples or classify type.
-- Wall **4 s** `[E]`; timeout/invalid → no `correction` frame, still reply.
-- If edits remain: emit `correction` (learner `turn` idx, original, corrected) and TTS `Try: {corrected}.` on that learner turn’s audio sequence, then the existing coach stream.
+- After ASR-A, ConversationEngine **awaits conversation LLM prewarm**, then scans up to **`max_scan_sentences` 3** `[E]` eligible sentences (3–60 words each) in order. For each, one temperature-0 JSON corrector on the **held `conversation_llm`** using `gec.yaml` Stage A + `derive_edits_for_correction`; drop style/dialect. **No** 3-sample vote. Stops at the **first** sentence with remaining non-style edits (at most one correction per turn).
+- **`corrector_timeout_s` 8** `[E]` per corrector/classifier call (config `conversation.guided_talk`); timeout/invalid → no `correction` frame, still reply.
+- On a correction: optional deterministic **`note`** (diff summary); optional **`explanation`** from one temp-0 type-classifier call on the top edit → curated line in `content/prompts/guided_explanations.yaml` (fail-closed); WS `correction`; lead-in + slow corrected TTS + beat (ADR-036); then the existing coach stream.
 - `conversation` mode must not call the corrector. Do not acquire `analysis_llm` while live. Do not write observations. Finish still runs stages 4–6.
 
 ## 3. Dual-pass ASR and verbatim fidelity (FR-012)
