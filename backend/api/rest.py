@@ -64,6 +64,7 @@ from backend.storage.models import (
     AppSetting,
     IdempotencyRecord,
     Job,
+    LexiconItem,
     Profile,
     Review,
     Turn,
@@ -544,6 +545,33 @@ def _get_review_sync(
             job_id, progress = _latest_analyze_job_for_session(db, user_id, session_id)
             return _REVIEW_NOT_READY, session_row.status, progress, job_id
         content = _json_dict(review.content_json)
+        raw_cands = content.get("lexicon_candidates")
+        if isinstance(raw_cands, list) and raw_cands:
+            cand_ids = [
+                int(c["id"])
+                for c in raw_cands
+                if isinstance(c, dict) and c.get("id") is not None
+            ]
+            if cand_ids:
+                still_proposed = {
+                    int(row.id)
+                    for row in db.scalars(
+                        select(LexiconItem).where(
+                            LexiconItem.user_id == user_id,
+                            LexiconItem.id.in_(cand_ids),
+                            LexiconItem.status == "proposed",
+                        )
+                    )
+                }
+                filtered = [
+                    c
+                    for c in raw_cands
+                    if isinstance(c, dict) and int(c.get("id", -1)) in still_proposed
+                ]
+                if filtered:
+                    content = {**content, "lexicon_candidates": filtered}
+                else:
+                    content = {k: v for k, v in content.items() if k != "lexicon_candidates"}
         return schemas.ReviewResponse(
             session_id=session_id,
             status=session_row.status,

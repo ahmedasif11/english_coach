@@ -121,6 +121,7 @@ type CaptionLine = {
   role: "learner" | "coach" | "correction";
   text: string;
   corrected?: string;
+  note?: string;
 };
 
 export function TalkScreen() {
@@ -336,6 +337,7 @@ export function TalkScreen() {
               role: "correction",
               text: parsed.original as string,
               corrected: parsed.corrected as string,
+              note: typeof parsed.note === "string" ? parsed.note : undefined,
             },
           ];
         });
@@ -804,6 +806,12 @@ export function TalkScreen() {
                     <span className="status-label">You said:</span> {line.text}
                     <br />
                     <span className="status-label">Try this:</span> {line.corrected}
+                    {line.note ? (
+                      <>
+                        <br />
+                        <span className="caption-note">{line.note}</span>
+                      </>
+                    ) : null}
                   </li>
                 ) : (
                   <li

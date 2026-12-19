@@ -9,8 +9,14 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
+from backend.analysis.gec_diff import DiffEdit
 from backend.conversation.engine import ConversationEngine
-from backend.conversation.live_gec import pick_corrector_sentence, try_live_correction
+from backend.conversation.live_gec import (
+    assess_live_turn,
+    build_correction_note,
+    pick_corrector_sentence,
+    try_live_correction,
+)
 from backend.core.config import load_settings
 from backend.models_mgr.manager import ModelManager
 from backend.models_mgr.registry import ModelRegistry, RoleName
@@ -438,3 +444,163 @@ def test_session_create_guided_talk_api() -> None:
             },
         )
         assert blocked2.status_code == 422
+
+
+def test_build_correction_note_replace_insert_delete() -> None:
+    replace = build_correction_note(
+        [DiffEdit(0, 4, "goed", "went", "R", style=False)]
+    )
+    assert replace == '"goed" → "went"'
+    insert = build_correction_note(
+        [DiffEdit(5, 5, "", "the", "M", style=False)]
+    )
+    assert insert == 'add "the"'
+    delete = build_correction_note(
+        [DiffEdit(0, 3, "the", "", "U", style=False)]
+    )
+    assert delete == 'remove "the"'
+    assert build_correction_note([]) is None
+    style_only = build_correction_note(
+        [DiffEdit(0, 4, "grey", "gray", "R", style=True)]
+    )
+    assert style_only is None
+
+
+def test_assess_live_turn_statuses() -> None:
+    class _Caps:
+        structured_output = True
+        seed = False
+
+    async def _run() -> None:
+        llm_none = GuidedTalkFakeLLM(corrector_response="I went there yesterday.")
+        clean = await assess_live_turn(
+            llm_none,
+            "I went there yesterday.",
+            capabilities=_Caps(),  # type: ignore[arg-type]
+            llm_extra={},
+        )
+        assert clean.status == "clean"
+        assert clean.sentence is not None
+
+        assert (
+            await assess_live_turn(
+                llm_none,
+                "Hi.",
+                capabilities=_Caps(),  # type: ignore[arg-type]
+                llm_extra={},
+            )
+        ).status == "no_sentence"
+
+        llm_bad = GuidedTalkFakeLLM(corrector_raw="not-json")
+        err = await assess_live_turn(
+            llm_bad,
+            "I goed to the store yesterday.",
+            capabilities=_Caps(),  # type: ignore[arg-type]
+            llm_extra={},
+        )
+        assert err.status == "error"
+
+        llm_fix = GuidedTalkFakeLLM(
+            corrector_response="I went to the store yesterday."
+        )
+        fixed = await assess_live_turn(
+            llm_fix,
+            "I goed to the store yesterday.",
+            capabilities=_Caps(),  # type: ignore[arg-type]
+            llm_extra={},
+        )
+        assert fixed.status == "correction"
+        assert fixed.correction is not None
+        assert fixed.correction.note is not None
+
+    asyncio.run(_run())
+
+
+class _RecordingFakeTTS(FakeTTS):
+    def __init__(self) -> None:
+        super().__init__()
+        self.spoken: list[tuple[str, float]] = []
+
+    async def synthesize(self, text, *, voice, speed=1.0):  # type: ignore[no-untyped-def]
+        self.spoken.append((text, speed))
+        async for chunk in super().synthesize(text, voice=voice, speed=speed):
+            yield chunk
+
+
+def test_guided_correction_speaks_lead_in_slow_corrected_and_pause(tmp_path: Path) -> None:
+    async def _run() -> None:
+        from unittest.mock import patch
+
+        factory = _session_factory(tmp_path)
+        sid, learner_idx = _active_session(factory)
+        original = "I goed to the store yesterday."
+        fixed = "I went to the store yesterday."
+        llm = GuidedTalkFakeLLM(
+            corrector_response=fixed,
+            reply_text="Tell me more.",
+            deltas=["Tell me more."],
+        )
+        tts = _RecordingFakeTTS()
+        settings = load_settings().model_copy(update={"data_dir": tmp_path})
+        slept: list[float] = []
+
+        async def _fake_sleep(seconds: float) -> None:
+            slept.append(seconds)
+
+        async def emit(_ev: Any) -> None:
+            return None
+
+        with patch("backend.conversation.engine.asyncio.sleep", _fake_sleep):
+            engine = ConversationEngine(
+                sid,
+                session_factory=factory,
+                model_manager=_manager(llm, tts),
+                settings=settings,
+                emit=emit,
+                emit_audio=_noop_audio,
+            )
+            await engine.start()
+            await engine.reply(_learner_turn(sid, idx=learner_idx, text=original))
+
+        gt = settings.conversation.guided_talk
+        assert tts.spoken[0][0] == gt.lead_in
+        assert tts.spoken[0][1] == settings.conversation.tts_speed
+        assert tts.spoken[1][0] == fixed
+        assert tts.spoken[1][1] == gt.correction_tts_speed
+        assert gt.pause_ms / 1000.0 in slept
+
+    asyncio.run(_run())
+
+
+def test_guided_praise_on_every_third_clean_turn(tmp_path: Path) -> None:
+    async def _run() -> None:
+        factory = _session_factory(tmp_path)
+        sid, _ = _active_session(factory)
+        clean_text = "I went to the store yesterday."
+        llm = GuidedTalkFakeLLM(
+            corrector_response=clean_text,
+            reply_text="Okay.",
+            deltas=["Okay."],
+        )
+        tts = _RecordingFakeTTS()
+        settings = load_settings().model_copy(update={"data_dir": tmp_path})
+
+        async def emit(_ev: Any) -> None:
+            return None
+
+        engine = ConversationEngine(
+            sid,
+            session_factory=factory,
+            model_manager=_manager(llm, tts),
+            settings=settings,
+            emit=emit,
+            emit_audio=_noop_audio,
+        )
+        await engine.start()
+        for turn_idx in (1, 2, 3):
+            await engine.reply(_learner_turn(sid, idx=turn_idx, text=clean_text))
+
+        praises = [t for t, _ in tts.spoken if t in settings.conversation.guided_talk.praises]
+        assert praises == [settings.conversation.guided_talk.praises[0]]
+
+    asyncio.run(_run())

@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open; **T-124** **T-125** **T-126** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-123 done.** **T-104 done.**
+> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open; **T-124** **T-125** **T-126** **T-127** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-123 done.** **T-104 done.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3294,6 +3294,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-124 | Guided talk: session mode + live grammar corrector + WS `correction` | FR-087, ADR-035 | agent (`composer-2.5`) | D-26 | **done** 2026-12-19 — `live_gec`, mode, WS `correction`, migration 012; **11** guided_talk pytest `[M]` |
 | T-125 | Guided talk launch on Flutter Talk + web Talk | FR-087, NFR-014 | agent (`composer-2.5`) | T-124 | **done** 2026-12-19 — Coach me on Flutter + `/talk/?mode=guided_talk`; flutter talk tests **11** `[M]`; frontend TalkScreen Vitest |
 | T-126 | Finish analysis updates mastery + lexicon; You/Words refresh | FR-042, FR-058, FR-070, NFR-014 | agent (`composer-2.5`) | T-069, T-090, T-098 | **done** 2026-12-19 — stage 10 `recompute` + `mastery_changes`; stage 8 level + B1 selection fallback; planner `mark_stale`; Flutter/web Keep-Skip + You reload. **37** pytest + ruff `[M]`; Flutter **10** widget `[M]`; frontend **12** Vitest `[M]`; `docs_check` pass `[M]`. |
+| T-127 | Premium Coach me: articulated correction + beat + praise; idempotent keep/skip; review candidate re-filter; Flutter New-talk reset | FR-087, NFR-014, ADR-036 | agent (`composer-2.5`) | T-124, T-125, T-126 | **done** 2026-12-19 — correction `note` + lead-in + slow corrected (0.9) + 0.7 s beat; praise every 3rd clean turn; idempotent keep/skip (no 409); `GET …/review` re-filters `lexicon_candidates` to still-`proposed`; Flutter/web show note; Flutter **New talk** reset. **964** pytest + ruff `[M]`; frontend **126** Vitest + typecheck + build `[M]`; `flutter test` **90** `[M]`; `docs_check` clean `[M]`. |
 | T-102 | Email + password log in and sign up; Google button is a no-op; store the account in Postgres | FR-083, D-19, ADR-029 | agent (`composer-2.5`) | D-19 | **done** 2026-12-13 — migration 011, PBKDF2 passwords, register/login on both profiles; web + Flutter account screens; **5** password pytest + **21** `test_auth.py` `[M]`; frontend **102** Vitest; `flutter test` **33** passed `[M]`; ruff clean |
 | T-103 | Multi-user Today/plan/practice: unscoped shared `LearnerService` | FR-083, ADR-018, D-14 | agent (`composer-2.5`) | T-102 | **done** 2026-12-13 — `app.state.learner` no longer pinned to auto user; planner/practice/analyze honor `request_user_id`; **2** new planner pytest + full **890** passed, **2** failed (partial-migration `password_hash`), **1** skipped `[M]`; ruff + docs_check clean |
 | T-104 | Studio design language + functional states on existing screens (web + Flutter) | NFR-014, ADR-014, ADR-009 | agent (`composer-2.5`) | T-052, T-079, T-080, T-100, T-101 | **done** 2026-12-15 — `6cfb447`; presentation/chrome only. Frontend **102** Vitest + typecheck + build `[M]`; `flutter test` **33** passed `[M]`. No browser or device pass. Flutter History screen added for NFR-014. Review focus items have no confidence field, so no invented chips. |
@@ -4644,6 +4645,101 @@ Verify:      uv run pytest on persist/vocab/planner slices + ruff; flutter test
 Depends on:  T-069, T-090, T-098
 Risks:       recompute cost on large observation sets; B1 default if owner
              wanted no above-level until Settings level is set
+```
+
+### Brief — T-127 Premium Coach me (guided talk) + review/lexicon fixes
+```
+T-127 Premium Coach me: articulated correction, beat, praise; idempotent keep/skip;
+      review candidate re-filter; Flutter New-talk reset
+What:        Make guided_talk (Coach me) a polished premium flow and fix three bugs the
+             owner hit: (1) correction not spoken clearly; (2) kept/skipped words linger
+             in Review and re-selecting errors; (3) Talk tab stuck on "Open review";
+             (4) coach reply jumps in immediately after the correction.
+Requirements: FR-087, NFR-014        Decisions/ADRs: ADR-036 (extends ADR-035), D-26,
+             ADR-002, ADR-004, ADR-009
+Docs to read: DECISIONS ADR-035/ADR-036; docs/08 §2.4; docs/10 §12.1 + §12.8;
+             backend/conversation/{engine,live_gec}.py; backend/analysis/grammar.py
+             (derive_edits_for_correction, DiffEdit in gec_diff.py); backend/core/config.py
+             (ConversationSettings); backend/voice/events.py; backend/learner/service.py
+             (keep_lexicon/skip_lexicon); backend/api/rest.py (_get_review_sync);
+             backend/analysis/review.py (lexicon_candidates); mobile/lib/talk/talk_session.dart;
+             mobile/lib/screens/{talk_screen,review_screen}.dart;
+             frontend/src/components/{TalkScreen,ReviewScreen}.tsx
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10)
+Files:       backend/core/config.py, backend/voice/events.py, backend/conversation/live_gec.py,
+             backend/conversation/engine.py, backend/learner/service.py, backend/api/rest.py,
+             (config/app.yaml only if adding overrides — not required); backend tests under
+             backend/tests/unit/ (new guided-talk UX + lexicon idempotency + review filter);
+             contracts/ + clients/ regen if WS/OpenAPI snapshot tests fail;
+             mobile/lib/talk/talk_session.dart, mobile/lib/screens/talk_screen.dart,
+             mobile/lib/screens/review_screen.dart + mobile/test/* ;
+             frontend/src/components/TalkScreen.tsx (+ ReviewScreen.tsx if needed) + *.test.tsx
+Out of scope: conversation (default Talk) behaviour; writing observations from live GEC
+             (ADR-002); FR-027 naturalness; 3-sample vote / type classifier on live path;
+             new DB tables or migrations; changing the 4 s corrector timeout.
+
+Must do (backend):
+  1. config.py: add `class GuidedTalkSettings(BaseModel)` with:
+        correction_tts_speed: float = 0.9 (gt 0)
+        lead_in: str = "Here's a clearer way to say that."
+        pause_ms: int = 700 (ge 0)
+        praise_every: int = 3 (ge 0; 0 disables praise)
+        praises: list[str] = ["Nicely said.", "That sounded natural.", "Clear and correct — good."]
+     Add `guided_talk: GuidedTalkSettings = Field(default_factory=GuidedTalkSettings)` to
+     ConversationSettings. No app.yaml change required (defaults apply).
+  2. events.py: CorrectionEvent gains `note: str | None = None` (backward compatible).
+  3. live_gec.py: LiveCorrection gains `note: str | None`. Add a deterministic
+     `build_correction_note(edits: list[DiffEdit]) -> str | None`: first ≤2 non-style edits →
+     op "replace" & both texts: `“{original}” → “{replacement}”`; "insert": `add “{replacement}”`;
+     "delete": `remove “{original}”`; join with "; "; None if empty. No LLM call. Set note in
+     try_live_correction (edits already computed). Also add
+     `assess_live_turn(...) -> LiveTurnAssessment` with fields `sentence: str | None`,
+     `correction: LiveCorrection | None`, `status: Literal["no_sentence","error","clean","correction"]`:
+     no qualifying sentence→no_sentence; corrector None (timeout/invalid)→error; corrected==sentence
+     or no edits→clean; else→correction. Keep try_live_correction working (reuse internally) so
+     existing T-124 tests still pass.
+  4. engine.py _maybe_guided_correction: use assess_live_turn. On "correction": emit
+     CorrectionEvent(turn, original, corrected, note); speak lead_in at normal tts_speed, then the
+     corrected sentence at correction_tts_speed (add an optional `speed: float | None` arg to
+     _speak_text defaulting to self._conv.tts_speed), then `await asyncio.sleep(pause_ms/1000)`
+     before returning so the reply follows after a beat. On "clean": increment a clean-turn counter;
+     when praise_every>0 and counter % praise_every == 0, speak one praise (rotate through list by
+     counter). On "no_sentence"/"error": do nothing (never praise). All TTS fail-closed as today.
+  5. service.py keep_lexicon/skip_lexicon: make idempotent — if row.status != "proposed", return the
+     row unchanged (no Conflict, no event, no skip_count bump). Keep NotFound for missing/other-user.
+  6. rest.py _get_review_sync: after loading stored content, if it has a non-empty
+     "lexicon_candidates" list, query the current status of those LexiconItem ids for this user in
+     the same db session and keep only ids still == "proposed"; drop the key if the result is empty.
+     Leave all other content untouched.
+
+Must do (Flutter):
+  7. talk_session.dart: CaptionLine gains `note`; parse `note` from the correction frame.
+  8. talk_screen.dart: correction caption shows the note under "Try this" (muted). In _buildEnded,
+     add a "New talk" action (works in both reviewReady and analysing states) that detaches+disposes
+     the session and resets to the launch screen (_session=null, _startAsGuidedTalk/_startAsTimedTalk/
+     _launchTimedSetup/_micPermissionDenied/_typedInputOpen reset; cancel timed timers). Keep
+     "Open review" when reviewReady.
+  9. review_screen.dart: no behavioural bug left after backend fixes; keep local dismiss. (Optional)
+     show a brief confirmation on keep/skip.
+
+Must do (web, mirror, keep minimal):
+ 10. TalkScreen.tsx: CaptionLine gains note?; parse and display it under "Try this:". ReviewScreen.tsx
+     needs no change beyond relying on the backend fixes.
+
+Verify:
+  - uv run pytest -q  (all green; add tests: note rendering for replace/insert/delete; assess_live_turn
+    statuses; engine speaks lead_in+slow corrected+beat on correction and praise on every 3rd clean turn
+    using fake LLM/TTS; keep/skip idempotent returns row not 409; _get_review_sync drops a kept candidate)
+  - uv run ruff check .
+  - cd frontend && pnpm typecheck && pnpm test && pnpm build
+  - cd mobile && flutter test
+  - python3 scripts/docs_check.py
+  - Regenerate contracts/clients and update WS/OpenAPI snapshot tests if the optional `note` field
+    breaks them; do not change existing frame shapes otherwise.
+Depends on:  T-124, T-125, T-126
+Risks:       added correction TTS raises first-reply latency in guided_talk (bounded by the ADR-035
+             8 s bar; lead-in + one slow sentence + 0.7 s beat); praise cadence feeling repetitive
+             (rotates, every 3rd clean turn, config-tunable); WS snapshot churn from the new field.
 ```
 
 

@@ -2,6 +2,14 @@
 
 > **Updated:** 2026-12-19 · **Phase:** P4 · **Next:** T-099 (owner) · T-081 · T-055
 
+## Latest: T-127 — premium Coach me (guided talk)
+Owner feedback on `guided_talk` is addressed (ADR-036):
+- **Correction now spoken clearly:** coach says a lead-in, then the corrected sentence **slowly** (`conversation.guided_talk.correction_tts_speed` 0.9), then waits `pause_ms` (0.7 s) before replying — no more flat `Try: …` jammed into the reply. The `correction` WS frame carries a short deterministic `note` (e.g. `"go" → "went"`) shown in captions (Flutter + web).
+- **Clean turns** get brief rotating praise every `praise_every` (3) substantive clean turns.
+- **Lexicon:** Keep/Skip is idempotent (repeat = 200 with current row, no 409); `GET …/review` re-filters `lexicon_candidates` to items still `proposed`, so kept/skipped words disappear from the report.
+- **Flutter Talk** gained a **New talk** button on the ended screen → resets to the launch view (fixes the tab stuck on "Open review").
+- All config lives in a new `GuidedTalkSettings`; **no migration**. Restart `./scripts/run`; hot-restart Flutter Chrome.
+
 ## Project in one paragraph
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 

@@ -233,6 +233,22 @@ class _TalkScreenState extends State<TalkScreen> {
     await _start(requestMic: hadMic);
   }
 
+  void _resetToNewTalk() {
+    _timedUiTimer?.cancel();
+    _timedUiTimer = null;
+    _timedDeadline = null;
+    _detachSession();
+    _session?.dispose();
+    setState(() {
+      _session = null;
+      _startAsGuidedTalk = false;
+      _startAsTimedTalk = false;
+      _launchTimedSetup = false;
+      _micPermissionDenied = false;
+      _typedInputOpen = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Theme(
@@ -658,24 +674,35 @@ class _TalkScreenState extends State<TalkScreen> {
   }
 
   Widget _buildEnded(BuildContext context, TalkSession talk) {
-    if (talk.reviewReady && talk.sessionId != null) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.space12),
-        child: FilledButton(
-          onPressed: () => _openReview(talk.sessionId!),
-          child: const Text('Open review'),
-        ),
-      );
-    }
-    if (talk.analysisJobId != null || talk.analysisProgressPct != null) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.space12),
-        child: _analysisProgress(talk.analysisProgressPct),
-      );
-    }
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.space12),
-      child: _analysisProgress(null),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (talk.reviewReady && talk.sessionId != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+              child: FilledButton(
+                onPressed: () => _openReview(talk.sessionId!),
+                child: const Text('Open review'),
+              ),
+            )
+          else if (talk.analysisJobId != null || talk.analysisProgressPct != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+              child: _analysisProgress(talk.analysisProgressPct),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+              child: _analysisProgress(null),
+            ),
+          OutlinedButton(
+            onPressed: _resetToNewTalk,
+            child: const Text('New talk'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -757,6 +784,15 @@ class _TalkScreenState extends State<TalkScreen> {
                             color: TalkNightColors.voiceGlow,
                           ),
                         ),
+                        if (line.note != null && line.note!.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.space4),
+                          Text(
+                            line.note!,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: TalkNightColors.nightTextMuted,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   );

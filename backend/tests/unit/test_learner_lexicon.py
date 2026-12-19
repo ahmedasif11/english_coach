@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from backend.core.clock import FixedClock
 from backend.core.config import Settings, load_settings
-from backend.core.errors import Conflict
 from backend.learner.concepts import load_concepts, sync_concepts
 from backend.learner.schemas import LexiconCandidate, ScenarioResultInput, TimedTalkInput
 from backend.learner.service import LearnerService
@@ -120,15 +119,16 @@ def test_third_skip_blocks_repropose(learner_stack) -> None:
         assert int(row.skip_count) == 3
 
 
-def test_keep_conflict_when_not_proposed(learner_stack) -> None:
+def test_keep_idempotent_when_not_proposed(learner_stack) -> None:
     service, factory, _ = learner_stack
     with factory() as db:
         user_id = _insert_user(db, ts="2026-06-01T12:00:00Z")
         db.commit()
     item_id = service.propose_lexicon(user_id, [_candidate("endeavor")])[0]
-    service.keep_lexicon(user_id, item_id)
-    with pytest.raises(Conflict):
-        service.keep_lexicon(user_id, item_id)
+    kept = service.keep_lexicon(user_id, item_id)
+    again = service.keep_lexicon(user_id, item_id)
+    assert again.id == kept.id
+    assert again.status == "learning"
 
 
 def test_keep_schedules_fsrs(learner_stack) -> None:

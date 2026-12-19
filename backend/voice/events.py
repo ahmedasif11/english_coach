@@ -59,6 +59,7 @@ class CorrectionEvent(BaseModel):
     turn: int
     original: str
     corrected: str
+    note: str | None = None
 
 
 VoiceEvent = (

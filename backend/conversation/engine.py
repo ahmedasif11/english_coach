@@ -19,7 +19,7 @@ from backend.conversation.history import (
     maybe_nudge_for_turn,
     rebuild_from_rows,
 )
-from backend.conversation.live_gec import try_live_correction
+from backend.conversation.live_gec import assess_live_turn
 from backend.conversation.persist import (
     insert_coach_turn,
     load_session_context,
@@ -102,6 +102,7 @@ class ConversationEngine:
         self._plan_json: dict[str, Any] | None = None
         self._turns_since_nudge = 0
         self._learner_turn_count = 0
+        self._guided_clean_turns = 0
         self._session_mode = "conversation"
         conv_role = load_models_yaml().provider_role("conversation_llm")
         self._llm_extra = dict(conv_role.options)
@@ -326,31 +327,59 @@ class ConversationEngine:
         if self._session_mode != "guided_talk":
             return
         assert self._llm_handle is not None
-        result = await try_live_correction(
+        gt = self._conv.guided_talk
+        assessment = await assess_live_turn(
             self._llm_handle.provider,
             turn.text,
             capabilities=self._llm_caps,
             llm_extra=self._llm_extra,
         )
-        if result is None:
-            return
-        await self._emit(
-            CorrectionEvent(
-                turn=turn.idx,
-                original=result.original,
-                corrected=result.corrected,
-            )
-        )
-        try:
-            await self._speak_text(
-                f"Try: {result.corrected}.",
-                turn_idx=turn.idx,
-                t0=t0,
-            )
-        except (ProviderUnavailable, ProviderTimeout):
+        if assessment.status == "correction":
+            result = assessment.correction
+            assert result is not None
             await self._emit(
-                ErrorEvent(code="TTS_FAILED", message="text to speech failed")
+                CorrectionEvent(
+                    turn=turn.idx,
+                    original=result.original,
+                    corrected=result.corrected,
+                    note=result.note,
+                )
             )
+            try:
+                await self._speak_text(gt.lead_in, turn_idx=turn.idx, t0=t0)
+                await self._speak_text(
+                    result.corrected,
+                    turn_idx=turn.idx,
+                    t0=t0,
+                    speed=gt.correction_tts_speed,
+                )
+                if gt.pause_ms > 0:
+                    await asyncio.sleep(gt.pause_ms / 1000.0)
+            except (ProviderUnavailable, ProviderTimeout):
+                await self._emit(
+                    ErrorEvent(code="TTS_FAILED", message="text to speech failed")
+                )
+            return
+        if assessment.status == "clean":
+            self._guided_clean_turns += 1
+            if (
+                gt.praise_every > 0
+                and self._guided_clean_turns % gt.praise_every == 0
+                and gt.praises
+            ):
+                praise_idx = (self._guided_clean_turns // gt.praise_every - 1) % len(
+                    gt.praises
+                )
+                try:
+                    await self._speak_text(
+                        gt.praises[praise_idx],
+                        turn_idx=turn.idx,
+                        t0=t0,
+                    )
+                except (ProviderUnavailable, ProviderTimeout):
+                    await self._emit(
+                        ErrorEvent(code="TTS_FAILED", message="text to speech failed")
+                    )
 
     async def _reply_inner(self, turn: LearnerTurn, t0: float) -> None:
         assert self._history is not None
@@ -760,6 +789,7 @@ class ConversationEngine:
         *,
         turn_idx: int,
         t0: float,
+        speed: float | None = None,
     ) -> tuple[int | None, int]:
         assert self._tts_handle is not None
         tts = self._tts_handle.provider
@@ -768,10 +798,11 @@ class ConversationEngine:
         if not cleaned:
             return None, int((time.monotonic() - t0) * 1000)
         tts_first_ms: int | None = None
+        tts_speed = speed if speed is not None else self._conv.tts_speed
         async for pcm in tts.synthesize(
             cleaned,
             voice=self._llm_voice,
-            speed=self._conv.tts_speed,
+            speed=tts_speed,
         ):
             if tts_first_ms is None:
                 tts_first_ms = int((time.monotonic() - t0) * 1000)

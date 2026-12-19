@@ -888,7 +888,7 @@ class LearnerService:
             if row is None or int(row.user_id) != user_id:
                 raise NotFound(f"lexicon item not found: {lexicon_item_id}")
             if row.status != "proposed":
-                raise Conflict("lexicon item is not proposed")
+                return row
             card = new_card()
             _apply_vocab_card(row, card, now)
             row.status = "learning"
@@ -912,7 +912,7 @@ class LearnerService:
             if row is None or int(row.user_id) != user_id:
                 raise NotFound(f"lexicon item not found: {lexicon_item_id}")
             if row.status != "proposed":
-                raise Conflict("lexicon item is not proposed")
+                return row
             row.skip_count = int(row.skip_count) + 1
             if int(row.skip_count) >= 3:
                 row.status = "skipped"

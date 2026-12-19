@@ -82,6 +82,7 @@ void main() {
         'turn': 1,
         'original': 'I goed there',
         'corrected': 'I went there',
+        'note': '"goed" → "went"',
       }),
     );
     await Future<void>.delayed(Duration.zero);
@@ -89,6 +90,7 @@ void main() {
     expect(talk.captions.first.role, 'correction');
     expect(talk.captions.first.text, 'I goed there');
     expect(talk.captions.first.corrected, 'I went there');
+    expect(talk.captions.first.note, '"goed" → "went"');
   });
 
   test('unknown ws frame is ignored', () async {

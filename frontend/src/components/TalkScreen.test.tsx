@@ -211,10 +211,12 @@ describe("TalkScreen", () => {
         turn: 1,
         original: "I goed there",
         corrected: "I went there",
+        note: '"goed" → "went"',
       }),
     );
     expect(await screen.findByText(/You said:/)).toBeInTheDocument();
     expect(screen.getByText(/I went there/)).toBeInTheDocument();
+    expect(screen.getByText(/"goed" → "went"/)).toBeInTheDocument();
     ws.simulateMessageText(JSON.stringify({ t: "unknown_frame", x: 1 }));
   });
 

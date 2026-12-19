@@ -219,6 +219,20 @@ class NudgeSettings(BaseModel):
     min_learner_words: int = Field(default=4, ge=1)
 
 
+class GuidedTalkSettings(BaseModel):
+    correction_tts_speed: float = Field(default=0.9, gt=0)
+    lead_in: str = "Here's a clearer way to say that."
+    pause_ms: int = Field(default=700, ge=0)
+    praise_every: int = Field(default=3, ge=0)
+    praises: list[str] = Field(
+        default_factory=lambda: [
+            "Nicely said.",
+            "That sounded natural.",
+            "Clear and correct — good.",
+        ]
+    )
+
+
 class ConversationSettings(BaseModel):
     temperature: float = Field(default=0.7, gt=0)
     num_predict: int = Field(default=90, gt=0)
@@ -233,6 +247,7 @@ class ConversationSettings(BaseModel):
     tts_speed: float = Field(default=1.0, gt=0)
     repeat_filter: RepeatFilterSettings = Field(default_factory=RepeatFilterSettings)
     nudge: NudgeSettings = Field(default_factory=NudgeSettings)
+    guided_talk: GuidedTalkSettings = Field(default_factory=GuidedTalkSettings)
 
 
 class PlannerNeedWeights(BaseModel):

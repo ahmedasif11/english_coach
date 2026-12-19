@@ -105,7 +105,8 @@ def test_lexicon_list_keep_skip_and_isolation(lexicon_api_stack) -> None:
         assert kept.json()["fsrs_due"] is not None
 
         again = client.post(f"/api/v1/lexicon/{item_id}/keep", headers=h)
-        assert again.status_code == 409
+        assert again.status_code == 200
+        assert again.json()["status"] == "learning"
 
         with factory() as db:
             foreign_row = LexiconItem(
@@ -189,3 +190,55 @@ def test_review_lexicon_candidates_at_most_five_gaps_first(lexicon_api_stack) ->
     assert len(cands) == 5
     assert all(c["source"] == "gap" for c in cands[:4])
     assert cands[4]["source"] == "above_level"
+
+
+def test_get_review_sync_drops_kept_lexicon_candidate(lexicon_api_stack) -> None:
+    from backend.api.rest import _get_review_sync
+
+    app, factory, _clock, _settings = lexicon_api_stack
+    with TestClient(app, base_url=_API_BASE) as client:
+        learner: LearnerService = client.app.state.learner
+        token = client.app.state.api_token
+        h = _auth_headers(token)
+        user_id = int(client.app.state.user_id)
+        proposed = learner.propose_lexicon(
+            user_id,
+            [
+                LexiconCandidate(lemma="alpha", source="gap"),
+                LexiconCandidate(lemma="beta", source="gap"),
+            ],
+        )
+        kept_id, proposed_id = int(proposed[0]), int(proposed[1])
+        learner.keep_lexicon(user_id, kept_id)
+
+        create = client.post(
+            "/api/v1/sessions",
+            headers=h,
+            json={"mode": "conversation", "replace_active": "abandon"},
+        )
+        sid = int(create.json()["id"])
+
+        snapshot = {
+            "lexicon_candidates": [
+                {"id": kept_id, "lemma": "alpha", "source": "gap"},
+                {"id": proposed_id, "lemma": "beta", "source": "gap"},
+            ],
+            "summary": "test",
+        }
+        with factory() as db:
+            db.add(
+                Review(
+                    user_id=user_id,
+                    session_id=sid,
+                    content_json=json.dumps(snapshot, separators=(",", ":")),
+                    generated_at="2026-07-01T12:00:00Z",
+                )
+            )
+            db.commit()
+
+        result = _get_review_sync(factory, user_id, sid)
+        assert not isinstance(result, tuple)
+        cands = result.content.get("lexicon_candidates")
+        assert isinstance(cands, list)
+        assert len(cands) == 1
+        assert int(cands[0]["id"]) == proposed_id

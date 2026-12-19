@@ -49,6 +49,7 @@
     ],
     "correction": {
       "corrected": "<str>",
+      "note": "<str, optional>",
       "original": "<str>",
       "t": "correction",
       "turn": "<learner turn idx>"
