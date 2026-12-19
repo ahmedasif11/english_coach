@@ -60,6 +60,7 @@ class CorrectionEvent(BaseModel):
     original: str
     corrected: str
     note: str | None = None
+    explanation: str | None = None
 
 
 VoiceEvent = (

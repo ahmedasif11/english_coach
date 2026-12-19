@@ -221,6 +221,8 @@ class NudgeSettings(BaseModel):
 
 class GuidedTalkSettings(BaseModel):
     correction_tts_speed: float = Field(default=0.9, gt=0)
+    corrector_timeout_s: float = Field(default=8.0, gt=0)
+    max_scan_sentences: int = Field(default=3, ge=1)
     lead_in: str = "Here's a clearer way to say that."
     pause_ms: int = Field(default=700, ge=0)
     praise_every: int = Field(default=3, ge=0)

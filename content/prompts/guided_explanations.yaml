@@ -1,0 +1,12 @@
+version: "1"
+# Curated learner-facing hints keyed by ERROR_TYPE_IDS (ADR-037); not LLM-generated rules.
+VERB:TENSE: Use the past tense for something that already happened.
+VERB:SVA: Match the verb form to the subject.
+VERB:FORM: Use the correct verb form here (e.g. base, -ing, or past participle).
+VERB: Check the verb you used fits the time and meaning.
+DET: Use the right article or determiner (a, an, the, or none).
+PREP: Use the correct preposition with this phrase.
+NOUN:NUM: Use singular or plural nouns consistently.
+WO: Put the words in a natural English order.
+ADJ/ADV: Choose the right adjective or adverb form.
+OTHER: This wording is not quite standard English here.

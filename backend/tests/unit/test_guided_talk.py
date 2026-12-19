@@ -14,10 +14,12 @@ from backend.conversation.engine import ConversationEngine
 from backend.conversation.live_gec import (
     assess_live_turn,
     build_correction_note,
+    iter_corrector_sentences,
+    load_guided_explanations,
     pick_corrector_sentence,
     try_live_correction,
 )
-from backend.core.config import load_settings
+from backend.core.config import GuidedTalkSettings, load_settings
 from backend.models_mgr.manager import ModelManager
 from backend.models_mgr.registry import ModelRegistry, RoleName
 from backend.providers.base import LLMOptions, Msg
@@ -44,26 +46,54 @@ def _session_factory(tmp_path: Path) -> sessionmaker[Session]:
 
 
 class GuidedTalkFakeLLM(ScriptedFakeLLM):
-    """Streamed coach replies; optional single non-stream corrector JSON response."""
+    """Streamed coach replies; optional non-stream corrector / classifier JSON."""
 
     def __init__(
         self,
         *,
         corrector_response: str | None = None,
+        corrector_responses: list[str] | None = None,
         corrector_delay_s: float = 0.0,
         corrector_raw: str | None = None,
+        classifier_type: str = "VERB:TENSE",
+        classifier_raw: str | None = None,
+        prewarm_delay_s: float = 0.0,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
         self.corrector_calls = 0
+        self.classifier_calls = 0
+        self.llm_call_order: list[str] = []
         self._corrector_response = corrector_response
+        self._corrector_responses = list(corrector_responses or [])
         self._corrector_delay_s = corrector_delay_s
         self._corrector_raw = corrector_raw
+        self._classifier_type = classifier_type
+        self._classifier_raw = classifier_raw
+        self._prewarm_delay_s = prewarm_delay_s
 
     def _is_corrector_call(self, schema: dict | None) -> bool:
         if not schema or not isinstance(schema.get("properties"), dict):
             return False
         return "corrected" in schema["properties"]
+
+    def _is_classifier_call(self, schema: dict | None) -> bool:
+        if not schema or not isinstance(schema.get("properties"), dict):
+            return False
+        props = schema["properties"]
+        type_prop = props.get("type")
+        return isinstance(type_prop, dict) and "enum" in type_prop
+
+    async def prewarm(
+        self,
+        messages: list[Msg],
+        *,
+        options: LLMOptions | None = None,
+    ) -> None:
+        self.llm_call_order.append("prewarm")
+        if self._prewarm_delay_s > 0:
+            await asyncio.sleep(self._prewarm_delay_s)
+        await super().prewarm(messages, options=options or LLMOptions())
 
     async def chat(
         self,
@@ -73,13 +103,25 @@ class GuidedTalkFakeLLM(ScriptedFakeLLM):
         stream: bool = False,
         options: LLMOptions,
     ) -> str | AsyncIterator[str]:
+        if not stream and self._is_classifier_call(schema):
+            self.classifier_calls += 1
+            self.llm_call_order.append("classifier")
+            if self._classifier_raw is not None:
+                return self._classifier_raw
+            return json.dumps(
+                {"type": self._classifier_type, "confidence": 0.9, "why": "test"}
+            )
         if not stream and self._is_corrector_call(schema):
             self.corrector_calls += 1
+            self.llm_call_order.append("corrector")
             if self._corrector_delay_s > 0:
                 await asyncio.sleep(self._corrector_delay_s)
             if self._corrector_raw is not None:
                 return self._corrector_raw
-            corrected = self._corrector_response
+            if self._corrector_responses:
+                corrected = self._corrector_responses.pop(0)
+            else:
+                corrected = self._corrector_response
             if corrected is None:
                 corrected = messages[-1].content if messages else ""
             return json.dumps({"corrected": corrected})
@@ -570,6 +612,168 @@ def test_guided_correction_speaks_lead_in_slow_corrected_and_pause(tmp_path: Pat
         assert gt.pause_ms / 1000.0 in slept
 
     asyncio.run(_run())
+
+
+def test_corrector_timeout_config_honored(tmp_path: Path) -> None:
+    async def _run() -> None:
+        factory = _session_factory(tmp_path)
+        sid, learner_idx = _active_session(factory)
+        base = load_settings().model_copy(update={"data_dir": tmp_path})
+        gt = GuidedTalkSettings(corrector_timeout_s=2.0)
+        conv = base.conversation.model_copy(update={"guided_talk": gt})
+        settings = base.model_copy(update={"conversation": conv})
+        llm = GuidedTalkFakeLLM(
+            corrector_delay_s=3.0,
+            reply_text="Still here.",
+            deltas=["Still here."],
+        )
+        events: list[Any] = []
+
+        async def emit(ev: Any) -> None:
+            events.append(ev)
+
+        engine = ConversationEngine(
+            sid,
+            session_factory=factory,
+            model_manager=_manager(llm, FakeTTS()),
+            settings=settings,
+            emit=emit,
+            emit_audio=_noop_audio,
+        )
+        await engine.start()
+        await engine.reply(
+            _learner_turn(sid, idx=learner_idx, text="I goed to the shop today.")
+        )
+        assert not any(isinstance(e, CorrectionEvent) for e in events)
+
+    asyncio.run(_run())
+
+
+def test_reply_awaits_prewarm_before_corrector(tmp_path: Path) -> None:
+    async def _run() -> None:
+        factory = _session_factory(tmp_path)
+        sid, learner_idx = _active_session(factory)
+        llm = GuidedTalkFakeLLM(
+            prewarm_delay_s=0.15,
+            corrector_response="I went to the store yesterday.",
+            reply_text="Okay.",
+            deltas=["Okay."],
+        )
+        engine = ConversationEngine(
+            sid,
+            session_factory=factory,
+            model_manager=_manager(llm, FakeTTS()),
+            settings=load_settings().model_copy(update={"data_dir": tmp_path}),
+            emit=lambda _ev: asyncio.sleep(0),
+            emit_audio=_noop_audio,
+        )
+        await engine.start()
+        await engine.reply(
+            _learner_turn(
+                sid,
+                idx=learner_idx,
+                text="I goed to the store yesterday.",
+            )
+        )
+        assert "prewarm" in llm.llm_call_order
+        corr_i = llm.llm_call_order.index("corrector")
+        pre_i = max(i for i, k in enumerate(llm.llm_call_order) if k == "prewarm")
+        assert pre_i < corr_i
+
+    asyncio.run(_run())
+
+
+def test_assess_live_turn_scans_second_sentence(tmp_path: Path) -> None:
+    class _Caps:
+        structured_output = True
+        seed = False
+
+    async def _run() -> None:
+        llm = GuidedTalkFakeLLM(
+            corrector_responses=[
+                "I went there yesterday.",
+                "I went to the shop today.",
+            ]
+        )
+        text = "I went there yesterday. I goed to the shop today."
+        out = await assess_live_turn(
+            llm,
+            text,
+            capabilities=_Caps(),  # type: ignore[arg-type]
+            llm_extra={},
+            max_scan_sentences=3,
+        )
+        assert out.status == "correction"
+        assert out.correction is not None
+        assert out.correction.original == "I goed to the shop today."
+        assert llm.corrector_calls == 2
+
+    asyncio.run(_run())
+
+
+def test_explanation_from_classifier_and_curated_map() -> None:
+    class _Caps:
+        structured_output = True
+        seed = False
+
+    async def _run() -> None:
+        llm = GuidedTalkFakeLLM(
+            corrector_response="I went to the store yesterday.",
+            classifier_type="VERB:TENSE",
+        )
+        out = await assess_live_turn(
+            llm,
+            "I goed to the store yesterday.",
+            capabilities=_Caps(),  # type: ignore[arg-type]
+            llm_extra={},
+        )
+        assert out.status == "correction"
+        assert out.correction is not None
+        assert out.correction.explanation == load_guided_explanations()["VERB:TENSE"]
+        assert llm.classifier_calls == 1
+
+    asyncio.run(_run())
+
+
+def test_classifier_failure_still_emits_correction_without_explanation(
+    tmp_path: Path,
+) -> None:
+    async def _run() -> None:
+        factory = _session_factory(tmp_path)
+        sid, learner_idx = _active_session(factory)
+        llm = GuidedTalkFakeLLM(
+            corrector_response="I went to the store yesterday.",
+            classifier_raw="not-json",
+            reply_text="Tell me more.",
+            deltas=["Tell me more."],
+        )
+        events: list[Any] = []
+
+        async def emit(ev: Any) -> None:
+            events.append(ev)
+
+        engine = ConversationEngine(
+            sid,
+            session_factory=factory,
+            model_manager=_manager(llm, FakeTTS()),
+            settings=load_settings().model_copy(update={"data_dir": tmp_path}),
+            emit=emit,
+            emit_audio=_noop_audio,
+        )
+        await engine.start()
+        await engine.reply(
+            _learner_turn(sid, idx=learner_idx, text="I goed to the store yesterday.")
+        )
+        corr = next(e for e in events if isinstance(e, CorrectionEvent))
+        assert corr.note is not None
+        assert corr.explanation is None
+
+    asyncio.run(_run())
+
+
+def test_iter_corrector_sentences_bounded() -> None:
+    text = "Hi. " + "I went there. " * 5
+    assert len(iter_corrector_sentences(text, max_sentences=3)) == 3
 
 
 def test_guided_praise_on_every_third_clean_turn(tmp_path: Path) -> None:

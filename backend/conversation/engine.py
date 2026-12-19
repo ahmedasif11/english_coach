@@ -333,6 +333,8 @@ class ConversationEngine:
             turn.text,
             capabilities=self._llm_caps,
             llm_extra=self._llm_extra,
+            timeout_s=gt.corrector_timeout_s,
+            max_scan_sentences=gt.max_scan_sentences,
         )
         if assessment.status == "correction":
             result = assessment.correction
@@ -343,6 +345,7 @@ class ConversationEngine:
                     original=result.original,
                     corrected=result.corrected,
                     note=result.note,
+                    explanation=result.explanation,
                 )
             )
             try:
@@ -386,9 +389,8 @@ class ConversationEngine:
         assert self._llm_handle is not None
         assert self._tts_handle is not None
 
-        await self._maybe_guided_correction(turn, t0)
-
         await self._await_prewarm()
+        await self._maybe_guided_correction(turn, t0)
         prefix_reset = self._history.truncate_if_needed(
             history_token_budget=self._conv.history_token_budget,
             truncate_block_turns=self._conv.truncate_block_turns,
