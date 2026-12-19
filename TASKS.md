@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-119 done.** **T-118 done.** **T-117 done.** **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-119 done.** **T-120 doing.** **T-118 done.** **T-117 done.** **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2029,6 +2029,10 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-116 | Flutter MCQ Continue posts the selected choice (T-114 controller regression); widget + Vitest coverage | FR-051, NFR-014 | agent (`composer-2.5`) | T-114 | **done** 2026-12-18 — `_submitItem` uses `_answer` when `choices` non-empty; **12** Flutter `[M]` + **2** Vitest MCQ cases; web unchanged |
 | T-117 | Practice item step shows error-spot sentence + instructions; ladder hint on retry (not leaked on GET next) | FR-051, NFR-014 | agent (`composer-2.5`) | T-116 | **done** |
 | T-118 | Practice typed items: show transform source sentence; retry keeps Submit (do not wipe a correct retry) | FR-051, NFR-014 | agent (`composer-2.5`) | T-117 | **done** 2026-12-19 |
+| T-120 | Spoken practice: typed JSON submits while ASR-B is up (no 409 audio-required) | FR-052, D-24 | agent (`composer-2.5`) | T-118 | **doing** |
+| T-121 | Speak-guided form clues + G4 hints; empty hint never shown | FR-053 | agent (`composer-2.5`) | T-120 | **todo** |
+| T-122 | HTTP `create_run` loads personal error-spot items (FR-056) | FR-056 | agent (`composer-2.5`) | T-073 | **todo** |
+| T-123 | LLM propose unique practice items at create_run; seeds fallback | FR-086, ADR-034, D-25 | agent (`composer-2.5`) | T-121, T-122 | **todo** |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -4426,6 +4430,111 @@ Verify:      Dry-run the hook on a temp message file:
              Do not commit; parent session commits with coach-commit.
 Depends on:  T-064        Risks: stripping every Co-authored-by; rewriting history
 ```
+
+### Brief — T-120 Typed spoken submit (ASR-B up)
+```
+T-120 Typed spoken practice submit
+What:        JSON {item_id, answer} on speak_guided / speak_free scores even when
+             asr_b_available() is true. 409 only if both audio and text are missing.
+Requirements: FR-052          Decisions/ADRs: D-24, ADR-024
+Docs to read: DECISIONS D-24; docs/10 §11.3; docs/08 §5 D-24 paragraph;
+             backend/practice/engine.py submit_attempt ~578; _submit_spoken_text_fallback;
+             evaluator.score_spoken_transcripts; test_practice_spoken.py
+Workflow:    coach-implement; implementer composer-2.5 (D-10); then tests; parent commits
+Files:       backend/practice/engine.py, backend/practice/evaluator.py (if needed),
+             backend/tests/unit/test_practice_spoken.py,
+             frontend/src/components/PracticeScreen.tsx (copy only if it still implies mic-only),
+             mobile/lib/screens/practice_screen.dart (same), matching tests
+Out of scope: Hints (T-121); personal items (T-122); LLM generate (T-123); Host/Origin/auth
+Verify:
+  1. Pytest: speak_guided typed JSON while a fake ASR-B handle is set →  not 409;
+     uses score_spoken_transcripts on the pasted string; speak_free typed → not_attempted
+     and no observation; empty answer + no file → 409.
+  2. Keep existing ASR-B-down fallback tests.
+  3. uv run ruff check on touched py files.
+  4. Do not commit; parent session commits (D-12).
+Depends on:  T-118        Risks: speak_free typed accidentally writing S1 observations
+```
+
+### Brief — T-121 Speak-guided hints
+```
+T-121 Speak-guided form clues and item hints
+What:        First wrong on speak_guided is a form clue for THIS item, not a new
+             speaking prompt. Second wrong uses a non-empty G4-safe item hint.
+             Empty hint is never rendered.
+Requirements: FR-053          Decisions/ADRs: doc 05 §5
+Docs to read: docs/05 §5; docs/10 §11.1 ladder; engine.py _wrong_feedback;
+             content/concepts/cards/*.yaml ladder.prompt.speak_guided; T-117 G4
+Workflow:    coach-implement; implementer composer-2.5; content YAML + engine + UI hide empty
+Files:       backend/practice/engine.py (_wrong_feedback),
+             content/concepts/cards/*.yaml (speak_guided hint + ladder.prompt.speak_guided
+             as form clues; speak_free ladder stays generic),
+             mobile/lib/screens/practice_screen.dart (hide empty Hint card),
+             frontend/src/components/PracticeScreen.tsx (already hides empty; add test),
+             tests: test_practice_engine.py, test_item_guards.py, practice_screen tests
+Out of scope: GET next leaking hints; speak_free form hints; LLM generate; Host/Origin
+Verify:
+  1. G4: scripts/validate_content or existing pytest guards on all eight P2 cards.
+  2. Engine: second fail on speak_guided with hint → kind hint, non-empty text;
+     missing hint → kind hint or prompt with form clue, never text "".
+  3. Flutter widget: empty feedback.text does not show Hint chrome.
+  4. ruff + flutter test practice_screen + frontend PracticeScreen vitest slice.
+  5. Do not commit; parent commits.
+Depends on:  T-120        Risks: G4 fail if hint contains accepted answer
+```
+
+### Brief — T-122 Personal error-spot on HTTP create_run
+```
+T-122 Wire personal items into production create_run
+What:        POST /practice/runs builds personal error-spot items from
+             source_observation_id (and 10b-passed confirmed observations for the
+             concept) and passes them into build_controlled_queue. YAML-only queues
+             remain when none exist.
+Requirements: FR-056          Decisions/ADRs: D-25, T-073 stage 10b
+Docs to read: docs/10 §11.2; backend/api/practice.py create_run; items.py
+             build_controlled_queue; analysis/review.py personal_item; engine create_run
+Workflow:    coach-implement; implementer composer-2.5
+Files:       backend/api/practice.py, backend/practice/engine.py, backend/practice/items.py,
+             backend/tests/unit/test_practice_engine.py and/or practice API tests
+Out of scope: LLM generate (T-123); typed speak (T-120); Host/Origin
+Verify:
+  1. Pytest: create_run with a 10b-ok observation → first controlled item source
+     personal_error, prompt/incorrect from the quote; no observation → curated only.
+  2. Cross-user: another user's observation_id → 404, not mixed in.
+  3. ruff. Do not commit; parent commits.
+Depends on:  T-073        Risks: leaking another user's quotes
+```
+
+### Brief — T-123 LLM propose unique practice items
+```
+T-123 Unique generated practice items at create_run
+What:        After personal items, one analysis_llm structured propose (ADR-034)
+             fills remaining controlled/guided/transfer slots. Guards G1–G5; unique
+             vs last 5 runs' served_hashes. Timeout/invalid → seeds. No LLM on submit.
+Requirements: FR-086, FR-056          Decisions/ADRs: D-25, ADR-034, ADR-004, ADR-002
+Docs to read: ADR-034; docs/10 §11.2; docs/08 ADR-034 paragraph; docs/05 §7;
+             content/prompts (add practice_propose.v1); backend/practice/items.py
+Workflow:    coach-implement; implementer composer-2.5; tests use a fake LLM (no live Ollama
+             required). Live Ollama optional smoke only if already running.
+Files:       backend/practice/propose.py (new), engine.py create_run, items.py merge order,
+             content/prompts/practice_propose.yaml (or .md) versioned,
+             tests with recorded/fake JSON; do not persist generated items as mastery
+             if card reviewed_by_owner is false (existing rule)
+Out of scope: Per-attempt LLM feedback; new DB table; changing G1–G5 definitions;
+             Host/Origin; loading analysis_llm during Talk
+Verify:
+  1. Fake LLM returns valid items → queue contains source generated, hashes logged;
+     second run with same propose output drops duplicates and uses seeds.
+  2. Fake LLM timeout / invalid JSON / G4 leak → curated seeds, run still created.
+  3. G2/G3: at most 2 fake corrector calls; extra proposed error_spot dropped.
+  4. speak_free generated prompt must not contain the target form name (assert).
+  5. Static: learner/ not imported from propose for writes; observations only via
+     record_item_outcome as today.
+  6. ruff + pytest slice. Do not commit; parent commits.
+Depends on:  T-121, T-122        Risks: 4B invents rules (mitigate: card facts only in prompt + G4);
+             create_run latency; RAM if analysis_llm loads beside ASR-B (propose before guided)
+```
+
 
 
 

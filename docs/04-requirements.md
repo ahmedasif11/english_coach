@@ -1,6 +1,6 @@
 # 04 — Requirements & Scope
 
-> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL. 2026-12-10: FR-014, FR-026, FR-028, FR-082, and AC-2 audio clauses follow ADR-024 (accepted). The running app still stores audio until that task is built. 2026-12-11 (T-084, gate 1): FR-029 → P4; FR-059 → P3; FR-061 and FR-036 → P5 (P4 keeps only the FR-060 structure markers). 2026-12-11 (T-086): FR-027 is not shipped (S8 fail, ADR-028). 2026-12-17 (D-22): FR-084 account/profile edit. 2026-12-18 (D-23): FR-085 pause / resume / abandon.
+> **Status:** Draft v0.2 — awaiting owner approval. Once approved, changes need a DECISIONS.md entry. v0.2 (2026-12-06, D-14): NFR-001/002/003 scoped to the `local-offline` profile; platform NFR-014…018 and FR-083 added for phase PL. 2026-12-10: FR-014, FR-026, FR-028, FR-082, and AC-2 audio clauses follow ADR-024 (accepted). The running app still stores audio until that task is built. 2026-12-11 (T-084, gate 1): FR-029 → P4; FR-059 → P3; FR-061 and FR-036 → P5 (P4 keeps only the FR-060 structure markers). 2026-12-11 (T-086): FR-027 is not shipped (S8 fail, ADR-028). 2026-12-17 (D-22): FR-084 account/profile edit. 2026-12-18 (D-23): FR-085 pause / resume / abandon. 2026-12-19 (D-24, D-25): FR-086 generated practice; typed spoken submit.
 > **Summary:** ID'd functional (FR) and non-functional (NFR) requirements with MoSCoW priority and target phase. **MVP = Phases 0–2** (Talk & Review → Teach & Master for grammar). Pronunciation, vocabulary SRS, listening, scenarios, cloning come later. IDs are referenced by tasks, tests, and architecture docs.
 > **Legend:** Pri M/S/C/W = Must/Should/Could/Won't(yet). Phase P0–P5 (see ROADMAP.md).
 
@@ -38,7 +38,6 @@
 | FR-023 | **No interruption or correction by default**; optional toggle for implicit recasts in coach replies. | M | P1 |
 | FR-024 | Covert elicitation: session plan steers questions toward weak structures from the learner model (disclosed afterwards). | S | P2 |
 | FR-025 | Session end (Finish / review) triggers background analysis job; resumable if app closes. | M | P1 |
-| FR-085 | One live session per user. Leaving without Finish **pauses** it (`active`, resume later). Starting a different activity offers **Continue** or **Start this instead** (abandon the paused one: no resume, no analysis; UI does not say “abandoned”). Finish still analyses. | M | PL |
 | FR-026 | **Post-session Review**: ≤3 prioritised focus points quoting the learner's own sentences, positives, fluency numbers, new vocabulary, recommended practice. | M | P1 |
 | FR-027 | "Better ways to say it" naturalness upgrades (3–5 per session). Not shipped: S8 fail 2026-12-11 (ADR-028). | S | — |
 | FR-028 | Autosave the transcript (and the turn's temp audio until its job ends) so a crash loses ≤ last turn. | S | P1 |
@@ -70,11 +69,12 @@
 |---|---|---|---|
 | FR-050 | Concept library of curated cards (explanation, forms, contrasts, ✓/✗ examples, common mistakes, L1 notes). | M | P2 |
 | FR-051 | Session flow: Diagnose → Teach → Noticing (own errors) → Controlled practice → Guided speaking → Free transfer → Mastery check. | M | P2 |
-| FR-052 | Exercise types: choose, fill, transform, error-spot, speak-guided, speak-free. | M | P2 |
+| FR-052 | Exercise types: choose, fill, transform, error-spot, speak-guided, speak-free. Speak items accept typed text or audio (D-24). | M | P2 |
 | FR-053 | **Feedback ladder**: prompt/clue → retry → explicit correction + explanation. | M | P2 |
 | FR-054 | Adaptive difficulty and follow-up sets based on attempt results. | M | P2 |
 | FR-055 | **Mastery gate**: concept becomes Mastered only via independent + spaced + spontaneous evidence (doc 05 §6). | M | P2 |
-| FR-056 | Practice built from the owner's own recorded mistakes. | S | P2 |
+| FR-056 | Practice built from the owner's own recorded mistakes (personal error-spot first when stage 10b passed). | S | P2 |
+| FR-086 | A practice run fills remaining slots with LLM-proposed items that pass G1–G5 and are unique vs recent served hashes for that user+concept, grounded in recent observations (problem + when) and card `explain.when`/`forms`. Curated `seed_items` fill only after personal and generated items, or when propose fails. | M | P2 |
 | FR-057 | Pronunciation practice flow (perception → production → words → sentences → spontaneous). | M | P3 |
 | FR-058 | Vocabulary practice (personal lexicon, FSRS, productive recall inside conversation). | M | P4 |
 | FR-059 | Listening: dictation, shadowing, comprehension at adjustable speed. | S | P3 |
@@ -92,6 +92,7 @@
 | FR-082 | Settings: models, voices, devices, correction toggle. | S | P1 |
 | FR-083 | Accounts (`hosted`): sign in, own data only, delete my account and all its data from inside each client (D-17, ADR-018). | M | PL |
 | FR-084 | Each client lets a signed-in user view and edit their account and coaching profile (display name, L1, accent, goals, interests, level, minutes/day). Password accounts may change email and password with the current password. Google-linked email is read-only (D-22, ADR-032). | M | PL |
+| FR-085 | One live session per user. Leaving without Finish **pauses** it (`active`, resume later). Starting a different activity offers **Continue** or **Start this instead** (abandon the paused one: no resume, no analysis; UI does not say “abandoned”). Finish still analyses. | M | PL |
 
 ## 3. Non-functional requirements
 | ID | Requirement (target) | Verification |

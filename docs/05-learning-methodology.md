@@ -4,6 +4,7 @@
 > **Summary:** Teach curated content, practise with a feedback ladder (prompt before answer), and certify mastery only from **independent, spontaneous, spaced** evidence. Conversation Mode gathers evidence silently; Practice Mode repairs weaknesses; later conversation verifies transfer. Evidence is weighted, time-decayed, and always explainable.
 > **2026-12-10:** five ambiguity clarifications (§3 scaffold of covert nudges, §5 rung→observation, §7 verdict, §10 reply rules, §13 unreviewed cards); no threshold changed (DECISIONS 2026-12-10).
 > **2026-12-11 (T-084):** §9.1–§9.5 vocabulary, scenarios, timed talk, retell, better ways, weekly summary. Numbers are `[E]`. Lexicon Established is not §6 Mastered.
+> **2026-12-19 (D-25):** §7 queue order personal → generated (G1–G5) → curated seeds. §5 speak ladder is a form clue, not a new speaking prompt.
 > **Evidence base:** `[S]` = fetched this session (doc 02 §3); `[B]` = background SLA/assessment knowledge, not re-verified now.
 
 ## 1. Pedagogical foundations
@@ -61,8 +62,8 @@ Categories follow ERRANT-style operation×type (missing/replacement/unnecessary 
 Review shows **top 3** + collapsed "also noticed". Positive evidence (improved categories, new words, longer runs) is mandatory in every Review.
 
 ## 5. The feedback ladder (Practice Mode)
-1. **Prompt**: "Check the verb — is this happening now or finished?" (metalinguistic clue / elicitation) → learner retries.
-2. **Hint**: narrow it ("past simple of *go*?").
+1. **Prompt**: "Check the verb — is this happening now or finished?" (metalinguistic clue / elicitation) → learner retries. For `speak_guided`, this is a **form** clue on the same task (not a second speaking scenario). `speak_free` stays a generic “tell me a bit more” with no form.
+2. **Hint**: narrow it ("past simple of *go*?"). Item `hint` required for `speak_guided` (G4-safe). Empty hint must not be shown; fall back to the card form clue. `speak_free` never gets a form hint.
 3. **Explicit correction + why** (rule from card, linked example). Item scheduled again later in the session and again next day.
 Success at rung 1 = full credit; rung 2 = 0.6; rung 3 = 0.2 (counts as failure for mastery, as learning for adaptation). One observation per item, from its final rung: rung 1 → `correct_use` at the scaffold weight; rung 2 → `correct_use` at 0.6 × weight; rung 3 → `error` at the scaffold weight (clarification 2026-12-10). Feedback text comes from card templates + LLM paraphrase constrained to card facts. Never shows an LLM-invented rule.
 **Conversation Mode:** no live feedback. Optional `implicit_recast` toggle: coach naturally restates correct form in its reply once per ≥3 turns, never mentions the error.
@@ -86,13 +87,13 @@ Mastered concepts get **retention probes** (spacing ~7→14→30→60 days, jitt
 | 0 Diagnose | — | Show evidence ("7 past-tense errors in 3 sessions"); get consent to start |
 | 1 Teach | 1,2,3,4,5 | Card: what it is; forms & when to use; **contrast with neighbouring concepts** (present/future); ✓/✗ examples; common mistakes; L1 note. Audio of examples (TTS). Max ~3 min; learner can skip if already confident (then a quick pre-test decides) |
 | 2 Noticing | 5 | Learner's own mistaken sentences (text) with the corrected form — "you said / try it as" |
-| 3 Controlled practice | 6 | S3→S2 items: choose, fill, transform, error-spot (8–10 items, mixed with *contrast* items) |
-| 4 Guided speaking | 6,7 | S2: "Tell me what you did yesterday — use finished-time structures"; spoken, evaluated by GEC+rules; feedback ladder |
-| 5 Free transfer | 7,8 | S1: cue-free topic prompt ("Describe a recent trip"); form not mentioned |
+| 3 Controlled practice | 6 | S3→S2 items: choose, fill, transform, error-spot (8–10 items, mixed with *contrast* items). Fill order: personal error-spot → generated (passed guards, unique) → curated seeds |
+| 4 Guided speaking | 6,7 | S2: structure named; prefer a generated prompt from the learner's error context + card `when`; else seed. Spoken **or typed**; detector/form eval; feedback ladder |
+| 5 Free transfer | 7,8 | S1: cue-free topic prompt; form not mentioned; generated topic only if it names no target form; else seed |
 | 6 Adapt | 8 | Next set difficulty/weakness-targeted; interleave with a previously learned concept |
 | 7 Verdict (session) | 9 | "Improving"/"Needs more" with evidence — *never Mastered here*. "Improving" iff this run's mean item credit ≥ 0.65 and ≥ 1 spoken item (stage 4 or 5) succeeded at rung 1–2; otherwise "Needs more" (clarification 2026-12-10). The verdict describes the run; the concept's state is still the §6 fold |
 | 8 Delayed check | 9 | Next-day/3-day cold probe (warm-up or covert in Conversation); passing contributes to criterion (d) |
-**Exercise validity guards (deterministic):** each generated or curated item must pass: answer key unique; "correct" sentence yields zero GEC edits; "incorrect" sentence yields the intended edit category; no leakage of answer in prompt; difficulty tag in range. Items failing guards are discarded.
+**Exercise validity guards (deterministic):** each generated or curated item must pass: answer key unique; "correct" sentence yields zero GEC edits; "incorrect" sentence yields the intended edit category; no leakage of answer in prompt; difficulty tag in range. Items failing guards are discarded. Runtime propose (ADR-034) uses the same G1–G5; fail closed to seeds.
 **Adaptation rule:** rolling accuracy ≥85% over last 6 → raise difficulty/scaffold down one level (S2→S1); ≤50% → drop one level and re-show card excerpt; 3 consecutive fails → pause, offer explanation again, schedule for next day.
 
 ## 8. Pronunciation methodology (P3)
