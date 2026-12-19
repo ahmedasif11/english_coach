@@ -56,7 +56,7 @@ ladder:
     fill: Read the time expression, then supply the past form of the verb in parentheses.
     error_spot: Find the verb that clashes with the finished-time word in the sentence.
     transform: Rewrite the sentence so the action clearly happened in the past with a time clue.
-    speak_guided: Say one sentence about something you did on a named day last week.
+    speak_guided: Use a past verb form when the time is already finished.
     speak_free: Tell a short story about a trip you took; mention when it was.
 exercises:
   seed_items:
@@ -137,6 +137,7 @@ exercises:
       scaffold: S2
       difficulty: 2
       prompt: Say what you ate for breakfast this morning in one sentence.
+      hint: This morning is finished time; use past ate, not present eat.
       correct_sentence: I ate eggs and toast for breakfast this morning.
       guard_json:
         edit_count: 0

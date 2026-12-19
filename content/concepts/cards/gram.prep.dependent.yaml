@@ -72,7 +72,7 @@ ladder:
     fill: Add the fixed preposition or remove an extra one.
     error_spot: Find the preposition that does not belong after the keyword.
     transform: Rewrite without the redundant preposition after discuss or similar verbs.
-    speak_guided: Say what topic you discussed with a friend recently.
+    speak_guided: Some verbs need a fixed preposition before the next word, for example listen to.
     speak_free: Talk about a skill you are good at and someone you depend on.
 exercises:
   seed_items:
@@ -153,6 +153,7 @@ exercises:
       scaffold: S2
       difficulty: 3
       prompt: Say what you listened to on your commute today.
+      hint: Listen takes the preposition to before the thing you heard.
       correct_sentence: I listened to a podcast on my commute today.
       guard_json:
         edit_count: 0

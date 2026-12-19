@@ -72,7 +72,7 @@ ladder:
     fill: Use simple form for a state verb; use be plus -ing only for a real ongoing action.
     error_spot: Find be plus -ing on a verb that should stay simple.
     transform: Rewrite without progressive on a state verb.
-    speak_guided: Say what you want for dinner using a simple state verb.
+    speak_guided: State verbs like want, need, and know usually take the simple form, not -ing.
     speak_free: Describe what someone in your family is doing this evening and one thing you know about them.
 exercises:
   seed_items:
@@ -153,6 +153,7 @@ exercises:
       scaffold: S2
       difficulty: 3
       prompt: Say one sentence about something you need this week.
+      hint: Need is a state verb; keep the simple present, not am needing.
       correct_sentence: I need more time to prepare for the interview.
       guard_json:
         edit_count: 0

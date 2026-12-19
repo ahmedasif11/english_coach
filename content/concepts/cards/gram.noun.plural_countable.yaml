@@ -55,7 +55,7 @@ ladder:
     fill: Write the plural or singular form that fits the quantifier.
     error_spot: Find the noun with the wrong number.
     transform: Rewrite with the correct count form after a number word.
-    speak_guided: Name two things you bought at the store last time.
+    speak_guided: More than one countable thing needs a plural noun form, usually with -s.
     speak_free: Describe how many cousins you have and what they study.
 exercises:
   seed_items:
@@ -134,6 +134,7 @@ exercises:
       scaffold: S2
       difficulty: 2
       prompt: Name three vegetables you cook with often.
+      hint: Three kinds mean plural vegetable names, not a singular with a.
       correct_sentence: I often cook with onions, tomatoes, and potatoes.
       guard_json:
         edit_count: 0

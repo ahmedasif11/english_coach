@@ -55,7 +55,7 @@ ladder:
     fill: Match the verb ending to he, she, it versus they or a plural noun.
     error_spot: Find the verb that does not match its subject.
     transform: Rewrite so the subject and verb fit together.
-    speak_guided: Say what one person in your family does each morning.
+    speak_guided: With he, she, it, or one singular subject, add -s on the present verb.
     speak_free: Describe what your friends usually do on Fridays.
 exercises:
   seed_items:
@@ -136,6 +136,7 @@ exercises:
       scaffold: S2
       difficulty: 2
       prompt: Say what your manager does in the afternoon.
+      hint: One manager is third person singular; add -s on the present verb.
       correct_sentence: My manager checks email in the afternoon.
       guard_json:
         edit_count: 0

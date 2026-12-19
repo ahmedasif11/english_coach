@@ -853,7 +853,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
   String? feedbackKind;
     if (feedbackMap is Map) {
       if (feedbackMap['text'] is String) {
-        feedbackText = feedbackMap['text'] as String;
+        final rawText = feedbackMap['text'] as String;
+        if (rawText.trim().isNotEmpty) {
+          feedbackText = rawText;
+        }
       }
       feedbackKind = feedbackMap['kind']?.toString();
     }

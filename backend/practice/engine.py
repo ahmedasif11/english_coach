@@ -1396,8 +1396,13 @@ class PracticeEngine:
             if item.item_type == "speak_free":
                 text = str(prompts.get("speak_free") or "Say a bit more about the topic.")
                 return AttemptFeedback(kind="prompt", text=text)
-            hint = str(item.payload.get("hint") or "")
-            return AttemptFeedback(kind="hint", text=hint)
+            hint = str(item.payload.get("hint") or "").strip()
+            if hint:
+                return AttemptFeedback(kind="hint", text=hint)
+            text = str(
+                prompts.get(item.item_type) or prompts.get("choose") or "Check your answer.",
+            )
+            return AttemptFeedback(kind="hint", text=text)
         return AttemptFeedback(kind="explicit", text="")
 
     def _explicit_feedback(

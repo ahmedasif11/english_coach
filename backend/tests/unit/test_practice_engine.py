@@ -454,6 +454,49 @@ def test_error_spot_item_step_includes_stimulus_not_answers(practice_stack) -> N
     assert found
 
 
+def test_speak_guided_wrong_feedback_uses_item_hint_or_form_clue(practice_stack) -> None:
+    from backend.practice.items import PracticeQueueItem
+
+    practice, _, _, mini = practice_stack
+
+    raw = next(i for i in mini["exercises"]["seed_items"] if i["id"] == "mini_speak_guided_1")
+    item = PracticeQueueItem(
+        item_id=stable_item_id("mini_speak_guided_1"),
+        seed_id="mini_speak_guided_1",
+        item_type="speak_guided",
+        scaffold="S2",
+        source="curated",
+        payload=dict(raw),
+    )
+    ladder = (mini.get("ladder") or {}).get("prompt") or {}
+    form_clue = ladder["speak_guided"]
+
+    first = practice._wrong_feedback(item, mini, 1)  # noqa: SLF001
+    assert first.kind == "prompt"
+    assert first.text == form_clue
+    assert form_clue != raw["prompt"]
+
+    second = practice._wrong_feedback(item, mini, 2)  # noqa: SLF001
+    assert second.kind == "hint"
+    assert second.text == raw["hint"]
+    assert second.text
+
+    bare = dict(raw)
+    bare.pop("hint", None)
+    item_no_hint = PracticeQueueItem(
+        item_id=item.item_id,
+        seed_id=item.seed_id,
+        item_type=item.item_type,
+        scaffold=item.scaffold,
+        source=item.source,
+        payload=bare,
+    )
+    fallback = practice._wrong_feedback(item_no_hint, mini, 2)  # noqa: SLF001
+    assert fallback.kind == "hint"
+    assert fallback.text == form_clue
+    assert fallback.text
+
+
 def test_speak_free_no_form_hint(practice_stack) -> None:
     practice, _, _, mini = practice_stack
     from backend.practice.items import PracticeQueueItem

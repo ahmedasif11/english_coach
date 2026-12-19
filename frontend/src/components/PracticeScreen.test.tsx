@@ -337,6 +337,24 @@ describe("PracticeScreen", () => {
     expect(screen.queryByText(/Choose an answer/i)).not.toBeInTheDocument();
   });
 
+  it("does not render feedback chrome when feedback text is empty", async () => {
+    vi.mocked(getPracticeNext).mockResolvedValue(textStep);
+    vi.mocked(submitPracticeAttempt).mockResolvedValue({
+      outcome: "retry",
+      next: "retry",
+      feedback: { kind: "hint", text: "" },
+    });
+    window.history.replaceState(null, "", "/practice/?run=11");
+    render(<PracticeScreen />);
+    await screen.findByText("Complete the sentence.");
+
+    fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(submitPracticeAttempt).toHaveBeenCalled());
+    expect(screen.queryByText(/Feedback:/i)).not.toBeInTheDocument();
+  });
+
   it("MCQ Continue with no selection shows error and does not POST", async () => {
     vi.mocked(getPracticeNext).mockResolvedValue(mcqStep);
     window.history.replaceState(null, "", "/practice/?run=14");

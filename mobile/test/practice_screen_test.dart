@@ -369,6 +369,45 @@ void main() {
     expect(find.text('Yesterday needs past went'), findsNothing);
   });
 
+  testWidgets('empty hint feedback does not show Hint chrome', (tester) async {
+    final capture = _ConfigurableFakeCapture();
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final attemptsPath = _pathFor(pathPracticeRunsRun_idAttempts);
+    final nextPath = _pathFor(pathPracticeRunsRun_idNext);
+    final runPath = _pathFor(pathPracticeRunsRun_id);
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: _base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == nextPath) {
+          return http.Response(jsonEncode(_textStep()), 200);
+        }
+        if (request.url.path == runPath) {
+          return http.Response(jsonEncode(_runStatus()), 200);
+        }
+        if (request.method == 'POST' && request.url.path == attemptsPath) {
+          return http.Response(
+            jsonEncode({
+              'outcome': 'retry',
+              'next': 'retry',
+              'feedback': {'kind': 'hint', 'text': ''},
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
+
+    await tester.enterText(find.byType(TextField), 'wrong');
+    await _pumpTicks(tester);
+    await _tap(tester, find.widgetWithText(ElevatedButton, 'Submit'));
+    await _pumpTicks(tester, count: 20);
+
+    expect(find.text('Hint'), findsNothing);
+  });
+
   testWidgets('retry feedback keeps Submit for another attempt', (tester) async {
     final capture = _ConfigurableFakeCapture();
   var attemptPosts = 0;

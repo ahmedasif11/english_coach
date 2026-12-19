@@ -55,7 +55,7 @@ ladder:
     fill: Put subject before the verb inside the embedded clause.
     error_spot: Find inversion that should be statement order inside the clause.
     transform: Rewrite the embedded part without do-support or auxiliary-first order.
-    speak_guided: Ask politely where someone lives using an embedded clause.
+    speak_guided: In embedded questions, keep statement word order after the wh-word.
     speak_free: Say what you want to know about a trip your friend took and phrase it as I wonder plus a clause.
 exercises:
   seed_items:
@@ -136,6 +136,7 @@ exercises:
       scaffold: S2
       difficulty: 3
       prompt: Politely ask using Do you know where plus a statement-order clause about the bank.
+      hint: After where, put the subject before is, not is before the subject.
       correct_sentence: Do you know where the nearest bank is?
       guard_json:
         edit_count: 0

@@ -20,7 +20,7 @@ ladder:
     fill: Use the past form shown in parentheses.
     error_spot: Find the verb that does not match the time word.
     transform: Rewrite with a clear past-time marker.
-    speak_guided: Say one sentence about a day last week.
+    speak_guided: Use a past verb form when the time is already finished.
     speak_free: Tell a short story; do not name the grammar form.
 exercises:
   seed_items:
@@ -179,6 +179,7 @@ exercises:
       scaffold: S2
       difficulty: 2
       prompt: Say what you ate for breakfast this morning.
+      hint: This morning is finished time; use past ate, not present eat.
       correct_sentence: I ate cereal this morning.
       guard_json:
         edit_count: 0
@@ -190,6 +191,7 @@ exercises:
       scaffold: S2
       difficulty: 2
       prompt: Say where you went last weekend.
+      hint: Last weekend is over; use past went, not present go.
       correct_sentence: I went to the park last weekend.
       guard_json:
         edit_count: 0

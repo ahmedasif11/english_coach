@@ -59,7 +59,7 @@ ladder:
     fill: Add a, an, the, or zero article to fit the noun phrase.
     error_spot: Find the determiner that does not fit the noun phrase.
     transform: Rewrite the phrase with the right determiner for first or known mention.
-    speak_guided: Describe one object on your desk using a or the correctly.
+    speak_guided: Use a for first mention and the when the listener can identify the thing.
     speak_free: Talk about a doctor visit and mention one test you might need.
 exercises:
   seed_items:
@@ -138,6 +138,7 @@ exercises:
       scaffold: S2
       difficulty: 2
       prompt: Mention one piece of furniture in your room using a or the.
+      hint: Introduce one new item with a; use the for the window your listener can picture.
       correct_sentence: There is a wooden chair beside the window.
       guard_json:
         edit_count: 0

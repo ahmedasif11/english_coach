@@ -58,7 +58,7 @@ ladder:
     fill: Use have or has plus the participle that matches the subject.
     error_spot: Find the verb form that does not belong after have or has.
     transform: Rewrite so the time link to now is clear without naming a closed calendar day.
-    speak_guided: Say one sentence about something you have done before but not when exactly.
+    speak_guided: Use have or has plus the past participle for experience without a finished time.
     speak_free: Talk about a habit or experience that still matters to you today.
 exercises:
   seed_items:
@@ -140,6 +140,7 @@ exercises:
       scaffold: S2
       difficulty: 3
       prompt: Say whether you have ever cooked biryani at home.
+      hint: Ever and no exact date call for have plus the past participle cooked.
       correct_sentence: I have cooked biryani at home before.
       guard_json:
         edit_count: 0
