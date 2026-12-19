@@ -118,6 +118,8 @@ exercises:
       prompt: Fix the embedded clause after tell me only.
       instructions: Keep Tell me at the start.
       hint: Remove inversion after what.
+      incorrect_sentence: Tell me what do you need from the store.
+      error_category: R:WO
       accepted_answers:
         - Tell me what you need from the store.
       distractors:

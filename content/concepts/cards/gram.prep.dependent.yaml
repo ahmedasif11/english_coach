@@ -135,6 +135,8 @@ exercises:
       prompt: Rewrite without the wrong preposition after depend.
       instructions: Keep the same meaning.
       hint: Depend takes on before the person or thing.
+      incorrect_sentence: Small shops depend from local customers.
+      error_category: R:PREP
       accepted_answers:
         - Small shops depend on local customers.
       distractors:
@@ -229,6 +231,8 @@ exercises:
       prompt: Fix listen so it includes the required preposition.
       instructions: Rewrite the sentence.
       hint: Music needs a short preposition after listen.
+      incorrect_sentence: Please listen the instructions carefully.
+      error_category: M:PREP
       accepted_answers:
         - Please listen to the instructions carefully.
       distractors:

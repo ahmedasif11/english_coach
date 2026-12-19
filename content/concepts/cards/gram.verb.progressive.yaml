@@ -135,6 +135,8 @@ exercises:
       prompt: Fix this line about understanding without using progressive.
       instructions: Rewrite in simple present.
       hint: The verb names comprehension, not an activity.
+      incorrect_sentence: I am understanding the instructions clearly.
+      error_category: R:VERB:FORM
       accepted_answers:
         - I understand the instructions clearly.
       distractors:
@@ -229,6 +231,8 @@ exercises:
       prompt: Change to progressive only on the action verb, not on prefer.
       instructions: Rewrite both clauses.
       hint: Keep prefer simple; make listen progressive if action is ongoing.
+      incorrect_sentence: I prefer tea while I listen to the podcast.
+      error_category: R:VERB:TENSE
       accepted_answers:
         - I prefer tea while I am listening to the podcast.
       distractors:

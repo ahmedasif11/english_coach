@@ -1143,7 +1143,11 @@ class PracticeEngine:
                 if isinstance(o, dict)
             ]
         spoken = item.item_type in ("speak_guided", "speak_free", "lexicon")
-        runtime.active = _ActiveItem(item_id=item.item_id, try_no=1)
+        if runtime.active and runtime.active.item_id == item.item_id:
+            try_no = runtime.active.try_no
+        else:
+            try_no = 1
+        runtime.active = _ActiveItem(item_id=item.item_id, try_no=try_no)
         prompt = str(payload.get("prompt") or "")
         if item.item_type == "lexicon":
             lemma = str(payload.get("lemma") or "")

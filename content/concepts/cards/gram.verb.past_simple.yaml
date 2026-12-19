@@ -216,6 +216,8 @@ exercises:
       prompt: Make this affirmative sentence negative in the past.
       instructions: Rewrite using "yesterday" and a negative past form.
       hint: Keep the time word and fix the verb phrase.
+      incorrect_sentence: She traveled yesterday.
+      error_category: R:VERB:TENSE
       accepted_answers:
         - She did not travel yesterday.
         - She didn't travel yesterday.

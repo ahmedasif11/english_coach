@@ -184,6 +184,30 @@ def test_another_users_run_not_found() -> None:
     assert resp.status_code == 404
 
 
+def test_transform_next_item_json_includes_incorrect_sentence_only() -> None:
+    from backend.api.practice import _step_to_api
+    from backend.practice.engine import ItemStep
+
+    step = ItemStep(
+        item_id=100,
+        item_type="transform",
+        scaffold="S2",
+        spoken=False,
+        prompt="Fix the verb in this line.",
+        instructions="Rewrite the sentence.",
+        incorrect_sentence="He go to school yesterday.",
+        stage="guided",
+    )
+    body = _step_to_api(step)
+    assert body["incorrect_sentence"] == "He go to school yesterday."
+    assert body["instructions"] == "Rewrite the sentence."
+    raw = json.dumps(body)
+    assert "went to school" not in raw
+    assert "hint" not in body
+    assert "correct_sentence" not in body
+    assert "accepted_answers" not in body
+
+
 def test_error_spot_next_item_json_includes_incorrect_sentence_only() -> None:
     from backend.api.practice import _step_to_api
     from backend.practice.engine import ItemStep

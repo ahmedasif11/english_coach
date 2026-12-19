@@ -315,6 +315,7 @@ describe("PracticeScreen", () => {
     window.history.replaceState(null, "", "/practice/?run=15");
     render(<PracticeScreen />);
     await screen.findByText("Find the agreement mistake.");
+    expect(screen.getByText("Fix this sentence")).toBeInTheDocument();
     expect(screen.getByText("He don't like spicy food.")).toBeInTheDocument();
     expect(screen.getByText("Type the full corrected sentence.")).toBeInTheDocument();
     expect(screen.queryByText(/Yesterday needs past went/i)).not.toBeInTheDocument();

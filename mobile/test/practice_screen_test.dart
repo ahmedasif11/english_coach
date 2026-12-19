@@ -69,6 +69,12 @@ Map<String, dynamic> _attemptOk() => {
       'feedback': {'kind': 'prompt', 'text': 'Thanks.'},
     };
 
+Map<String, dynamic> _attemptRetry() => {
+      'outcome': 'retry',
+      'next': 'retry',
+      'feedback': {'kind': 'prompt', 'text': 'Try once more.'},
+    };
+
 String _pathFor(String template) => Uri.parse(_base + fillApiPath(template, {'run_id': _runId.toString()})).path;
 
 class _ConfigurableFakeCapture implements PcmCapture {
@@ -351,15 +357,65 @@ void main() {
     expect(endCalls, 1);
   });
 
-  testWidgets('error-spot shows incorrect sentence and instructions', (tester) async {
+  testWidgets('error-spot shows labelled sentence and instructions', (tester) async {
     final capture = _ConfigurableFakeCapture();
     final api = _apiForStep(_errorSpotStep());
     await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
 
     expect(find.text('Find the agreement mistake.'), findsOneWidget);
+    expect(find.text('FIX THIS SENTENCE'), findsOneWidget);
     expect(find.text("He don't like spicy food."), findsOneWidget);
     expect(find.text('Type the full corrected sentence.'), findsOneWidget);
     expect(find.text('Yesterday needs past went'), findsNothing);
+  });
+
+  testWidgets('retry feedback keeps Submit for another attempt', (tester) async {
+    final capture = _ConfigurableFakeCapture();
+  var attemptPosts = 0;
+    final tokens = TokenStore()..setTokens(access: 'a', refresh: 'r');
+    final attemptsPath = _pathFor(pathPracticeRunsRun_idAttempts);
+    final nextPath = _pathFor(pathPracticeRunsRun_idNext);
+    final runPath = _pathFor(pathPracticeRunsRun_id);
+    final api = ApiClient(
+      tokens: tokens,
+      baseUrl: _base,
+      httpClient: MockClient((request) async {
+        if (request.url.path == nextPath) {
+          return http.Response(jsonEncode(_errorSpotStep()), 200);
+        }
+        if (request.url.path == runPath) {
+          return http.Response(jsonEncode(_runStatus()), 200);
+        }
+        if (request.method == 'POST' && request.url.path == attemptsPath) {
+          attemptPosts++;
+          if (attemptPosts == 1) {
+            return http.Response(jsonEncode(_attemptRetry()), 200);
+          }
+          return http.Response(jsonEncode({..._attemptOk(), 'next': 'advance'}), 200);
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    await _pumpPractice(tester, appState: _appState(api: api, capture: capture));
+
+    await tester.enterText(find.byType(TextField), 'He does not like spicy food.');
+    await _pumpTicks(tester);
+    await _tap(tester, find.widgetWithText(ElevatedButton, 'Submit'));
+    await _pumpTicks(tester, count: 20);
+
+    expect(find.text('Try once more.'), findsOneWidget);
+    final submitAfterRetry = find.widgetWithText(ElevatedButton, 'Submit');
+    await tester.scrollUntilVisible(
+      submitAfterRetry,
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(submitAfterRetry, findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Clear answer'), findsOneWidget);
+
+    await _tap(tester, submitAfterRetry);
+    await _pumpTicks(tester, count: 20);
+    expect(attemptPosts, 2);
   });
 
   testWidgets('MCQ posts selected choice on Continue', (tester) async {

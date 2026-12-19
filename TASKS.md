@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-18 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-117 done.** **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-118 done.** **T-117 done.** **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2028,6 +2028,7 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-115 | Session handoff: pause / Continue / Start this instead (abandon) so a leftover active session does not block Talk, scenarios, or practice | FR-085, NFR-014, D-23, ADR-033 | agent (`composer-2.5`) | T-114 | **done** 2026-12-18 — `bc7ca4a`; 409 SESSION_ACTIVE extras; replace_active=abandon; POST /sessions/{id}/abandon; web + Flutter sheet |
 | T-116 | Flutter MCQ Continue posts the selected choice (T-114 controller regression); widget + Vitest coverage | FR-051, NFR-014 | agent (`composer-2.5`) | T-114 | **done** 2026-12-18 — `_submitItem` uses `_answer` when `choices` non-empty; **12** Flutter `[M]` + **2** Vitest MCQ cases; web unchanged |
 | T-117 | Practice item step shows error-spot sentence + instructions; ladder hint on retry (not leaked on GET next) | FR-051, NFR-014 | agent (`composer-2.5`) | T-116 | **done** |
+| T-118 | Practice typed items: show transform source sentence; retry keeps Submit (do not wipe a correct retry) | FR-051, NFR-014 | agent (`composer-2.5`) | T-117 | **done** 2026-12-19 |
 | T-056 | `local-offline` on PostgreSQL (D-18): URL from env, psycopg driver, dialect-safe storage code, `tsvector` search instead of FTS5, Alembic on Postgres, tests on per-test Postgres schemas, docs + README | D-18, NFR-001, NFR-008 | agent (`composer-2.5`) | T-037 | **done** 2026-12-06 — `0cd3cda`, `3b9bda7`, `44275b2`; ruff clean, **479** passed + 1 skipped `[M]`; app boot on default URL: `/api/health` 200, DB at 002. `app.sqlite` untouched, not migrated. Review fixed: test teardown killed all DB connections; missing trailing newlines; misleading FTS5 warning |
 | T-055 | PL exit verify: evals per provider set, latency over mobile network, isolation/security review, load test, Play Store checklist | PL exit, NFR-014…018 | agent+owner | T-051…T-054, T-058 | **open** — evidence `evals/reports/t055-pl-exit-2026-12-08.md`. Exit not closed. Code gaps closed through T-063. No load-test script (no concurrency NFR). Still owner: device/TLS, live Compose smoke, Play Store. |
 | T-059 | Privacy allow-list: `mobile/lib/audio/*.dart` is source (T-054) and fails `test_git_tracks_no_personal_or_model_artifacts`. Allow that prefix only. | doc 11 §4 | agent (`composer-2.5`) | T-054 | **done** 2026-12-08 — `_MOBILE_AUDIO_UI_PREFIX` `mobile/lib/audio/` in `test_repo_privacy.py`. **599** passed + **1** skipped `[M]`; ruff clean. |
@@ -4342,6 +4343,56 @@ Verify:      uv run pytest backend/tests/unit/test_practice_api.py backend/tests
              cd frontend && pnpm test -- PracticeScreen
 Depends on:  T-116        Risks: G4 fail if hint contains the accepted answer
 ```
+
+### Brief — T-118 Transform stimulus + retry Submit
+```
+T-118 Practice transform sentence + retry submit
+What:        Transform items that say “rewrite this line” show the source sentence.
+             After a wrong try, the learner can submit the next (correct) answer without
+             the screen wiping and ignoring that first good attempt.
+Requirements: FR-051, NFR-014          Decisions/ADRs: D-10, D-12, G3, G4
+Docs to read: docs/10-lld-api.md §11.5 item{incorrect_sentence?};
+             content/concepts/cards/gram.verb.sv_agreement.yaml sva_transform_2;
+             mobile/lib/screens/practice_screen.dart _item + _clearItemForRetry + _submitItem;
+             backend/practice/engine.py _item_step (resets try_no) + get_step
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); then coach-verify,
+             coach-docs-handoff, coach-commit
+Files/components touched:
+  content/concepts/cards/*.yaml transform seeds that imply a hidden line:
+    add incorrect_sentence + matching error_category (G3). G4-safe. Keep accepted_answers.
+    sva_transform_2: incorrect_sentence "She teach math at the community center."
+    sva_transform_1 and other “this line / fix this / rewrite without the wrong …”
+    transforms: add a one-edit source that matches the accepted answer.
+  backend/practice/engine.py: GET next must not reset active.try_no when the same item
+    is still active; still send incorrect_sentence for transform as well as error_spot.
+  mobile/lib/screens/practice_screen.dart + test/practice_screen_test.dart:
+    keep Submit visible on retry; Try again must not be the only primary action and
+    must not clear an already-typed answer that the user then cannot submit.
+    Quote the source sentence in a labelled card (Fix this sentence).
+  frontend PracticeScreen: labelled quote if not already; keep Submit on retry (already kept).
+  pytest for GET next transform includes incorrect_sentence, not accepted_answers;
+    GET next after a wrong try still has try ladder (try_no not reset to 1).
+Out of scope: Host/Origin/auth; OpenAPI regen unless snapshot fails; new exercise types;
+             marking cards reviewed_by_owner; changing scoring/normalisation rules
+Steps:
+  Owner: sva_transform_2 shows “Fix agreement only in this line about she” +
+  “Rewrite the sentence correctly” with no sentence. After 2–3 wrongs, first correct
+  clears the field and does not advance; second correct works.
+  Cause: transform seeds have no incorrect_sentence (T-117 only filled error_spot).
+  Flutter hides Submit when next=retry and Try again calls _clearItemForRetry.
+  get_step/_item_step always writes active.try_no=1, so a refresh after retry
+  treats the next submit as try 1 and can wipe UI via _loadRun if next=advance.
+  1. Content: source sentence on those transforms; G3 error_category; G4 no leak.
+  2. Engine: preserve try_no on GET next for the same item_id.
+  3. Flutter: Submit stays on retry; quote labelled. Optional Clear does not replace Submit.
+  4. Tests as Verify.
+Verify:      uv run pytest backend/tests/unit/test_practice_api.py backend/tests/unit/test_practice_engine.py backend/tests/unit/test_item_guards.py -q;
+             uv run ruff check on touched backend files;
+             cd mobile && /home/ahmed-asif/develop/flutter/bin/flutter test test/practice_screen_test.dart;
+             cd frontend && pnpm test -- PracticeScreen
+Depends on:  T-117        Risks: G3/G4 fail; over-resetting try_no still required when the item actually changes
+```
+
 
 
 

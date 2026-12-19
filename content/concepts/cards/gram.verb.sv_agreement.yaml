@@ -118,6 +118,8 @@ exercises:
       prompt: Rewrite with the subject The dogs and fix the verb.
       instructions: One correct present-tense sentence.
       hint: A compound plural subject needs a plural verb.
+      incorrect_sentence: The dogs chases the ball in the garden.
+      error_category: R:VERB:SVA
       accepted_answers:
         - The dogs chase the ball in the garden.
       distractors:
@@ -212,6 +214,8 @@ exercises:
       prompt: Fix agreement only in this line about she.
       instructions: Rewrite the sentence correctly.
       hint: She needs the -s form in present affirmative.
+      incorrect_sentence: She teach math at the community center.
+      error_category: R:VERB:SVA
       accepted_answers:
         - She teaches math at the community center.
       distractors:

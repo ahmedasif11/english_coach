@@ -219,6 +219,8 @@ exercises:
       prompt: Turn this into a question starting with Have about life experience.
       instructions: Rewrite as a yes-no question.
       hint: Move the auxiliary to the front.
+      incorrect_sentence: You have tried roller skating.
+      error_category: R:VERB:FORM
       accepted_answers:
         - Have you tried roller skating?
       distractors:

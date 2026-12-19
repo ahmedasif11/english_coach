@@ -156,6 +156,24 @@ exercises:
         model: qwen3:4b-instruct
         prompt_version: corrector.v1
         card_version: "1"
+    - id: mini_transform_1
+      type: transform
+      scaffold: S2
+      difficulty: 2
+      prompt: Fix the verb in this line.
+      instructions: Rewrite the sentence.
+      hint: Match the verb to the time word yesterday.
+      incorrect_sentence: He go to school yesterday.
+      error_category: R:VERB:TENSE
+      accepted_answers:
+        - He went to school yesterday.
+      distractors:
+        - goes
+      guard_json:
+        edit_count: 0
+        model: qwen3:4b-instruct
+        prompt_version: corrector.v1
+        card_version: "1"
     - id: mini_speak_guided_1
       type: speak_guided
       scaffold: S2

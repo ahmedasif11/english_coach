@@ -212,6 +212,8 @@ exercises:
       prompt: Fix the noun after These to agree in number.
       instructions: Rewrite the short sentence.
       hint: These requires plural.
+      incorrect_sentence: These key is mine.
+      error_category: R:NOUN:NUM
       accepted_answers:
         - These keys are mine.
       distractors:

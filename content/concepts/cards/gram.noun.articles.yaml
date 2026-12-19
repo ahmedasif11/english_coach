@@ -216,6 +216,8 @@ exercises:
       prompt: Fix only the determiner before hour in this appointment line.
       instructions: Rewrite the full sentence.
       hint: Hour starts with a vowel sound.
+      incorrect_sentence: The meeting starts in a hour.
+      error_category: M:DET
       accepted_answers:
         - The meeting starts in an hour.
       distractors:

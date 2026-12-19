@@ -700,9 +700,12 @@ export function PracticeScreen() {
               </h2>
               <p>{phase.step.prompt}</p>
               {phase.step.incorrect_sentence ? (
-                <p>
-                  <q>{phase.step.incorrect_sentence}</q>
-                </p>
+                <blockquote>
+                  <p className="status-label">Fix this sentence</p>
+                  <p>
+                    <q>{phase.step.incorrect_sentence}</q>
+                  </p>
+                </blockquote>
               ) : null}
               {phase.step.instructions ? <p>{phase.step.instructions}</p> : null}
               {phase.step.choices && phase.step.choices.length > 0 ? (

@@ -879,9 +879,29 @@ class _PracticeScreenState extends State<PracticeScreen> {
       ),
       if (incorrectSentence != null && incorrectSentence.isNotEmpty) ...[
         const SizedBox(height: AppSpacing.space16),
-        Text(
-          incorrectSentence,
-          style: AppTheme.quoteStyle(),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpacing.space16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.radiusMd),
+            border: Border.all(color: AppColors.hairline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'FIX THIS SENTENCE',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  letterSpacing: 0.6,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.inkMuted,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.space8),
+              Text(incorrectSentence, style: AppTheme.quoteStyle()),
+            ],
+          ),
         ),
       ],
       if (instructions != null && instructions.isNotEmpty) ...[
@@ -1086,9 +1106,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
           const SizedBox(height: AppSpacing.space16),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(
+            child: OutlinedButton(
               onPressed: _busy ? null : _clearItemForRetry,
-              child: const Text('Try again'),
+              child: const Text('Clear answer'),
             ),
           ),
         ],
@@ -1105,16 +1125,14 @@ class _PracticeScreenState extends State<PracticeScreen> {
         const SizedBox(height: AppSpacing.space16),
         _previousButton()!,
       ],
-      if (_lastFeedback == null || nextAction != 'retry') ...[
-        const SizedBox(height: AppSpacing.space24),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: _busy || !canSubmit ? null : _submitItem,
-            child: Text(choiceList.isNotEmpty ? 'Continue' : 'Submit'),
-          ),
+      const SizedBox(height: AppSpacing.space24),
+      SizedBox(
+        width: double.infinity,
+        child: ElevatedButton(
+          onPressed: _busy || !canSubmit ? null : _submitItem,
+          child: Text(choiceList.isNotEmpty ? 'Continue' : 'Submit'),
         ),
-      ],
+      ),
     ];
   }
 

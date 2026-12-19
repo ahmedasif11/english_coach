@@ -339,6 +339,79 @@ def test_guard_drop_logged(practice_stack) -> None:
         assert any(e.get("event") == "guard_drop" for e in log)
 
 
+def test_get_step_preserves_try_no_after_wrong_attempt(practice_stack) -> None:
+    practice, _, factory, mini = practice_stack
+    user_id, run_id = _create_run(practice, factory)
+    practice.advance(user_id, run_id, "start")
+    practice.advance(user_id, run_id, "continue")
+    error_id = stable_item_id("mini_error_1")
+    seed = next(i for i in mini["exercises"]["seed_items"] if i["id"] == "mini_error_1")
+    found = False
+    for _ in range(25):
+        step = practice.get_step(user_id, run_id)
+        assert step.kind == "item"
+        if step.item_id == error_id:
+            found = True
+            wrong = practice.submit_attempt(user_id, run_id, error_id, "still wrong")
+            assert wrong.outcome == "retry"
+            with factory() as db:
+                run = db.get(PracticeRun, run_id)
+                runtime = json.loads(run.item_queue_json or "{}")
+                assert runtime["active"]["try_no"] == 2
+            practice.get_step(user_id, run_id)
+            with factory() as db:
+                run = db.get(PracticeRun, run_id)
+                runtime = json.loads(run.item_queue_json or "{}")
+                assert runtime["active"]["try_no"] == 2
+            correct = practice.submit_attempt(
+                user_id,
+                run_id,
+                error_id,
+                seed["correct_sentence"],
+            )
+            assert correct.outcome == "correct"
+            break
+        if step.spoken:
+            practice.pass_spoken_item(user_id, run_id, step.item_id)
+        else:
+            _submit_correct_for_item(practice, user_id, run_id, step, mini)
+    assert found
+
+
+def test_transform_item_step_includes_stimulus_not_answers(practice_stack) -> None:
+    from backend.api.practice import _step_to_api
+    from backend.practice.engine import _queue_item_to_dict
+    from backend.practice.items import PracticeQueueItem
+
+    practice, _, factory, mini = practice_stack
+    seed = next(i for i in mini["exercises"]["seed_items"] if i["id"] == "mini_transform_1")
+    item = PracticeQueueItem(
+        item_id=stable_item_id("mini_transform_1"),
+        seed_id="mini_transform_1",
+        item_type="transform",
+        scaffold="S2",
+        source="curated",
+        payload=seed,
+    )
+    user_id, run_id = _create_run(practice, factory)
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        assert run is not None
+        run.stage = "controlled"
+        _, runtime, card = practice._load(db, user_id, run_id)  # noqa: SLF001
+        runtime.controlled_queue = [_queue_item_to_dict(item)]
+        runtime.controlled_index = 0
+        step = practice._item_step(db, run, runtime, card, "controlled")  # noqa: SLF001
+    assert step.item_id == item.item_id
+    assert step.item_type == "transform"
+    assert step.incorrect_sentence == seed["incorrect_sentence"]
+    api_body = _step_to_api(step)
+    assert api_body["incorrect_sentence"] == seed["incorrect_sentence"]
+    assert "correct_sentence" not in api_body
+    assert "hint" not in api_body
+    assert "accepted_answers" not in api_body
+
+
 def test_error_spot_item_step_includes_stimulus_not_answers(practice_stack) -> None:
     from backend.api.practice import _step_to_api
 
