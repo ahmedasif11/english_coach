@@ -11,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.core.clock import FixedClock
 from backend.core.config import load_settings
-from backend.core.errors import Conflict
+from backend.core.errors import Conflict, NotFound
 from backend.learner.concepts import load_concepts, sync_concepts
 from backend.learner.schemas import NewObservation, ObservationDetail
 from backend.learner.service import LearnerService
@@ -19,7 +19,7 @@ from backend.practice.engine import ItemStep, PracticeEngine
 from backend.practice.evaluator import correct_answer_text, score_text_answer
 from backend.practice.items import stable_item_id
 from backend.storage.db import create_engine_for_settings, run_migrations
-from backend.storage.models import Attempt, Observation, PracticeRun, User
+from backend.storage.models import Attempt, Observation, PracticeRun, Review, User
 from backend.storage.models import Session as SessionRow
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -823,4 +823,113 @@ def test_back_skipped_noticing_returns_teach(practice_stack) -> None:
     practice.get_step(user_id, run_id)
     back = practice.advance(user_id, run_id, "back")
     assert back.kind == "teach"
+
+
+def _observation_with_10b_review(
+    factory: sessionmaker,
+    user_id: int,
+    *,
+    original: str = "He go to school yesterday.",
+    corrected: str = "He went to school yesterday.",
+    personal_item: bool = True,
+) -> int:
+    with factory() as db:
+        conv = SessionRow(
+            user_id=user_id,
+            mode="conversation",
+            status="analyzed",
+            started_at="2026-06-01T11:00:00Z",
+            ended_at="2026-06-01T11:10:00Z",
+        )
+        db.add(conv)
+        db.flush()
+        obs = Observation(
+            user_id=user_id,
+            concept_id=_CONCEPT,
+            kind="error",
+            status="confirmed",
+            context="conversation",
+            scaffold="S0",
+            session_id=conv.id,
+            ts="2026-06-01T11:05:00Z",
+            original_text=original,
+            corrected_text=corrected,
+            detail_json=json.dumps({"category_id": "R:VERB:TENSE"}),
+        )
+        db.add(obs)
+        db.flush()
+        obs_id = int(obs.id)
+        focus = [
+            {
+                "rank": 1,
+                "category_id": "R:VERB:TENSE",
+                "concept_id": _CONCEPT,
+                "personal_item": personal_item,
+                "practise": {"concept_id": _CONCEPT, "observation_id": obs_id},
+                "examples": [{"observation_id": obs_id, "corrected": corrected}],
+            },
+        ]
+        db.add(
+            Review(
+                user_id=user_id,
+                session_id=conv.id,
+                content_json=json.dumps({"focus": focus}),
+                generated_at="2026-06-01T11:15:00Z",
+            ),
+        )
+        db.commit()
+        return obs_id
+
+
+def test_create_run_personal_error_spot_from_10b_observation(practice_stack) -> None:
+    practice, _, factory, _ = practice_stack
+    user_id = _user_id(factory)
+    session_id = _session_id(factory, user_id)
+    obs_id = _observation_with_10b_review(factory, user_id)
+    quote = "He go to school yesterday."
+
+    run_id = practice.create_run(
+        user_id,
+        session_id=session_id,
+        concept_id=_CONCEPT,
+        source_observation_id=obs_id,
+    )
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        assert run is not None
+        runtime = json.loads(run.item_queue_json or "{}")
+    controlled = runtime["controlled_queue"]
+    assert controlled[0]["source"] == "personal_error"
+    assert controlled[0]["payload"]["incorrect_sentence"] == quote
+    assert controlled[0]["seed_id"] == f"personal:{obs_id}"
+
+
+def test_create_run_without_observation_curated_only(practice_stack) -> None:
+    practice, _, factory, _ = practice_stack
+    user_id = _user_id(factory)
+    session_id = _session_id(factory, user_id)
+    run_id = practice.create_run(
+        user_id,
+        session_id=session_id,
+        concept_id=_CONCEPT,
+    )
+    with factory() as db:
+        run = db.get(PracticeRun, run_id)
+        runtime = json.loads(run.item_queue_json or "{}")
+    assert all(q["source"] == "curated" for q in runtime["controlled_queue"])
+
+
+def test_create_run_other_users_observation_id_not_found(practice_stack) -> None:
+    practice, _, factory, _ = practice_stack
+    owner = _user_id(factory)
+    other = _user_id(factory)
+    obs_id = _observation_with_10b_review(factory, other)
+    session_id = _session_id(factory, owner)
+    with pytest.raises(NotFound):
+        practice.create_run(
+            owner,
+            session_id=session_id,
+            concept_id=_CONCEPT,
+            source_observation_id=obs_id,
+        )
 

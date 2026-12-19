@@ -36,6 +36,7 @@ from backend.practice.items import (
     load_concept_card,
     normalize_item_text,
     pick_extra_s3_items,
+    resolve_personal_error_spot_items,
 )
 from backend.storage.models import LexiconItem, Observation, PracticeRun
 from backend.storage.models import Session as SessionRow
@@ -287,6 +288,15 @@ class PracticeEngine:
         card = load_concept_card(concept_id)
         if card is None:
             raise NotFound(f"no card for concept {concept_id}")
+
+        if personal_items is None:
+            personal_items = resolve_personal_error_spot_items(
+                self._session_factory,
+                user_id,
+                concept_id=concept_id,
+                card=card,
+                source_observation_id=source_observation_id,
+            )
 
         dropped: list[dict[str, Any]] = []
         controlled = build_controlled_queue(

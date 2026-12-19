@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.main import create_app
-from backend.storage.models import Job, PracticeRun, User
+from backend.storage.models import Job, Observation, PracticeRun, Review, User
 from backend.storage.models import Session as SessionRow
 from backend.tests.unit.test_api_rest import (
     _API_BASE,
@@ -377,3 +377,128 @@ def test_session_practice_mode_accepted_no_analysis_on_end() -> None:
             assert sess.status == "ended"
             after_jobs = int(db.scalar(select(func.count()).select_from(Job)) or 0)
         assert after_jobs == before_jobs
+
+
+def _me_user_id(c: TestClient, token: str) -> int:
+    me = c.get("/api/me", headers=_auth_headers(token))
+    assert me.status_code == 200, me.text
+    factory: sessionmaker[Session] = c.app.state.db
+    with factory() as db:
+        uid = db.scalar(select(User.id).order_by(User.id.asc()).limit(1))
+    assert uid is not None
+    return int(uid)
+
+
+def test_create_run_with_source_observation_personal_error_first() -> None:
+    with _client(_test_settings(offline_guard=False))[0] as client, client as c:
+        token = c.app.state.api_token
+        factory: sessionmaker[Session] = c.app.state.db
+        user_id = _me_user_id(c, token)
+        quote = "She walk home last night."
+        with factory() as db:
+            conv = SessionRow(
+                user_id=user_id,
+                mode="conversation",
+                status="analyzed",
+                started_at="2026-06-01T11:00:00Z",
+                ended_at="2026-06-01T11:10:00Z",
+            )
+            db.add(conv)
+            db.flush()
+            obs = Observation(
+                user_id=user_id,
+                concept_id=_CONCEPT,
+                kind="error",
+                status="confirmed",
+                context="conversation",
+                scaffold="S0",
+                session_id=conv.id,
+                ts="2026-06-01T11:05:00Z",
+                original_text=quote,
+                corrected_text="She walked home last night.",
+                detail_json=json.dumps({"category_id": "R:VERB:TENSE"}),
+            )
+            db.add(obs)
+            db.flush()
+            obs_id = int(obs.id)
+            db.add(
+                Review(
+                    user_id=user_id,
+                    session_id=conv.id,
+                    content_json=json.dumps(
+                        {
+                            "focus": [
+                                {
+                                    "personal_item": True,
+                                    "practise": {
+                                        "concept_id": _CONCEPT,
+                                        "observation_id": obs_id,
+                                    },
+                                },
+                            ],
+                        },
+                    ),
+                    generated_at="2026-06-01T11:15:00Z",
+                ),
+            )
+            db.commit()
+
+        resp = c.post(
+            "/api/v1/practice/runs",
+            headers={**_v1_headers(token), "Idempotency-Key": "personal-source-obs"},
+            json={"concept_id": _CONCEPT, "source_observation_id": obs_id},
+        )
+        assert resp.status_code == 201, resp.text
+        run_id = resp.json()["run_id"]
+        with factory() as db:
+            run = db.get(PracticeRun, run_id)
+            assert run is not None
+            runtime = json.loads(run.item_queue_json or "{}")
+        first = runtime["controlled_queue"][0]
+        assert first["source"] == "personal_error"
+        assert first["payload"]["incorrect_sentence"] == quote
+
+
+def test_create_run_other_users_source_observation_returns_404() -> None:
+    with _client(_test_settings(offline_guard=False))[0] as client, client as c:
+        token = c.app.state.api_token
+        factory: sessionmaker[Session] = c.app.state.db
+        _me_user_id(c, token)
+        with factory() as db:
+            other = User(created_at="2026-06-01T12:00:00Z")
+            db.add(other)
+            db.flush()
+            other_id = int(other.id)
+            conv = SessionRow(
+                user_id=other_id,
+                mode="conversation",
+                status="analyzed",
+                started_at="2026-06-01T11:00:00Z",
+                ended_at="2026-06-01T11:10:00Z",
+            )
+            db.add(conv)
+            db.flush()
+            obs = Observation(
+                user_id=other_id,
+                concept_id=_CONCEPT,
+                kind="error",
+                status="confirmed",
+                context="conversation",
+                scaffold="S0",
+                session_id=conv.id,
+                original_text="They go yesterday.",
+                corrected_text="They went yesterday.",
+                detail_json=json.dumps({"category_id": "R:VERB:TENSE"}),
+            )
+            db.add(obs)
+            db.flush()
+            obs_id = int(obs.id)
+            db.commit()
+
+        resp = c.post(
+            "/api/v1/practice/runs",
+            headers={**_v1_headers(token), "Idempotency-Key": "foreign-obs"},
+            json={"concept_id": _CONCEPT, "source_observation_id": obs_id},
+        )
+        assert resp.status_code == 404
+        assert resp.json()["error"]["code"] == "NOT_FOUND"

@@ -1,4 +1,4 @@
-"""Item content guards G1–G5 and practice queues (doc 10 §11.2). Deterministic; no DB."""
+"""Item content guards G1–G5, practice queues, and personal error-spot items (doc 10 §11.2)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,14 @@ import json
 import re
 from dataclasses import dataclass
 from typing import Any, Literal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from backend.core.errors import NotFound
+from backend.storage.models import Observation, Review
+
+STAGE_10B_GUARD_PROMPT_VERSION = "stage_10b.v1"
 
 GuardId = Literal["G1", "G2", "G3", "G4", "G5"]
 
@@ -358,6 +366,183 @@ def _queue_item_from_seed(
         source=source,
         payload=item,
     )
+
+
+def _parse_observation_detail(raw: str | None) -> dict[str, Any]:
+    if not raw or not raw.strip():
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def observation_category_id(obs: Observation) -> str | None:
+    cat = _parse_observation_detail(obs.detail_json).get("category_id")
+    return str(cat) if isinstance(cat, str) and cat.strip() else None
+
+
+def observation_equivalent_stage_10b(obs: Observation, card: dict[str, Any]) -> bool:
+    """Confirmed error with quote, correction, and detector category (no Review flag)."""
+    if str(obs.status or "") != "confirmed":
+        return False
+    if str(obs.kind or "") != "error":
+        return False
+    if not (obs.original_text or "").strip() or not (obs.corrected_text or "").strip():
+        return False
+    cat = observation_category_id(obs)
+    return bool(cat and cat in _error_categories(card))
+
+
+def personal_item_passed_stage_10b(
+    obs: Observation,
+    card: dict[str, Any],
+    flags: dict[int, bool],
+    *,
+    allow_equivalent: bool,
+) -> bool:
+    obs_id = int(obs.id)
+    if obs_id in flags:
+        return flags[obs_id]
+    if allow_equivalent:
+        return observation_equivalent_stage_10b(obs, card)
+    return False
+
+
+def collect_review_personal_item_flags(db: Session, user_id: int) -> dict[int, bool]:
+    """Map observation_id → stage-10b personal_item from persisted Review focus rows."""
+    flags: dict[int, bool] = {}
+    rows = db.scalars(select(Review).where(Review.user_id == user_id)).all()
+    for review in rows:
+        if not review.content_json:
+            continue
+        try:
+            content = json.loads(review.content_json)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(content, dict):
+            continue
+        for fp in content.get("focus") or []:
+            if not isinstance(fp, dict) or "personal_item" not in fp:
+                continue
+            obs_id: int | None = None
+            practise = fp.get("practise")
+            if isinstance(practise, dict) and practise.get("observation_id") is not None:
+                obs_id = int(practise["observation_id"])
+            else:
+                examples = fp.get("examples") or []
+                if examples and isinstance(examples[0], dict):
+                    raw_oid = examples[0].get("observation_id")
+                    if raw_oid is not None:
+                        obs_id = int(raw_oid)
+            if obs_id is not None:
+                flags[obs_id] = bool(fp["personal_item"])
+    return flags
+
+
+def personal_error_spot_seed_from_observation(
+    obs: Observation,
+    card: dict[str, Any],
+) -> dict[str, Any] | None:
+    category = observation_category_id(obs)
+    if not category or category not in _error_categories(card):
+        return None
+    incorrect = (obs.original_text or "").strip()
+    correct = (obs.corrected_text or "").strip()
+    if not incorrect or not correct:
+        return None
+    ladder = card.get("ladder") if isinstance(card.get("ladder"), dict) else {}
+    prompts = ladder.get("prompt") if isinstance(ladder.get("prompt"), dict) else {}
+    prompt = str(
+        prompts.get("error_spot") or "Find the word or phrase that does not fit the grammar rule.",
+    )
+    dr = _difficulty_range(card) or (1, 3)
+    difficulty = (dr[0] + dr[1]) // 2
+    model_name = (obs.model_name or "").strip() or "stage_10b"
+    return {
+        "id": f"personal:{obs.id}",
+        "type": "error_spot",
+        "scaffold": "S3",
+        "difficulty": difficulty,
+        "prompt": prompt,
+        "instructions": "Type the full corrected sentence.",
+        "incorrect_sentence": incorrect,
+        "correct_sentence": correct,
+        "error_category": category,
+        "guard_json": {
+            "edit_count": 0,
+            "model": model_name,
+            "prompt_version": STAGE_10B_GUARD_PROMPT_VERSION,
+            "card_version": _card_version_str(card),
+            "source": "stage_10b",
+        },
+    }
+
+
+def resolve_personal_error_spot_items(
+    session_factory: sessionmaker[Session],
+    user_id: int,
+    *,
+    concept_id: str,
+    card: dict[str, Any],
+    source_observation_id: int | None = None,
+) -> list[dict[str, Any]]:
+    """Build personal error-spot seeds for build_controlled_queue (FR-056, D-25)."""
+    with session_factory() as db:
+        flags = collect_review_personal_item_flags(db, user_id)
+        ordered_ids: list[int] = []
+        seen: set[int] = set()
+
+        def _append_obs(obs: Observation, *, allow_equivalent: bool) -> None:
+            oid = int(obs.id)
+            if oid in seen:
+                return
+            if int(obs.user_id) != user_id:
+                raise NotFound(f"observation not found: {oid}")
+            if str(obs.concept_id or "") != concept_id:
+                return
+            if not personal_item_passed_stage_10b(
+                obs,
+                card,
+                flags,
+                allow_equivalent=allow_equivalent,
+            ):
+                return
+            seen.add(oid)
+            ordered_ids.append(oid)
+
+        if source_observation_id is not None:
+            source = db.get(Observation, int(source_observation_id))
+            if source is None or int(source.user_id) != user_id:
+                raise NotFound(f"observation not found: {source_observation_id}")
+            _append_obs(source, allow_equivalent=True)
+
+        recent = db.scalars(
+            select(Observation)
+            .where(
+                Observation.user_id == user_id,
+                Observation.concept_id == concept_id,
+                Observation.status == "confirmed",
+                Observation.kind == "error",
+            )
+            .order_by(Observation.ts.desc(), Observation.id.desc())
+            .limit(20),
+        ).all()
+        for obs in recent:
+            if source_observation_id is not None and int(obs.id) == int(source_observation_id):
+                continue
+            _append_obs(obs, allow_equivalent=False)
+
+        out: list[dict[str, Any]] = []
+        for oid in ordered_ids:
+            obs = db.get(Observation, oid)
+            if obs is None:
+                continue
+            seed = personal_error_spot_seed_from_observation(obs, card)
+            if seed is not None and is_item_servable(seed, card):
+                out.append(seed)
+        return out
 
 
 def _contrast_seed_items(concept_id: str, card: dict[str, Any]) -> list[dict[str, Any]]:
