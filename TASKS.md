@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-118 done.** **T-117 done.** **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-119 done.** **T-118 done.** **T-117 done.** **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -2036,7 +2036,8 @@ Verify: export PATH="$HOME/.local/bin:$PATH" UV_PYTHON="$HOME/.local/bin/python3
 | T-061 | Two-user HTTP tests for review, jobs, audio, turn upload, and facts. Scope a handler only when its new test shows a leak | NFR-017, ADR-018 | agent (`composer-2.5`) | T-060 | **done** 2026-12-08 — `test_user_a_cross_user_review_jobs_audio_turns_facts` in `test_auth.py`. **15** passed `[M]`; ruff clean. Product: `GET /jobs/{id}` passes `user_id` into `JobRunner.get`. |
 | T-062 | Smoke `fake` LLM+TTS and one scripted text turn in `compose_smoke` (no `end`) | NFR-015, ADR-020 | agent (`composer-2.5`) | T-053 | **done** 2026-12-08 — fake provider + `deploy/models.smoke.yaml`; `compose_smoke` sets smoke env; `scripts/compose_smoke_ws.py`; **4** unit tests + ruff green `[M]`; Compose not run (Docker down) |
 | T-063 | Hosted `usage` rows, 600 s session cap, `GET /api/v1/me/usage` alert | NFR-018, ADR-021 | agent (`composer-2.5`) | T-062 | **done** 2026-12-08 — migration 006 `usage`; hosted non-loopback `Usage` rows from conversation LLM; session cap (default 600 s, env `ENGLISH_COACH_SESSION_CAP_S`, 0 off); `GET /api/v1/me/usage` bearer + alert log once; **8** tests `test_usage_cap.py` + ruff green `[M]`. Compose smoke not re-run (Docker down). |
-| T-064 | GitHub shows only ahmedasif11. New commits drop the Cursor co-author trailer. `.cursor/` stays on disk and leaves the published tree | D-12 | owner + agent | — | **done** 2026-12-08 |
+| T-064 | GitHub shows only ahmedasif11. New commits drop the Cursor co-author trailer. `.cursor/` stays on disk and leaves the published tree | D-12 | owner + agent | — | **done** 2026-12-08 — exact-line hook missed later `Grok Build` trailer; T-119 |
+| T-119 | New commits never carry `cursoragent@cursor.com` (any display name). GitHub attribution policy in coach-commit + git-workflow. No history rewrite | D-12 | agent (`composer-2.5`) | T-064 | **done** 2026-12-19 — hook matches any display name; `test_commit_msg_hook.py` **4** passed `[M]`. GitHub history not rewritten |
 | T-065 | Optional catalog topic on a conversation: `session.topic_id`, `POST /sessions`, one `TOPIC:` line in the brief | FR-020, ADR-022 | agent (`composer-2.5`) | T-063 | **done** 2026-12-08 — migration 007, `content/topics/packs.yaml`, brief TOPIC line; no UI |
 
 ### Later — not in the current sequence
@@ -4392,6 +4393,40 @@ Verify:      uv run pytest backend/tests/unit/test_practice_api.py backend/tests
              cd frontend && pnpm test -- PracticeScreen
 Depends on:  T-117        Risks: G3/G4 fail; over-resetting try_no still required when the item actually changes
 ```
+
+### Brief — T-119 Strip any Cursor co-author email
+```
+T-119 GitHub attribution: no cursoragent@cursor.com on new commits
+What:        New commits are attributed only to Ahmed Asif / GitHub ahmedasif11.
+             The commit-msg hook drops every Co-authored-by whose email is
+             cursoragent@cursor.com, not only the old display name "Cursor".
+             Skills/rules already say agents must not add that trailer.
+Requirements: —          Decisions/ADRs: D-12, D-10
+Docs to read: .cursor/rules/git-workflow.mdc; scripts/git-hooks/commit-msg;
+             .cursor/skills/coach-commit/SKILL.md (attribution section; do not rewrite it)
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10); then
+             coach-verify. Parent session owns docs/skills/TASKS/HANDOFF.
+Files/components touched:
+  scripts/git-hooks/commit-msg — strip Co-authored-by lines whose email is
+    cursoragent@cursor.com (case-insensitive), any display name
+    (Cursor, Cursor Agent, Grok Build, Composer, …). Leave other trailers.
+  tests for the hook (new small pytest or shell test next to existing privacy tests
+    if a natural home exists; otherwise a scripted dry-run in the verify step only)
+Out of scope: Rewriting, rebasing, or force-pushing history. Commits already on
+  GitHub keep old trailers until the owner asks for a rewrite. Changing
+  git user.name/email. Uninstalling the Cursor GitHub App. Product code.
+  Editing .cursor/skills or git-workflow.mdc (parent session owns those).
+Verify:      Dry-run the hook on a temp message file:
+             1) `Co-authored-by: Cursor <cursoragent@cursor.com>` is removed
+             2) `Co-authored-by: Grok Build <cursoragent@cursor.com>` is removed
+             3) `Co-authored-by: Cursor Agent <cursoragent@cursor.com>` is removed
+             4) a different Co-authored-by (other email) is unchanged
+             5) mixed file keeps the other trailer only
+             `python3 scripts/docs_check.py` not required (no doc edits).
+             Do not commit; parent session commits with coach-commit.
+Depends on:  T-064        Risks: stripping every Co-authored-by; rewriting history
+```
+
 
 
 
