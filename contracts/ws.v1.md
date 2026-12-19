@@ -39,3 +39,11 @@ One binary message per chunk (no preceding `{"t":"audio"}` JSON):
 | 9 | n | PCM16 bytes |
 
 Other JSON server events (`state`, `asr`, `coach`, `metrics`, `analysis`, `error`) are unchanged from the unversioned protocol.
+
+**Guided talk only:** when live grammar correction finds a non-style edit, the server may send:
+
+```json
+{"t":"correction","turn":<learner idx>,"original":"<str>","corrected":"<str>"}
+```
+
+TTS for `Try: {corrected}.` uses the learner turn id in the binary audio header. Default Talk (`conversation`) never sends `correction`.

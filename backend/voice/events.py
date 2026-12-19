@@ -54,6 +54,13 @@ class TalkEndEvent(BaseModel):
     reason: Literal["user", "timer"]
 
 
+class CorrectionEvent(BaseModel):
+    t: Literal["correction"] = "correction"
+    turn: int
+    original: str
+    corrected: str
+
+
 VoiceEvent = (
     StateEvent
     | AsrEvent
@@ -63,4 +70,5 @@ VoiceEvent = (
     | AudioEvent
     | MetricsEvent
     | TalkEndEvent
+    | CorrectionEvent
 )

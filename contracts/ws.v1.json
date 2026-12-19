@@ -47,6 +47,12 @@
       "coach",
       "coach_done"
     ],
+    "correction": {
+      "corrected": "<str>",
+      "original": "<str>",
+      "t": "correction",
+      "turn": "<learner turn idx>"
+    },
     "talk_end": {
       "reason": "user|timer",
       "t": "talk_end"

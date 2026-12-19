@@ -27,12 +27,14 @@ class TalkScreen extends StatefulWidget {
     super.key,
     required this.appState,
     this.timedTalk = false,
+    this.guidedTalk = false,
     this.pendingSession,
     this.embedded = false,
   });
 
   final AppState appState;
   final bool timedTalk;
+  final bool guidedTalk;
   final Map<String, dynamic>? pendingSession;
   final bool embedded;
 
@@ -48,6 +50,7 @@ class _TalkScreenState extends State<TalkScreen> {
   int _timedDuration = 90;
   bool _launchTimedSetup = false;
   bool _startAsTimedTalk = false;
+  bool _startAsGuidedTalk = false;
   bool _micPermissionDenied = false;
   bool _typedInputOpen = false;
   DateTime? _timedDeadline;
@@ -55,12 +58,14 @@ class _TalkScreenState extends State<TalkScreen> {
   final _captionScroll = ScrollController();
 
   bool get _activeTimedTalk => widget.timedTalk || _startAsTimedTalk;
+  bool get _activeGuidedTalk => widget.guidedTalk || _startAsGuidedTalk;
 
   @override
   void initState() {
     super.initState();
     _launchTimedSetup = widget.timedTalk;
     _startAsTimedTalk = widget.timedTalk;
+    _startAsGuidedTalk = widget.guidedTalk;
   }
 
   @override
@@ -128,6 +133,11 @@ class _TalkScreenState extends State<TalkScreen> {
           mode: 'timed_talk',
           promptId: _timedPromptId,
           durationS: _timedDuration,
+          replaceActive: replace,
+        );
+      } else if (_activeGuidedTalk) {
+        await talk.startAndConnect(
+          mode: 'guided_talk',
           replaceActive: replace,
         );
       } else {
@@ -230,7 +240,11 @@ class _TalkScreenState extends State<TalkScreen> {
       child: Builder(
         builder: (context) {
           final talk = _session;
-          final title = _activeTimedTalk ? 'Timed talk' : 'Talk';
+          final title = _activeTimedTalk
+              ? 'Timed talk'
+              : _activeGuidedTalk
+                  ? 'Guided talk'
+                  : 'Talk';
 
           return Scaffold(
             backgroundColor: TalkNightColors.nightGround,
@@ -299,8 +313,11 @@ class _TalkScreenState extends State<TalkScreen> {
                 button: true,
                 child: FilledButton(
                   onPressed: () {
-                    setState(() => _startAsTimedTalk = false);
-                    _showStartSheet(context, timed: false);
+                    setState(() {
+                      _startAsTimedTalk = false;
+                      _startAsGuidedTalk = false;
+                    });
+                    _showStartSheet(context, guided: false, timed: false);
                   },
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(_minTapTarget + 8),
@@ -318,7 +335,22 @@ class _TalkScreenState extends State<TalkScreen> {
                   setState(() {
                     _launchTimedSetup = true;
                     _startAsTimedTalk = true;
+                    _startAsGuidedTalk = false;
                   });
+                },
+              ),
+              const SizedBox(height: AppSpacing.space8),
+              _quietLaunchOption(
+                context,
+                icon: Icons.school_outlined,
+                label: 'Coach me',
+                onTap: () {
+                  setState(() {
+                    _startAsTimedTalk = false;
+                    _startAsGuidedTalk = true;
+                    _launchTimedSetup = false;
+                  });
+                  _showStartSheet(context, guided: true, timed: false);
                 },
               ),
             ] else ...[
@@ -424,7 +456,11 @@ class _TalkScreenState extends State<TalkScreen> {
     );
   }
 
-  void _showStartSheet(BuildContext context, {required bool timed}) {
+  void _showStartSheet(
+    BuildContext context, {
+    required bool timed,
+    bool guided = false,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: TalkNightColors.nightSurface,
@@ -443,7 +479,11 @@ class _TalkScreenState extends State<TalkScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              timed ? 'Start timed talk' : 'Start free talk',
+              timed
+                  ? 'Start timed talk'
+                  : guided
+                      ? 'Start Coach me'
+                      : 'Start free talk',
               style: Theme.of(ctx).textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.space16),
@@ -691,6 +731,36 @@ class _TalkScreenState extends State<TalkScreen> {
               itemCount: talk.captions.length,
               itemBuilder: (context, i) {
                 final line = talk.captions[i];
+                if (line.role == 'correction') {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.space8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'You said',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: TalkNightColors.nightTextMuted,
+                          ),
+                        ),
+                        Text(line.text, style: textTheme.bodyMedium),
+                        const SizedBox(height: AppSpacing.space4),
+                        Text(
+                          'Try this',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: TalkNightColors.voiceGlow,
+                          ),
+                        ),
+                        Text(
+                          line.corrected ?? '',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: TalkNightColors.voiceGlow,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
                 final isCoach = line.role == 'coach';
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.space8),
@@ -719,7 +789,6 @@ class _TalkScreenState extends State<TalkScreen> {
                               line.text,
                               style: textTheme.bodyMedium?.copyWith(
                                 color: TalkNightColors.nightText,
-                                fontStyle: isCoach ? FontStyle.normal : FontStyle.normal,
                               ),
                             ),
                           ],

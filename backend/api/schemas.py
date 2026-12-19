@@ -79,7 +79,7 @@ class ProfileUpdateRequest(BaseModel):
 class SessionCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    mode: Literal["conversation", "baseline", "practice", "timed_talk"]
+    mode: Literal["conversation", "baseline", "practice", "timed_talk", "guided_talk"]
     scenario: str | None = Field(default=None, max_length=_MAX_STR)
     scenario_id: str | None = Field(default=None, max_length=32)
     level: str | None = Field(default=None, max_length=32)

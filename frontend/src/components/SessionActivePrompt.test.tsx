@@ -18,4 +18,18 @@ describe("SessionActivePrompt", () => {
     expect(onStartInstead).toHaveBeenCalled();
     expect(screen.queryByText(/abandoned/i)).toBeNull();
   });
+
+  it("describes guided_talk as Coach me", () => {
+    render(
+      <SessionActivePrompt
+        extras={{ session_id: 8, mode: "guided_talk" }}
+        onStartInstead={() => {}}
+      />,
+    );
+    expect(screen.getByText(/Coach me/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continue previous" })).toHaveAttribute(
+      "href",
+      "/talk/?mode=guided_talk&session=8",
+    );
+  });
 });

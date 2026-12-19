@@ -180,6 +180,44 @@ describe("TalkScreen", () => {
     expect(ws.url).toContain("/ws/v1/session/7");
   });
 
+  it("guided_talk creates guided_talk session from query mode", async () => {
+    setSearch("?mode=guided_talk");
+    render(<TalkScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() =>
+      expect(createSession).toHaveBeenCalledWith(
+        expect.objectContaining({ mode: "guided_talk" }),
+      ),
+    );
+  });
+
+  it("default Start uses conversation mode", async () => {
+    render(<TalkScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() =>
+      expect(createSession).toHaveBeenCalledWith(
+        expect.objectContaining({ mode: "conversation" }),
+      ),
+    );
+  });
+
+  it("renders correction captions without crashing", async () => {
+    setSearch("?mode=guided_talk");
+    render(<TalkScreen />);
+    const ws = await startLiveSession();
+    ws.simulateMessageText(
+      JSON.stringify({
+        t: "correction",
+        turn: 1,
+        original: "I goed there",
+        corrected: "I went there",
+      }),
+    );
+    expect(await screen.findByText(/You said:/)).toBeInTheDocument();
+    expect(screen.getByText(/I went there/)).toBeInTheDocument();
+    ws.simulateMessageText(JSON.stringify({ t: "unknown_frame", x: 1 }));
+  });
+
   it("timed_talk still creates a session when session param is present", async () => {
     setSearch("?mode=timed_talk&session=7");
     render(<TalkScreen />);

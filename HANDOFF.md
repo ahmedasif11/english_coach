@@ -1,31 +1,28 @@
 # HANDOFF
 
-> **Updated:** 2026-12-19 · **Phase:** P2 practice UX · **Next:** T-099 (owner) · T-120…T-123 done
+> **Updated:** 2026-12-19 · **Phase:** P4 guided talk · **Next:** T-099 (owner) · T-124/T-125 done
 
 ## Project in one paragraph
 Voice-first English coach; default `local-offline` profile is offline and free, `hosted` profile (D-14) serves web + Flutter Android. **Learner Model** is the only writer of observations, mastery, and profile memory (ADR-002). Stack: Ollama, local ASR/TTS, Postgres 16 (D-18), FastAPI + Next.js + Flutter (`mobile/`). Personal data in `~/.local/share/english_coach/` only.
 
 ## Where we are
-Owner practice pain (paste 409, bad hints, repeating demo prompts) is the T-120…T-123 slice.
+**Coach me** (`guided_talk`): conversation plus live grammar-only “Try: …” then the coach replies. Default Talk is unchanged. FR-027 still out. Mastery still from Finish analysis.
 
-- **T-120:** typed JSON scores `speak_guided` / `speak_free` while ASR-B is up.
-- **T-121:** first fail on guided speak is a form clue; second fail is a G4 item hint.
-- **T-122:** HTTP create_run loads personal error-spot from Review `personal_item`.
-- **T-123:** one `analysis_llm` propose at create_run (ADR-034); unique vs recent hashes; seeds if timeout/invalid.
+- **T-124:** mode, one temp-0 corrector on held conversation LLM, WS `correction`, migration 012.
+- **T-125:** Flutter Talk **Coach me**; web `/talk/?mode=guided_talk`.
 
 ## Read order
-1. `PROJECT_STATUS.md` → 2. this file → 3. D-24, D-25, ADR-034 → docs/10 §11.2–11.3
+1. `PROJECT_STATUS.md` → 2. this file → 3. D-26, ADR-035 → docs/08 §2.4, docs/10 §12.8
 
 ## Decisions that matter now
-- **D-24:** typed speak submit always.
-- **D-25 / ADR-034:** personal → generated (G1–G5) → curated seeds. No LLM on submit.
+- **D-26 / ADR-035:** guided talk; live GEC is display+TTS only.
 - **D-12:** auto-commit; GitHub **ahmedasif11** only.
 
 ## Gotchas
-- Restart the API (`DOCKER_CONTEXT=default ./scripts/run`) so lifespan injects `PracticeProposer`. Flutter Chrome **hot-restart** (`R`).
-- Propose needs loopback Ollama `analysis_llm`; 8 s `[E]` then seeds. Unique items need recent observations; empty evidence → seeds.
-- GET next still does not leak hints (G4).
+- Restart API so Alembic **012** applies (`DOCKER_CONTEXT=default ./scripts/run`). Flutter Chrome **hot-restart** (`R`).
+- Live corrector needs loopback Ollama on the conversation model; 4 s `[E]` then skip correction.
+- Default **Start talking** never emits `correction`.
 
 ## Immediate next steps
-1. Restart backend + hot-restart Flutter; start a new practice run after a reviewed Talk.
+1. Restart backend + hot-restart Flutter; try **Coach me** on Talk.
 2. **T-099** / **T-081** / **T-055** remain open.

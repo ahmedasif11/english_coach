@@ -1750,7 +1750,8 @@
               "conversation",
               "baseline",
               "practice",
-              "timed_talk"
+              "timed_talk",
+              "guided_talk"
             ],
             "title": "Mode",
             "type": "string"

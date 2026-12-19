@@ -459,7 +459,7 @@ class PlannerService:
                 select(SessionRow)
                 .where(
                     SessionRow.user_id == user_id,
-                    SessionRow.mode.in_(("conversation", "baseline")),
+                    SessionRow.mode.in_(("conversation", "guided_talk", "baseline")),
                     SessionRow.status == "analyzed",
                     SessionRow.ended_at.is_not(None),
                     SessionRow.ended_at >= start_iso,
@@ -891,7 +891,7 @@ class PlannerService:
                 .select_from(SessionRow)
                 .where(
                     SessionRow.user_id == user_id,
-                    SessionRow.mode == "conversation",
+                    SessionRow.mode.in_(("conversation", "guided_talk")),
                     SessionRow.status == "analyzed",
                 ),
             )

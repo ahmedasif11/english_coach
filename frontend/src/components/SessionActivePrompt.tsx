@@ -19,6 +19,9 @@ function describePaused(extras: SessionActiveExtras): string {
   if (extras.mode === "timed_talk") {
     return "You have a timed talk in progress.";
   }
+  if (extras.mode === "guided_talk") {
+    return "You have a Coach me (guided talk) session in progress.";
+  }
   if (extras.scenarioId) {
     return "You have a scenario in progress.";
   }

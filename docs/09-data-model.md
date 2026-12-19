@@ -118,6 +118,7 @@ CREATE TABLE recommendation(
 
 -- P4 (migration 010, ADR-027; gate 2 approved 2026-12-11; applied by T-088) ---
 -- session.mode gains 'timed_talk'. session.scenario_id TEXT NULL.
+-- Migration 012 (ADR-035): session.mode also allows 'guided_talk'.
 -- recommendation.activity gains 'lexicon'. recommendation.lexicon_item_id INT NULL.
 -- practice_run.lexicon_item_id INT NULL.
 CREATE TABLE lexicon_item(

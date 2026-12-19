@@ -314,6 +314,19 @@ def _create_session_sync(
         topic_id = None
         scenario_id = None
         plan_json = None
+    elif body.mode == "guided_talk":
+        if body.scenario_id is not None or body.level is not None:
+            raise InvalidScenarioId("scenario_id requires conversation mode")
+        if (
+            body.prompt_id is not None
+            or body.duration_s is not None
+            or body.retell_of_session_id is not None
+        ):
+            raise InvalidTimedTalk("timed talk fields require timed_talk mode")
+        prompt_id, target_s, retell_of = "", 90, None
+        topic_id = _topic_id_for_create(body.topic_id)
+        scenario_id = None
+        plan_json = None
     else:
         if (
             body.prompt_id is not None

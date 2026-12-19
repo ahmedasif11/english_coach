@@ -75,7 +75,7 @@ class Session(Base):
     __tablename__ = "session"
     __table_args__ = (
         CheckConstraint(
-            "mode IN ('conversation', 'practice', 'baseline', 'timed_talk')",
+            "mode IN ('conversation', 'practice', 'baseline', 'timed_talk', 'guided_talk')",
             name="ck_session_mode",
         ),
         CheckConstraint(

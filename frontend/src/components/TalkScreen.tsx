@@ -42,14 +42,22 @@ function parsePositiveSessionId(raw: string | null): number | null {
   return id;
 }
 
-function parseTalkQuery(): { timedTalk: boolean; resumeSessionId: number | null } {
+function parseTalkQuery(): {
+  timedTalk: boolean;
+  guidedTalk: boolean;
+  resumeSessionId: number | null;
+} {
   if (typeof window === "undefined") {
-    return { timedTalk: false, resumeSessionId: null };
+    return { timedTalk: false, guidedTalk: false, resumeSessionId: null };
   }
   const params = new URLSearchParams(window.location.search);
-  const timedTalk = params.get("mode") === "timed_talk";
-  const resumeSessionId = timedTalk ? null : parsePositiveSessionId(params.get("session"));
-  return { timedTalk, resumeSessionId };
+  const mode = params.get("mode");
+  const timedTalk = mode === "timed_talk";
+  const guidedTalk = mode === "guided_talk";
+  const resumeSessionId = timedTalk
+    ? null
+    : parsePositiveSessionId(params.get("session"));
+  return { timedTalk, guidedTalk, resumeSessionId };
 }
 
 type AudioContextCtor = typeof AudioContext;
@@ -108,11 +116,17 @@ function formatMs(value: number | null): string {
   return value === null || value === undefined ? "—" : String(value);
 }
 
-type CaptionLine = { turn: number; role: "learner" | "coach"; text: string };
+type CaptionLine = {
+  turn: number;
+  role: "learner" | "coach" | "correction";
+  text: string;
+  corrected?: string;
+};
 
 export function TalkScreen() {
   const [talkQuery] = useState(() => parseTalkQuery());
   const isTimedTalk = talkQuery.timedTalk;
+  const isGuidedTalk = talkQuery.guidedTalk;
   const resumeSessionId = talkQuery.resumeSessionId;
   const [timedPromptId, setTimedPromptId] = useState<string>(TIMED_TALK_PROMPTS[0].id);
   const [timedDuration, setTimedDuration] = useState<TimedDuration>(90);
@@ -157,6 +171,8 @@ export function TalkScreen() {
   const helloOkRef = useRef(false);
   const isTimedTalkRef = useRef(isTimedTalk);
   isTimedTalkRef.current = isTimedTalk;
+  const isGuidedTalkRef = useRef(isGuidedTalk);
+  isGuidedTalkRef.current = isGuidedTalk;
 
   const stopMicTracks = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => {
@@ -170,7 +186,8 @@ export function TalkScreen() {
     playbackQueueLenRef.current = hold;
   }, []);
 
-  const latestCaption = captions.length > 0 ? captions[captions.length - 1]!.text : "";
+  const latestCaption =
+    [...captions].reverse().find((line) => line.role !== "correction")?.text ?? "";
 
   const stopMicCapture = useCallback(() => {
     if (meterRafRef.current !== null) {
@@ -299,6 +316,29 @@ export function TalkScreen() {
       }
       if (t === "coach_done" && typeof parsed.turn === "number") {
         coachPartialRef.current.delete(parsed.turn);
+        return;
+      }
+      if (
+        t === "correction" &&
+        typeof parsed.turn === "number" &&
+        typeof parsed.original === "string" &&
+        typeof parsed.corrected === "string"
+      ) {
+        const turn = parsed.turn;
+        setCaptions((prev) => {
+          const without = prev.filter(
+            (line) => !(line.role === "correction" && line.turn === turn),
+          );
+          return [
+            ...without,
+            {
+              turn,
+              role: "correction",
+              text: parsed.original as string,
+              corrected: parsed.corrected as string,
+            },
+          ];
+        });
         return;
       }
       if (t === "hello_ok") {
@@ -491,6 +531,16 @@ export function TalkScreen() {
           ...(replaceActive ? { replace_active: replaceActive } : {}),
         });
         createdSession = true;
+      } else if (isGuidedTalkRef.current) {
+        if (resumeSessionId !== null) {
+          session = { id: resumeSessionId, ws_url: `/ws/v1/session/${resumeSessionId}` };
+        } else {
+          session = await createSession({
+            mode: "guided_talk",
+            ...(replaceActive ? { replace_active: replaceActive } : {}),
+          });
+          createdSession = true;
+        }
       } else if (resumeSessionId !== null) {
         session = { id: resumeSessionId, ws_url: `/ws/v1/session/${resumeSessionId}` };
       } else {
@@ -616,7 +666,9 @@ export function TalkScreen() {
 
   return (
     <main id="main-content" className="talk-screen">
-      <h1>{isTimedTalk ? "Timed talk" : "Conversation"}</h1>
+      <h1>
+        {isTimedTalk ? "Timed talk" : isGuidedTalk ? "Guided talk" : "Conversation"}
+      </h1>
       <ul className="secondary-nav" aria-label="Secondary">
         <li>
         <a href="/today/">Today</a>
@@ -658,6 +710,12 @@ export function TalkScreen() {
 
       {phase === "idle" && (
         <>
+          {isGuidedTalk && !isTimedTalk && (
+            <p>
+              Coach me adds a short grammar hint after each of your turns, then the coach replies as
+              usual.
+            </p>
+          )}
           {isTimedTalk && (
             <>
               <p>Choose a prompt. The server ends your turn at 60, 90, or 120 seconds (default 90).</p>
@@ -740,15 +798,23 @@ export function TalkScreen() {
               Captions
             </h2>
             <ul className="caption-list">
-              {captions.map((line) => (
-                <li
-                  key={`${line.role}-${line.turn}`}
-                  className={line.role === "learner" ? "caption-learner" : "caption-coach"}
-                >
-                  <span className="status-label">{line.role === "learner" ? "You" : "Coach"}:</span>{" "}
-                  {line.text}
-                </li>
-              ))}
+              {captions.map((line) =>
+                line.role === "correction" ? (
+                  <li key={`correction-${line.turn}`} className="caption-correction">
+                    <span className="status-label">You said:</span> {line.text}
+                    <br />
+                    <span className="status-label">Try this:</span> {line.corrected}
+                  </li>
+                ) : (
+                  <li
+                    key={`${line.role}-${line.turn}`}
+                    className={line.role === "learner" ? "caption-learner" : "caption-coach"}
+                  >
+                    <span className="status-label">{line.role === "learner" ? "You" : "Coach"}:</span>{" "}
+                    {line.text}
+                  </li>
+                ),
+              )}
             </ul>
           </section>
 

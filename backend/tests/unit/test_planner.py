@@ -126,6 +126,17 @@ def test_cold_start_conversation_ranked_first(planner_stack) -> None:
     assert body["items"][0]["activity"] == "conversation"
 
 
+def test_analyzed_guided_talk_counts_as_conversation(planner_stack) -> None:
+    planner, _learner, factory, _settings, clock, user_id = planner_stack
+    ended = clock.now().isoformat().replace("+00:00", "Z")
+    with factory() as db:
+        db.add(
+            SessionRow(user_id=user_id, mode="guided_talk", status="analyzed", ended_at=ended),
+        )
+        db.commit()
+        assert planner._analyzed_conversation_count(db, user_id) == 1
+
+
 def test_skip_excludes_concept_for_day(planner_stack) -> None:
     planner, learner, factory, _settings, _clock, user_id = planner_stack
     for cid in (_WEAK, _OTHER):

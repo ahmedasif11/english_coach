@@ -56,6 +56,54 @@ void main() {
     expect(talk.textFramesSent.single, contains('"t":"end_turn"'));
   });
 
+  test('guided_talk create body uses guided_talk mode only', () async {
+    Map<String, dynamic>? created;
+    final talk = TalkSession(
+      api: makeApi(onCreate: (b) => created = b),
+      playback: FakePlayback(),
+      connect: FakeWsHarness.connect,
+    );
+    await talk.startAndConnect(mode: 'guided_talk');
+    expect(created?['mode'], 'guided_talk');
+    expect(created?.containsKey('prompt_id'), isFalse);
+    expect(created?.containsKey('scenario_id'), isFalse);
+  });
+
+  test('correction frame adds caption with original and corrected', () async {
+    final talk = TalkSession(
+      api: makeApi(),
+      playback: FakePlayback(),
+      connect: FakeWsHarness.connect,
+    );
+    await talk.startAndConnect();
+    FakeWsHarness.serverSend(
+      jsonEncode({
+        't': 'correction',
+        'turn': 1,
+        'original': 'I goed there',
+        'corrected': 'I went there',
+      }),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(talk.captions, hasLength(1));
+    expect(talk.captions.first.role, 'correction');
+    expect(talk.captions.first.text, 'I goed there');
+    expect(talk.captions.first.corrected, 'I went there');
+  });
+
+  test('unknown ws frame is ignored', () async {
+    final talk = TalkSession(
+      api: makeApi(),
+      playback: FakePlayback(),
+      connect: FakeWsHarness.connect,
+    );
+    await talk.startAndConnect();
+    FakeWsHarness.serverSend(jsonEncode({'t': 'future_frame', 'n': 1}));
+    await Future<void>.delayed(Duration.zero);
+    expect(talk.captions, isEmpty);
+    expect(talk.socketError, isNull);
+  });
+
   test('timed_talk create body includes prompt and duration', () async {
     Map<String, dynamic>? created;
     final talk = TalkSession(

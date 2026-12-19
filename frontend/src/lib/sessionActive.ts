@@ -57,6 +57,12 @@ export function continueHrefForActive(extras: SessionActiveExtras): string {
       return `/practice/?concept=${encodeURIComponent(extras.conceptId)}`;
     }
   }
+  if (extras.mode === "guided_talk") {
+    return `/talk/?mode=guided_talk&session=${extras.sessionId}`;
+  }
+  if (extras.mode === "timed_talk") {
+    return `/talk/?mode=timed_talk&session=${extras.sessionId}`;
+  }
   return `/talk/?session=${extras.sessionId}`;
 }
 

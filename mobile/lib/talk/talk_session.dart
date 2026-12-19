@@ -16,10 +16,16 @@ typedef WsConnector = StreamChannel<dynamic> Function(Uri uri, Iterable<String> 
 const _noResumeCloseCodes = {1000, 4409, 1003, 1008};
 
 class CaptionLine {
-  CaptionLine({required this.turn, required this.role, required this.text});
+  CaptionLine({
+    required this.turn,
+    required this.role,
+    required this.text,
+    this.corrected,
+  });
   final int turn;
   final String role;
   final String text;
+  final String? corrected;
 }
 
 class TalkSession extends ChangeNotifier {
@@ -183,6 +189,23 @@ class TalkSession extends ChangeNotifier {
     }
     if (t == 'coach_done' && parsed['turn'] is int) {
       _coachPartial.remove(parsed['turn'] as int);
+      return;
+    }
+    if (t == 'correction' &&
+        parsed['turn'] is int &&
+        parsed['original'] is String &&
+        parsed['corrected'] is String) {
+      final turn = parsed['turn'] as int;
+      captions.removeWhere((c) => c.role == 'correction' && c.turn == turn);
+      captions.add(
+        CaptionLine(
+          turn: turn,
+          role: 'correction',
+          text: parsed['original'] as String,
+          corrected: parsed['corrected'] as String,
+        ),
+      );
+      notifyListeners();
       return;
     }
     if (t == 'hello_ok') {

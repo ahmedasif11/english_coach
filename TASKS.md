@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open; **T-124** doing) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-123 done.** **T-104 done.**
+> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open; **T-124** **T-125** done) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-123 done.** **T-104 done.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3291,8 +3291,8 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-097 | Web: Words, Scenarios, Timed talk, Review lexicon/goals/markers, Weekly | FR-021, 058, 060, 071 | agent (`composer-2.5`) | T-092, T-094…T-096 | **done** 2026-12-13 — `9abdee5`, scenario handoff `96b60a6`; frontend **101** Vitest `[M]`. No better-way section. |
 | T-098 | Flutter: same screens | NFR-014 | agent (`composer-2.5`) | T-097 | **done** 2026-12-13 — `8feb6e0`; `flutter test` **31** passed `[M]`. No device run. |
 | T-099 | P4 exit verify (ROADMAP P4 exit criteria) | P4 exit | agent+owner | T-098 | **open** — code for T-091…T-098 is in. Exit criteria (owner audits, three weeks of use, scenario ratings) are not run. |
-| T-124 | Guided talk: session mode + live grammar corrector + WS `correction` | FR-087, ADR-035 | agent (`composer-2.5`) | D-26 | **doing** |
-| T-125 | Guided talk launch on Flutter Talk + web Talk | FR-087, NFR-014 | agent (`composer-2.5`) | T-124 | **todo** |
+| T-124 | Guided talk: session mode + live grammar corrector + WS `correction` | FR-087, ADR-035 | agent (`composer-2.5`) | D-26 | **done** 2026-12-19 — `live_gec`, mode, WS `correction`, migration 012; **11** guided_talk pytest `[M]` |
+| T-125 | Guided talk launch on Flutter Talk + web Talk | FR-087, NFR-014 | agent (`composer-2.5`) | T-124 | **done** 2026-12-19 — Coach me on Flutter + `/talk/?mode=guided_talk`; flutter talk tests **11** `[M]`; frontend TalkScreen Vitest |
 | T-102 | Email + password log in and sign up; Google button is a no-op; store the account in Postgres | FR-083, D-19, ADR-029 | agent (`composer-2.5`) | D-19 | **done** 2026-12-13 — migration 011, PBKDF2 passwords, register/login on both profiles; web + Flutter account screens; **5** password pytest + **21** `test_auth.py` `[M]`; frontend **102** Vitest; `flutter test` **33** passed `[M]`; ruff clean |
 | T-103 | Multi-user Today/plan/practice: unscoped shared `LearnerService` | FR-083, ADR-018, D-14 | agent (`composer-2.5`) | T-102 | **done** 2026-12-13 — `app.state.learner` no longer pinned to auto user; planner/practice/analyze honor `request_user_id`; **2** new planner pytest + full **890** passed, **2** failed (partial-migration `password_hash`), **1** skipped `[M]`; ruff + docs_check clean |
 | T-104 | Studio design language + functional states on existing screens (web + Flutter) | NFR-014, ADR-014, ADR-009 | agent (`composer-2.5`) | T-052, T-079, T-080, T-100, T-101 | **done** 2026-12-15 — `6cfb447`; presentation/chrome only. Frontend **102** Vitest + typecheck + build `[M]`; `flutter test` **33** passed `[M]`. No browser or device pass. Flutter History screen added for NFR-014. Review focus items have no confidence field, so no invented chips. |

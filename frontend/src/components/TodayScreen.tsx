@@ -100,6 +100,9 @@ export function TodayScreen() {
           <a href="/talk/?mode=timed_talk">Timed talk</a>
         </li>
         <li>
+          <a href="/talk/?mode=guided_talk">Coach me</a>
+        </li>
+        <li>
           <a href="/history/">History</a>
         </li>
         <li>

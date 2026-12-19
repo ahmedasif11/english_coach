@@ -19,6 +19,7 @@ from backend.conversation.history import (
     maybe_nudge_for_turn,
     rebuild_from_rows,
 )
+from backend.conversation.live_gec import try_live_correction
 from backend.conversation.persist import (
     insert_coach_turn,
     load_session_context,
@@ -45,6 +46,7 @@ from backend.voice.events import (
     AudioEvent,
     CoachDoneEvent,
     CoachEvent,
+    CorrectionEvent,
     ErrorEvent,
     MetricsEvent,
     StateEvent,
@@ -100,6 +102,7 @@ class ConversationEngine:
         self._plan_json: dict[str, Any] | None = None
         self._turns_since_nudge = 0
         self._learner_turn_count = 0
+        self._session_mode = "conversation"
         conv_role = load_models_yaml().provider_role("conversation_llm")
         self._llm_extra = dict(conv_role.options)
         self._llm_extra["keep_alive"] = self._conv.keep_alive
@@ -132,9 +135,11 @@ class ConversationEngine:
             )
         with self._session_factory() as db:
             sess_row = db.get(SessionRow, self._session_id)
+            if sess_row is not None and sess_row.mode:
+                self._session_mode = str(sess_row.mode)
             if (
                 sess_row is not None
-                and sess_row.mode == "conversation"
+                and sess_row.mode in ("conversation", "guided_talk")
                 and sess_row.user_id is not None
             ):
                 plan = attach_lexicon_stretch_to_plan(
@@ -317,10 +322,42 @@ class ConversationEngine:
                 type(exc).__name__,
             )
 
+    async def _maybe_guided_correction(self, turn: LearnerTurn, t0: float) -> None:
+        if self._session_mode != "guided_talk":
+            return
+        assert self._llm_handle is not None
+        result = await try_live_correction(
+            self._llm_handle.provider,
+            turn.text,
+            capabilities=self._llm_caps,
+            llm_extra=self._llm_extra,
+        )
+        if result is None:
+            return
+        await self._emit(
+            CorrectionEvent(
+                turn=turn.idx,
+                original=result.original,
+                corrected=result.corrected,
+            )
+        )
+        try:
+            await self._speak_text(
+                f"Try: {result.corrected}.",
+                turn_idx=turn.idx,
+                t0=t0,
+            )
+        except (ProviderUnavailable, ProviderTimeout):
+            await self._emit(
+                ErrorEvent(code="TTS_FAILED", message="text to speech failed")
+            )
+
     async def _reply_inner(self, turn: LearnerTurn, t0: float) -> None:
         assert self._history is not None
         assert self._llm_handle is not None
         assert self._tts_handle is not None
+
+        await self._maybe_guided_correction(turn, t0)
 
         await self._await_prewarm()
         prefix_reset = self._history.truncate_if_needed(

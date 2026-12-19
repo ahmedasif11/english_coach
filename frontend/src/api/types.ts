@@ -63,7 +63,7 @@ export type ProfileUpdate = {
 };
 
 export type SessionCreateBody = {
-  mode: "conversation" | "baseline" | "practice" | "timed_talk";
+  mode: "conversation" | "baseline" | "practice" | "timed_talk" | "guided_talk";
   scenario_id?: string;
   level?: "easier" | "default" | "harder";
   prompt_id?: string;
