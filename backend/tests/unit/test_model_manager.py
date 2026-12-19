@@ -383,6 +383,7 @@ def test_main_lifespan_wires_model_manager_without_loading() -> None:
     with TestClient(app, base_url="http://127.0.0.1:8765") as client:
         assert client.app.state.model_manager is not None
         assert isinstance(client.app.state.model_manager, ModelManager)
+        assert client.app.state.practice._practice_proposer is not None
         h = client.app.state.model_manager.health()
         assert h["charged_mb"] == 0
         assert h["profile"] == "unscoped"

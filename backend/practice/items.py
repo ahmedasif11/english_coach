@@ -303,7 +303,7 @@ def validate_card_seed_items(card: dict[str, Any]) -> list[ItemValidationIssue]:
     return all_issues
 
 
-ItemSource = Literal["curated", "personal_error"]
+ItemSource = Literal["curated", "personal_error", "generated"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -568,21 +568,42 @@ def _contrast_seed_items(concept_id: str, card: dict[str, Any]) -> list[dict[str
     return picked[:2]
 
 
+def _source_for_raw(
+    raw: dict[str, Any],
+    *,
+    personal: list[dict[str, Any]],
+    generated: list[dict[str, Any]],
+) -> ItemSource:
+    if raw in personal:
+        return "personal_error"
+    if raw in generated:
+        return "generated"
+    return "curated"
+
+
 def build_controlled_queue(
     card: dict[str, Any],
     *,
     personal_items: list[dict[str, Any]] | None = None,
+    generated_items: list[dict[str, Any]] | None = None,
     target_count: int = 8,
     log_dropped: list[dict[str, Any]] | None = None,
 ) -> list[PracticeQueueItem]:
-    """Personal error-spot first, then S3, then S2, with ≥2 contrast items when possible."""
+    """Personal first, generated, then curated seeds (D-25, ADR-034)."""
     personal = filter_servable_items(
         card,
         list(personal_items or []),
         log_dropped=log_dropped,
     )
+    generated = list(generated_items or [])
     seeds = (card.get("exercises") or {}).get("seed_items") or []
     servable = filter_servable_items(card, list(seeds), log_dropped=log_dropped)
+    controlled_types = ("choose", "error_spot", "fill", "transform")
+    gen_controlled = filter_servable_items(
+        card,
+        [i for i in generated if str(i.get("type")) in controlled_types],
+        log_dropped=log_dropped,
+    )
 
     s3: list[dict[str, Any]] = []
     s2: list[dict[str, Any]] = []
@@ -593,13 +614,22 @@ def build_controlled_queue(
         elif t in ("fill", "transform"):
             s2.append(item)
 
+    gen_s3 = [i for i in gen_controlled if str(i.get("type")) in ("choose", "error_spot")]
+    gen_s2 = [i for i in gen_controlled if str(i.get("type")) in ("fill", "transform")]
+
     contrast_filtered = _contrast_seed_items(str(card.get("id", "")), card)
 
     ordered: list[dict[str, Any]] = []
     ordered.extend(p for p in personal if str(p.get("type")) == "error_spot")
     ordered.extend(p for p in personal if str(p.get("type")) != "error_spot")
+    for item in gen_s3:
+        if item not in ordered:
+            ordered.append(item)
     ordered.extend(contrast_filtered)
     for item in s3:
+        if item not in ordered:
+            ordered.append(item)
+    for item in gen_s2:
         if item not in ordered:
             ordered.append(item)
     for item in s2:
@@ -610,31 +640,73 @@ def build_controlled_queue(
         for item in s3:
             if len(contrast_filtered) >= 2:
                 break
-            if item not in contrast_filtered and item not in ordered[: len(personal) + 2]:
+            head_len = len(personal) + len(gen_s3) + 2
+            if item not in contrast_filtered and item not in ordered[:head_len]:
                 contrast_filtered.append(item)
 
     trimmed = ordered[:target_count]
     out: list[PracticeQueueItem] = []
     for raw in trimmed:
-        source: ItemSource = (
-            "personal_error" if raw in personal else "curated"
+        out.append(
+            _queue_item_from_seed(
+                raw,
+                source=_source_for_raw(raw, personal=personal, generated=gen_controlled),
+            ),
         )
-        out.append(_queue_item_from_seed(raw, source=source))
     return out
 
 
-def build_guided_queue(card: dict[str, Any]) -> list[PracticeQueueItem]:
+def build_guided_queue(
+    card: dict[str, Any],
+    *,
+    generated_items: list[dict[str, Any]] | None = None,
+) -> list[PracticeQueueItem]:
+    generated = [
+        i
+        for i in (generated_items or [])
+        if str(i.get("type")) == "speak_guided" and is_item_servable(i, card)
+    ]
     seeds = (card.get("exercises") or {}).get("seed_items") or []
     servable = filter_servable_items(card, list(seeds))
-    guided = [i for i in servable if str(i.get("type")) == "speak_guided"][:2]
-    return [_queue_item_from_seed(i, source="curated") for i in guided]
+    guided_seeds = [i for i in servable if str(i.get("type")) == "speak_guided"]
+    merged: list[dict[str, Any]] = []
+    merged.extend(generated[:2])
+    for item in guided_seeds:
+        if len(merged) >= 2:
+            break
+        if item not in merged:
+            merged.append(item)
+    return [
+        _queue_item_from_seed(
+            i,
+            source=_source_for_raw(i, personal=[], generated=generated),
+        )
+        for i in merged[:2]
+    ]
 
 
-def build_transfer_queue(card: dict[str, Any]) -> list[PracticeQueueItem]:
+def build_transfer_queue(
+    card: dict[str, Any],
+    *,
+    generated_items: list[dict[str, Any]] | None = None,
+) -> list[PracticeQueueItem]:
+    generated = [
+        i
+        for i in (generated_items or [])
+        if str(i.get("type")) == "speak_free" and is_item_servable(i, card)
+    ]
     seeds = (card.get("exercises") or {}).get("seed_items") or []
     servable = filter_servable_items(card, list(seeds))
-    free = [i for i in servable if str(i.get("type")) == "speak_free"][:1]
-    return [_queue_item_from_seed(i, source="curated") for i in free]
+    free_seeds = [i for i in servable if str(i.get("type")) == "speak_free"]
+    if generated:
+        raw = generated[0]
+        source: ItemSource = "generated"
+    elif free_seeds:
+        raw = free_seeds[0]
+        source = "curated"
+    else:
+        return []
+    return [_queue_item_from_seed(raw, source=source)]
 
 
 def pick_extra_s3_items(card: dict[str, Any], count: int = 2) -> list[PracticeQueueItem]:

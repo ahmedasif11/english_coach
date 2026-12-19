@@ -46,6 +46,11 @@ from backend.learner.service import LearnerService
 from backend.models_mgr import ModelManager
 from backend.planner.planner import PlannerService
 from backend.practice.engine import PracticeEngine
+from backend.practice.propose import (
+    PracticeProposer,
+    make_model_manager_corrector_fn,
+    make_model_manager_propose_llm,
+)
 from backend.providers.models_config import PROVIDER_ROLE_NAMES, load_models_yaml
 from backend.storage.audio_store import AudioStore
 from backend.storage.blobs import open_blob_store
@@ -117,7 +122,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.learner = learner
         model_manager = ModelManager()
         app.state.model_manager = model_manager
-        practice = PracticeEngine(session_factory, clock, learner)
+        grammar_seeds_list = list(resolved.grammar.seeds)
+        gec_prompts_for_practice = load_gec_prompts()
+        practice_proposer = PracticeProposer(
+            session_factory=session_factory,
+            clock=clock,
+            propose_llm=make_model_manager_propose_llm(
+                model_manager,
+                grammar_seeds=grammar_seeds_list,
+            ),
+            corrector=make_model_manager_corrector_fn(
+                model_manager,
+                gec_prompts=gec_prompts_for_practice,
+                grammar_seeds=grammar_seeds_list,
+                grammar_num_predict=resolved.grammar.num_predict,
+            ),
+            gec_prompts=gec_prompts_for_practice,
+            grammar_seeds=grammar_seeds_list,
+        )
+        practice = PracticeEngine(
+            session_factory,
+            clock,
+            learner,
+            practice_proposer=practice_proposer,
+        )
         practice.configure_speech(data_dir=resolved.data_dir, model_manager=model_manager)
         app.state.practice = practice
         app.state.planner = PlannerService(

@@ -38,6 +38,7 @@ from backend.practice.items import (
     pick_extra_s3_items,
     resolve_personal_error_spot_items,
 )
+from backend.practice.propose import PracticeProposer
 from backend.storage.models import LexiconItem, Observation, PracticeRun
 from backend.storage.models import Session as SessionRow
 from backend.storage.temp_audio import (
@@ -201,6 +202,7 @@ class PracticeEngine:
         data_dir: Path | None = None,
         model_manager: Any | None = None,
         spoken_transcribe: SpokenTranscribeFn | None = None,
+        practice_proposer: PracticeProposer | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._clock = clock
@@ -208,6 +210,7 @@ class PracticeEngine:
         self._data_dir = data_dir
         self._model_manager = model_manager
         self._spoken_transcribe = spoken_transcribe
+        self._practice_proposer = practice_proposer
         self._asr_b_handle: Any | None = None
 
     def configure_speech(
@@ -299,15 +302,35 @@ class PracticeEngine:
             )
 
         dropped: list[dict[str, Any]] = []
+        generated_items: list[dict[str, Any]] = []
+        served_hashes: list[str] = []
+        propose_dropped: list[dict[str, Any]] = []
+        if self._practice_proposer is not None:
+            propose_result = self._practice_proposer.propose_sync(
+                user_id,
+                concept_id=concept_id,
+                card=card,
+            )
+            generated_items = propose_result.items
+            served_hashes = propose_result.served_hashes
+            propose_dropped = propose_result.dropped
+
         controlled = build_controlled_queue(
             card,
             personal_items=personal_items,
+            generated_items=generated_items,
             log_dropped=dropped,
         )
         runtime = _RunRuntime(
             controlled_queue=[_queue_item_to_dict(i) for i in controlled],
-            guided_queue=[_queue_item_to_dict(i) for i in build_guided_queue(card)],
-            transfer_queue=[_queue_item_to_dict(i) for i in build_transfer_queue(card)],
+            guided_queue=[
+                _queue_item_to_dict(i)
+                for i in build_guided_queue(card, generated_items=generated_items)
+            ],
+            transfer_queue=[
+                _queue_item_to_dict(i)
+                for i in build_transfer_queue(card, generated_items=generated_items)
+            ],
             source_observation_id=source_observation_id,
         )
         now = _iso_now(self._clock)
@@ -331,6 +354,13 @@ class PracticeEngine:
             db.flush()
             for entry in dropped:
                 _append_stage_log(run, {"event": "guard_drop", **entry})
+            for entry in propose_dropped:
+                _append_stage_log(run, {"event": "propose_drop", **entry})
+            if served_hashes:
+                _append_stage_log(
+                    run,
+                    {"event": "served_hashes", "hashes": served_hashes, "ts": now},
+                )
             db.commit()
             return int(run.id)
 

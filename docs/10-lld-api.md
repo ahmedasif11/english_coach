@@ -248,6 +248,7 @@ diagnose ──start──► teach ──continue──► noticing ──conti
 ### 11.2 Items and guards (`practice/items.py`)
 Sources (D-25, ADR-034), in order: (1) personal-error from the run’s `source_observation_id` when stage 10b `personal_item` is true, else from recent confirmed observations that passed 10b; (2) generated items from one `analysis_llm` propose at `create_run` that pass G1–G5 and whose hashes are not in the last 5 ended runs for this user+concept; (3) curated `seed_items` (≥ 10 per card) to fill remaining slots. Fail closed to (3). HTTP `POST /practice/runs` must build (1) in production, not only in unit fixtures.
 **As built (T-122, 2026-12-19):** `resolve_personal_error_spot_items` in `items.py`; `create_run` loads them when the caller omits `personal_items`. 10b flags come from `review.content_json` `focus[].personal_item`. Source observation 404 if other user. Engine+API pytest **44** `[M]`.
+**As built (T-123, 2026-12-19):** `backend/practice/propose.py` + `content/prompts/practice_propose.yaml` (`practice_propose.v1`). `create_app` injects `PracticeProposer` (`analysis_llm`, 8 s `[E]`, ≤2 G2 corrector calls). Merge personal → generated → seeds. Hashes in `stage_log_json.served_hashes`. Timeout/invalid → seeds. Propose+engine+API+guards+lifespan pytest **80** `[M]`.
 | Guard | Check | When |
 |---|---|---|
 | G1 unique key | `choose`: exactly one keyed option; `fill`/`transform`: accepted answers after normalisation do not match any distractor | content validation + load |

@@ -1,0 +1,17 @@
+version: practice_propose.v1
+# One user message. {facts_json} is replaced by code with compact facts (observations, when, forms, categories).
+propose_user: |-
+  You propose English grammar practice items for one concept. Use ONLY facts in FACTS.
+  Do not invent grammar rules. Do not copy seed answers from memory.
+  Return JSON with key "items": an array of exercise objects.
+  Each item needs: type (choose|error_spot|fill|transform|speak_guided|speak_free), prompt, difficulty (int),
+  and type-specific fields matching the card difficulty range.
+  For choose: options[{text, keyed}] with exactly one keyed true.
+  For fill/transform: accepted_answers[], optional distractors[], instructions optional.
+  For error_spot/transform: incorrect_sentence, error_category from FACTS categories, correct or accepted form.
+  For speak_guided: correct_sentence, hint (no answer leakage into prompt/hint).
+  For speak_free: topic-only prompt; do NOT name the grammar form in prompt or hint; correct_sentence for scoring only.
+  Prefer items grounded in the learner observations in FACTS.
+
+  FACTS:
+  {facts_json}
