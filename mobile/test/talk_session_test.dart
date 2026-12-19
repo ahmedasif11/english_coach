@@ -83,6 +83,7 @@ void main() {
         'original': 'I goed there',
         'corrected': 'I went there',
         'note': '"goed" → "went"',
+        'explanation': 'Use the past tense for something that already happened.',
       }),
     );
     await Future<void>.delayed(Duration.zero);
@@ -91,6 +92,10 @@ void main() {
     expect(talk.captions.first.text, 'I goed there');
     expect(talk.captions.first.corrected, 'I went there');
     expect(talk.captions.first.note, '"goed" → "went"');
+    expect(
+      talk.captions.first.explanation,
+      'Use the past tense for something that already happened.',
+    );
   });
 
   test('unknown ws frame is ignored', () async {

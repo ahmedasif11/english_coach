@@ -212,11 +212,15 @@ describe("TalkScreen", () => {
         original: "I goed there",
         corrected: "I went there",
         note: '"goed" → "went"',
+        explanation: "Use the past tense for something that already happened.",
       }),
     );
     expect(await screen.findByText(/You said:/)).toBeInTheDocument();
     expect(screen.getByText(/I went there/)).toBeInTheDocument();
     expect(screen.getByText(/"goed" → "went"/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Use the past tense for something that already happened/),
+    ).toBeInTheDocument();
     ws.simulateMessageText(JSON.stringify({ t: "unknown_frame", x: 1 }));
   });
 

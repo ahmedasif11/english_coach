@@ -22,12 +22,14 @@ class CaptionLine {
     required this.text,
     this.corrected,
     this.note,
+    this.explanation,
   });
   final int turn;
   final String role;
   final String text;
   final String? corrected;
   final String? note;
+  final String? explanation;
 }
 
 class TalkSession extends ChangeNotifier {
@@ -206,6 +208,7 @@ class TalkSession extends ChangeNotifier {
           text: parsed['original'] as String,
           corrected: parsed['corrected'] as String,
           note: parsed['note'] as String?,
+          explanation: parsed['explanation'] as String?,
         ),
       );
       notifyListeners();

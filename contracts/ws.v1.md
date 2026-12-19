@@ -43,7 +43,7 @@ Other JSON server events (`state`, `asr`, `coach`, `metrics`, `analysis`, `error
 **Guided talk only:** when live grammar correction finds a non-style edit, the server may send:
 
 ```json
-{"t":"correction","turn":<learner idx>,"original":"<str>","corrected":"<str>","note":"<str, optional>"}
+{"t":"correction","turn":<learner idx>,"original":"<str>","corrected":"<str>","note":"<str, optional>","explanation":"<str, optional>"}
 ```
 
-Optional `note` is a deterministic summary of the first edits (no extra LLM). Guided talk speaks a lead-in, the corrected sentence at `correction_tts_speed`, a short beat, then the coach reply. Default Talk (`conversation`) never sends `correction`.
+Optional `note` is a deterministic summary of the first edits (no extra LLM). Optional `explanation` is a short curated hint from `guided_explanations.yaml` keyed by a one-shot type-classifier call on the top edit (fail-closed). Guided talk speaks a lead-in, the corrected sentence at `correction_tts_speed`, a short beat, then the coach reply. Default Talk (`conversation`) never sends `correction`.

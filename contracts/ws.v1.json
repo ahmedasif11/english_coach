@@ -49,6 +49,7 @@
     ],
     "correction": {
       "corrected": "<str>",
+      "explanation": "<str, optional>",
       "note": "<str, optional>",
       "original": "<str>",
       "t": "correction",

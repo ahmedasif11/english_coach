@@ -122,6 +122,7 @@ type CaptionLine = {
   text: string;
   corrected?: string;
   note?: string;
+  explanation?: string;
 };
 
 export function TalkScreen() {
@@ -338,6 +339,8 @@ export function TalkScreen() {
               text: parsed.original as string,
               corrected: parsed.corrected as string,
               note: typeof parsed.note === "string" ? parsed.note : undefined,
+              explanation:
+                typeof parsed.explanation === "string" ? parsed.explanation : undefined,
             },
           ];
         });
@@ -810,6 +813,12 @@ export function TalkScreen() {
                       <>
                         <br />
                         <span className="caption-note">{line.note}</span>
+                      </>
+                    ) : null}
+                    {line.explanation ? (
+                      <>
+                        <br />
+                        <span className="caption-note">{line.explanation}</span>
                       </>
                     ) : null}
                   </li>

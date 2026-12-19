@@ -793,6 +793,15 @@ class _TalkScreenState extends State<TalkScreen> {
                             ),
                           ),
                         ],
+                        if (line.explanation != null && line.explanation!.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.space4),
+                          Text(
+                            line.explanation!,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: TalkNightColors.nightTextMuted,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   );
