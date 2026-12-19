@@ -52,6 +52,7 @@
 | Scenario goals | job elapsed ≥ 570 s → all "not seen" and zero LLM calls; a quote that is not a learner substring is not met | unit | ADR-028 |
 | Weekly summary | a number absent from `facts_json` → template; route does not enqueue `analyze_session` | unit | doc 05 §9.5 |
 | No better-way | analysis pipeline has no rewrite stage; `review.v1` schema has no rewrite list | static | ADR-028 |
+| Guided talk | `POST /sessions` mode `guided_talk` 201; scenario/timed fields 422; fake LLM: edits → `correction` then coach; empty/timeout → coach only; `conversation` emits no `correction`; live modules do not `acquire("analysis_llm")`; Finish still enqueues analyze | unit | ADR-035 |
 | Offline | runtime does not fetch word lists; bootstrap is the only writer of `resources/cefrj/` | unit | NFR-001 |
 
 ## 2. Gold sets (see doc 08 §9)

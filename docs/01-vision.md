@@ -33,6 +33,7 @@ Learners with decent passive English plateau because:
 |---|---|---|
 | **Today** (home) | One screen: "what should I do now?" — planner picks warm-up retrieval, one practice target, one conversation, with *evidence-cited reasons*. | Always |
 | **Conversation** | Natural voice talk; no interruptions; silent analysis; covert elicitation of weak structures; scenarios later. Ends with a **Review**. | Daily |
+| **Guided talk** | Same voice talk, plus a grammar-only “try this” after the learner turn, then the conversation continues. Finish still produces Review. Opt-in; default Talk stays silent. | When the learner wants live grammar noticing |
 | **Practice** | Structured teach → check → practise → transfer for one concept (grammar, pronunciation, vocabulary, fluency, communication). | When planner/Review recommends |
 | **Review** (post-conversation) | ≤3 prioritised focus points with your own sentences, replayable audio, positives, fluency numbers, recommended practice. | After each conversation |
 | **Progress** | Mastery map (Needs practice / Improving / Mastered), trends, evidence drill-down. | Weekly |

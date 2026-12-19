@@ -1,7 +1,7 @@
 # 08 — AI & Speech-Processing Architecture
 
-> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13). §10 adds provider capabilities and fallbacks for swappable providers (PL, ADR-016). P2 design 2026-12-10: §2.2 live vs verbatim text + reply rules (ADR-025), §4.2 analysis additions, §5 P2 scope. Stage 10b as built in T-073. §10 Gemini is postponed (ADR-023). ADR-024 temp audio is accepted. P4 design 2026-12-11: §2.3 timed talk, §4.3 lexicon and markers (T-085, ADR-026…028). Stage 8 candidates as built in T-090. Scenario catalog as built in T-094. Timed talk as built in T-095. No better-way stage.
-> **Summary:** Live path is minimal (VAD → ASR-A → LLM → TTS). All judgement happens **after** the turn/session in a staged, idempotent pipeline that converts audio into *observations*. The LLM is used only for conversation, constrained classification/explanation, practice-item propose at run create (ADR-034), and prose — every output is schema-validated and cross-checked by deterministic code.
+> **Status:** Draft v0.2 — P0 measurements in doc 03 §7 / `docs/research/p0-spike-report.md`; grammar path follows S3 (2026-11-09, ADR-004). Stages 1–3 as built in T-023 (2026-11-13). §10 adds provider capabilities and fallbacks for swappable providers (PL, ADR-016). P2 design 2026-12-10: §2.2 live vs verbatim text + reply rules (ADR-025), §4.2 analysis additions, §5 P2 scope. Stage 10b as built in T-073. §10 Gemini is postponed (ADR-023). ADR-024 temp audio is accepted. P4 design 2026-12-11: §2.3 timed talk, §4.3 lexicon and markers (T-085, ADR-026…028). Stage 8 candidates as built in T-090. Scenario catalog as built in T-094. Timed talk as built in T-095. No better-way stage. **§2.4 guided talk (ADR-035).**
+> **Summary:** Live path is minimal (VAD → ASR-A → LLM → TTS). Guided talk inserts one temperature-0 corrector + code diff before the coach reply (display only). All mastery judgement happens **after** the session in a staged, idempotent pipeline. The LLM is used only for conversation, constrained classification/explanation, practice-item propose at run create (ADR-034), guided-talk Stage A, and prose — every output is schema-validated and cross-checked by deterministic code.
 
 ## 1. Guardrail principles
 1. **LLM proposes, code disposes**: LLM outputs JSON-schema constrained; deterministic validators check IDs, spans, enums; invalid → retry once → drop.
@@ -67,6 +67,13 @@ Probe/stretch targets come from the Learner Model; the LLM is told only *topics 
 - **Timed talk:** `session.mode = timed_talk`. Voice Loop concatenates PCM until `{type: end_turn}` or the server clock hits `target_s` (60, 90, or 120; default 90 `[E]`). Silence does not end the turn. No coach LLM turn. The close is the template "Thanks. I'll review that talk." Then `analyze_session`. One learner turn holds the whole talk.
 - **Retell:** a second session with the same `prompt_id` and `retell_of_session_id`. A different prompt is 422.
 - **As built (T-095, 2026-12-12):** three prompts in `content/timed_talk/prompts.yaml` (`reviewed_by_owner: false`). `POST /sessions` takes `prompt_id` and `duration_s` (omitted → 90) and writes the `timed_talk` row at create. One PCM buffer until `{"t":"end_turn"}` or the deadline; 2000 ms of silence does not end it. Close text is exactly "Thanks. I'll review that talk." No `conversation_llm` acquire. A second retell of the same original is 422.
+
+### 2.4 Guided talk (D-26, ADR-035)
+- `session.mode = guided_talk`. Same VoiceLoop as `conversation` (reply + greeting). Coach prompt stays `conv.v2`.
+- After ASR-A, ConversationEngine runs **one** temperature-0 JSON corrector on `text_display` (split sentences 3–60 words; skip others) using the **held conversation LLM**. Reuse `content/prompts/gec.yaml` Stage A and `derive_edits_for_correction`. Drop style/dialect. **Do not** vote 3 samples or classify type.
+- Wall **4 s** `[E]`; timeout/invalid → no `correction` frame, still reply.
+- If edits remain: emit `correction` (learner `turn` idx, original, corrected) and TTS `Try: {corrected}.` on that learner turn’s audio sequence, then the existing coach stream.
+- `conversation` mode must not call the corrector. Do not acquire `analysis_llm` while live. Do not write observations. Finish still runs stages 4–6.
 
 ## 3. Dual-pass ASR and verbatim fidelity (FR-012)
 **Problem:** Whisper-class decoders contain a language model that "repairs" learner grammar (86–99% of erroneous verb/noun forms modified in a published L2 study). Errors vanish before analysis.

@@ -67,6 +67,7 @@ Review shows **top 3** + collapsed "also noticed". Positive evidence (improved c
 3. **Explicit correction + why** (rule from card, linked example). Item scheduled again later in the session and again next day.
 Success at rung 1 = full credit; rung 2 = 0.6; rung 3 = 0.2 (counts as failure for mastery, as learning for adaptation). One observation per item, from its final rung: rung 1 → `correct_use` at the scaffold weight; rung 2 → `correct_use` at 0.6 × weight; rung 3 → `error` at the scaffold weight (clarification 2026-12-10). Feedback text comes from card templates + LLM paraphrase constrained to card facts. Never shows an LLM-invented rule.
 **Conversation Mode:** no live feedback. Optional `implicit_recast` toggle: coach naturally restates correct form in its reply once per ≥3 turns, never mentions the error.
+**Guided talk (FR-087, D-26):** same partner conversation, plus one grammar-only correction after the learner turn when the Stage A corrector + code diff find a non-style edit. Spoken line is the template `Try: {corrected}.` (not a grammar lecture). Then the conversation reply. Live correction is noticing, not an observation. Mastery still uses Finish analysis (§3). No naturalness rewrite (§9.4).
 
 ## 6. Mastery states and rules
 Surface states (what the user sees): **Needs practice · Improving · Mastered** (+ *Unassessed* before enough evidence; *Regressed* shown as Improving with a flag).
@@ -165,6 +166,7 @@ Facts only. Every number is copied from stored metrics or counts: minutes, sessi
 - **Challenge ladder:** share facts → opinion → hypothetical → argue/defend → narrative → professional register. Moves up when fluency metrics + error rate allow; moves down on long pauses/abandonments.
 - **Optional visible "mission"** (user-chosen): e.g., "use 3 new words today".
 - **Length:** 10–20 min; coach wraps up with a one-sentence recap, then Review.
+- **Guided talk:** `conv.v2` partner rules still hold for the conversation reply (one question, no meta-teaching in that reply). The correction is a separate code-built utterance, not a coach-history row. Do not classify or explain the rule live. Do not correct pronunciation or “nicer phrasing.”
 
 ## 11. Planner (what next)
 Deterministic scoring (LLM-free), each candidate activity gets `score = need × evidence_confidence × due × variety`:

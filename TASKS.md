@@ -2,7 +2,7 @@
 
 > **Only the current phase is broken into tasks.** Later phases are broken down at the previous phase exit using the `coach-plan-tasks` skill (avoids stale speculative tasks).
 > **Status:** `todo` · `doing` · `blocked` · `done`. One `doing` task at a time. IDs never reused.
-> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-119 done.** **T-120 done.** **T-121 done.** **T-122 done.** **T-123 done.** **T-118 done.** **T-117 done.** **T-116 done.** **T-115 done.** **T-114 done.** **T-113 done.** **T-112 done.** **T-111 done.** **T-110 done.** **T-109 done.** **T-108 done.** **T-107 done.** **T-106 done.** **T-105 done.** **T-102 done** (`6618412`, D-19 email/password). **T-082**, **T-083**, **T-100**, and **T-101** are **done**. **T-084 done. T-085 done** (ADR-026…028). **T-086 done** (S8 fail). **T-087 done** (S5b fail). **T-088 done. T-089 done.** **T-093 dropped.** **T-104 done** (`6cfb447`, Studio UI/UX, web + Flutter).
+> **Updated:** 2026-12-19 · **Current phase:** P4 (gate 2 approved; **T-091…T-098** done; **T-099** open; **T-124** doing) + P2 (T-081 open) + PL (T-055 open). P1 owner-closed (T-034). **T-123 done.** **T-104 done.**
 
 ## Task brief (required before any significant implementation task)
 ```
@@ -3269,7 +3269,7 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 ## Phase P4 — Vocabulary · Expression · Scenarios (runs before P3)
 > **Gate 1 approved 2026-12-11** (owner: "approve the P4 plan"). **Gate 2 approved 2026-12-11** (owner: "approve P4 for code"). Implementation rows may be briefed and started in the order below. This plan closes neither P2 (T-081) nor PL (T-055). Implementer for every spike or code task: **`composer-2.5`** (D-10).
 > **Why P4 before P3:** the ROADMAP rule says P3 goes first only if S5 passes. S5 failed: flag precision 0.49, careful-speech false alarm 0.63 `[M]`. Research on 2026-12-11 found no open, CPU-sized phoneme model with published learner-speech precision clearly above 0.70 `[S]`. L2-ARCTIC fine-tunes are non-commercial `[S]`. P4 fits the owner's D-02 goals (confidence, presenting, choosing the right sentence) and runs on the models already shipped. It reuses P2's practice engine, planner, probes, and nudges.
-> **Scope in:** FR-021 scenarios, FR-029 do it again (one retell, doc 05 §9.3), FR-032 full vocabulary capture, FR-058 lexicon + FSRS + productive recall, FR-060 timed talks, FR-071 weekly summary. **Out:** FR-027 (S8 fail, ADR-028; T-093 dropped), FR-036 discourse analysis (only the point-reason-example markers inside FR-060), FR-061 Ask the coach (→ P5), FR-059 listening (→ P3), any pronunciation feature (→ P3, shaped by S5b), paid providers (ADR-023 postponed).
+> **Scope in:** FR-021 scenarios, FR-029 do it again (one retell, doc 05 §9.3), FR-032 full vocabulary capture, FR-058 lexicon + FSRS + productive recall, FR-060 timed talks, FR-071 weekly summary, **FR-087 guided talk** (D-26). **Out:** FR-027 (S8 fail, ADR-028; T-093 dropped), FR-036 discourse analysis (only the point-reason-example markers inside FR-060), FR-061 Ask the coach (→ P5), FR-059 listening (→ P3), any pronunciation feature (→ P3, shaped by S5b), paid providers (ADR-023 postponed).
 > **T-081 trial:** the owner asked on 2026-12-13 to build T-091…T-098 before the two-week Practice trial ended. AC-5 evidence from that trial is mixed with lexicon practice. T-081 stays open.
 > **Same files run in order:** docs T-084 → T-085 (done); `analysis/` T-090 → T-092 → T-095 (T-093 dropped); `learner/` + migration 010 T-088 only (all P4 tables in one migration, like 009); `practice/` + `planner/` T-091 → T-092; `api/` + OpenAPI + clients in row order; `frontend/` T-097; `mobile/` T-098.
 
@@ -3291,6 +3291,8 @@ Depends on:  T-080, T-077        Risks: a second recorder fighting Talk's Record
 | T-097 | Web: Words, Scenarios, Timed talk, Review lexicon/goals/markers, Weekly | FR-021, 058, 060, 071 | agent (`composer-2.5`) | T-092, T-094…T-096 | **done** 2026-12-13 — `9abdee5`, scenario handoff `96b60a6`; frontend **101** Vitest `[M]`. No better-way section. |
 | T-098 | Flutter: same screens | NFR-014 | agent (`composer-2.5`) | T-097 | **done** 2026-12-13 — `8feb6e0`; `flutter test` **31** passed `[M]`. No device run. |
 | T-099 | P4 exit verify (ROADMAP P4 exit criteria) | P4 exit | agent+owner | T-098 | **open** — code for T-091…T-098 is in. Exit criteria (owner audits, three weeks of use, scenario ratings) are not run. |
+| T-124 | Guided talk: session mode + live grammar corrector + WS `correction` | FR-087, ADR-035 | agent (`composer-2.5`) | D-26 | **doing** |
+| T-125 | Guided talk launch on Flutter Talk + web Talk | FR-087, NFR-014 | agent (`composer-2.5`) | T-124 | **todo** |
 | T-102 | Email + password log in and sign up; Google button is a no-op; store the account in Postgres | FR-083, D-19, ADR-029 | agent (`composer-2.5`) | D-19 | **done** 2026-12-13 — migration 011, PBKDF2 passwords, register/login on both profiles; web + Flutter account screens; **5** password pytest + **21** `test_auth.py` `[M]`; frontend **102** Vitest; `flutter test` **33** passed `[M]`; ruff clean |
 | T-103 | Multi-user Today/plan/practice: unscoped shared `LearnerService` | FR-083, ADR-018, D-14 | agent (`composer-2.5`) | T-102 | **done** 2026-12-13 — `app.state.learner` no longer pinned to auto user; planner/practice/analyze honor `request_user_id`; **2** new planner pytest + full **890** passed, **2** failed (partial-migration `password_hash`), **1** skipped `[M]`; ruff + docs_check clean |
 | T-104 | Studio design language + functional states on existing screens (web + Flutter) | NFR-014, ADR-014, ADR-009 | agent (`composer-2.5`) | T-052, T-079, T-080, T-100, T-101 | **done** 2026-12-15 — `6cfb447`; presentation/chrome only. Frontend **102** Vitest + typecheck + build `[M]`; `flutter test` **33** passed `[M]`. No browser or device pass. Flutter History screen added for NFR-014. Review focus items have no confidence field, so no invented chips. |
@@ -4534,6 +4536,72 @@ Verify:
 Depends on:  T-121, T-122        Risks: 4B invents rules (mitigate: card facts only in prompt + G4);
              create_run latency; RAM if analysis_llm loads beside ASR-B (propose before guided)
 ```
+
+### Brief — T-124 Guided talk backend
+```
+T-124 Guided talk session mode and live grammar correction
+What:        Add session.mode guided_talk. After each learner turn, one temp-0 GEC corrector
+             + code diff; if edits, WS correction + TTS "Try: {corrected}." then the existing
+             conversation reply. Default Talk unchanged. No live observations.
+Requirements: FR-087, FR-023, FR-025, FR-030          Decisions/ADRs: D-26, ADR-035, ADR-002, ADR-004, ADR-009
+Docs to read: docs/10 §12.8; docs/08 §2.4; docs/05 §10 guided talk; DECISIONS ADR-035
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10)
+Files/components touched:
+  backend/api/schemas.py (Literal mode)
+  backend/api/rest.py (create validation: no scenario/timed fields)
+  backend/voice/events.py CorrectionEvent
+  backend/api/ws.py (pass through emit)
+  backend/conversation/engine.py (mode branch; live corrector on held LLM)
+  backend/conversation/live_gec.py (new: split, one chat JSON, derive_edits_for_correction)
+  backend/planner/planner.py (count guided_talk with conversation minutes)
+  backend/tests/unit/test_guided_talk.py (new)
+  contracts/openapi.v1.json, contracts/ws.v1.json, contracts/ws.v1.md
+  clients/ts, clients/dart via scripts/gen_api_clients.py
+Out of scope: Flutter/web UI (T-125); FR-027; changing conv.v2 for conversation mode;
+             acquire analysis_llm; writing observations; Host/Origin/auth
+Must do:
+  1. Tests first with a fake LLM: (a) corrected != original and non-style edits → one
+     correction event then coach; (b) unchanged / style-only → no correction; (c) timeout
+     / invalid JSON → no correction, still coach; (d) mode conversation never calls
+     corrector; (e) POST guided_talk 201; with scenario_id or prompt_id → 422.
+  2. live_gec uses gec.yaml Stage A + parse_corrector_response + derive_edits_for_correction.
+     4 s timeout. Template TTS exactly "Try: {corrected}."
+  3. Correction JSON turn = learner turn idx. Do not insert a coach DB row for it.
+  4. End session still enqueues analyze_session (same as conversation).
+  5. OpenAPI dump: json.dumps(app.openapi(), indent=2, sort_keys=True)+newline;
+     python scripts/gen_api_clients.py; do not hand-edit clients.
+  6. WS snapshot lists t: correction. Unknown t still ignored by old clients conceptually.
+Verify:
+  uv run pytest -q backend/tests/unit/test_guided_talk.py backend/tests/unit/test_conversation_engine.py
+    backend/tests/unit/test_api_v1.py::test_openapi_snapshot_matches_app
+    backend/tests/unit/test_api_v1.py::test_generated_clients_match_openapi
+    backend/tests/unit/test_api_v1.py::test_ws_contract_snapshot_exists
+  uv run ruff check on touched files
+  conversation mode tests still pass
+Depends on:  D-26        Risks: extra latency; double-acquire LLM; leaking teaching into history
+```
+
+### Brief — T-125 Guided talk clients
+```
+T-125 Guided talk launch and correction UI
+What:        Flutter Talk launch gains Coach me beside Timed talk. Web /talk/?mode=guided_talk
+             same. Show You said / Try this on correction frames; play correction audio then
+             coach audio. Start talking stays mode conversation.
+Requirements: FR-087, NFR-014          Decisions/ADRs: D-26, ADR-035
+Docs to read: docs/06 J13; docs/10 §12.8; mobile/lib/screens/talk_screen.dart; frontend TalkScreen
+Workflow:    coach-implement; implementer MUST be composer-2.5 (D-10)
+Files:       mobile/lib/screens/talk_screen.dart, talk/talk_session.dart, api_client, tests;
+             frontend/src/components/TalkScreen.tsx + tests; SessionActivePrompt if mode copy
+Out of scope: backend; scenarios; timed talk behaviour; FR-027 copy
+Must do:
+  POST sessions mode guided_talk. Widget + Vitest: launch option exists; conversation create
+  body still mode conversation; correction frame renders original+corrected; unknown frames
+  do not crash.
+Verify:      flutter test (talk_screen + talk_session); cd frontend && pnpm test TalkScreen;
+             pnpm typecheck
+Depends on:  T-124        Risks: audio seq collision with coach turn; 409 sheet copy
+```
+
 
 
 
